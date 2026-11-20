@@ -1,0 +1,19 @@
+Objet : un laboratoire de prothèse dentaire à {{ c.distance_txt }} de votre cabinet
+
+{{ c.salutation }},
+
+{% if c.statut in ("nouveau", "déménagé") %}Vous exercez depuis peu à {{ c.commune }} : tous nos vœux de réussite.
+
+{% endif %}Je dirige {{ labo.nom }}, laboratoire de prothèse dentaire à {{ labo.commune }}, à {{ c.distance_txt }} de votre cabinet. {{ labo.presentation }}
+
+{% for p in labo.points_forts %}- {{ p }}
+{% endfor %}
+Seriez-vous disponible pour un court échange, au téléphone ou au cabinet ? Il suffit de répondre à ce message ou de m'appeler{% if labo.telephone %} au {{ labo.telephone }}{% endif %} en citant la référence {{ c.code }}.
+
+Bien cordialement,
+{{ labo.signataire }}
+{{ labo.fonction }}, {{ labo.nom }}
+{{ labo.adresse }}, {{ labo.code_postal }} {{ labo.commune }}
+
+--
+Vos coordonnées professionnelles proviennent de l'annuaire public {{ source }} et sont utilisées uniquement pour vous présenter nos services (intérêt légitime). Pour ne plus recevoir de message de notre part, répondez simplement « STOP » : votre demande sera appliquée sans délai.

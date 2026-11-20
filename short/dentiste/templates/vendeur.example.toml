@@ -1,0 +1,17 @@
+# Vos coordonnées de prestataire (copier dans data/vendeur.toml)
+[vendeur]
+nom = "[Prénom Nom]"
+forme = "EI"                     # entrepreneur individuel (micro-entreprise)
+adresse = "[Adresse]"
+code_postal = "[CP]"
+commune = "[Commune]"
+siret = "[SIRET]"
+email = "[Courriel]"
+telephone = ""
+iban = ""
+franchise_tva = true             # « TVA non applicable, art. 293 B du CGI »
+
+[prix]
+pack = 300
+suivi = 99
+ouverture = 250                  # 10 premiers labos (§3.11) ; 0 pour désactiver

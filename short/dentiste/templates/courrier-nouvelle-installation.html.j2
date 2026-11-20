@@ -1,0 +1,24 @@
+{% from "_macros.html.j2" import expediteur, destinataire, mention_rgpd %}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}</style></head><body>
+{% for c in cabinets %}
+<section class="page">
+{{ expediteur(labo) }}
+{{ destinataire(c) }}
+<div class="lieu-date">{{ labo.commune }}, le {{ date }}</div>
+<div class="objet">Objet : {% if c.statut == "déménagé" %}votre nouveau cabinet{% else %}votre installation{% endif %} à {{ c.commune }} — un laboratoire de prothèse à {{ c.distance_txt }}</div>
+<p>{{ c.salutation }},</p>
+<p>{% if c.statut == "déménagé" %}Vous exercez désormais à {{ c.commune }}{% else %}Vous vous êtes récemment installé(e) à {{ c.commune }}{% endif %} :
+tous nos vœux de réussite pour cette nouvelle étape.</p>
+<p>Je dirige <strong>{{ labo.nom }}</strong>, laboratoire de prothèse dentaire situé à {{ labo.commune }},
+à {{ c.distance_txt }} de votre cabinet. {{ labo.presentation }}</p>
+{% if labo.points_forts %}<ul>{% for p in labo.points_forts %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+<p>Au moment de constituer ou de compléter votre réseau de laboratoires, un partenaire proche,
+joignable directement et capable de passer au cabinet pour un cas délicat peut vous faire gagner du temps.</p>
+<p>Je me permettrai de vous appeler dans les prochains jours pour vous proposer une courte rencontre
+au cabinet, à votre convenance. Vous pouvez aussi me joindre directement{% if labo.telephone %} au {{ labo.telephone }}{% endif %} en citant la référence <span class="code">{{ c.code }}</span>.</p>
+<p>Je vous prie d'agréer, {{ c.salutation }}, l'expression de mes salutations distinguées.</p>
+<div class="signature">{{ labo.signataire }}<br><span class="small">{{ labo.fonction }}, {{ labo.nom }}</span></div>
+{{ mention_rgpd(labo, source) }}
+</section>
+{% endfor %}
+</body></html>

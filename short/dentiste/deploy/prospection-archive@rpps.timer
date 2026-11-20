@@ -1,0 +1,10 @@
+[Unit]
+Description=Archivage RPPS hebdomadaire (≈ 230 Mo compressés par extraction)
+
+[Timer]
+OnCalendar=Mon *-*-* 15:00
+Persistent=true
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target

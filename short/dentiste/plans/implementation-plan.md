@@ -3,6 +3,19 @@
 Source: `projet.md` v2 (17/11/2026). Section numbers below refer to that document.
 Written 19/11/2026.
 
+## Status (19/11/2026)
+
+The tooling was built ahead of the gates, at the user's request. See `README.md` for how to run it.
+
+| Phase | Status |
+|---|---|
+| 0 Setup | Done. Snapshot RPPS 19/11/2026, FINESS 12/05/2026, BODACC 11/2024–11/2026. The systemd timers are written but **not enabled**. |
+| 1 Data test | Tooling done (`prospection phase1`). The stock and BODACC flows are measured in `plans/phase1-results.md`. The **snapshot comparison is pending** a second RPPS extract. The easyfichiers comparison needs the €79 purchase. |
+| 2 Sales kit | Done: free offer, P1–P6 templates, offer sheet. The texts need proofreading, and the RGPD kit needs a lawyer. |
+| 3 Validation | Not started (sales work: 30 conversations). |
+| 4 MVP | Done: scoring, BODACC SIREN join, address merging, `prospection pack`. Google Sheets push not done; the XLSX files import as they are. |
+| 5 Monthly follow-up | Not started. |
+
 ## Guiding rule
 
 The dossier's decision is **GO sous conditions**. Build only what each gate needs, and nothing beyond it:

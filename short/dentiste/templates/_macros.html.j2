@@ -1,0 +1,30 @@
+{% macro expediteur(labo) -%}
+<div class="expediteur">
+  <strong>{{ labo.nom }}</strong><br>
+  {{ labo.adresse }}<br>{{ labo.code_postal }} {{ labo.commune }}<br>
+  {% if labo.telephone %}Tél. {{ labo.telephone }}<br>{% endif %}
+  {% if labo.email %}{{ labo.email }}{% endif %}{% if labo.site_web %} · {{ labo.site_web }}{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro destinataire(c) -%}
+<div class="destinataire">
+  {% if c.decideurs_liste|length > 3 %}{% for d in c.decideurs_liste[:2] %}Docteur {{ d }}<br>{% endfor %}et leurs associés<br>
+  {% elif c.decideurs_liste %}{% for d in c.decideurs_liste %}Docteur {{ d }}<br>{% endfor %}
+  {% else %}À l'attention du/de la responsable<br>{% endif %}
+  {{ c.nom_cabinet }}<br>
+  {{ c.adresse }}<br>{% if c.complement_adresse %}{{ c.complement_adresse }}<br>{% endif %}
+  {{ c.code_postal }} {{ c.commune | upper }}
+</div>
+{%- endmacro %}
+
+{% macro mention_rgpd(labo, source) -%}
+<div class="rgpd">
+  {{ labo.nom }} traite vos coordonnées professionnelles, issues de l'annuaire public {{ source }},
+  pour vous présenter ses services de laboratoire de prothèse dentaire (intérêt légitime, art. 6.1.f RGPD).
+  Elles sont conservées au plus 3 ans après notre dernier échange. Vous pouvez à tout moment vous opposer
+  à ce traitement et ne plus être sollicité(e), et exercer vos droits d'accès, de rectification et d'effacement,
+  {% if labo.email %}par courriel à {{ labo.email }}{% endif %}{% if labo.email and labo.telephone %} ou {% endif %}{% if labo.telephone %}par téléphone au {{ labo.telephone }}{% endif %}.
+  Vous pouvez aussi introduire une réclamation auprès de la CNIL (cnil.fr).
+</div>
+{%- endmacro %}

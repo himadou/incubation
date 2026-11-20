@@ -1,0 +1,36 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+body { font-size: 9.8pt; } h1 { font-size: 16pt; margin-bottom: 4mm; } h2 { margin: 4mm 0 1.5mm; } p { margin-bottom: 2mm; } .prix { font-size: 12pt; font-weight: bold; }</style></head><body>
+<h1>Votre campagne locale, prête à poster</h1>
+<p><strong>Pour les laboratoires de prothèse dentaire indépendants</strong> qui veulent se faire connaître des cabinets
+de leur secteur, en particulier des praticiens qui viennent de s'installer.</p>
+
+<h2>Le problème</h2>
+<p>Trouver les bons cabinets, écrire, appeler, relancer et mesurer ce qui marche prend du temps, et un fichier
+acheté ne dit pas qui est libéral, qui est remplaçant, qui est orthodontiste ou qui vient d'arriver.</p>
+
+<h2>Ce que vous recevez</h2>
+<table>
+<tr><th style="width:30%">Pack de lancement</th><td>
+<ul>
+<li>Liste des cabinets de votre zone, <strong>qualifiée praticien par praticien</strong> à partir du RPPS : libéraux, centres, spécialités, nouveaux installés, distance de votre laboratoire, priorité.</li>
+<li>Courriers personnalisés à votre nom, prêts à imprimer, modèle de courriel, script d'appel.</li>
+<li>Tableau de suivi des relances et des résultats ; kit RGPD.</li>
+</ul></td></tr>
+<tr><th>Suivi mensuel</th><td>Chaque mois : les nouveaux installés et les déménagements de votre zone, les courriers correspondants, les relances à faire, un rapport d'une page.</td></tr>
+</table>
+
+<h2>Prix</h2>
+<p><span class="prix">Pack de lancement : {{ prix.pack }} € HT</span> · <span class="prix">Suivi : {{ prix.suivi }} € HT/mois</span>, sans engagement.</p>
+{% if prix.ouverture %}<p><strong>Offre d'ouverture :</strong> pack à {{ prix.ouverture }} € HT pour les 10 premiers laboratoires, en échange d'un retour d'expérience à 60 jours.</p>{% endif %}
+
+<h2>Ce que nous ne faisons pas</h2>
+<ul>
+<li>Aucune garantie de résultat : les dentistes choisissent leurs laboratoires lentement.</li>
+<li>Aucun cadeau ni avantage aux dentistes (dispositif anti-cadeaux) ; pas de pixel de suivi dans les courriels.</li>
+</ul>
+
+<h2>Essayez gratuitement</h2>
+<p>Demandez la liste des derniers praticiens installés dans votre département et un modèle de courrier, d'email et de script : sans engagement.</p>
+<p><strong>{{ vendeur.nom }}</strong> · {{ vendeur.email }}{% if vendeur.telephone %} · {{ vendeur.telephone }}{% endif %}</p>
+<p class="small">Source des données : RPPS – Annuaire Santé (ANS), BODACC (DILA).</p>
+</body></html>

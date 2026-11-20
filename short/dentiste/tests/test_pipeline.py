@@ -1,0 +1,148 @@
+"""Qualification, comparaison, score et pack sur une petite extraction fictive."""
+
+import gzip
+import json
+from pathlib import Path
+
+import duckdb
+import pytest
+from openpyxl import load_workbook
+
+from prospection import geo, pack, score
+from prospection.diff import compare
+from prospection.ingest import bodacc, rpps
+from prospection.qualify import qualify
+
+HEADER = list(rpps.PERSONNE_ACTIVITE_COLUMNS)
+COL = {v: k for k, v in rpps.PERSONNE_ACTIVITE_COLUMNS.items()}
+
+# Dijon et deux communes voisines ; Paris hors rayon
+COMMUNES = [
+    {"code": "21231", "nom": "Dijon", "centre": {"type": "Point", "coordinates": [5.0415, 47.3220]}},
+    {"code": "21617", "nom": "Talant", "centre": {"type": "Point", "coordinates": [4.9989, 47.3364]}},
+    {"code": "21171", "nom": "Chenôve", "centre": {"type": "Point", "coordinates": [5.0047, 47.2885]}},
+    {"code": "75056", "nom": "Paris", "centre": {"type": "Point", "coordinates": [2.3488, 48.8534]}},
+]
+
+
+def act(rpps_id, site, commune="21231", cp="21000", *, mode="L", genre="GENR01", role="FON-01",
+        secteur="SA07", prof="40", siret="", nom="DUPONT", prenom="JEAN", savoir=""):
+    return {
+        "rpps": rpps_id, "id_structure": site, "code_commune": commune, "code_postal": cp,
+        "code_mode_exercice": mode, "code_genre_activite": genre, "code_role": role,
+        "code_secteur": secteur, "code_profession": prof, "siret": siret, "nom": nom, "prenom": prenom,
+        "raison_sociale": f"Cabinet {site}", "voie": f"RUE {site}", "commune": "Dijon", "savoir_faire": savoir,
+    }
+
+
+def write_snapshot(root: Path, day: str, rows: list[dict]) -> Path:
+    folder = root / day
+    folder.mkdir(parents=True)
+    lines = ["|".join(HEADER)] + ["|".join(r.get(rpps.PERSONNE_ACTIVITE_COLUMNS[h], "") for h in HEADER) for r in rows]
+    with gzip.open(folder / "personne-activite.txt.gz", "wt", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return folder
+
+
+OLD = [
+    act("A", "S1"), act("B", "S2", role="FON-02", secteur="SA09"), act("C", "S3"),
+    act("O", "S9", savoir="Orthopédie dento-faciale"),
+]
+NEW = [
+    act("A", "S1"),
+    act("B", "S2", role="FON-02", secteur="SA09", siret="12345678900011"),
+    act("D", "S2", role="FON-02", secteur="SA09", nom="MARTIN", prenom="claire-marie"),
+    act("C", "S4", commune="21617", cp="21300"),
+    act("E", "S5", mode="S", role="FON-33", secteur="SA05", commune="21171", cp="21300"),  # centre de santé
+    act("R", "S6", genre="GENR03", role="FON-22"),                                       # remplaçant : exclu
+    act("X", "S7", prof="10"),                                                           # médecin : exclu
+    act("P", "S8", commune="75056", cp="75001"),                                          # hors rayon
+    act("O", "S9", savoir="Orthopédie dento-faciale"),                                   # ODF seul
+]
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    write_snapshot(raw / "rpps", "2026-11-01", OLD)
+    write_snapshot(raw / "rpps", "2026-12-01", NEW)
+    bfolder = raw / "bodacc" / "2026-11-20"
+    bfolder.mkdir(parents=True)
+    notice = {"id": "A1", "dateparution": "2026-11-20", "numerodepartement": "21", "familleavis": "creation",
+              "commercant": "SELARL DES DOCTEURS DUPONT", "registre": ["123456789", "123 456 789"],
+              "typeavis": "annonce", "listepersonnes": '{"activite": "chirurgien-dentiste"}'}
+    with gzip.open(bfolder / "annonces.jsonl.gz", "wt", encoding="utf-8") as f:
+        f.write(json.dumps(notice) + "\n")
+    ref = tmp_path / "communes.json.gz"
+    with gzip.open(ref, "wt", encoding="utf-8") as f:
+        json.dump(COMMUNES, f)
+    monkeypatch.setattr(rpps, "RAW_DIR", raw)
+    monkeypatch.setattr(bodacc, "RAW_DIR", raw)
+    monkeypatch.setattr(score, "REF_PATH", ref)
+    return tmp_path
+
+
+def test_departement():
+    assert geo.departement("21231") == "21"
+    assert geo.departement("2A004") == "2A"
+    assert geo.departement("97411") == "974"
+    assert geo.departement(None, "20000") == "2A"
+    assert geo.departement(None, "20200") == "2B"
+    assert geo.departement("", "") is None
+
+
+def test_qualify_keeps_decision_makers_and_centres(env):
+    con = duckdb.connect()
+    qualify(con, rpps.snapshots()[-1])
+    sites = dict(con.sql("SELECT id_structure, nb_decideurs FROM sites").fetchall())
+    assert set(sites) == {"S1", "S2", "S4", "S5", "S8", "S9"}  # S6 remplaçant, S7 médecin exclus
+    assert sites["S2"] == 2 and sites["S5"] == 0
+    assert con.sql("SELECT siren FROM sites WHERE id_structure = 'S2'").fetchall() == [("123456789",)]
+
+
+def test_compare_statuses(env):
+    con = duckdb.connect()
+    old, new = rpps.snapshots()
+    qualify(con, old, prefix="old_")
+    qualify(con, new)
+    compare(con, "old_sites", "sites")
+    statut = dict(con.sql("SELECT id_structure, statut FROM diff").fetchall())
+    assert statut["S1"] == "existant"
+    assert statut["S2"] == "nouveau"      # décideur D arrivé
+    assert statut["S4"] == "déménagé"     # C venait de S3
+    assert statut["S3"] == "disparu"
+    assert statut["S5"] == "nouveau"      # centre inconnu
+
+
+def test_cabinets_radius_score_and_opposition(env):
+    ctx = pack.prepare()
+    cabs = pack.fetch_cabinets(ctx, lab_commune="21231", rayon_km=30, prefix="T")
+    by_id = {c["id_cabinet"]: c for c in cabs}
+    assert "S8" not in by_id                              # Paris hors rayon
+    assert by_id["S2"]["bodacc_signal"] == "creation"     # jointure SIREN
+    assert cabs[0]["id_cabinet"] == "S2" and cabs[0]["code"] == "T-001"
+    assert by_id["S9"]["score"] < by_id["S1"]["score"]   # ODF seul pénalisé
+    assert "Claire-Marie MARTIN" in by_id["S2"]["decideurs"]
+
+    opp = env / "opposition.csv"
+    opp.write_text("rpps;id_structure;siret\nA;;\n;S4;\n", encoding="utf-8")
+    ids = {c["id_cabinet"] for c in pack.fetch_cabinets(ctx, lab_commune="21231", rayon_km=30, prefix="T",
+                                                        opposition=opp)}
+    assert "S1" not in ids and "S4" not in ids and "S2" in ids
+
+
+def test_pack_build_end_to_end(env, monkeypatch):
+    monkeypatch.setattr(pack, "DATA_DIR", env)
+    client = env / "clients" / "test"
+    client.mkdir(parents=True)
+    toml = (Path(__file__).parents[1] / "templates" / "labo.example.toml").read_text(encoding="utf-8")
+    (client / "labo.toml").write_text(toml, encoding="utf-8")
+    out = pack.build(client / "labo.toml", out_dir=env / "pack", docx=False)
+    for name in ["P1-liste-qualifiee.xlsx", "P1-liste-qualifiee.csv", "P3-script-appel.pdf",
+                 "P4-tableau-de-suivi.xlsx", "P5-kit-rgpd.pdf", "LISEZ-MOI.txt",
+                 "P2-courriers/courriers-nouvelle-installation.pdf", "P2-courriers/courriers-presentation.pdf"]:
+        assert (out / name).exists(), name
+    wb = load_workbook(out / "P4-tableau-de-suivi.xlsx")
+    assert wb["Suivi"]["I2"].value == '=IF(H2="","",H2+7)'
+    assert {"Suivi", "Opposition", "Indicateurs"} <= set(wb.sheetnames)
+    assert "Source : RPPS" in (out / "P1-liste-qualifiee.csv").read_text(encoding="utf-8-sig")

@@ -1,0 +1,10 @@
+[Unit]
+Description=Vérification FINESS hebdomadaire (télécharge seulement si nouvelle publication)
+
+[Timer]
+OnCalendar=Mon *-*-* 16:00
+Persistent=true
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target

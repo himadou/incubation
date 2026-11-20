@@ -1,0 +1,53 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}</style></head><body>
+<h1>Script d'appel — {{ labo.nom }}</h1>
+<p class="small">Appel J+7 après le courrier. Objectif : obtenir une rencontre au cabinet (15 min) ou l'envoi d'un premier cas.
+Noter chaque appel dans le tableau de suivi (colonnes « Appel J+7 », « Résultat »).</p>
+
+<h2>1. Passer le secrétariat</h2>
+<p>« Bonjour, {{ labo.signataire }}, du laboratoire de prothèse {{ labo.nom }} à {{ labo.commune }}.
+J'ai écrit au Docteur [NOM] la semaine dernière, référence [CODE]. Pourrais-je lui parler deux minutes,
+ou me dire quel moment est le plus simple pour le/la joindre ? »</p>
+<ul>
+  <li>Si refus : demander le meilleur créneau et le prénom de l'assistant(e) ; rappeler à ce créneau.</li>
+  <li>Si « envoyez un mail » : demander l'adresse, envoyer le courriel type le jour même, relancer à J+21.</li>
+</ul>
+
+<h2>2. Ouverture avec le praticien</h2>
+<p>« Docteur, merci de me prendre deux minutes. Je vous ai écrit au sujet de notre laboratoire, à
+[DISTANCE] de votre cabinet. Je ne vous appelle pas pour vous faire changer de laboratoire, mais pour
+savoir si un laboratoire de proximité pourrait vous être utile. »</p>
+
+<h2>3. Questions (écouter, noter)</h2>
+<ul>
+  <li>« Avec combien de laboratoires travaillez-vous aujourd'hui ? Pour quels types de travaux ? »</li>
+  <li>« Qu'est-ce qui vous ferait essayer un nouveau laboratoire : délais, un type de travail, la proximité, le numérique ? »</li>
+  <li>« Travaillez-vous en empreinte optique ? Avec quel scanner ? »</li>
+  <li>« Avez-vous des cas où vous aimeriez que le prothésiste passe au fauteuil (teinte, essayage) ? »</li>
+</ul>
+
+<h2>4. Proposition</h2>
+<p>« {{ labo.presentation }} Je vous propose de passer 15 minutes au cabinet, à votre convenance,
+pour vous montrer quelques réalisations et voir comment nous pourrions travailler ensemble. »</p>
+
+<h2>5. Objections fréquentes</h2>
+<table>
+<tr><th style="width:32%">Objection</th><th>Réponse</th></tr>
+<tr><td>« J'ai déjà mon labo, j'en suis content. »</td><td>« Tant mieux, c'est l'essentiel. Beaucoup de confrères travaillent avec deux ou trois laboratoires. Je vous propose simplement d'avoir nos coordonnées pour le jour où un cas, un délai ou une absence l'exigera. »</td></tr>
+<tr><td>« Je n'ai pas le temps. »</td><td>« Je comprends. Quel jour de la semaine prochaine serait le moins chargé pour 15 minutes, en fin de journée ? »</td></tr>
+<tr><td>« Quels sont vos prix ? »</td><td>« Je vous envoie notre grille aujourd'hui. Nos tarifs sont ceux de notre grille, identiques pour tous nos clients. »</td></tr>
+<tr><td>« Envoyez-moi une documentation. »</td><td>« Avec plaisir. À quelle adresse ? Je vous rappelle dans deux semaines pour savoir si vous avez des questions. »</td></tr>
+<tr><td>« Vous faites le numérique ? »</td><td>{{ labo.numerique or "« [Préciser : flux acceptés, scanners compatibles, CFAO interne ou sous-traitée.] »" }}</td></tr>
+<tr><td>« Faites-moi un premier travail gratuit. »</td><td>« La réglementation nous interdit d'offrir des travaux aux praticiens. En revanche, je peux suivre votre premier cas personnellement, du devis à la livraison. »</td></tr>
+</table>
+
+<h2>6. Clôture</h2>
+<ul>
+  <li>Rendez-vous obtenu : confirmer date, heure, adresse ; noter dans le suivi.</li>
+  <li>Pas d'intérêt : remercier, demander s'il/elle accepte d'être recontacté(e) dans six mois. <strong>S'il/elle refuse tout contact : l'ajouter à la liste d'opposition le jour même.</strong></li>
+  <li>Toujours demander : « Comment avez-vous entendu parler de nous ? » si le praticien rappelle de lui-même.</li>
+</ul>
+
+<div class="note"><strong>À ne jamais proposer</strong> (dispositif anti-cadeaux, art. L1453-3 et suivants du CSP,
+arrêté du 07/08/2020) : travaux, essais ou « premier cas » gratuits, cadeaux, invitations au-delà des seuils
+légaux, remises non prévues par une convention écrite. Au moindre doute, ne rien promettre et se renseigner.</div>
+</body></html>

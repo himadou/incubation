@@ -1,0 +1,25 @@
+# Fiche client : un fichier par laboratoire (copier dans data/clients/<slug>/labo.toml)
+[labo]
+nom = "Laboratoire Exemple"
+adresse = "12 rue de l'Exemple"
+code_postal = "21000"
+commune = "Dijon"
+commune_insee = "21231"          # code INSEE (geo.api.gouv.fr), sert au calcul des distances
+siret = ""
+telephone = "03 80 00 00 00"
+email = "contact@labo-exemple.fr"
+site_web = ""
+signataire = "Prénom Nom"
+fonction = "Prothésiste dentaire, gérant"
+presentation = "Nous réalisons la prothèse fixe, amovible et implantaire, en technique traditionnelle et en CFAO."
+points_forts = [
+  "Prothèse fixe, amovible et sur implants",
+  "Empreintes optiques acceptées (préciser les scanners)",
+  "Passage au cabinet pour la teinte et les essayages",
+]
+numerique = ""                   # réponse à l'objection « Vous faites le numérique ? »
+
+[zone]
+rayon_km = 30
+code_prefixe = "PRO"             # référence à citer, ex. PRO-001 (attribution)
+courriers_max = 40               # nombre de cabinets prioritaires à qui écrire

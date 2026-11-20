@@ -1,3 +1,28 @@
+
+
+--------------
+
+Does sympy, pint or numpy-financial 
+
+ 
+---
+I hear from many youtube videos that an easy way to make money with Claude code is to build a website for small business that don't have a website using the information publicly available. That is easy to implement and seems to be successfull.
+
+What do you think about this approach? 
+
+
+-----
+Can you write a PRD document to implement this project. Include the opensources library and the API that you think will be helpful to get fresh data or specialized free data. Use the architecture we discuss earlier: The Grails 3.0, the docker micro service and the Ollama server in the remore Ubuntu server. The server is behind apache so the url is available without any authentication. Include the one function per library or API for the tool caling. The micro service will run in Docker. The implement will be done by an AI coding agent so can left the implementation detail to the AI coding agent to have a lighweight PRD documents.
+
+
+
+
+
+Do you know Alfram Alpha ?
+
+I have an application calling Wolfram|Alpha API now I want to replace the Wolfram|Alpha API by someting that can work with the application. The application is a Grails 3.0 application with AngularJS as frontend. The replacement can be a Java library, an LLM model that works with ollama, a micro service or any other options. 
+
+-------
 # Dossier d'indexation 2027 — Final Stress Test and French Implementation Guide
 
 **Verdict: GO WITH CHANGES.** No pre-registered kill finding is fully triggered, but two attacks come close. First, a French self-serve SaaS (Reevalo) already reads contract clauses, calculates revisions and generates letters from €39 excl. VAT/month, with a free 3-contract plan. Second, the Doubs pool of employer firms is probably smaller than assumed (about 50–125, inferred). The idea survives only as a **done-for-you, cleaning-specific, forward-looking** service, sold mainly by phone across Doubs plus its neighbouring départements, and timed on the 1 December 2026 SMIC increase.

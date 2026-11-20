@@ -1,0 +1,45 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+@page { margin: 14mm 18mm; } body { font-size: 9.5pt; } h2 { margin: 3.5mm 0 1.5mm; } p { margin-bottom: 2mm; }</style></head><body>
+<table style="border:none"><tr>
+<td style="border:none;width:55%" class="expediteur"><strong>{{ vendeur.nom }}</strong>{% if vendeur.forme %} — {{ vendeur.forme }}{% endif %}<br>
+{{ vendeur.adresse }}<br>{{ vendeur.code_postal }} {{ vendeur.commune }}<br>
+SIRET {{ vendeur.siret }}<br>{{ vendeur.email }}{% if vendeur.telephone %} · {{ vendeur.telephone }}{% endif %}</td>
+<td style="border:none" class="right"><h1 style="margin:0">DEVIS</h1>N° {{ numero }}<br>Date : {{ date }}<br>Valable jusqu'au {{ validite }}</td>
+</tr></table>
+
+<h2>Client</h2>
+<p>{{ labo.nom }}<br>{{ labo.adresse }}<br>{{ labo.code_postal }} {{ labo.commune }}{% if labo.siret %}<br>SIRET {{ labo.siret }}{% endif %}</p>
+
+<h2>Prestations</h2>
+<table>
+<tr><th>Désignation</th><th class="right" style="width:12%">Qté</th><th class="right" style="width:18%">Prix unitaire HT</th><th class="right" style="width:18%">Total HT</th></tr>
+{% for l in lignes %}
+<tr><td><strong>{{ l.titre }}</strong>{% if l.detail %}<br><span class="small">{{ l.detail }}</span>{% endif %}</td>
+<td class="right">{{ l.qte }}</td><td class="right">{{ l.pu }}</td><td class="right">{{ l.total }}</td></tr>
+{% endfor %}
+<tr><th colspan="3" class="right">Total HT</th><th class="right">{{ total_ht }}</th></tr>
+{% if tva_txt %}<tr><td colspan="4" class="small">{{ tva_txt }}</td></tr>{% endif %}
+</table>
+
+<h2>Contenu du pack de lancement</h2>
+<ul class="small">
+  <li>Liste qualifiée des cabinets dans un rayon de {{ rayon_km }} km (praticien par praticien, source RPPS), avec score de priorité.</li>
+  <li>Courriers personnalisés au nom du laboratoire pour les cabinets prioritaires, modèle de courriel, script d'appel.</li>
+  <li>Tableau de suivi des relances (appel J+7, courrier J+21) et kit RGPD.</li>
+</ul>
+<h2>Exclusions</h2>
+<ul class="small">
+  <li><strong>Aucune garantie de résultat</strong> (nombre de rendez-vous, de commandes ou de clients).</li>
+  <li>Affranchissement et impression : refacturés au réel s'ils sont confiés au prestataire.</li>
+  <li>Aucun avantage, cadeau ni prestation n'est proposé aux chirurgiens-dentistes.</li>
+</ul>
+
+<h2>Conditions</h2>
+<p class="small">Paiement à réception de facture, par virement{% if vendeur.iban %} (IBAN {{ vendeur.iban }}){% endif %}.
+Suivi mensuel : sans engagement de durée, résiliable à tout moment avant la date d'échéance du mois suivant.
+En cas de retard de paiement : pénalités au taux de trois fois le taux d'intérêt légal et indemnité forfaitaire
+pour frais de recouvrement de 40 € (art. L441-10 du code de commerce). Pas d'escompte pour paiement anticipé.</p>
+
+<table style="margin-top:5mm"><tr><td style="height:24mm;width:50%"><strong>Bon pour accord</strong><br><span class="small">Date, nom, signature et cachet du client</span></td>
+<td><span class="small">{{ vendeur.nom }}</span></td></tr></table>
+</body></html>

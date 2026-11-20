@@ -1,0 +1,24 @@
+@page { size: A4; margin: 22mm 20mm 20mm 22mm; }
+body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #111; }
+h1 { font-size: 15pt; margin: 0 0 6mm; }
+h2 { font-size: 12pt; margin: 6mm 0 2mm; border-bottom: 1px solid #ccc; padding-bottom: 1mm; }
+h3 { font-size: 10.5pt; margin: 4mm 0 1mm; }
+p { margin: 0 0 3mm; }
+ul { margin: 0 0 3mm 5mm; padding-left: 4mm; }
+li { margin-bottom: 1mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; }
+th, td { border: 1px solid #bbb; padding: 1.5mm 2mm; text-align: left; vertical-align: top; font-size: 9.5pt; }
+th { background: #eef2f6; }
+.right { text-align: right; }
+.small { font-size: 8.5pt; color: #444; }
+.note { border-left: 3px solid #c9a227; background: #fbf6e6; padding: 2mm 3mm; margin: 3mm 0; font-size: 9pt; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+/* courriers */
+.expediteur { font-size: 9.5pt; line-height: 1.35; }
+.destinataire { margin: 12mm 0 10mm 85mm; line-height: 1.35; }
+.lieu-date { margin: 0 0 8mm 85mm; }
+.objet { font-weight: bold; margin-bottom: 6mm; }
+.signature { margin: 8mm 0 0 85mm; }
+.code { display: inline-block; border: 1px solid #333; padding: 0.5mm 2mm; font-weight: bold; }
+.rgpd { margin-top: 12mm; font-size: 7.5pt; color: #444; line-height: 1.3; border-top: 1px solid #ccc; padding-top: 2mm; }
