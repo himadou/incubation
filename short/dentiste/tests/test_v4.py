@@ -382,6 +382,8 @@ def test_messages_linkedin(v4env):
             assert interdit not in r["message"].lower(), (p, interdit)
     assert "En Côte-d'Or, je compte" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
     assert "en Côte-d'Or" in by["Lou"]["invitation"]
+    labo = next(r for r in by.values() if r["segment"] == "labo")
+    assert "comment votre laboratoire trouve" in labo["invitation"] and "comme le vôtre" in labo["message"]
     assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
     assert "plusieurs clients" in by["Eli"]["message"] and "En Côte-d'Or et à Paris" in by["Eli"]["message"]
 

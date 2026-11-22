@@ -98,11 +98,11 @@ def zone_de(p: dict, rayon_km: float) -> tuple[Zone, str, str]:
 # Chaque segment : (invitations, de la plus précise à la plus courte), question du message, relance.
 
 def _invitations(seg: str, p: dict, n: str, court: str) -> list[str]:
-    prenom, org = p["prenom"], p.get("entreprise") or ""
+    prenom = p["prenom"]
     debut = f"Bonjour {prenom}, je prépare un fichier des cabinets dentaires mis à jour chaque jour"
     if seg == "labo":
-        return [f"{debut} (données officielles RPPS) : {n} cabinets {court}. J'aimerais comprendre comment {org} "
-                "trouve ses nouveaux cabinets. 20 minutes d'échange ?",
+        return [f"{debut} (données officielles RPPS) : {n} cabinets {court}. J'aimerais comprendre comment votre "
+                "laboratoire trouve ses nouveaux cabinets. 20 minutes d'échange ?",
                 f"{debut} (RPPS) : {n} cabinets {court}. J'aimerais comprendre comment les labos trouvent leurs "
                 "nouveaux cabinets. 20 minutes d'échange ?"]
     if seg == "agent":
@@ -114,16 +114,15 @@ def _invitations(seg: str, p: dict, n: str, court: str) -> list[str]:
                 "constituez vos listes de cabinets pour vos missions. 20 minutes d'échange ?",
                 f"{debut} (RPPS) : {n} cabinets {court}. Comment constituez-vous vos listes pour vos missions ? "
                 "20 minutes ?"]
-    return [f"{debut} (données officielles RPPS). J'aimerais comprendre comment {org} constitue ses listes de "
-            "cabinets pour ses clients du dentaire, et voir si un partenariat aurait du sens. 20 minutes ?",
+    return [f"{debut} (données officielles RPPS). J'aimerais comprendre comment votre agence constitue ses "
+            "listes de cabinets pour ses clients du dentaire, et voir si un partenariat aurait du sens. 20 minutes ?",
             f"{debut} (RPPS). J'aimerais comprendre comment vous constituez vos listes de cabinets pour vos clients. "
             "20 minutes d'échange ?"]
 
 
 def _question(seg: str, p: dict) -> str:
-    org = p.get("entreprise") or "votre structure"
     if seg == "labo":
-        return (f"Avant de le lancer, je cherche à comprendre comment les laboratoires comme {org} gagnent leurs "
+        return (f"Avant de le lancer, je cherche à comprendre comment les laboratoires comme le vôtre gagnent leurs "
                 "nouveaux cabinets. Auriez-vous 20 minutes cette semaine ? En échange, je vous envoie un extrait "
                 "de la liste de votre zone, sans engagement.")
     if seg == "agent":
@@ -136,7 +135,7 @@ def _question(seg: str, p: dict) -> str:
                 "contacter pour une mission : vos sources, le temps que cela vous prend, et si la liste est "
                 "facturée à votre client. Auriez-vous 20 minutes cette semaine ? En échange, je vous envoie un "
                 "extrait de la liste de la zone de votre choix, sans engagement.")
-    return (f"Je cherche à comprendre comment {org} constitue les listes de cabinets pour ses clients du dentaire "
+    return (f"Je cherche à comprendre comment votre agence constitue les listes de cabinets pour ses clients du dentaire "
             "(laboratoires, fabricants, prestataires), et si un fichier mis à jour chaque jour, utilisable pour "
             "plusieurs clients, aurait sa place chez vous. Auriez-vous 20 minutes pour en parler ? Je peux vous "
             "envoyer un extrait de la zone de votre choix, sans engagement.")
