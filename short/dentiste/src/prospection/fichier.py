@@ -303,33 +303,41 @@ def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
 
 def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, stats: dict,
           periode: tuple[date, date] | None = None, commande: str | None = None, siret: bool = True,
-          titre: str | None = None) -> Path:
-    """CSV + XLSX (Lisez-moi, Cabinets, Remplissage)."""
+          titre: str | None = None, colonnes: list[str] | None = None, spec_version: str | None = None,
+          zone_libelle: str | None = None, filtres: str | None = None) -> Path:
+    """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
+    les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes)."""
     sources = sources_lines(pr, siret=siret)
+    spec_version = spec_version or SPEC_VERSION
+    zone_txt = zone_libelle or zone.libelle
+    cols = colonnes or COLUMNS
+    pos = [COLUMNS.index(c) for c in cols]
+    livrees = [[r[i] for i in pos] for r in rows]
     periode_txt = (f"structures apparues dans nos données entre le {date_courte(periode[0].isoformat())} et le "
                    f"{date_courte(periode[1].isoformat())}" if periode else "tout le périmètre (stock et nouveaux)")
-    write_csv(out / f"{name}.csv", COLUMNS, rows, preamble=[
-        *sources, f"Zone : {zone.libelle} ; période : {periode_txt}",
-        f"Commande : {commande or '—'} ; spécification : {SPEC_VERSION}",
+    write_csv(out / f"{name}.csv", cols, livrees, preamble=[
+        *sources, f"Zone : {zone_txt} ; période : {periode_txt}",
+        f"Commande : {commande or '—'} ; spécification : {spec_version}",
     ])
     wb = Workbook()
     add_cover_sheet(wb, "Lisez-moi", [
-        ("Fichier", titre or f"Cabinets dentaires – {zone.libelle}"),
+        ("Fichier", titre or f"Cabinets dentaires – {zone_txt}"),
         ("Commande", commande or "—"),
         ("Données", " ; ".join(sources)),
         ("Archive disponible depuis", date_courte(pr.archive_start)),
         ("Comparaison", f"statut calculé par rapport à l'extraction du {date_courte(pr.previous)}"
                         if pr.previous else "une seule extraction : statut « non comparé »"),
         ("Période", periode_txt),
+        *([("Filtres", filtres)] if filtres else []),
         ("Structures", str(stats["structures"])),
         ("Sites distincts", str(stats["sites"])),
         ("Opposition", f"{stats['retirees_opposition']} structure(s) retirée(s) (liste d'opposition appliquée)"),
-        ("Spécification", SPEC_VERSION),
+        ("Spécification", spec_version),
         ("Remplissage", "voir l'onglet « Remplissage » (par champ et par source)"),
         *DEFINITIONS,
         *CONFORMITE,
     ])
-    add_table_sheet(wb, "Cabinets", COLUMNS, rows, widths=WIDTHS)
+    add_table_sheet(wb, "Cabinets", cols, livrees, widths=WIDTHS)
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows))
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")

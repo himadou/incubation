@@ -30,6 +30,8 @@ def executer(con, t: dict) -> None:
         return
     store.finir_tache(con, t["id"], resultat=resultat)
     log.info("Tâche %s : terminée", t["id"])
+    for suite in taches.SUITES.get(t["type"], []):
+        store.ajouter_tache(con, suite)
 
 
 def _archive_due(con, intervalle_h: float) -> bool:
@@ -44,6 +46,11 @@ def run(*, intervalle_h: float = 8.0, attente_s: float = 5.0, une_fois: bool = F
     n = store.reprendre_taches_interrompues(con)
     if n:
         log.warning("%d tâche(s) interrompue(s) remise(s) en attente", n)
+    if archiver:
+        from . import historique
+
+        if historique.courant() is None:        # premier démarrage : construire l'historique existant
+            store.ajouter_tache(con, "historique")
     while True:
         store.set_etat(con, "worker", {"pid": os.getpid(), "intervalle_h": intervalle_h})
         if archiver and _archive_due(con, intervalle_h):

@@ -79,6 +79,12 @@ uv run prospection openapi            # re-export api/openapi.json after any API
 - **Errors** use `application/problem+json`. CORS allows `CORS_ORIGINS` only (default `http://localhost:3000`). The API listens on 127.0.0.1: local use only before the GO.
 - One worker only: the Docker `worker` or `uv run prospection worker`, not both.
 
+### Segment spec, history and preview (L2)
+
+- **Segment spec** (`segment.py`, dossier §3.6): zone (`departements`, `region`, `rayon`, `national` = licence), optional period « apparus entre », filters (structure types, minimum size, status, with phone / e-mail / SIRET, excluded specialties), columns (`standard`, `essentielles` or a list), format, mode (ponctuel, abonnement, alerte + frequency). Its version is written in every delivered file. `POST /v1/segments/valider` normalises a spec; a task of type `fichier` produces the file of a spec.
+- **Preview:** `POST /v1/apercu` returns distinct sites, fill rate by source, price (one tier on the total of sites; national = licence on quote) and rows removed by opt-out or filters, on the current extraction, without network calls (≈ 1.5 s, 4 s the first time).
+- **History** (`historique.py`, written by the worker after each archive): each RPPS extraction becomes a per-day snapshot in `data/historique/snapshots/` after the safety checks (empty file or a drop of more than 10 % of structures blocks the day, which then does not count as an absence; `historique.debloquer(jour)` after a manual check). The tables `structure`, `praticien_structure`, `evenement`, `ids_vus`, `snapshot` are then rebuilt from all accepted days and published by swapping `data/historique/COURANT` (3 versions kept). Events: `apparu`, `praticien_nouveau`, `demenage`, `contact_modifie`, `disparu` (absent from 3 consecutive extractions), `reapparu`. `GET /v1/historique` (days, blocked days, alerts such as no new extraction for 3 days) and `GET /v1/evenements` (filters by type, dates, départements).
+
 ## The file
 
 **Unit.** One row = one RPPS structure: cabinet individuel, cabinet de groupe, société d'exercice or centre de santé. Hospitals, universities and other sectors are out of the perimeter. `groupe_id` groups the structures of one **physical site**: same SIRET, or same normalised address with a street number. Prices and counts use **distinct sites**.

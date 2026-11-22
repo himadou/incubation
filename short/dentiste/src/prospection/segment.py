@@ -1,0 +1,327 @@
+"""Spécification de segment versionnée (dossier §3.6 ; plan v5, L2).
+
+Une spécification décrit **ce que le client reçoit** : zone, période « apparu dans nos données »,
+filtres, colonnes, format et mode. Les trois modes (ponctuel, abonnement, alerte) partagent la même
+spécification. Elle est stockée telle quelle avec chaque commande (JSON) et sa ``version`` est
+inscrite dans chaque fichier livré : un fichier peut être reproduit à partir de la commande et de
+l'extraction utilisée.
+
+Évolution du schéma : une nouvelle version ajoute un modèle ``SpecV<n>`` et une fonction de montée
+de version dans ``MONTEES`` ; une spécification ancienne reste lisible (``charger``).
+
+``executer`` est l'exécuteur : il s'appuie sur ``fichier.compute`` (zone, correction, contacts,
+opposition) puis applique les filtres et le choix des colonnes.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Annotated, Any, Callable, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from . import fichier
+from .geo import DEPARTEMENTS_LOCATIF, REGIONS
+
+VERSION = 1
+TYPES_STRUCTURE = {
+    "individuel": "cabinet individuel",
+    "groupe": "cabinet de groupe",
+    "societe": "société d'exercice",
+    "centre": "centre de santé",
+}
+STATUTS = {"nouveau": "nouveau", "demenage": "déménagé", "existant": "existant"}
+COLONNES_ESSENTIELLES = [
+    "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
+    "code_postal", "commune", "departement", "siret", "praticiens", "nb_praticiens", "telephone", "email",
+    "statut", "apparu_le", "source_et_date", "distance_km",
+]
+FORMATS = ("xlsx", "csv")
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ZoneDepartements(_Base):
+    type: Literal["departements"] = "departements"
+    codes: list[str] = Field(min_length=1, examples=[["21", "71"]])
+
+    @field_validator("codes")
+    @classmethod
+    def _codes(cls, v: list[str]) -> list[str]:
+        out = []
+        for c in v:
+            c = c.strip().upper()
+            if c not in DEPARTEMENTS_LOCATIF:
+                raise ValueError(f"département inconnu : {c}")
+            if c not in out:
+                out.append(c)
+        return out
+
+
+class ZoneRegion(_Base):
+    type: Literal["region"] = "region"
+    code: str = Field(examples=["27"])
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        if v not in REGIONS:
+            raise ValueError(f"région inconnue : {v}")
+        return v
+
+
+class ZoneRayon(_Base):
+    type: Literal["rayon"] = "rayon"
+    code_postal: str = Field(pattern=r"^\d{5}$", examples=["21000"])
+    km: float = Field(gt=0, le=200, examples=[40])
+
+
+class ZoneNationale(_Base):
+    type: Literal["national"] = "national"
+
+
+Zone = Annotated[ZoneDepartements | ZoneRegion | ZoneRayon | ZoneNationale, Field(discriminator="type")]
+
+
+class Periode(_Base):
+    type: Literal["apparus_entre"] = "apparus_entre"
+    du: date
+    au: date
+
+    @model_validator(mode="after")
+    def _ordre(self) -> "Periode":
+        if self.au < self.du:
+            raise ValueError("la date de fin précède la date de début")
+        return self
+
+
+class Filtres(_Base):
+    types_structure: list[Literal["individuel", "groupe", "societe", "centre"]] | None = None
+    taille_min: int | None = Field(None, ge=1, description="nombre minimal de praticiens de la structure")
+    statuts: list[Literal["nouveau", "demenage", "existant"]] | None = None
+    avec_telephone: bool | None = None
+    avec_email: bool | None = None
+    avec_siret: bool | None = None
+    exclure_specialites: list[str] | None = Field(None, examples=[["Orthopédie dento-faciale"]])
+
+
+class Mode(_Base):
+    type: Literal["ponctuel", "abonnement", "alerte"] = "ponctuel"
+    frequence: Literal["quotidienne", "hebdomadaire", "mensuelle"] | None = None
+
+    @model_validator(mode="after")
+    def _frequence(self) -> "Mode":
+        if self.type == "ponctuel" and self.frequence:
+            raise ValueError("un achat ponctuel n'a pas de fréquence")
+        if self.type != "ponctuel" and not self.frequence:
+            self.frequence = "mensuelle"
+        return self
+
+
+class SpecV1(_Base):
+    version: Literal[1] = 1
+    zone: Zone
+    periode: Periode | None = None
+    filtres: Filtres = Field(default_factory=Filtres)
+    colonnes: Literal["standard", "essentielles"] | list[str] = "standard"
+    format: Literal["xlsx", "csv"] = "xlsx"
+    mode: Mode = Field(default_factory=Mode)
+
+    @field_validator("colonnes")
+    @classmethod
+    def _colonnes(cls, v):
+        if isinstance(v, list):
+            inconnues = [c for c in v if c not in fichier.COLUMNS]
+            if inconnues:
+                raise ValueError(f"colonnes inconnues : {', '.join(inconnues)}")
+            if not v:
+                raise ValueError("au moins une colonne")
+        return v
+
+    # --- dérivés ----------------------------------------------------------------------------------
+
+    @property
+    def libelle_version(self) -> str:
+        return f"segment v{self.version}"
+
+    def colonnes_livrees(self) -> list[str]:
+        if self.colonnes == "standard":
+            return list(fichier.COLUMNS)
+        if self.colonnes == "essentielles":
+            return list(COLONNES_ESSENTIELLES)
+        return [c for c in fichier.COLUMNS if c in self.colonnes]       # ordre du fichier standard
+
+    def zone_fichier(self) -> fichier.Zone:
+        z = self.zone
+        if isinstance(z, ZoneRayon):
+            return fichier.Zone(code_postal=z.code_postal, rayon_km=z.km)
+        if isinstance(z, ZoneDepartements):
+            return fichier.Zone(departements=list(z.codes))
+        if isinstance(z, ZoneRegion):
+            return fichier.Zone(departements=list(REGIONS[z.code][1]))
+        return fichier.Zone(departements=list(DEPARTEMENTS_LOCATIF))
+
+    @property
+    def licence_requise(self) -> bool:
+        """Zone nationale : vendue seulement sous licence (§3.3)."""
+        return isinstance(self.zone, ZoneNationale)
+
+    def libelle_zone(self) -> str:
+        z = self.zone
+        if isinstance(z, ZoneRegion):
+            return f"région {REGIONS[z.code][0]}"
+        if isinstance(z, ZoneNationale):
+            return "France entière"
+        return self.zone_fichier().libelle
+
+
+Spec = SpecV1
+MONTEES: dict[int, Callable[[dict], dict]] = {}     # version n -> fonction qui rend la version n+1
+
+
+def charger(data: dict[str, Any] | Spec) -> Spec:
+    """Lit une spécification (dict JSON), en montant les anciennes versions jusqu'à la courante."""
+    if isinstance(data, BaseModel):
+        return data
+    d = dict(data)
+    v = d.setdefault("version", VERSION)
+    if not isinstance(v, int) or v < 1 or v > VERSION:
+        raise ValueError(f"version de spécification inconnue : {v} (courante : {VERSION})")
+    while d["version"] < VERSION:
+        d = MONTEES[d["version"]](d)
+    return SpecV1.model_validate(d)
+
+
+# --- exécution ------------------------------------------------------------------------------------
+
+def _garder(spec: Spec, idx: dict[str, int]) -> Callable[[list], bool]:
+    f = spec.filtres
+    types = {TYPES_STRUCTURE[t] for t in f.types_structure} if f.types_structure else None
+    statuts = {STATUTS[s] for s in f.statuts} if f.statuts else None
+    exclus = [x.lower() for x in f.exclure_specialites or []]
+
+    def ok(r: list) -> bool:
+        if types and r[idx["type_structure"]] not in types:
+            return False
+        if f.taille_min and (r[idx["nb_praticiens"]] or 0) < f.taille_min:
+            return False
+        if statuts and r[idx["statut"]] not in statuts:
+            return False
+        for champ, voulu in (("a_telephone", f.avec_telephone), ("a_email", f.avec_email)):
+            if voulu is not None and (r[idx[champ]] == "oui") != voulu:
+                return False
+        if f.avec_siret is not None and bool(r[idx["siret"]]) != f.avec_siret:
+            return False
+        spe = (r[idx["specialites"]] or "").lower()
+        return not any(x in spe for x in exclus)
+
+    return ok
+
+
+def executer(spec: Spec, *, pr=None, opposition=None, network: bool = True, siret: bool = True):
+    """(périmètre, lignes au format ``fichier.COLUMNS`` après filtres, statistiques)."""
+    from .fichier import COLUMNS, compute
+
+    periode = (spec.periode.du, spec.periode.au) if spec.periode else None
+    pr, rows, stats = compute(spec.zone_fichier(), periode=periode, opposition=opposition, network=network,
+                              siret=siret, pr=pr)
+    idx = {c: i for i, c in enumerate(COLUMNS)}
+    avant = len(rows)
+    rows = [r for r in rows if _garder(spec, idx)(r)]
+    stats = {**stats, "structures": len(rows), "sites": len({r[idx["groupe_id"]] for r in rows}),
+             "retirees_filtres": avant - len(rows)}
+    return pr, rows, stats
+
+
+def projeter(spec: Spec, rows: list[list]) -> tuple[list[str], list[list]]:
+    """Colonnes livrées et lignes réduites à ces colonnes."""
+    cols = spec.colonnes_livrees()
+    pos = [fichier.COLUMNS.index(c) for c in cols]
+    return cols, [[r[i] for i in pos] for r in rows]
+
+
+def resume_filtres(spec: Spec) -> str:
+    """Les filtres en clair, pour la page de garde."""
+    f, out = spec.filtres, []
+    if f.types_structure:
+        out.append("types : " + ", ".join(TYPES_STRUCTURE[t] for t in f.types_structure))
+    if f.taille_min:
+        out.append(f"au moins {f.taille_min} praticien(s)")
+    if f.statuts:
+        out.append("statuts : " + ", ".join(STATUTS[x] for x in f.statuts))
+    for nom, v in (("téléphone", f.avec_telephone), ("e-mail", f.avec_email), ("SIRET", f.avec_siret)):
+        if v is not None:
+            out.append(f"{'avec' if v else 'sans'} {nom}")
+    if f.exclure_specialites:
+        out.append("hors " + ", ".join(f.exclure_specialites))
+    return " ; ".join(out)
+
+
+def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, opposition=None,
+             network: bool = True, siret: bool = True):
+    """Écrit le fichier d'une spécification : (chemin du fichier principal, statistiques)."""
+    from . import DATA_DIR
+
+    zone = spec.zone_fichier()
+    pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
+    slug = {"region": f"region-{getattr(spec.zone, 'code', '')}", "national": "national"}.get(spec.zone.type, zone.slug)
+    out = out_dir or DATA_DIR / "out" / "fichiers" / (commande or slug) / pr.snapshot
+    xlsx = fichier.write(out, f"cabinets-dentaires-{slug}", rows, pr=pr, zone=zone, stats=stats,
+                         periode=(spec.periode.du, spec.periode.au) if spec.periode else None, commande=commande,
+                         siret=siret, colonnes=spec.colonnes_livrees(), spec_version=spec.libelle_version,
+                         zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None)
+    principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
+    return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out)}
+
+
+def prix(spec: Spec, sites: int, grille: dict | None = None) -> dict:
+    """Prix d'une spécification (hypothèses du dossier §3.8, en € HT) : palier par sites distincts
+    livrés, un seul palier pour plusieurs départements (règle la plus favorable au client) ; zone
+    nationale sur licence (devis) ; abonnement ou alerte : prix mensuel en plus."""
+    from .vente import prix_fichier, vendeur
+
+    g = grille or vendeur()["prix"]
+    if spec.licence_requise:
+        return {"palier": None, "fichier_ht": None, "mensuel_ht": None, "regle": "zone nationale : licence sur devis"}
+    palier, montant = prix_fichier(spec.zone_fichier(), sites, g)
+    mensuel = None
+    if spec.mode.type != "ponctuel":
+        rapide = spec.mode.type == "alerte" and spec.mode.frequence in ("quotidienne", "hebdomadaire")
+        mensuel = g["alerte_rapide"] if rapide else g["abonnement"]
+    regle = ("rayon : palier selon les sites distincts" if spec.zone.type == "rayon"
+             else "un seul palier sur le total des sites distincts (règle la plus favorable au client)")
+    return {"palier": palier, "fichier_ht": montant, "mensuel_ht": mensuel, "regle": regle}
+
+
+def apercu(spec: Spec, *, pr=None, opposition=None) -> dict:
+    """Ce que le client recevrait, sans appel réseau (caches seulement) : sites, remplissage par
+    source, prix, lignes retirées. Les comptes sont ceux du fichier produit sur la même extraction,
+    à la recherche SIRET près (le fichier interroge l'API pour les SIRET absents du cache)."""
+    from .fichier import COLUMNS, remplissage
+
+    pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=False, siret=True)
+    idx = {c: i for i, c in enumerate(COLUMNS)}
+    contacts: dict[str, dict] = {}
+    for champ, source, n, _pct, n_sites, pct_sites in remplissage(rows):
+        c = contacts.setdefault(champ, {"sites": 0, "pct_sites": 0.0, "par_source": []})
+        if source == "toutes sources":
+            c["sites"], c["pct_sites"] = n_sites, pct_sites
+        else:
+            c["par_source"].append({"source": source, "sites": n_sites, "pct_sites": pct_sites})
+    return {
+        "extraction": pr.snapshot,
+        "archive_depuis": pr.archive_start,
+        "zone": spec.libelle_zone(),
+        "structures": stats["structures"],
+        "sites": stats["sites"],
+        "nouveaux": len({r[idx["groupe_id"]] for r in rows if r[idx["statut"]] == "nouveau"}),
+        "retirees_opposition": stats["retirees_opposition"],
+        "retirees_filtres": stats["retirees_filtres"],
+        "contacts": contacts,
+        "prix": prix(spec, stats["sites"]),
+        "licence_requise": spec.licence_requise,
+        "colonnes": spec.colonnes_livrees(),
+        "version_spec": spec.version,
+    }

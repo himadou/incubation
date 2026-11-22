@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,7 +25,7 @@ def client(db, tmp_path, monkeypatch):
     raw = tmp_path / "raw"
     for source, jours in {"rpps": ["2026-11-19", "2026-11-20", "pas-une-date"], "finess": ["2026-05-12"]}.items():
         for j in jours:
-            (raw / source / j).mkdir(parents=True)
+            (raw / source / j).mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(api_app, "RAW_DIR", raw)
     monkeypatch.setattr(api_app, "DATA_DIR", tmp_path)
     monkeypatch.setattr(api_app, "SORTIES", tmp_path / "out")
@@ -163,3 +164,158 @@ def test_contrat_openapi_a_jour():
 
     publie = json.loads((PROJECT_ROOT / "api" / "openapi.json").read_text(encoding="utf-8"))
     assert publie == json.loads(json.dumps(create_app().openapi())), "contrat OpenAPI périmé : uv run prospection openapi"
+
+
+# --- L2 : segments, historique, aperçu ---------------------------------------------------------------
+
+from datetime import date as _date  # noqa: E402
+
+import duckdb  # noqa: E402
+
+from prospection import historique, segment  # noqa: E402
+
+
+def test_spec_validation_et_derives():
+    s = segment.charger({"zone": {"type": "region", "code": "27"}, "mode": {"type": "alerte"}})
+    assert s.version == 1 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
+    assert s.libelle_zone() == "région Bourgogne-Franche-Comté" and not s.licence_requise
+    assert segment.charger({"zone": {"type": "national"}}).licence_requise
+    assert segment.charger({"zone": {"type": "departements", "codes": ["2a", "21", "21"]}}).zone.codes == ["2A", "21"]
+    s = segment.charger({"zone": {"type": "rayon", "code_postal": "21000", "km": 40},
+                         "colonnes": ["telephone", "id_structure"]})
+    assert s.colonnes_livrees() == ["id_structure", "telephone"]                    # ordre du fichier standard
+    for invalide in ({"zone": {"type": "departements", "codes": ["99"]}},
+                     {"zone": {"type": "rayon", "code_postal": "210", "km": 40}},
+                     {"zone": {"type": "national"}, "colonnes": ["inconnue"]},
+                     {"zone": {"type": "national"}, "periode": {"du": "2026-12-01", "au": "2026-11-01"}},
+                     {"zone": {"type": "national"}, "mode": {"type": "ponctuel", "frequence": "mensuelle"}},
+                     {"zone": {"type": "national"}, "filtre": {}},
+                     {"version": 9, "zone": {"type": "national"}}):
+        with pytest.raises(ValueError):
+            segment.charger(invalide)
+
+
+def test_spec_prix_regles():
+    g = {"fichier_petit": 39, "fichier_moyen": 59, "fichier_grand": 79, "seuil_moyen": 300, "seuil_grand": 800,
+         "rayon_min": 59, "rayon_max": 89, "abonnement": 19, "alerte_rapide": 29}
+    deps = segment.charger({"zone": {"type": "departements", "codes": ["21", "71", "89"]}})
+    assert segment.prix(deps, 391, g)["fichier_ht"] == 59                          # un palier sur le total
+    ray = segment.charger({"zone": {"type": "rayon", "code_postal": "69003", "km": 40},
+                           "mode": {"type": "alerte", "frequence": "hebdomadaire"}})
+    p = segment.prix(ray, 783, g)
+    assert (p["palier"], p["fichier_ht"], p["mensuel_ht"]) == ("moyen", 74, 29)
+    ab = segment.charger({"zone": {"type": "departements", "codes": ["23"]}, "mode": {"type": "abonnement"}})
+    assert segment.prix(ab, 28, g)["mensuel_ht"] == 19
+    assert segment.prix(segment.charger({"zone": {"type": "national"}}), 23000, g)["fichier_ht"] is None
+
+
+def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
+    from prospection import fichier
+
+    tout = segment.charger({"zone": {"type": "departements", "codes": ["21"]}})
+    _, rows, st = segment.executer(tout, network=False, siret=False)
+    idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
+    centres = segment.charger({"zone": {"type": "departements", "codes": ["21"]},
+                               "filtres": {"types_structure": ["centre"]}, "colonnes": "essentielles"})
+    _, rc, sc = segment.executer(centres, network=False, siret=False)
+    assert rc and all(r[idx["type_structure"]] == "centre de santé" for r in rc)
+    assert sc["retirees_filtres"] == len(rows) - len(rc) and sc["sites"] <= st["sites"]
+    nouveaux = segment.charger({"zone": {"type": "departements", "codes": ["21"]}, "filtres": {"statuts": ["nouveau"]}})
+    _, rn, _ = segment.executer(nouveaux, network=False, siret=False)
+    assert rn and all(r[idx["statut"]] == "nouveau" for r in rn)
+    monkeypatch.setattr(segment.fichier, "DATA_DIR", v4env)
+    principal, stats = segment.produire(centres, commande="C-TEST", out_dir=v4env / "out" / "c", network=False,
+                                        siret=False)
+    from openpyxl import load_workbook
+
+    wb = load_workbook(principal, read_only=True)
+    entete = next(wb["Cabinets"].iter_rows(values_only=True))
+    assert list(entete) == segment.COLONNES_ESSENTIELLES
+    garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
+    assert garde["Spécification"] == "segment v1" and garde["Commande"] == "C-TEST"
+    assert "centre de santé" in garde["Filtres"]
+
+
+def _snapshots(tmp_path, jours: dict[str, list[tuple]]) -> dict[str, Path]:
+    """{jour: [(id, adresse, cp, tel, decideurs, praticiens)]} -> parquet au format historique."""
+    out = {}
+    for j, lignes in jours.items():
+        p = tmp_path / f"{j}.parquet"
+        con = duckdb.connect()
+        con.execute("CREATE TABLE t (id_structure VARCHAR, departement VARCHAR, adresse VARCHAR, code_postal VARCHAR, "
+                    "telephone_rpps VARCHAR, email_rpps VARCHAR, raison_sociale VARCHAR, "
+                    "rpps_decideurs VARCHAR[], rpps_praticiens VARCHAR[])")
+        for i, a, cp, tel, dec, prat in lignes:
+            con.execute("INSERT INTO t VALUES (?, '21', ?, ?, ?, NULL, ?, ?, ?)", [i, a, cp, tel, i, dec, prat])
+        con.execute(f"COPY t TO '{p}' (FORMAT parquet)")
+        out[j] = p
+    return out
+
+
+def test_historique_evenements(tmp_path):
+    A = ("A", "1 rue x", "21000", "0380", ["r1"], ["r1"])
+    B = ("B", "2 rue y", "21000", "0381", ["r2"], ["r2"])
+    C = ("C", "3 rue z", "21000", None, ["r3"], ["r3"])
+    D = ("D", "4 rue w", "21000", None, ["r4"], ["r4", "r9"])
+    jours = {
+        "2026-11-01": [A, B, C, D],
+        "2026-11-02": [A, ("B", "9 av neuve", "21000", "0381", ["r2"], ["r2"]), D,
+                       ("E", "5 rue v", "21000", None, ["r5"], ["r5"])],                  # C absente (1)
+        "2026-11-03": [("A", "1 rue x", "21000", "0399", ["r1", "r6"], ["r1", "r6"]),
+                       ("B", "9 av neuve", "21000", "0381", ["r2"], ["r2"]), C, ("E", "5 rue v", "21000", None, ["r5"], ["r5"])],
+        "2026-11-04": [A, B, C],                                                         # D et E absentes
+        "2026-11-05": [A, B, C],
+        "2026-11-06": [A, B, C, D],                                                      # D revient après 3 absences
+    }
+    con = duckdb.connect()
+    historique.construire(con, _snapshots(tmp_path, jours))
+    ev = {(str(j), t, i, r) for j, t, i, r in con.execute(
+        "SELECT jour, type, id_structure, rpps FROM evenement").fetchall()}
+    assert ("2026-11-02", "apparu", "E", None) in ev and ("2026-11-02", "praticien_nouveau", "E", "r5") in ev
+    assert ("2026-11-02", "demenage", "B", None) in ev
+    assert ("2026-11-03", "contact_modifie", "A", None) in ev and ("2026-11-03", "praticien_nouveau", "A", "r6") in ev
+    assert not any(i == "C" and t in ("disparu", "reapparu", "apparu") for _, t, i, _ in ev)     # absence courte
+    assert not any(t == "apparu" and j == "2026-11-01" for j, t, _, _ in ev)            # première extraction = stock
+    statut = dict(con.execute("SELECT id_structure, statut FROM structure").fetchall())
+    assert statut["A"] == "présente" and statut["E"] == "disparue"         # absente des 04, 05 et 06
+    # D : absente les 03, 04 et 05 (3 extractions) : disparue le 05, réapparue le 06, jamais « apparue »
+    ev = {(str(j), t, i, d) for j, t, i, d in con.execute(
+        "SELECT jour, type, id_structure, jour_precedent FROM evenement").fetchall()}
+    assert ("2026-11-05", "disparu", "D", _date(2026, 11, 2)) in ev
+    assert ("2026-11-06", "reapparu", "D", _date(2026, 11, 5)) in ev
+    assert not any(t == "apparu" and i == "D" for _, t, i, _ in ev)
+    assert ("2026-11-06", "disparu", "E", _date(2026, 11, 3)) in ev
+    assert con.execute("SELECT count(*) FROM ids_vus WHERE type = 'praticien' AND id = 'r9'").fetchone()[0] == 1
+
+
+def test_historique_garde_fous():
+    assert historique.controler(1000, None) is None and historique.controler(950, 1000) is None
+    assert "chute anormale" in historique.controler(800, 1000) and historique.controler(0, None)
+
+
+def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(historique, "DATA_DIR", v4env)
+    etat = historique.publier(aujourd_hui=_date(2026, 12, 2))
+    assert etat["extractions"] == ["2026-11-01", "2026-12-01"] and etat["evenements"].get("apparu")
+    assert (v4env / "historique" / "COURANT").read_text() == etat["version"]
+    assert historique.publier(aujourd_hui=_date(2026, 12, 20))["alertes"]                 # silence de 19 jours
+    assert len(list((v4env / "historique" / "versions").iterdir())) == 2
+    r = client.get("/v1/historique").json()
+    assert r["derniere"] == "2026-12-01"
+    ev = client.get("/v1/evenements", params={"type": "apparu"}).json()
+    assert ev and all(e["type"] == "apparu" for e in ev)
+    assert client.get("/v1/evenements", params={"type": "inconnu"}).status_code == 422
+
+
+def test_api_apercu_et_validation(v4env, client):  # noqa: F811
+    api_app._CACHE.clear()
+    spec = {"zone": {"type": "departements", "codes": ["21"]}}
+    a = client.post("/v1/apercu", json=spec).json()
+    assert a["sites"] > 0 and a["extraction"] == "2026-12-01" and a["prix"]["fichier_ht"] == 39
+    assert set(a["contacts"]) == {"telephone", "email", "siret"}
+    filtre = client.post("/v1/apercu", json={**spec, "filtres": {"types_structure": ["centre"]}}).json()
+    assert filtre["sites"] < a["sites"] and filtre["retirees_filtres"] > 0
+    assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True
+    r = client.post("/v1/segments/valider", json={"zone": {"type": "region", "code": "00"}})
+    assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
+    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 1

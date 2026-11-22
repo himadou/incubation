@@ -330,10 +330,326 @@
           }
         }
       }
+    },
+    "/v1/historique": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Etat Historique",
+        "operationId": "etat_historique_v1_historique_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EtatHistorique"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Etat Historique V1 Historique Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/evenements": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Liste Evenements",
+        "operationId": "liste_evenements_v1_evenements_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "apparu, praticien_nouveau, demenage, contact_modifie, disparu, reapparu",
+              "title": "Type"
+            },
+            "description": "apparu, praticien_nouveau, demenage, contact_modifie, disparu, reapparu"
+          },
+          {
+            "name": "du",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Du"
+            }
+          },
+          {
+            "name": "au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Au"
+            }
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Departement"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Evenement"
+                  },
+                  "title": "Response Liste Evenements V1 Evenements Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/segments/valider": {
+      "post": {
+        "tags": [
+          "segments"
+        ],
+        "summary": "Valider",
+        "description": "Normalise une spécification (montée de version comprise) ; 422 si elle est invalide.",
+        "operationId": "valider_v1_segments_valider_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Spec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecV1"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apercu": {
+      "post": {
+        "tags": [
+          "segments"
+        ],
+        "summary": "Apercu",
+        "description": "Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,\nsans appel réseau (quelques secondes). Une spécification d'une version antérieure passe d'abord\npar ``/v1/segments/valider``.",
+        "operationId": "apercu_v1_apercu_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecV1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apercu"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Apercu": {
+        "properties": {
+          "extraction": {
+            "type": "string",
+            "title": "Extraction"
+          },
+          "archive_depuis": {
+            "type": "string",
+            "title": "Archive Depuis"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "structures": {
+            "type": "integer",
+            "title": "Structures"
+          },
+          "sites": {
+            "type": "integer",
+            "title": "Sites"
+          },
+          "nouveaux": {
+            "type": "integer",
+            "title": "Nouveaux"
+          },
+          "retirees_opposition": {
+            "type": "integer",
+            "title": "Retirees Opposition"
+          },
+          "retirees_filtres": {
+            "type": "integer",
+            "title": "Retirees Filtres"
+          },
+          "contacts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Remplissage"
+            },
+            "type": "object",
+            "title": "Contacts"
+          },
+          "prix": {
+            "$ref": "#/components/schemas/Prix"
+          },
+          "licence_requise": {
+            "type": "boolean",
+            "title": "Licence Requise"
+          },
+          "colonnes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colonnes"
+          },
+          "version_spec": {
+            "type": "integer",
+            "title": "Version Spec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "extraction",
+          "archive_depuis",
+          "zone",
+          "structures",
+          "sites",
+          "nouveaux",
+          "retirees_opposition",
+          "retirees_filtres",
+          "contacts",
+          "prix",
+          "licence_requise",
+          "colonnes",
+          "version_spec"
+        ],
+        "title": "Apercu"
+      },
       "Base": {
         "properties": {
           "prospects": {
@@ -547,6 +863,305 @@
         ],
         "title": "Etat"
       },
+      "EtatHistorique": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "publiee_le": {
+            "type": "string",
+            "title": "Publiee Le"
+          },
+          "extractions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extractions"
+          },
+          "premiere": {
+            "type": "string",
+            "title": "Premiere"
+          },
+          "derniere": {
+            "type": "string",
+            "title": "Derniere"
+          },
+          "bloquees": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Bloquees"
+          },
+          "alertes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alertes"
+          },
+          "structures_presentes": {
+            "type": "integer",
+            "title": "Structures Presentes"
+          },
+          "evenements": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Evenements"
+          },
+          "delai_disparu": {
+            "type": "integer",
+            "title": "Delai Disparu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "publiee_le",
+          "extractions",
+          "premiere",
+          "derniere",
+          "bloquees",
+          "alertes",
+          "structures_presentes",
+          "evenements",
+          "delai_disparu"
+        ],
+        "title": "EtatHistorique"
+      },
+      "Evenement": {
+        "properties": {
+          "jour": {
+            "type": "string",
+            "format": "date",
+            "title": "Jour"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id_structure": {
+            "type": "string",
+            "title": "Id Structure"
+          },
+          "rpps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpps"
+          },
+          "jour_precedent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jour Precedent"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": ""
+          },
+          "raison_sociale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raison Sociale"
+          },
+          "enseigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enseigne"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "type_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Structure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jour",
+          "type",
+          "id_structure"
+        ],
+        "title": "Evenement"
+      },
+      "Filtres": {
+        "properties": {
+          "types_structure": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "individuel",
+                    "groupe",
+                    "societe",
+                    "centre"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Types Structure"
+          },
+          "taille_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taille Min",
+            "description": "nombre minimal de praticiens de la structure"
+          },
+          "statuts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "nouveau",
+                    "demenage",
+                    "existant"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statuts"
+          },
+          "avec_telephone": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avec Telephone"
+          },
+          "avec_email": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avec Email"
+          },
+          "avec_siret": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avec Siret"
+          },
+          "exclure_specialites": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclure Specialites",
+            "examples": [
+              [
+                "Orthopédie dento-faciale"
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Filtres"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -559,6 +1174,39 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Mode": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ponctuel",
+              "abonnement",
+              "alerte"
+            ],
+            "title": "Type",
+            "default": "ponctuel"
+          },
+          "frequence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "quotidienne",
+                  "hebdomadaire",
+                  "mensuelle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Mode"
       },
       "NouvelleTache": {
         "properties": {
@@ -585,6 +1233,82 @@
           "type"
         ],
         "title": "NouvelleTache"
+      },
+      "Periode": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "apparus_entre",
+            "title": "Type",
+            "default": "apparus_entre"
+          },
+          "du": {
+            "type": "string",
+            "format": "date",
+            "title": "Du"
+          },
+          "au": {
+            "type": "string",
+            "format": "date",
+            "title": "Au"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "du",
+          "au"
+        ],
+        "title": "Periode"
+      },
+      "Prix": {
+        "properties": {
+          "palier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palier"
+          },
+          "fichier_ht": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fichier Ht"
+          },
+          "mensuel_ht": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensuel Ht"
+          },
+          "regle": {
+            "type": "string",
+            "title": "Regle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "palier",
+          "fichier_ht",
+          "mensuel_ht",
+          "regle"
+        ],
+        "title": "Prix"
       },
       "Prospect": {
         "properties": {
@@ -717,6 +1441,32 @@
         ],
         "title": "Region"
       },
+      "Remplissage": {
+        "properties": {
+          "sites": {
+            "type": "integer",
+            "title": "Sites"
+          },
+          "pct_sites": {
+            "type": "number",
+            "title": "Pct Sites"
+          },
+          "par_source": {
+            "items": {
+              "$ref": "#/components/schemas/SourceContact"
+            },
+            "type": "array",
+            "title": "Par Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sites",
+          "pct_sites",
+          "par_source"
+        ],
+        "title": "Remplissage"
+      },
       "Source": {
         "properties": {
           "extractions": {
@@ -751,6 +1501,115 @@
           "extractions"
         ],
         "title": "Source"
+      },
+      "SourceContact": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "sites": {
+            "type": "integer",
+            "title": "Sites"
+          },
+          "pct_sites": {
+            "type": "number",
+            "title": "Pct Sites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "sites",
+          "pct_sites"
+        ],
+        "title": "SourceContact"
+      },
+      "SpecV1": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "zone": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ZoneDepartements"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneRegion"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneRayon"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneNationale"
+              }
+            ],
+            "title": "Zone",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "departements": "#/components/schemas/ZoneDepartements",
+                "national": "#/components/schemas/ZoneNationale",
+                "rayon": "#/components/schemas/ZoneRayon",
+                "region": "#/components/schemas/ZoneRegion"
+              }
+            }
+          },
+          "periode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Periode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filtres": {
+            "$ref": "#/components/schemas/Filtres"
+          },
+          "colonnes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "essentielles"
+                ]
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Colonnes",
+            "default": "standard"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "xlsx",
+              "csv"
+            ],
+            "title": "Format",
+            "default": "xlsx"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone"
+        ],
+        "title": "SpecV1"
       },
       "Tache": {
         "properties": {
@@ -896,6 +1755,106 @@
           "actif"
         ],
         "title": "Worker"
+      },
+      "ZoneDepartements": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "departements",
+            "title": "Type",
+            "default": "departements"
+          },
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Codes",
+            "examples": [
+              [
+                "21",
+                "71"
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "ZoneDepartements"
+      },
+      "ZoneNationale": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "national",
+            "title": "Type",
+            "default": "national"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ZoneNationale"
+      },
+      "ZoneRayon": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "rayon",
+            "title": "Type",
+            "default": "rayon"
+          },
+          "code_postal": {
+            "type": "string",
+            "pattern": "^\\d{5}$",
+            "title": "Code Postal",
+            "examples": [
+              "21000"
+            ]
+          },
+          "km": {
+            "type": "number",
+            "maximum": 200.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Km",
+            "examples": [
+              40
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code_postal",
+          "km"
+        ],
+        "title": "ZoneRayon"
+      },
+      "ZoneRegion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "region",
+            "title": "Type",
+            "default": "region"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "27"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ZoneRegion"
       },
       "Zones": {
         "properties": {

@@ -43,14 +43,15 @@ Chaque étape se termine par des tests verts et un commit ; l'application est ut
 - `projet.md` v4.4 : la décision, le risque assumé, les garde-fous ; §3.6, §3.12, §6 et le résumé mis à jour ; contradiction avec la porte A → B consignée.
 - `CLAUDE.md` : nouvelle phase courante (construction locale, plan v5) ; `plans/plan-v4.md` renvoie à ce plan pour B et C.
 
-### L1 — Socle backend (≈ 3–4 jours, hypothèse)
+### L1 — Socle backend (≈ 3–4 jours, hypothèse) — fait le 22/11/2026
 1. `src/prospection/api/` : FastAPI, `GET /v1/etat` (dernière extraction, début d'archive, état du worker), `GET /v1/zones` (départements, régions, communes par code postal), erreurs `application/problem+json`, CORS, `/docs`.
 2. `store.py` : SQLite + migrations ; tables `prospect`, `conversation`, `client`, `commande`, `livraison`, `livraison_ligne`, `abonnement`, `opposition`, `tache`.
 3. Import de l'existant : `data/linkedin/prospects*.csv` et `data/conversations/suivi-conversations.xlsx` vers SQLite (idempotent) ; exports CSV/XLSX conservés.
 4. File de tâches exécutée par le worker ; `GET /v1/taches/{id}`.
 5. Commande `prospection api` (uvicorn) et `prospection openapi` (export du contrat).
 
-### L2 — Noyau de données (ex-Phase B 1–4, ≈ 5–7 jours, hypothèse)
+### L2 — Noyau de données (ex-Phase B 1–4, ≈ 5–7 jours, hypothèse) — fait le 22/11/2026
+Choix de réalisation : l'historique est **recalculé en entier** à partir des snapshots quotidiens (quelques secondes) plutôt que mis à jour pas à pas ; seule la lecture du brut est incrémentale. Plus simple et sans état intermédiaire à réparer ; à revoir si le volume l'exige.
 1. `segment.py` : spécification de segment versionnée (§3.6 : zone, période, filtres, colonnes, format, mode), validation, lecture des anciennes versions ; `fichier.py` devient son exécuteur.
 2. Snapshots Parquet quotidiens et tables `structure`, `praticien`, `praticien_structure` (first_seen, last_seen), `evenement`, `ids_vus`.
 3. Différentiel incrémental : apparu, déménagé, contact modifié, **disparu après 3 extractions d'absence** (hypothèse), réinscription non comptée comme nouvelle ; reconstruction depuis l'archive existante (19/11/2026 →).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -113,3 +114,66 @@ class Conversation(BaseModel):
     prospect_id: int | None
     champs: dict[str, str] = Field(description="Colonnes de la fiche de notes (docs/script-conversations.md §7)")
     maj_le: str
+
+
+class EtatHistorique(BaseModel):
+    version: str
+    publiee_le: str
+    extractions: list[str]
+    premiere: str
+    derniere: str
+    bloquees: dict[str, str]
+    alertes: list[str]
+    structures_presentes: int
+    evenements: dict[str, int]
+    delai_disparu: int
+
+
+class Evenement(BaseModel):
+    jour: date
+    type: str
+    id_structure: str
+    rpps: str | None = None
+    jour_precedent: date | None = None
+    departement: str | None = None
+    code_postal: str | None = None
+    detail: str = ""
+    raison_sociale: str | None = None
+    enseigne: str | None = None
+    commune: str | None = None
+    type_structure: str | None = None
+
+
+class SourceContact(BaseModel):
+    source: str
+    sites: int
+    pct_sites: float
+
+
+class Remplissage(BaseModel):
+    sites: int
+    pct_sites: float
+    par_source: list[SourceContact]
+
+
+class Prix(BaseModel):
+    palier: str | None
+    fichier_ht: float | None
+    mensuel_ht: float | None
+    regle: str
+
+
+class Apercu(BaseModel):
+    extraction: str
+    archive_depuis: str
+    zone: str
+    structures: int
+    sites: int
+    nouveaux: int
+    retirees_opposition: int
+    retirees_filtres: int
+    contacts: dict[str, Remplissage]
+    prix: Prix
+    licence_requise: bool
+    colonnes: list[str]
+    version_spec: int

@@ -10,7 +10,8 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
-from datetime import datetime, timezone
+import threading
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -20,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import DATA_DIR, RAW_DIR, store, taches
+from .. import DATA_DIR, RAW_DIR, segment, store, taches
 from . import schemas as s
 
 VERSION = "1.0.0"
@@ -174,7 +175,73 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             out.append({**r, "champs": champs})
         return out
 
+    # --- historique et événements (L2) -----------------------------------------------------------
+
+    @app.get("/v1/historique", response_model=s.EtatHistorique | None, tags=["historique"])
+    def etat_historique():
+        from .. import historique
+
+        return historique.etat_courant()
+
+    @app.get("/v1/evenements", response_model=list[s.Evenement], tags=["historique"])
+    def liste_evenements(type: list[str] | None = Query(None, description="apparu, praticien_nouveau, demenage, "
+                                                                            "contact_modifie, disparu, reapparu"),
+                         du: date | None = None, au: date | None = None,
+                         departement: list[str] | None = Query(None), limite: int = Query(200, ge=1, le=5000)):
+        from .. import historique
+
+        inconnus = [t for t in type or [] if t not in historique.TYPES_EVENEMENT]
+        if inconnus:
+            raise HTTPException(422, f"Type d'événement inconnu : {', '.join(inconnus)}")
+        return historique.evenements(types=type, du=du, au=au, departements=departement, limite=limite)
+
+    # --- segments : validation et aperçu (L2) ------------------------------------------------------
+
+    @app.post("/v1/segments/valider", response_model=segment.SpecV1, tags=["segments"])
+    def valider(spec: dict[str, Any]):
+        """Normalise une spécification (montée de version comprise) ; 422 si elle est invalide."""
+        return _charger_spec(spec)
+
+    @app.post("/v1/apercu", response_model=s.Apercu, tags=["segments"])
+    def apercu(sp: segment.SpecV1):
+        """Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,
+        sans appel réseau (quelques secondes). Une spécification d'une version antérieure passe d'abord
+        par ``/v1/segments/valider``."""
+        with _VERROU:
+            return segment.apercu(sp, pr=_perimetre())
+
     return app
+
+
+def _charger_spec(spec: dict[str, Any]) -> segment.SpecV1:
+    from pydantic import ValidationError
+
+    try:
+        return segment.charger(spec)
+    except ValidationError as exc:
+        raise HTTPException(422, "; ".join(
+            f"{'.'.join(str(x) for x in e['loc'])} : {e['msg']}" for e in exc.errors())) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+# Périmètre de l'extraction courante, gardé en mémoire (≈ 3 s à charger) ; rechargé quand une
+# nouvelle extraction est archivée. DuckDB n'est pas partagé entre threads : un verrou sérialise.
+_VERROU = threading.Lock()
+_CACHE: dict[str, Any] = {}
+
+
+def _perimetre():
+    from ..ingest import rpps
+    from ..perimetre import prepare
+
+    snaps = rpps.snapshots()
+    if not snaps:
+        raise HTTPException(503, "Aucune extraction RPPS archivée")
+    if _CACHE.get("jour") != snaps[-1].name:
+        _CACHE.clear()
+        _CACHE["pr"], _CACHE["jour"] = prepare(), snaps[-1].name
+    return _CACHE["pr"]
 
 
 app = create_app()

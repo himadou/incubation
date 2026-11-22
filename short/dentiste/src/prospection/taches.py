@@ -72,8 +72,34 @@ def archive(params: dict, progres: Progres) -> dict:
     return {"codes": codes}
 
 
+def historique(params: dict, progres: Progres) -> dict:
+    """Snapshots des nouvelles extractions, garde-fous, différentiel et publication (worker seul)."""
+    from . import historique as h
+
+    return h.publier(progres)
+
+
+def fichier(params: dict, progres: Progres) -> dict:
+    """Fichier d'une spécification de segment (``params`` : spec, commande facultative)."""
+    from . import segment
+
+    try:
+        spec = segment.charger(params.get("spec") or {})
+    except ValueError as exc:
+        raise ParametreInvalide(str(exc)) from exc
+    progres(f"Fichier : {spec.libelle_zone()}")
+    principal, stats = segment.produire(spec, commande=params.get("commande"), network=params.get("reseau", True),
+                                        siret=params.get("siret", True))
+    return {"fichier": _relatif(principal), "fichiers": _fichiers(principal.parent),
+            "structures": stats["structures"], "sites": stats["sites"], "extraction": stats["extraction"]}
+
+
 TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "ping": ping,
     "extrait": extrait,
     "archive": archive,
+    "historique": historique,
+    "fichier": fichier,
 }
+# Après une tâche réussie, le worker dépose ces tâches de suite.
+SUITES: dict[str, list[str]] = {"archive": ["historique"]}
