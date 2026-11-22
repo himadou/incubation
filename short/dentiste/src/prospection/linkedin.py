@@ -10,12 +10,20 @@ Sortie : une invitation (≤ 300 caractères, limite de la note d'invitation Lin
 après acceptation et une relance unique. Les messages sont **copiés à la main** : aucun envoi
 automatique. Discours recadré (v4.2) : la liste fraîche et complète d'abord, sans mettre en avant
 les contacts ; aucune promesse de résultat ; un moyen simple de refuser.
+
+Valeur d'abord (v4.3) : le message après acceptation donne un **portrait chiffré de la zone** du
+prospect (sites, praticiens, répartition par département, cabinets à plusieurs praticiens, centres
+de santé, communes les plus denses, cabinets apparus) avant de demander quoi que ce soit. Aucune
+donnée personnelle : que des comptes et des noms de communes. L'extrait de 20 lignes, qui contient
+des noms de praticiens, est envoyé **seulement sur réponse** (« extrait »), jamais à froid (prudence,
+à faire valider par un avocat). Les 20 minutes d'échange viennent après.
 """
 
 from __future__ import annotations
 
 import csv
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -39,9 +47,6 @@ COLONNES_SORTIE = ["segment", "prenom", "nom", "entreprise", "zone", "profil_lin
                    "message", "relance", "remarque"]
 REFUS = "Si vous ne souhaitez pas être recontacté(e), dites-le-moi simplement : je n'insisterai pas."
 SOURCE = "J'ai trouvé votre profil professionnel sur LinkedIn."
-PRESENTATION = ("Je construis un fichier des cabinets dentaires à partir des données officielles (RPPS – Annuaire "
-                "Santé), archivées chaque jour : on voit quels cabinets apparaissent ou déménagent, avec leur "
-                "adresse, leur type (individuel, groupe, société, centre de santé) et leur SIRET.")
 
 
 @dataclass
@@ -49,6 +54,11 @@ class ChiffresZone:
     sites: int
     apparus: int
     pct_telephone: float | None
+    praticiens: int = 0
+    par_departement: list[tuple[str, int]] | None = None   # (code, sites), du plus grand au plus petit
+    multi: int = 0                                          # sites à 2 praticiens ou plus
+    centres: int = 0                                        # sites avec un centre de santé
+    communes: list[tuple[str, int]] | None = None           # communes les plus denses (nom, sites)
 
 
 def chiffres(pr: Perimetre, zone: Zone) -> ChiffresZone:
@@ -65,7 +75,25 @@ def chiffres(pr: Perimetre, zone: Zone) -> ChiffresZone:
         )
         SELECT count(*), count(*) FILTER (WHERE apparu), count(*) FILTER (WHERE tel) FROM site
     """).fetchall()[0]
-    return ChiffresZone(sites, apparus, round(100 * tel / sites, 1) if sites else None)
+    base = "FROM zone JOIN structures s USING (id_structure) JOIN groupes g USING (id_structure)"
+    praticiens = pr.con.execute(
+        f"SELECT count(DISTINCT r) FROM (SELECT unnest(s.rpps_praticiens) AS r {base})").fetchall()[0][0]
+    multi, centres = pr.con.execute(f"""
+        SELECT count(*) FILTER (WHERE n >= 2), count(*) FILTER (WHERE centre) FROM (
+            SELECT g.groupe_id, count(DISTINCT r) AS n, bool_or(centre) AS centre FROM (
+                SELECT g.groupe_id, unnest(s.rpps_praticiens) AS r, s.est_centre AS centre {base}
+            ) g GROUP BY g.groupe_id)
+    """).fetchall()[0]
+    # Département et commune d'un site : ceux de sa première structure (un site n'est compté qu'une fois)
+    site = f"""SELECT g.groupe_id, min(s.departement) AS dept, min(s.commune) AS commune {base}
+               GROUP BY g.groupe_id"""
+    par_dept = pr.con.execute(
+        f"SELECT dept, count(*) FROM ({site}) WHERE dept IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()
+    communes = pr.con.execute(
+        f"SELECT commune, count(*) FROM ({site}) WHERE commune IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3"
+    ).fetchall()
+    return ChiffresZone(sites, apparus, round(100 * tel / sites, 1) if sites else None, praticiens,
+                        par_dept, multi, centres, communes)
 
 
 def _n(v: int) -> str:
@@ -120,26 +148,6 @@ def _invitations(seg: str, p: dict, n: str, court: str) -> list[str]:
             "20 minutes d'échange ?"]
 
 
-def _question(seg: str, p: dict) -> str:
-    if seg == "labo":
-        return (f"Avant de le lancer, je cherche à comprendre comment les laboratoires comme le vôtre gagnent leurs "
-                "nouveaux cabinets. Auriez-vous 20 minutes cette semaine ? En échange, je vous envoie un extrait "
-                "de la liste de votre zone, sans engagement.")
-    if seg == "agent":
-        return ("Avant de le lancer, je cherche à comprendre comment les commerciaux du dentaire repèrent les "
-                "nouveaux cabinets et préparent leurs tournées : avec quelles listes, en combien de temps, et qui "
-                "les paie. Auriez-vous 20 minutes cette semaine ? En échange, je vous envoie un extrait de la "
-                "liste de votre secteur, sans engagement.")
-    if seg in ("freelance", "prestataire RDV"):
-        return ("Avant de le lancer, je cherche à comprendre comment vous constituez la liste des cabinets à "
-                "contacter pour une mission : vos sources, le temps que cela vous prend, et si la liste est "
-                "facturée à votre client. Auriez-vous 20 minutes cette semaine ? En échange, je vous envoie un "
-                "extrait de la liste de la zone de votre choix, sans engagement.")
-    return (f"Je cherche à comprendre comment votre agence constitue les listes de cabinets pour ses clients du dentaire "
-            "(laboratoires, fabricants, prestataires), et si un fichier mis à jour chaque jour, utilisable pour "
-            "plusieurs clients, aurait sa place chez vous. Auriez-vous 20 minutes pour en parler ? Je peux vous "
-            "envoyer un extrait de la zone de votre choix, sans engagement.")
-
 
 def invitation(seg: str, p: dict, z: ChiffresZone, court: str) -> str:
     variantes = _invitations(seg, p, _n(z.sites), court)
@@ -149,20 +157,64 @@ def invitation(seg: str, p: dict, z: ChiffresZone, court: str) -> str:
     return variantes[-1][:LIMITE_INVITATION]
 
 
-def message(seg: str, p: dict, z: ChiffresZone, long: str, archive_start: str) -> str:
-    s_ = "s" if z.apparus > 1 else ""
-    apparus = (f", dont {_n(z.apparus)} apparu{s_} dans nos données depuis le {date_courte(archive_start)}"
-               if z.apparus else "")
-    chiffre = f"{long[:1].upper()}{long[1:]}, je compte {_n(z.sites)} cabinets distincts{apparus}."
-    return (f"Merci {p['prenom']} d'avoir accepté.\n\n{PRESENTATION}\n\n{chiffre}\n\n{_question(seg, p)}\n\n"
+MIN_PART_DEPARTEMENT = 0.10     # un département n'est cité que s'il pèse au moins 10 % des sites
+EXTRAIT = ("Si la liste vous intéresse, répondez simplement « extrait » : je vous envoie 20 lignes de votre "
+           "zone (adresse, type de cabinet, SIRET), sans engagement.")
+
+
+def _commune(nom: str) -> str:
+    """« Paris 16e  Arrondissement » → « Paris 16e »."""
+    return re.sub(r"\s+Arrondissement$", "", re.sub(r"\s+", " ", nom.strip()), flags=re.I)
+
+
+def portrait(z: ChiffresZone, long: str, archive_start: str, snapshot: str, *, rayon: bool = True) -> str:
+    """Le portrait chiffré de la zone : des comptes et des noms de communes, aucune donnée personnelle."""
+    lignes = [f"{_n(z.sites)} cabinets distincts et {_n(z.praticiens)} chirurgiens-dentistes ;"]
+    depts = [(c, n) for c, n in (z.par_departement or []) if n >= MIN_PART_DEPARTEMENT * z.sites]
+    if len(depts) >= 2:
+        parts = [f"{_n(n)} {dans_departements([c])}" for c, n in depts]
+        fin = " : votre zone dépasse les limites d'un département ;" if rayon else " ;"
+        lignes.append(f"{', '.join(parts[:-1])} et {parts[-1]}{fin}")
+    if z.multi:
+        centres = f", dont {_n(z.centres)} centre{'s' if z.centres > 1 else ''} de santé" if z.centres else ""
+        lignes.append(f"{_n(z.multi)} cabinets réunissent 2 praticiens ou plus{centres} ;")
+    if z.apparus:
+        s_ = "s" if z.apparus > 1 else ""
+        lignes.append(f"{_n(z.apparus)} cabinet{s_} apparu{s_} dans les données officielles depuis le "
+                      f"{date_courte(archive_start)} ;")
+    if z.communes and len(z.communes) >= 2:
+        c = [f"{_commune(nom)} ({_n(n)} cabinets)" if i == 0 else f"{_commune(nom)} ({_n(n)})" for i, (nom, n) in enumerate(z.communes)]
+        lignes.append(f"les communes les plus denses : {', '.join(c)}.")
+    lignes[-1] = lignes[-1].rstrip(" ;") + ("" if lignes[-1].endswith(".") else ".")
+    return (f"Avant toute question, voici ce qu'elles montrent {long} (RPPS – Annuaire Santé, extraction du "
+            f"{date_courte(snapshot)}) :\n\n" + "\n".join(f"- {x}" for x in lignes))
+
+
+def _demande(seg: str) -> str:
+    """La question, posée après l'extrait : 20 minutes seulement si l'extrait leur a paru utile."""
+    sujet = {
+        "labo": "comment vous trouvez vos nouveaux cabinets",
+        "agent": "comment vous repérez les nouveaux cabinets et préparez vos tournées",
+        "freelance": "comment vous constituez vos listes de cabinets pour vos missions",
+        "prestataire RDV": "comment vous constituez vos listes de cabinets pour vos missions",
+        "agence": "comment votre agence constitue ses listes de cabinets pour ses clients du dentaire, et si un "
+                  "fichier utilisable pour plusieurs clients aurait sa place chez vous",
+    }[seg]
+    return f"Et si, après l'avoir regardée, 20 minutes d'échange vous semblent utiles, j'aimerais comprendre {sujet}."
+
+
+def message(seg: str, p: dict, z: ChiffresZone, long: str, archive_start: str, snapshot: str = "", *,
+            rayon: bool = True) -> str:
+    return (f"Merci {p['prenom']} d'avoir accepté. Je prépare un fichier des cabinets dentaires mis à jour "
+            "chaque jour à partir des données officielles. "
+            f"{portrait(z, long, archive_start, snapshot or archive_start, rayon=rayon)}\n\n{EXTRAIT}\n\n{_demande(seg)}\n\n"
             f"{SOURCE} {REFUS}")
 
 
 def relance(seg: str, p: dict, long: str) -> str:
-    quoi = "en parler 20 minutes" if seg == "agence" else "20 minutes d'échange"
-    return (f"Bonjour {p['prenom']}, une seule relance de ma part : je peux vous envoyer l'extrait des cabinets "
-            f"dentaires {long} si cela vous intéresse, et {quoi} quand vous voulez. Sinon, pas de souci, je ne "
-            "vous recontacterai pas.")
+    return (f"Bonjour {p['prenom']}, une seule relance de ma part : si vous voulez voir la liste des cabinets "
+            f"dentaires {long}, répondez « extrait » et je vous envoie 20 lignes, sans engagement. Sinon, pas de "
+            "souci, je ne vous recontacterai pas.")
 
 
 # --- lecture, génération ------------------------------------------------------------------------
@@ -208,7 +260,7 @@ def build(prospects: Path, *, rayon_km: float = RAYON_DEFAUT, pr: Perimetre | No
         inv = invitation(seg, p, z, court)
         row = {**base, "zone": zone.libelle, "sites": z.sites, "apparus_depuis_archive": z.apparus,
                "pct_sites_telephone": _pct(z.pct_telephone), "invitation": inv,
-               "nb_caracteres_invitation": len(inv), "message": message(seg, p, z, long, pr.archive_start),
+               "nb_caracteres_invitation": len(inv), "message": message(seg, p, z, long, pr.archive_start, pr.snapshot, rayon=zone.est_rayon),
                "relance": relance(seg, p, long),
                "remarque": "zone sans cabinet : vérifier la zone" if not z.sites else ""}
         lignes.append(row)
@@ -219,6 +271,8 @@ def build(prospects: Path, *, rayon_km: float = RAYON_DEFAUT, pr: Perimetre | No
             f"Profil : {p.get('profil_linkedin') or '—'} · zone : {zone.libelle} · {z.sites} sites · "
             f"{z.apparus} apparus depuis le {date_courte(pr.archive_start)} · téléphone sur "
             f"{_pct(z.pct_telephone)} des sites (préparation, ne pas annoncer en premier){licence}\n\n"
+            "Quand le prospect répond « extrait » : `uv run prospection gratuit` sur sa zone, envoyer les 20 "
+            "lignes, puis noter `prochaine_action` = envoyer extrait dans le suivi.\n\n"
             f"**Invitation ({len(inv)} caractères)**\n\n{inv}\n\n"
             f"**Après acceptation**\n\n{row['message']}\n\n**Relance (J+7, une seule)**\n\n{row['relance']}\n"
         )

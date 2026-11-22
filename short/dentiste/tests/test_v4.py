@@ -380,15 +380,20 @@ def test_messages_linkedin(v4env):
         assert int(r["sites"]) > 0 and "recontacté" in r["message"], p
         for interdit in ("gratuit", "offert", "garanti"):
             assert interdit not in r["message"].lower(), (p, interdit)
-    assert "En Côte-d'Or, je compte" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
+    assert "voici ce qu'elles montrent en Côte-d'Or" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
+    for r in (by["Camille"], by["Lou"], by["Noa"], by["Eli"]):                # valeur d'abord, extrait sur réponse
+        m = r["message"]
+        assert "chirurgiens-dentistes" in m and "répondez simplement « extrait »" in m
+        assert m.index("chirurgiens-dentistes") < m.index("« extrait »") < m.index("20 minutes")
+        assert "« extrait »" in r["relance"]
     assert "en Côte-d'Or" in by["Lou"]["invitation"]
     labo = next(r for r in by.values() if r["segment"] == "labo")
-    assert "comment votre laboratoire trouve" in labo["invitation"] and "comme le vôtre" in labo["message"]
+    assert "comment votre laboratoire trouve" in labo["invitation"] and "nouveaux cabinets" in labo["message"]
     from prospection.linkedin import relance
-    assert "et en parler 20 minutes quand vous voulez" in relance("agence", {"prenom": "Morgan"}, "en Côte-d'Or")
-    assert "et 20 minutes d'échange quand vous voulez" in relance("labo", {"prenom": "Camille"}, "en Côte-d'Or")
+    assert "répondez « extrait »" in relance("agence", {"prenom": "Morgan"}, "en Côte-d'Or")
     assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
-    assert "plusieurs clients" in by["Eli"]["message"] and "En Côte-d'Or et à Paris" in by["Eli"]["message"]
+    assert "plusieurs clients" in by["Eli"]["message"] and "en Côte-d'Or et à Paris" in by["Eli"]["message"]
+    assert "dépasse les limites" not in by["Eli"]["message"]                  # zone choisie par départements
 
 
 def test_relances_courriel(tmp_path):
@@ -522,3 +527,18 @@ def test_de_lieu():
 
     assert [de_lieu(x) for x in ("Dijon", "Le Creusot", "Les Mureaux", "Ahuy", "Écully", "Mâcon")] == [
         "de Dijon", "du Creusot", "des Mureaux", "d'Ahuy", "d'Écully", "de Mâcon"]
+
+
+def test_portrait_zone_sans_donnee_personnelle():
+    from prospection.linkedin import ChiffresZone, _commune, portrait
+
+    z = ChiffresZone(sites=142, apparus=3, pct_telephone=17.6, praticiens=330,
+                     par_departement=[("01", 61), ("69", 42), ("71", 38), ("42", 1)], multi=86, centres=7,
+                     communes=[("Bourg-en-Bresse", 22), ("Villefranche-sur-Saône", 17), ("Mâcon", 13)])
+    t = portrait(z, "dans un rayon de 40 km autour de Mâcon", "2026-11-19", "2026-11-20")
+    assert "142 cabinets distincts et 330 chirurgiens-dentistes" in t
+    assert "61 dans l'Ain, 42 dans le Rhône et 38 en Saône-et-Loire : votre zone dépasse" in t   # Loire < 10 % : omise
+    assert "86 cabinets réunissent 2 praticiens ou plus, dont 7 centres de santé" in t
+    assert "3 cabinets apparus dans les données officielles depuis le 19/11/2026" in t
+    assert t.endswith("Mâcon (13).") and "17,6" not in t                       # le téléphone n'est pas annoncé
+    assert _commune("Paris 16e  Arrondissement") == "Paris 16e"

@@ -32,21 +32,27 @@ Pour éviter de ne voir qu'une seule région, viser au moins 3 tailles de dépar
 
 **Honnêteté sur l'archive.** Elle a commencé le 19/11/2026. Les premières semaines, le nombre de « nouveaux » est faible. Le dire, plutôt que de le gonfler.
 
-## 3. Premier message
+## 3. Premier message : la valeur d'abord
 
-Court, sans pièce jointe, avec un moyen simple de refuser. Un seul rappel au plus, une semaine après.
+Principe (v4.3) : **donner avant de demander**. Le premier message apporte au prospect un portrait chiffré de sa zone, qu'il peut juger sans rien accorder ; l'extrait vient sur une réponse d'un mot ; les 20 minutes d'échange viennent après l'extrait, quand le prospect peut juger si elles en valent la peine. Court, sans pièce jointe, avec un moyen simple de refuser. Un seul rappel au plus, une semaine après.
 
-**LinkedIn ou courriel (laboratoire) :**
-> Bonjour [Prénom],
-> Je prépare un fichier des cabinets dentaires mis à jour chaque jour à partir des données officielles (RPPS), avec les cabinets nouvellement apparus. Avant de le lancer, je cherche à comprendre comment les laboratoires trouvent leurs nouveaux cabinets.
-> Auriez-vous 20 minutes cette semaine ? Je vous montre en échange la liste des [N] cabinets de [votre zone], sans engagement.
-> Si vous ne souhaitez pas être recontacté, dites-le-moi simplement.
-> [Signature]
+1. **Invitation LinkedIn** (300 caractères au plus) : un chiffre concret de sa zone et une question.
+2. **Après acceptation : le portrait de sa zone**, calculé sur l'extraction RPPS du jour. Uniquement des comptes et des noms de communes, **aucune donnée personnelle** : cabinets distincts et chirurgiens-dentistes, répartition par département (pour un rayon qui déborde), cabinets à plusieurs praticiens et centres de santé, cabinets apparus depuis le début de l'archive, communes les plus denses. Le taux de téléphone n'est pas annoncé.
+3. **« Répondez « extrait » »** : sur cette réponse, et seulement alors, envoyer l'extrait de 20 lignes (`uv run prospection gratuit` sur sa zone) et noter `prochaine_action` = envoyer extrait. L'extrait contient des noms de praticiens : il n'est **jamais envoyé à froid** ni joint au premier message (prudence ; question posée à l'avocat).
+4. **Ensuite seulement**, proposer les 20 minutes d'échange (section 4).
 
-**Messages personnalisés (tous segments) :** `uv run prospection messages-linkedin data/linkedin/prospects.csv` produit, pour chaque prospect de votre liste (tenue à la main, modèle `templates/prospects-linkedin.example.csv` ; colonne `segment` : labo, agent, freelance, prestataire RDV, agence ; colonne `zone` : départements « 21,71 » ou rayon « 21000:40 »), avec une question adaptée au segment, une invitation de 300 caractères au plus, un message après acceptation avec les chiffres de sa zone, et une relance unique. Copier les messages à la main : pas d'envoi automatique.
+**Exemple (laboratoire, rayon de 40 km) :**
+> Merci [Prénom] d'avoir accepté. Je prépare un fichier des cabinets dentaires mis à jour chaque jour à partir des données officielles. Avant toute question, voici ce qu'elles montrent dans un rayon de 40 km autour de [commune] (RPPS – Annuaire Santé, extraction du [date]) :
+> - [N] cabinets distincts et [P] chirurgiens-dentistes ;
+> - [répartition par département, si la zone déborde] ;
+> - [M] cabinets réunissent 2 praticiens ou plus, dont [C] centres de santé ;
+> - les communes les plus denses : [A] ([n] cabinets), [B] ([n]), [C] ([n]).
+>
+> Si la liste vous intéresse, répondez simplement « extrait » : je vous envoie 20 lignes de votre zone (adresse, type de cabinet, SIRET), sans engagement.
+> Et si, après l'avoir regardée, 20 minutes d'échange vous semblent utiles, j'aimerais comprendre comment vous trouvez vos nouveaux cabinets.
+> J'ai trouvé votre profil professionnel sur LinkedIn. Si vous ne souhaitez pas être recontacté(e), dites-le-moi simplement : je n'insisterai pas.
 
-**Agent, freelance ou prestataire :** même message, en remplaçant la deuxième phrase par :
-> « Je cherche à comprendre comment vous constituez vos listes de cabinets pour vos missions. »
+**Messages personnalisés (tous segments) :** `uv run prospection messages-linkedin data/linkedin/prospects.csv` produit, pour chaque prospect de votre liste (tenue à la main, modèle `templates/prospects-linkedin.example.csv` ; colonne `segment` : labo, agent, freelance, prestataire RDV, agence ; colonne `zone` : départements « 21,71 » ou rayon « 21000:40 »), l'invitation, le message après acceptation avec le portrait de sa zone, la demande adaptée au segment et une relance unique (« répondez « extrait » »). Copier les messages à la main : pas d'envoi automatique.
 
 **Relances par courriel :** `uv run prospection relances-courriel` lit le tableur de suivi et prépare un brouillon `.eml` par prospect à relancer, selon l'état de la ligne : relance du premier contact (une seule : mettre `relance_envoyee` à « oui » après l'envoi, sur LinkedIn ou par courriel), suivi de la conversation avec l'extrait, envoi de la fiche d'offre, ou relance du devis. Rien n'est préparé pour une opposition, une prévente signée ou payée, ou `prochaine_action` = rien. Relire, joindre les pièces indiquées et envoyer à la main.
 
@@ -62,7 +68,7 @@ Règle principale : **parler de ce que le prospect fait déjà, pas de ce qu'il 
 
 ### A. Ouverture (2 min)
 
-> « Merci. Je ne vous vends rien aujourd'hui, j'ai surtout des questions. À la fin, je vous montre la liste de votre zone. »
+> « Merci. Je ne vous vends rien aujourd'hui, j'ai surtout des questions. Vous avez vu l'extrait de votre zone : qu'en avez-vous pensé ? » (S'il ne l'a pas encore reçu : « À la fin, je vous montre la liste de votre zone. »)
 
 ### B. Sa situation actuelle (8 min) — le cœur du test
 

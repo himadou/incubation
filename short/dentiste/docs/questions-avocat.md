@@ -47,22 +47,23 @@ Préparé le 22/11/2026 (dossier v4.2, §3.14 « Risques juridiques », §7 « C
 18. Mes propres offres **aux labos** (extrait gratuit de 20 lignes ; réduction sur le premier fichier pour les 10 premiers clients contre un retour d'expérience) posent-elles un problème ?
 
 ### A9. Ma propre prospection (vers les labos, agents, prestataires)
-19. Les règles que je me suis fixées sont-elles suffisantes ? Courriel professionnel avec information et opposition ; téléphone avec respect immédiat du refus ; **aucun SMS à froid** (art. L34-5 CPCE ; mobiles souvent personnels), SMS seulement après une conversation avec « STOP » ; une seule relance ; données des prospects issues de LinkedIn et d'annuaires de laboratoires, tenues à la main.
+19. Les règles que je me suis fixées sont-elles suffisantes ? Courriel professionnel avec information et opposition ; téléphone avec respect immédiat du refus ; **aucun SMS à froid** (art. L34-5 CPCE ; mobiles souvent personnels), SMS seulement après une conversation avec « STOP » ; une seule relance ; données des prospects issues de LinkedIn, d'annuaires de laboratoires et du répertoire Sirene (liste des laboratoires par code d'activité 32.50A, entreprises seulement, hors opposition à la diffusion commerciale ; la personne à contacter est trouvée à la main sur LinkedIn), tenues à la main.
 20. Les textes d'information en pied de courriel, de message LinkedIn et de formulaire vous conviennent-ils ?
+21. **L'extrait de 20 lignes avant toute commande.** Mon premier message ne contient que des comptes sur la zone du prospect (aucune donnée personnelle). L'extrait, qui contient des noms de praticiens, n'est envoyé qu'au prospect qui le demande en répondant « extrait ». Puis-je l'envoyer ainsi, avant toute commande et sans qu'il ait accepté les conditions d'usage ? Faut-il y joindre des conditions (usage limité à l'évaluation, liste d'opposition) ou le réduire (par exemple sans les noms) ?
 
 ### A10. Sous-traitance (art. 28)
-21. Je ne fais aucun envoi pour les clients et n'héberge pas leurs listes (le tableau de suivi est un fichier remis au client). Confirmez-vous qu'aucun contrat de sous-traitance n'est nécessaire ? Qu'en serait-il si un espace client hébergeait plus tard leur suivi ?
+22. Je ne fais aucun envoi pour les clients et n'héberge pas leurs listes (le tableau de suivi est un fichier remis au client). Confirmez-vous qu'aucun contrat de sous-traitance n'est nécessaire ? Qu'en serait-il si un espace client hébergeait plus tard leur suivi ?
 
 ### A11. Durées de conservation
-22. Fixer les durées : fichiers livrés et journal des livraisons ; données de mes prospects (le dossier retient 3 ans après le dernier contact venant du prospect, d'après le référentiel CNIL de 2021) ; liste d'opposition ; données clients et pièces comptables.
+23. Fixer les durées : fichiers livrés et journal des livraisons ; données de mes prospects (le dossier retient 3 ans après le dernier contact venant du prospect, d'après le référentiel CNIL de 2021) ; liste d'opposition ; données clients et pièces comptables.
 
 ## B. Plus tard (avant d'activer ces options)
 
-23. **Lecture des pages « contact » et « mentions légales » des sites de cabinets** pour y trouver un e-mail générique (robots.txt, 1 requête/s, aucune adresse nominative) : est-ce possible, au vu de la sanction KASPR (CNIL, SAN-2024-020, 05/12/2024) ?
-24. **API payantes** (societe.com, Pappers…) : puis-je revendre les champs de contact obtenus ?
-25. **Alerte « reprises et cessions »** à partir du BODACC : peut-on livrer ces annonces (ou un signal dérivé) aux clients ?
-26. **Licence nationale** et licences pour agences : conditions particulières, plafonds de volume.
-27. **Droit des bases de données** : ma propre base est-elle protégeable (droit sui generis), et comment éviter toute extraction substantielle d'une base tierce ?
+24. **Lecture des pages « contact » et « mentions légales » des sites de cabinets** pour y trouver un e-mail générique (robots.txt, 1 requête/s, aucune adresse nominative) : est-ce possible, au vu de la sanction KASPR (CNIL, SAN-2024-020, 05/12/2024) ?
+25. **API payantes** (societe.com, Pappers…) : puis-je revendre les champs de contact obtenus ?
+26. **Alerte « reprises et cessions »** à partir du BODACC : peut-on livrer ces annonces (ou un signal dérivé) aux clients ?
+27. **Licence nationale** et licences pour agences : conditions particulières, plafonds de volume.
+28. **Droit des bases de données** : ma propre base est-elle protégeable (droit sui generis), et comment éviter toute extraction substantielle d'une base tierce ?
 
 ## Documents à joindre
 
