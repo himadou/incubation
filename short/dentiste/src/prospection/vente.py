@@ -1,4 +1,7 @@
-"""Documents de vente : offre gratuite (§3.3.1), devis (P6), fiche d'offre (phase 2)."""
+"""Documents de vente v4.1 : extrait gratuit (§3.3 offre 1), devis d'un fichier, fiche d'offre.
+
+``devis`` (pack P1–P5 et suivi mensuel) est l'ancien devis v2, gardé tant que ``pack`` existe (legacy).
+"""
 
 from __future__ import annotations
 
@@ -6,24 +9,26 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import DATA_DIR, PROJECT_ROOT
-from .documents import date_fr, euros, load_toml, render_html, render_text, write_pdf
-from .export import date_courte, source_mention, write_csv
-from .pack import Context, prepare
+from .documents import euros, load_toml, render_html, write_pdf
 
-EXEMPLE_LABO = {
-    "nom": "[Votre laboratoire]", "adresse": "[Adresse]", "code_postal": "[CP]", "commune": "[Commune]",
-    "telephone": "[Téléphone]", "email": "[Courriel]", "site_web": "", "signataire": "[Prénom Nom]",
-    "fonction": "Prothésiste dentaire, gérant(e)",
-    "presentation": "[Une phrase : vos spécialités, votre technique, ce qui vous distingue.]",
-    "points_forts": ["[Point fort 1]", "[Point fort 2]", "[Point fort 3]"], "numerique": "",
-}
-EXEMPLE_CABINET = {
-    "decideurs_liste": ["[Prénom NOM]"], "nom_cabinet": "[Cabinet]", "adresse": "[Adresse]",
-    "complement_adresse": None, "code_postal": "[CP]", "commune": "[Commune]", "statut": "nouveau",
-    "distance_txt": "[x] km", "salutation": "Docteur", "code": "PRO-001",
-}
-GRATUIT_COLUMNS = ["statut", "type_structure", "raison_sociale", "enseigne", "decideurs", "specialites",
-                   "adresse", "complement_adresse", "code_postal", "commune", "telephone"]
+EXTRAIT_LIGNES = 20
+STATUT_ORDRE = {"nouveau": 0, "déménagé": 1}
+
+
+PALIERS = (("petit", "fichier_petit"), ("moyen", "fichier_moyen"), ("grand", "fichier_grand"))
+
+
+def palier(sites: int, prix: dict | None = None) -> tuple[str, float]:
+    """Palier de prix d'un fichier selon le nombre de sites distincts (§3.8, **hypothèse**)."""
+    p = prix or vendeur()["prix"]
+    if sites < p.get("seuil_moyen", 300):
+        key = 0
+    elif sites <= p.get("seuil_grand", 800):
+        key = 1
+    else:
+        key = 2
+    name, field = PALIERS[key]
+    return name, p.get(field, (39, 59, 79)[key])
 
 
 def vendeur() -> dict:
@@ -33,38 +38,28 @@ def vendeur() -> dict:
     return load_toml(path)
 
 
-def gratuit(dept: str, *, demo: bool = False, ctx: Context | None = None, out_dir: Path | None = None) -> Path:
-    """CSV des nouveaux praticiens d'un département + kit modèle (1 courrier, 1 courriel, 1 script).
+def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | None = None,
+            docx: bool = True) -> Path:
+    """Extrait gratuit : 20 lignes de la zone, mention de la source, 1 courrier modèle, suivi vide.
 
-    Sans deuxième extraction, refuse sauf ``demo`` (liste qualifiée complète, statut « non comparé »).
+    Lignes choisies pour montrer le produit : nouveaux et déménagés d'abord, puis cabinets de groupe,
+    puis ceux qui ont un téléphone. Les colonnes sont celles du fichier payant.
     """
-    ctx = ctx or prepare()
-    if not ctx.old_snapshot and not demo:
-        raise RuntimeError("Une seule extraction RPPS archivée : pas de nouveaux praticiens mesurables. "
-                           "Attendre la prochaine extraction, ou utiliser --demo.")
-    out = out_dir or DATA_DIR / "out" / "gratuit" / dept / date.today().isoformat()
-    if ctx.old_snapshot:
-        where = "d.statut IN ('nouveau', 'déménagé')"
-        join, statut = "JOIN diff d USING (id_structure)", "d.statut"
-        name = f"nouveaux-praticiens-{dept}.csv"
-    else:
-        where, join, statut = "s.nb_decideurs > 0", "", "'non comparé'"
-        name = f"praticiens-qualifies-{dept}-DEMO.csv"
-    cols = ", ".join(f"s.{c}" for c in GRATUIT_COLUMNS[1:])
-    rows = ctx.con.sql(f"""
-        SELECT {statut}, {cols} FROM sites s {join}
-        WHERE s.departement = '{dept}' AND {where} ORDER BY s.code_postal, s.commune
-    """).fetchall()
-    comparaison = (f"nouveaux et déménagés entre le {ctx.old_snapshot} et le {ctx.snapshot}" if ctx.old_snapshot
-                   else "DÉMONSTRATION : liste qualifiée, pas encore de comparaison d'extractions")
-    write_csv(out / name, GRATUIT_COLUMNS, rows, preamble=[source_mention(ctx.snapshot), comparaison])
+    from . import contenus, fichier
 
-    common = {"labo": EXEMPLE_LABO, "vendeur": vendeur()["vendeur"],
-              "source": f"RPPS – Annuaire Santé, extraction du {date_courte(ctx.snapshot)}", "date": date_fr()}
-    write_pdf(render_html("courrier-nouvelle-installation.html.j2", cabinets=[EXEMPLE_CABINET], **common),
-              out / "modele-courrier.pdf")
-    (out / "modele-courriel.txt").write_text(render_text("email.txt.j2", c=EXEMPLE_CABINET, **common), encoding="utf-8")
-    write_pdf(render_html("script-appel.html.j2", **common), out / "modele-script-appel.pdf")
+    pr, rows, stats = fichier.compute(zone, network=network, siret=siret)
+    idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
+    rows = sorted(rows, key=lambda r: (STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
+                                       r[idx["a_telephone"]] != "oui", r[idx["a_email"]] != "oui",
+                                       r[idx["id_structure"]]))[:EXTRAIT_LIGNES]
+    out = out_dir or DATA_DIR / "out" / "gratuit" / zone.slug / pr.snapshot
+    titre = (f"Extrait gratuit – {len(rows)} lignes sur {stats['structures']} structures "
+             f"({stats['sites']} sites distincts) – {zone.libelle}")
+    fichier.write(out, f"extrait-gratuit-{zone.slug}", rows, pr=pr, zone=zone,
+                  stats={**stats, "structures": len(rows), "sites": len({r[idx["groupe_id"]] for r in rows})},
+                  siret=siret, titre=titre)
+    contenus.write_courriers(out, modeles=["nouvel_installe"], docx=docx)
+    contenus.write_suivi(out / "C2-tableau-de-suivi.xlsx")
     return out
 
 
@@ -98,3 +93,46 @@ def fiche_offre(out: Path | None = None) -> Path:
     v = vendeur()
     html = render_html("fiche-offre.html.j2", vendeur=v["vendeur"], prix=v["prix"])
     return write_pdf(html, out or DATA_DIR / "out" / "fiche-offre.pdf")
+
+
+def prix_fichier(zone, sites: int, prix: dict | None = None) -> tuple[str, float]:
+    """Prix d'un fichier : palier par sites distincts ; en rayon, de ``rayon_min`` à ``rayon_max`` (hypothèse)."""
+    p = prix or vendeur()["prix"]
+    name, montant = palier(sites, p)
+    if getattr(zone, "est_rayon", False):
+        lo, hi = p.get("rayon_min", 59), p.get("rayon_max", 89)
+        montant = {"petit": lo, "moyen": round((lo + hi) / 2), "grand": hi}[name]
+    return name, montant
+
+
+def devis_fichier(client_path: Path, numero: str, zone, *, abonnement: bool = False, alerte_rapide: bool = False,
+                  sites: int | None = None, out_dir: Path | None = None) -> Path:
+    """Devis v4.1 : fichier d'une zone (prix selon les sites distincts) et, en option, abonnement ou alerte."""
+    from .fichier import count_sites
+
+    cfg, v = load_toml(client_path), vendeur()
+    client, prix, vend = cfg.get("client") or cfg["labo"], v["prix"], v["vendeur"]
+    if sites is None:
+        _, sites = count_sites(zone)
+    name, montant = prix_fichier(zone, sites, prix)
+    lignes = [{"titre": f"Fichier des cabinets dentaires – {zone.libelle}",
+               "detail": f"{sites} sites distincts (palier {name}) ; périmètre complet, contacts quand ils existent "
+                         "avec leur source, tableau de remplissage ; contenus C1 à C3.",
+               "qte": 1, "pu": euros(montant), "total": euros(montant)}]
+    total = montant
+    if abonnement or alerte_rapide:
+        mensuel = prix["alerte_rapide"] if alerte_rapide else prix["abonnement"]
+        titre = "Alerte quotidienne ou hebdomadaire" if alerte_rapide else "Abonnement ou alerte mensuelle"
+        lignes.append({"titre": f"{titre} (option, sans engagement)",
+                       "detail": "Changements de la zone (nouveaux, déménagés), liste d'opposition à jour. "
+                                 "Facturé mensuellement.",
+                       "qte": "1 mois", "pu": euros(mensuel), "total": euros(mensuel)})
+        total += mensuel
+    today = date.today()
+    html = render_html(
+        "devis-fichier.html.j2", client=client, vendeur=vend, numero=numero, date=today.strftime("%d/%m/%Y"),
+        validite=(today + timedelta(days=30)).strftime("%d/%m/%Y"), lignes=lignes, total_ht=euros(total),
+        tva_txt="TVA non applicable, art. 293 B du CGI" if vend.get("franchise_tva", True) else "",
+    )
+    out = out_dir or client_path.parent / "devis"
+    return write_pdf(html, out / f"devis-{numero}.pdf")

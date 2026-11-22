@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import duckdb
 
-from .geo import REF_PATH, download_communes
+from . import geo
+from .geo import REF_PATH
 
 WEIGHTS = {
     "statut": {"nouveau": 40, "déménagé": 30, "existant": 0, "non comparé": 0},
@@ -28,21 +29,10 @@ BODACC_MONTHS = 12
 
 
 def load_communes(con: duckdb.DuckDBPyConnection) -> None:
-    if not REF_PATH.exists():
-        download_communes()
-    path = str(REF_PATH).replace("'", "''")
-    con.execute(f"""
-        CREATE OR REPLACE TABLE communes AS
-        SELECT code, centre.coordinates[2]::DOUBLE AS lat, centre.coordinates[1]::DOUBLE AS lon, nom
-        FROM read_json('{path}', columns={{code: 'VARCHAR', nom: 'VARCHAR',
-                                         centre: 'STRUCT(type VARCHAR, coordinates DOUBLE[])'}})
-        WHERE centre IS NOT NULL
-    """)
+    geo.load_communes(con, REF_PATH)
 
 
-def _distance_sql(lat1: str, lon1: str, lat2: str, lon2: str) -> str:
-    return (f"2 * 6371 * asin(sqrt(pow(sin(radians({lat2} - {lat1}) / 2), 2) + "
-            f"cos(radians({lat1})) * cos(radians({lat2})) * pow(sin(radians({lon2} - {lon1}) / 2), 2)))")
+_distance_sql = geo.distance_sql
 
 
 def cabinets(

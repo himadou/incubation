@@ -1,36 +1,41 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
-body { font-size: 9.8pt; } h1 { font-size: 16pt; margin-bottom: 4mm; } h2 { margin: 4mm 0 1.5mm; } p { margin-bottom: 2mm; } .prix { font-size: 12pt; font-weight: bold; }</style></head><body>
-<h1>Votre campagne locale, prête à poster</h1>
-<p><strong>Pour les laboratoires de prothèse dentaire indépendants</strong> qui veulent se faire connaître des cabinets
-de leur secteur, en particulier des praticiens qui viennent de s'installer.</p>
-
-<h2>Le problème</h2>
-<p>Trouver les bons cabinets, écrire, appeler, relancer et mesurer ce qui marche prend du temps, et un fichier
-acheté ne dit pas qui est libéral, qui est remplaçant, qui est orthodontiste ou qui vient d'arriver.</p>
+body { font-size: 9.8pt; } h1 { font-size: 16pt; margin-bottom: 4mm; } h2 { margin: 4mm 0 1.5mm; } p { margin-bottom: 2mm; } .prix { font-weight: bold; }</style></head><body>
+<h1>Le fichier des cabinets dentaires de votre zone, à jour chaque jour</h1>
+<p><strong>Pour les laboratoires de prothèse, les agents, les commerciaux et les prestataires de prise de rendez-vous</strong>
+qui prospectent des cabinets dentaires.</p>
 
 <h2>Ce que vous recevez</h2>
-<table>
-<tr><th style="width:30%">Pack de lancement</th><td>
 <ul>
-<li>Liste des cabinets de votre zone, <strong>qualifiée praticien par praticien</strong> à partir du RPPS : libéraux, centres, spécialités, nouveaux installés, distance de votre laboratoire, priorité.</li>
-<li>Courriers personnalisés à votre nom, prêts à imprimer, modèle de courriel, script d'appel.</li>
-<li>Tableau de suivi des relances et des résultats ; kit RGPD.</li>
-</ul></td></tr>
-<tr><th>Suivi mensuel</th><td>Chaque mois : les nouveaux installés et les déménagements de votre zone, les courriers correspondants, les relances à faire, un rapport d'une page.</td></tr>
-</table>
+<li><strong>Votre zone</strong> : un ou plusieurs départements, une région, ou un rayon autour de votre laboratoire.</li>
+<li><strong>Tout le périmètre</strong> : cabinets individuels, cabinets de groupe, sociétés d'exercice, centres de santé,
+  avec des colonnes pour filtrer vous-même (nouveau, groupe, centre, a un téléphone, distance…).</li>
+<li><strong>Qui est nouveau</strong> : notre archive quotidienne du RPPS dit quand chaque cabinet est apparu
+  (« apparu dans nos données »), et qui a déménagé.</li>
+<li><strong>Les contacts quand ils existent</strong>, avec leur source et un tableau de remplissage : téléphone au format
+  international, e-mail contrôlé, SIRET retrouvé. Aucune valeur devinée.</li>
+<li><strong>Des contenus pour démarrer</strong> : 3 courriers modèles (nouvel installé, cabinet de groupe, centre de santé),
+  un tableau de suivi, un kit d'information et d'opposition.</li>
+</ul>
 
-<h2>Prix</h2>
-<p><span class="prix">Pack de lancement : {{ prix.pack }} € HT</span> · <span class="prix">Suivi : {{ prix.suivi }} € HT/mois</span>, sans engagement.</p>
-{% if prix.ouverture %}<p><strong>Offre d'ouverture :</strong> pack à {{ prix.ouverture }} € HT pour les 10 premiers laboratoires, en échange d'un retour d'expérience à 60 jours.</p>{% endif %}
+<h2>Prix (HT)</h2>
+<table>
+<tr><th style="width:50%">Fichier d'un département</th><td><span class="prix">{{ prix.fichier_petit }} €</span> (moins de {{ prix.seuil_moyen }} sites) ·
+<span class="prix">{{ prix.fichier_moyen }} €</span> (jusqu'à {{ prix.seuil_grand }}) · <span class="prix">{{ prix.fichier_grand }} €</span> (au-delà)</td></tr>
+<tr><th>Rayon autour de votre laboratoire</th><td><span class="prix">{{ prix.rayon_min }} à {{ prix.rayon_max }} €</span></td></tr>
+<tr><th>Abonnement ou alerte (changements de votre zone)</th><td><span class="prix">{{ prix.abonnement }} €/mois</span> ;
+alerte quotidienne ou hebdomadaire : <span class="prix">{{ prix.alerte_rapide }} €/mois</span></td></tr>
+<tr><th>Licence multi-clients (prestataires, agences)</th><td>sur devis</td></tr>
+</table>
+<p>Le prix dépend de la taille de la zone (en sites distincts), pas des filtres.</p>
 
 <h2>Ce que nous ne faisons pas</h2>
 <ul>
-<li>Aucune garantie de résultat : les dentistes choisissent leurs laboratoires lentement.</li>
-<li>Aucun cadeau ni avantage aux dentistes (dispositif anti-cadeaux) ; pas de pixel de suivi dans les courriels.</li>
+<li>Aucun appel ni envoi en votre nom ; aucune garantie de résultat.</li>
+<li>Aucun cadeau ni avantage aux dentistes (dispositif anti-cadeaux) ; pas d'adresse MSSanté ; pas de pixel de suivi.</li>
 </ul>
 
 <h2>Essayez gratuitement</h2>
-<p>Demandez la liste des derniers praticiens installés dans votre département et un modèle de courrier, d'email et de script : sans engagement.</p>
+<p>Demandez l'extrait gratuit de 20 lignes de votre zone, avec un courrier modèle et le tableau de suivi.</p>
 <p><strong>{{ vendeur.nom }}</strong> · {{ vendeur.email }}{% if vendeur.telephone %} · {{ vendeur.telephone }}{% endif %}</p>
-<p class="small">Source des données : RPPS – Annuaire Santé (ANS), BODACC (DILA).</p>
+<p class="small">Sources : RPPS – Annuaire Santé (ANS), mis à jour quotidiennement ; FINESS ; base Sirene (API Recherche d'entreprises).</p>
 </body></html>

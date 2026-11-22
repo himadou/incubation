@@ -1,10 +1,11 @@
 [Unit]
-Description=Archivage RPPS hebdomadaire (≈ 230 Mo compressés par extraction)
+Description=Archivage RPPS quotidien (vérifie 2 fois par jour ; télécharge seulement si nouvelle publication)
 
 [Timer]
-OnCalendar=Mon *-*-* 15:00
+# L'ANS publie vers 14 h (heure de Paris) ; la vérification de 8 h rattrape une publication tardive.
+OnCalendar=*-*-* 08,16:00
 Persistent=true
-RandomizedDelaySec=30m
+RandomizedDelaySec=20m
 
 [Install]
 WantedBy=timers.target

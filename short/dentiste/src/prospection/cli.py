@@ -1,4 +1,4 @@
-"""Point d'entrée : ``prospection archive [--source ...]``."""
+"""Point d'entrée en ligne de commande : ``prospection <commande>`` (voir README)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
     jobs = {
         "rpps": lambda: rpps.archive(
             rpps.DEFAULT_FILES + (("dipl-autexerc.txt",) if args.with_diplomes else ()),
-            force=args.force,
+            force=args.force, subset=args.subset,
         ),
         "finess": lambda: finess.archive(force=args.force),
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
@@ -64,10 +64,28 @@ def cmd_pack(args: argparse.Namespace) -> int:
 
 
 def cmd_gratuit(args: argparse.Namespace) -> int:
-    from . import vente
+    from . import fichier, vente
 
-    out = vente.gratuit(args.dept.upper(), demo=args.demo)
-    log.info("Offre gratuite : %s", out)
+    zone = fichier.parse_zone(args.dept or args.depts, args.rayon)
+    out = vente.gratuit(zone, network=not args.sans_reseau, siret=not args.sans_siret, docx=not args.no_docx)
+    log.info("Extrait gratuit : %s", out)
+    return 0
+
+
+def cmd_devis_fichier(args: argparse.Namespace) -> int:
+    from . import fichier, vente
+
+    zone = fichier.parse_zone(args.depts, args.rayon)
+    out = vente.devis_fichier(Path(args.client), args.numero, zone, abonnement=args.abonnement,
+                              alerte_rapide=args.alerte_rapide, sites=args.sites)
+    log.info("Devis : %s", out)
+    return 0
+
+
+def cmd_contenus(args: argparse.Namespace) -> int:
+    from . import contenus
+
+    log.info("Contenus C1–C3 : %s", contenus.build(docx=not args.no_docx))
     return 0
 
 
@@ -76,6 +94,33 @@ def cmd_devis(args: argparse.Namespace) -> int:
 
     out = vente.devis(Path(args.labo), args.numero, ouverture=args.ouverture, suivi=not args.sans_suivi)
     log.info("Devis : %s", out)
+    return 0
+
+
+def cmd_fichier(args: argparse.Namespace) -> int:
+    from . import fichier
+
+    zone = fichier.parse_zone(args.depts, args.rayon)
+    out, stats = fichier.build(
+        zone, periode=fichier.parse_periode(args.periode), commande=args.commande,
+        opposition=Path(args.opposition) if args.opposition else None,
+        network=not args.sans_reseau, siret=not args.sans_siret,
+    )
+    from . import vente
+
+    palier, prix = vente.palier(stats["sites"])
+    log.info("%d structures, %d sites distincts (palier %s : %s € HT) ; %d retirée(s) par opposition",
+             stats["structures"], stats["sites"], palier, prix, stats["retirees_opposition"])
+    log.info("Fichier : %s", out)
+    return 0
+
+
+def cmd_mesure(args: argparse.Namespace) -> int:
+    from . import mesure
+
+    depts = [d.strip().upper() for d in args.depts.split(",") if d.strip()]
+    note = mesure.run_mesure(depts, network=not args.sans_reseau, siret=not args.sans_siret)
+    log.info("Note : %s", note)
     return 0
 
 
@@ -95,30 +140,69 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bodacc-days", type=int, default=7, help="jours de parution BODACC à couvrir")
     p.add_argument("--bodacc-months", type=int, default=24, help="mois d'historique BODACC à couvrir")
     p.add_argument("--with-diplomes", action="store_true", help="archiver aussi le fichier diplômes (280 Mo)")
+    p.add_argument("--subset", choices=["dentistes"], default=None,
+                   help="RPPS : ne garder que les chirurgiens-dentistes (sauf 1re extraction du mois, complète)")
     p.add_argument("--force", action="store_true", help="retélécharger même si déjà archivé")
     p.set_defaults(func=cmd_archive)
 
-    p = sub.add_parser("phase1", help="Test des données sur les départements test (stock, flux, nouveaux)")
+    p = sub.add_parser("phase1", help="(legacy v2) Test des données sur les départements test (stock, flux, nouveaux)")
     p.add_argument("--depts", default="69,21,23", help="départements séparés par des virgules")
     p.add_argument("--months", type=int, default=24, help="fenêtre BODACC en mois complets")
     p.set_defaults(func=cmd_phase1)
 
-    p = sub.add_parser("pack", help="Pack de lancement d'un laboratoire (P1 à P5)")
+    p = sub.add_parser("pack", help="(legacy v2) Pack de lancement d'un laboratoire (P1 à P5)")
     p.add_argument("labo", help="chemin du labo.toml (ex. data/clients/<slug>/labo.toml)")
     p.add_argument("--no-docx", action="store_true", help="ne pas générer les versions DOCX (LibreOffice)")
     p.set_defaults(func=cmd_pack)
 
-    p = sub.add_parser("gratuit", help="Offre gratuite : nouveaux praticiens d'un département + kit modèle")
-    p.add_argument("--dept", required=True)
-    p.add_argument("--demo", action="store_true", help="autoriser sans comparaison (liste qualifiée complète)")
+    p = sub.add_parser("gratuit", help="Extrait gratuit : 20 lignes de la zone + courrier modèle + suivi vide")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--dept", help="un département (ex. 21)")
+    g.add_argument("--depts", help="départements séparés par des virgules")
+    g.add_argument("--rayon", help="CODE_POSTAL:KM (ex. 21000:40)")
+    p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
+    p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
+    p.add_argument("--no-docx", action="store_true", help="ne pas générer la version DOCX du courrier")
     p.set_defaults(func=cmd_gratuit)
 
-    p = sub.add_parser("devis", help="Devis (P6) pour un laboratoire")
+    p = sub.add_parser("devis-fichier", help="Devis v4.1 : fichier d'une zone (+ abonnement en option)")
+    p.add_argument("client", help="fiche client TOML (section [client] ou [labo])")
+    p.add_argument("--numero", required=True, help="ex. D2026-001")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--depts", help="départements séparés par des virgules")
+    g.add_argument("--rayon", help="CODE_POSTAL:KM")
+    p.add_argument("--sites", type=int, help="nombre de sites distincts (sinon calculé)")
+    p.add_argument("--abonnement", action="store_true", help="ajouter l'abonnement ou alerte mensuelle")
+    p.add_argument("--alerte-rapide", action="store_true", help="ajouter l'alerte quotidienne ou hebdomadaire")
+    p.set_defaults(func=cmd_devis_fichier)
+
+    p = sub.add_parser("contenus", help="Contenus C1–C3 : 3 courriers modèles, tableau de suivi, kit")
+    p.add_argument("--no-docx", action="store_true", help="ne pas générer les versions DOCX")
+    p.set_defaults(func=cmd_contenus)
+
+    p = sub.add_parser("devis", help="(legacy v2) Devis du pack P1–P5 pour un laboratoire")
     p.add_argument("labo", help="chemin du labo.toml")
     p.add_argument("--numero", required=True, help="ex. D2026-001")
     p.add_argument("--ouverture", action="store_true", help="prix d'ouverture (10 premiers labos)")
     p.add_argument("--sans-suivi", action="store_true", help="ne pas inclure l'option de suivi mensuel")
     p.set_defaults(func=cmd_devis)
+
+    p = sub.add_parser("fichier", help="Fichier de cabinets d'une zone (v4.1) : CSV + XLSX avec remplissage")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--depts", help="départements séparés par des virgules (ex. 21,71)")
+    g.add_argument("--rayon", help="CODE_POSTAL:KM (ex. 21000:40)")
+    p.add_argument("--periode", help="apparus dans nos données entre AAAA-MM-JJ:AAAA-MM-JJ")
+    p.add_argument("--commande", help="identifiant de commande (dossier de sortie et feuille de garde)")
+    p.add_argument("--opposition", help="liste d'opposition propre au client (s'ajoute à data/opposition.csv)")
+    p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
+    p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
+    p.set_defaults(func=cmd_fichier)
+
+    p = sub.add_parser("mesure", help="Phase A : remplissage avant/après chaque correction + repère BODACC")
+    p.add_argument("--depts", default="21,23,69", help="départements mesurés (petit, moyen, grand)")
+    p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
+    p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
+    p.set_defaults(func=cmd_mesure)
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)

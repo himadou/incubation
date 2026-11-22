@@ -13,6 +13,7 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
+import duckdb
 import httpx
 
 from . import DATA_DIR
@@ -84,3 +85,43 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dp, dl = p2 - p1, math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.asin(math.sqrt(a))
+
+
+# Arrondissements municipaux (Paris, Lyon, Marseille) : exclus de la correspondance code postal -> commune
+ARRONDISSEMENTS = r"^(751[0-2][0-9]|6938[1-9]|132[0-1][0-9])$"
+
+
+def load_communes(con: duckdb.DuckDBPyConnection, path: Path | None = None) -> None:
+    """Tables ``communes`` (code INSEE, nom, centroïde, département) et ``communes_cp`` (code postal -> commune)."""
+    path = path or REF_PATH
+    if not path.exists():
+        download_communes(path)
+    p = str(path).replace("'", "''")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE communes AS
+        SELECT code, nom, centre.coordinates[2]::DOUBLE AS lat, centre.coordinates[1]::DOUBLE AS lon,
+               codeDepartement AS departement, coalesce(codesPostaux, []) AS codes_postaux
+        FROM read_json('{p}', columns={{code: 'VARCHAR', nom: 'VARCHAR',
+                                       centre: 'STRUCT(type VARCHAR, coordinates DOUBLE[])',
+                                       codesPostaux: 'VARCHAR[]', codeDepartement: 'VARCHAR'}})
+        WHERE centre IS NOT NULL
+    """)
+    con.execute(f"""
+        CREATE OR REPLACE TABLE communes_cp AS
+        SELECT unnest(codes_postaux) AS code_postal, code, nom, lat, lon FROM communes
+        WHERE NOT regexp_matches(code, '{ARRONDISSEMENTS}')
+    """)
+
+
+def distance_sql(lat1: str, lon1: str, lat2: str, lon2: str) -> str:
+    """Distance à vol d'oiseau (km), formule de haversine, en SQL."""
+    return (f"2 * 6371 * asin(sqrt(pow(sin(radians({lat2} - {lat1}) / 2), 2) + "
+            f"cos(radians({lat1})) * cos(radians({lat2})) * pow(sin(radians({lon2} - {lon1}) / 2), 2)))")
+
+
+def centre_code_postal(con: duckdb.DuckDBPyConnection, code_postal: str) -> tuple[float, float]:
+    """Centre d'un code postal : moyenne des centroïdes des communes qui le portent (``load_communes`` d'abord)."""
+    row = con.execute("SELECT avg(lat), avg(lon) FROM communes_cp WHERE code_postal = ?", [code_postal]).fetchall()[0]
+    if not row or row[0] is None:
+        raise KeyError(f"Code postal inconnu : {code_postal}")
+    return row[0], row[1]

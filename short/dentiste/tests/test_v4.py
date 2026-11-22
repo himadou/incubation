@@ -1,0 +1,338 @@
+"""Phase A (v4.1) : archive filtrée, périmètre, sites, correction des contacts, fichier, mesure."""
+
+import gzip
+import json
+from datetime import date
+from pathlib import Path
+
+import duckdb
+import httpx
+import pytest
+from openpyxl import load_workbook
+from test_pipeline import COMMUNES, act, write_snapshot
+
+from prospection import contenus, correction, fichier, geo, mesure, opposition, perimetre, vente
+from prospection.dedup import group_sites, propagate_contacts
+from prospection.enrich import email, phones, siret
+from prospection.ingest import bodacc, finess, rpps
+
+
+# ---------------------------------------------------------------- archive filtrée (A1)
+
+def test_filtered_lines_keeps_header_and_dentists(tmp_path):
+    raw = tmp_path / "f.download"
+    raw.write_bytes("Identifiant PP|Code profession|Nom\n1|40|A\n2|10|B\n3|40 |C\n4|400|D\n".encode())
+    out = b"".join(rpps.filtered_lines(raw, "Code profession", "40"))
+    assert out == "Identifiant PP|Code profession|Nom\n1|40|A\n3|40 |C\n".encode()
+
+
+def test_month_has_full_copy(tmp_path):
+    full = tmp_path / "2026-12-01"
+    full.mkdir()
+    (full / "personne-activite.txt.gz").touch()
+    (full / "manifest.json").write_text(json.dumps({"personne-activite.txt": {"subset": None}}))
+    sub = tmp_path / "2026-12-02"
+    sub.mkdir()
+    (sub / "personne-activite.txt.gz").touch()
+    (sub / "manifest.json").write_text(json.dumps({"personne-activite.txt": {"subset": "Code profession = 40"}}))
+    assert rpps.month_has_full_copy(tmp_path / "2026-12-03")
+    assert not rpps.month_has_full_copy(full)                      # elle-même ne compte pas
+    assert not rpps.month_has_full_copy(tmp_path / "2027-01-01")    # nouveau mois : copie complète
+
+
+def test_archive_url_with_transform_records_subset(tmp_path):
+    from prospection import archive
+
+    body = b"Code profession|x\n40|a\n10|b\n"
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=body)))
+    raw = tmp_path / "f.txt.download"
+    archive.download_resumable("http://x/f", raw, client=client, backoff=0)
+    rec = archive.archive_stream(tmp_path, "f.txt", rpps.filtered_lines(raw, "Code profession", "40"),
+                                 source_url="u", upstream_id="r", upstream_modified="t", subset="Code profession = 40")
+    assert gzip.open(tmp_path / "f.txt.gz").read() == b"Code profession|x\n40|a\n"
+    assert archive.read_manifest(tmp_path)["f.txt"]["subset"] == "Code profession = 40"
+    assert rec.subset == "Code profession = 40"
+
+
+# ---------------------------------------------------------------- correction unitaire (A3)
+
+@pytest.mark.parametrize("raw, expected, kind", [
+    ("03 80 53 19 49", "+33380531949", "fixe"),
+    ("+33 0380531949", "+33380531949", "fixe"),
+    ("03.80.53.19.49", "+33380531949", "fixe"),
+    ("06 12 34 56 78", "+33612345678", "mobile"),
+    ("0590 12 34 56", "+590590123456", None),        # Guadeloupe : valide avec la région GP
+    ("12345", None, None),
+    ("", None, None),
+])
+def test_phone_normalise(raw, expected, kind):
+    e164, ok, typ = phones.normalise(raw)
+    assert e164 == expected and ok == (expected is not None)
+    if kind:
+        assert typ == kind
+
+
+class FakeResolver:
+    def __init__(self, ok):
+        self.ok, self.lifetime, self.calls = ok, None, []
+
+    def resolve(self, domain, rtype):
+        import dns.resolver
+
+        self.calls.append(domain)
+        if domain in self.ok:
+            return [object()]
+        raise dns.resolver.NXDOMAIN()
+
+
+def test_email_check_syntax_mssante_and_mx(tmp_path, monkeypatch):
+    monkeypatch.setattr(email, "CACHE", tmp_path / "mx.json")
+    con = duckdb.connect()
+    con.execute("CREATE TABLE v AS SELECT * FROM (VALUES ('dr@cabinet.fr'), ('pas une adresse'), "
+                "('x@medecin.mssante.fr'), ('y@inconnu.zz')) t(e)")
+    res = FakeResolver({"cabinet.fr"})
+    email.check_table(con, "SELECT e FROM v", resolver=res)
+    got = {r[0]: r[1:] for r in con.execute("SELECT valeur, syntaxe_ok, mssante, mx_ok, valide FROM email_check").fetchall()}
+    assert got["dr@cabinet.fr"] == (True, False, True, True)
+    assert got["pas une adresse"] == (False, False, None, False)
+    assert got["x@medecin.mssante.fr"] == (True, True, None, False)   # MSSanté exclue, pas de requête DNS
+    assert got["y@inconnu.zz"] == (True, False, False, False)
+    assert "medecin.mssante.fr" not in res.calls
+    # deuxième passe : cache, aucune requête
+    res2 = FakeResolver(set())
+    email.check_table(con, "SELECT e FROM v", resolver=res2)
+    assert res2.calls == []
+
+
+def test_siret_address_match():
+    assert siret.address_match("44 A RUE DE LONGVIC", "44 RUE DE LONGVIC 21000 DIJON", "21000")
+    assert siret.address_match("3 Rue d'Abrantes", "3 RUE D'ABRANTES 21500 MONTBARD", "21500")
+    assert siret.address_match("12 AV Victor Hugo", "12 AVENUE VICTOR HUGO 21000 DIJON", "21000")
+    assert not siret.address_match("12 Rue Pasteur", "14 RUE PASTEUR 21000 DIJON", "21000")
+    assert not siret.address_match("12 Rue Pasteur", "12 BOULEVARD DE LA TREMOUILLE 21000 DIJON", "21000")
+
+
+def _resp(*etabs, opposition=False):
+    return {"results": [{"siren": e["siret"][:9], "opposition_diffusion_commerciale": opposition,
+                         "matching_etablissements": [e]} for e in etabs]}
+
+
+def _etab(siret_, cp="21000", adresse="5 RUE DE LA LIBERTE 21000 DIJON", etat="A"):
+    return {"siret": siret_, "code_postal": cp, "adresse": adresse, "etat_administratif": etat}
+
+
+def test_siret_choose_rules():
+    one = _etab("11111111100011")
+    assert siret.choose(_resp(one), code_postal="21000", adresse="5 Rue de la Liberté") == ("11111111100011", "accepté")
+    assert siret.choose(_resp(one, _etab("22222222200022")), code_postal="21000",
+                        adresse="5 Rue de la Liberté")[1] == "plusieurs établissements"
+    assert siret.choose(_resp(_etab("1" * 14, etat="F")), code_postal="21000",
+                        adresse="5 Rue de la Liberté")[1] == "aucun établissement actif au code postal"
+    assert siret.choose(_resp(one, opposition=True), code_postal="21000",
+                        adresse="5 Rue de la Liberté")[1] == "opposition à la diffusion commerciale"
+    assert siret.choose(_resp(one), code_postal="21000", adresse="9 Rue Monge")[1] == "adresse discordante"
+    assert siret.choose({"results": []}, code_postal="21000", adresse="x")[0] is None
+
+
+def test_siret_client_caches_and_retries(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(str(request.url))
+        if len(calls) == 1:
+            return httpx.Response(429)
+        return httpx.Response(200, json=_resp(_etab("11111111100011")))
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    c = siret.Client(cache_dir=tmp_path, http=http, min_interval=0)
+    params = {"q": "SELARL X", "code_postal": "21000"}
+    assert c.search(params)["results"]
+    assert c.search(params)["results"]          # depuis le cache
+    assert len(calls) == 2                       # 429 puis 200, rien ensuite
+    assert siret.Client(cache_dir=tmp_path, network=False).search({"q": "autre"}) is None
+
+
+# ---------------------------------------------------------------- périmètre, sites, fichier (A2, A4)
+
+OLD = [
+    act("A", "S1", siret="11111111100011"),
+    act("B", "S2", role="FON-02", secteur="SA09"),
+    act("C", "S3"),
+]
+NEW = [
+    # S1 (cabinet individuel) et S1B (SELARL) : même adresse, même praticien -> même site, propagation
+    act("A", "S1", siret="11111111100011") | {"telephone": "03 80 00 00 01", "voie": "RUE MONGE", "num_voie": "5"},
+    act("A", "S1B", role="FON-02", secteur="SA09") | {"voie": "RUE MONGE", "num_voie": "5"},
+    # S2b : même adresse que S1, autre praticien -> même site, mais pas de propagation
+    act("D", "S2B", role="FON-02", secteur="SA09", nom="MARTIN") | {"voie": "RUE MONGE", "num_voie": "5"},
+    act("B", "S2", role="FON-02", secteur="SA09") | {"email": "contact@cab.fr"},
+    act("C", "S4", commune="", cp="21300") | {"commune": ""},                   # déménagé, commune vide
+    act("E", "S5", mode="S", role="FON-33", secteur="SA05", commune="21171", cp="21300")
+    | {"finess_site": "210000001"},                                            # centre de santé
+    act("H", "S6", role="FON-33", secteur="SA01"),                              # hôpital : hors périmètre
+    act("P", "S8", commune="75056", cp="75001"),                                # hors zone
+]
+
+
+@pytest.fixture
+def v4env(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    write_snapshot(raw / "rpps", "2026-11-01", OLD)
+    write_snapshot(raw / "rpps", "2026-12-01", NEW)
+    communes = [dict(c, codesPostaux=cp) for c, cp in zip(COMMUNES, (["21000"], ["21300"], ["21300"], ["75001"]))]
+    communes[2]["codesPostaux"] = ["21300", "21301"]
+    communes.append({"code": "21999", "nom": "Seule", "centre": {"type": "Point", "coordinates": [5.0, 47.3]},
+                     "codesPostaux": ["21998"]})
+    ref = tmp_path / "communes.json.gz"
+    with gzip.open(ref, "wt", encoding="utf-8") as f:
+        json.dump(communes, f)
+    fin = raw / "finess" / "2026-05-12"
+    fin.mkdir(parents=True)
+    line = ["structureet", "210000001", "210000000", "CENTRE DENTAIRE"] + [""] * 12 + ["0380999999"] + [""] * 5 \
+        + ["12345678900099"] + [""] * 8
+    with gzip.open(fin / f"{finess.NAME}.gz", "wt", encoding="utf-8") as f:
+        f.write("finess;etalab;98;2026-05-12\n" + ";".join(line) + ";\n" + "geolocalisation;210000001;1;2;x\n")
+    bfolder = raw / "bodacc" / "2026-11-20"
+    bfolder.mkdir(parents=True)
+    with gzip.open(bfolder / "annonces.jsonl.gz", "wt", encoding="utf-8") as f:
+        for n in [
+            {"id": "B1", "dateparution": "2026-11-25", "numerodepartement": "21", "familleavis": "creation",
+             "commercant": "SELARL DU DR DUPONT", "registre": ["111111111"], "typeavis": "annonce",
+             "listepersonnes": "chirurgien-dentiste"},
+            {"id": "B2", "dateparution": "2026-11-10", "numerodepartement": "21", "familleavis": "creation",
+             "commercant": "SELARL INCONNUE", "registre": ["999999999"], "typeavis": "annonce",
+             "listepersonnes": "chirurgien-dentiste"},
+            {"id": "B3", "dateparution": "2026-11-10", "numerodepartement": "21", "familleavis": "creation",
+             "commercant": "SELARL ANNULEE", "registre": ["888888888"], "typeavis": "annulation",
+             "listepersonnes": "chirurgien-dentiste"},
+        ]:
+            f.write(json.dumps(n) + "\n")
+    for mod in (rpps, finess, bodacc):
+        monkeypatch.setattr(mod, "RAW_DIR", raw)
+    monkeypatch.setattr(geo, "REF_PATH", ref)
+    monkeypatch.setattr(perimetre, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(opposition, "COMMUNE", tmp_path / "opposition.csv")
+    monkeypatch.setattr(email, "CACHE", tmp_path / "mx.json")
+    monkeypatch.setattr(siret, "CACHE_DIR", tmp_path / "cache-api")
+    return tmp_path
+
+
+def test_perimetre_statut_apparition_localisation(v4env):
+    pr = perimetre.prepare()
+    con = pr.con
+    ids = {r[0] for r in con.execute("SELECT id_structure FROM structures").fetchall()}
+    assert ids == {"S1", "S1B", "S2B", "S2", "S4", "S5", "S8"}            # S6 hôpital exclu
+    statut = dict(con.execute("SELECT id_structure, statut FROM diff").fetchall())
+    assert statut["S4"] == "déménagé" and statut["S2B"] == "nouveau" and statut["S3"] == "disparu"
+    app = dict(con.execute("SELECT id_structure, apparu_le FROM apparitions").fetchall())
+    assert app["S1"] == date(2026, 11, 1) and app["S2B"] == date(2026, 12, 1)
+    # 21300 désigne deux communes : pas de commune reconstituée, centroïde du code postal
+    s4 = con.execute("SELECT commune, geocode_niveau FROM structures WHERE id_structure = 'S4'").fetchall()[0]
+    assert s4 == (None, "code postal")
+    assert pr.previous == "2026-11-01" and pr.archive_start == "2026-11-01"
+
+
+def test_commune_reconstituee_quand_code_postal_unique(v4env, monkeypatch):
+    con = duckdb.connect()
+    geo.load_communes(con)
+    con.execute("CREATE TABLE structures AS SELECT 'X' AS id_structure, '21998' AS code_postal, "
+                "NULL::VARCHAR AS code_commune, NULL::VARCHAR AS commune")
+    perimetre.localise(con)
+    assert con.execute("SELECT code_commune, commune, commune_reconstituee, geocode_niveau FROM structures"
+                       ).fetchall() == [("21999", "Seule", True, "commune")]
+
+
+def test_sites_and_propagation(v4env):
+    pr = perimetre.prepare()
+    group_sites(pr.con)
+    g = {r[0]: r[1:] for r in pr.con.execute("SELECT id_structure, groupe_id, lien_id FROM groupes").fetchall()}
+    assert g["S1"][0] == g["S1B"][0] == g["S2B"][0]          # même adresse numérotée = même site
+    assert g["S1"][1] == g["S1B"][1] != g["S2B"][1]          # lien strict : praticien commun seulement
+    counts = propagate_contacts(pr.con, pr.snapshot)
+    assert counts == {"telephone": 1, "email": 0}
+    rows = pr.con.execute("SELECT id_structure, valeur, methode FROM enrichissement").fetchall()
+    assert rows == [("S1B", "03 80 00 00 01", "propagation")]
+
+
+def test_fichier_end_to_end(v4env):
+    opp_file = v4env / "opposition.csv"
+    opp_file.write_text("rpps;id_structure;siret\n;S2;\n", encoding="utf-8")
+    out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out")
+    csv_text = (out / "cabinets-dentaires-dept-21.csv").read_text(encoding="utf-8-sig")
+    assert "Source : RPPS" in csv_text
+    wb = load_workbook(out / "cabinets-dentaires-dept-21.xlsx")
+    assert wb.sheetnames == ["Lisez-moi", "Cabinets", "Remplissage"]
+    ws = wb["Cabinets"]
+    hdr = [c.value for c in ws[1]]
+    assert hdr == fichier.COLUMNS
+    rows = {r[0]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert "S2" not in rows and stats["retirees_opposition"] == 1        # opposition appliquée
+    assert "S8" not in rows                                              # hors zone
+    assert rows["S1B"]["telephone"] == "+33380000001"
+    assert rows["S1B"]["source_telephone"].startswith("RPPS – même site")
+    assert rows["S1B"]["telephone_rpps"] is None                          # colonne d'origine intacte
+    assert rows["S5"]["telephone"] == "+33380999999" and rows["S5"]["source_telephone"].startswith("FINESS")
+    assert rows["S5"]["siret"] == "12345678900099"
+    assert rows["S2B"]["statut"] == "nouveau" and rows["S2B"]["apparu_le"] == "2026-12-01"
+    assert rows["S1"]["apparu_le"] == "stock"
+    assert rows["S1"]["est_groupe"] == "oui"                              # plusieurs structures sur le site
+    assert stats["sites"] == len({r["groupe_id"] for r in rows.values()})
+    rem = [r for r in wb["Remplissage"].iter_rows(min_row=2, values_only=True)]
+    assert ("telephone", "toutes sources") in {(r[0], r[1]) for r in rem}
+    cover = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
+    assert cover["Archive disponible depuis"] == "01/11/2026"
+
+
+def test_fichier_rayon_et_periode(v4env):
+    pr, rows, stats = fichier.compute(fichier.parse_zone(rayon="21000:10"), network=False, siret=False,
+                                      periode=fichier.parse_periode("2026-11-15:2026-12-31"))
+    idx = fichier.COLUMNS.index("id_structure")
+    assert {r[idx] for r in rows} == {"S1B", "S2B", "S4", "S5"}   # apparues le 01/12 ; S1, S2 = stock
+    assert rows[0][fichier.COLUMNS.index("distance_km")] is not None
+
+
+def test_parse_zone_and_periode_errors():
+    with pytest.raises(ValueError):
+        fichier.parse_zone()
+    with pytest.raises(ValueError):
+        fichier.parse_zone("21", "21000:40")
+    with pytest.raises(ValueError):
+        fichier.parse_zone(rayon="21000")
+    assert fichier.parse_zone("21, 2a").departements == ["21", "2A"]
+    with pytest.raises(ValueError):
+        fichier.parse_periode("2026-12-31:2026-01-01")
+
+
+def test_gratuit_extrait(v4env, monkeypatch):
+    out = vente.gratuit(fichier.parse_zone("21"), network=False, siret=False, out_dir=v4env / "gratuit", docx=False)
+    wb = load_workbook(out / "extrait-gratuit-dept-21.xlsx")
+    rows = list(wb["Cabinets"].iter_rows(min_row=2, values_only=True))
+    assert 0 < len(rows) <= vente.EXTRAIT_LIGNES
+    assert rows[0][fichier.COLUMNS.index("statut")] in ("nouveau", "déménagé")
+    assert (out / "C1-courrier-nouvel-installe.pdf").exists() and (out / "C2-tableau-de-suivi.xlsx").exists()
+
+
+def test_mesure_note_et_bodacc(v4env):
+    note = mesure.run_mesure(["21"], network=False, note=v4env / "note.md", out_root=v4env / "mesure")
+    text = note.read_text(encoding="utf-8")
+    assert "Département 21" in text and "BODACC" in text
+    assert "SELARL" not in text                       # aucune dénomination dans la note versionnée
+    seul = (v4env / "mesure" / "2026-12-01" / "bodacc-seul-21.csv").read_text(encoding="utf-8-sig")
+    assert "999999999" in seul and "888888888" not in seul    # annulation exclue
+
+
+def test_palier_et_prix():
+    prix = {"fichier_petit": 39, "fichier_moyen": 59, "fichier_grand": 79, "seuil_moyen": 300, "seuil_grand": 800,
+            "rayon_min": 59, "rayon_max": 89}
+    assert vente.palier(164, prix) == ("petit", 39)
+    assert vente.palier(300, prix) == ("moyen", 59)
+    assert vente.palier(801, prix) == ("grand", 79)
+    assert vente.prix_fichier(fichier.parse_zone(rayon="21000:40"), 500, prix) == ("moyen", 74)
+
+
+def test_courriers_modeles_sans_avantage():
+    for m in contenus.MODELES:
+        html = contenus.courrier(m).lower()
+        for interdit in ("gratuit", "offert", "cadeau", "remise", "essai"):
+            assert interdit not in html, (m, interdit)
+        assert "vous opposer" in html and "rpps" in html

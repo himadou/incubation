@@ -1,0 +1,44 @@
+{# C1 — courrier modèle par déclencheur (dossier v4.1 §3.7). Aucune offre d'essai, aucun cadeau, aucun avantage. #}
+{% from "_macros.html.j2" import expediteur, mention_rgpd %}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}</style></head><body>
+<section class="page">
+{{ expediteur(labo) }}
+<div class="destinataire">
+  {{ destinataire.ligne1 }}<br>
+  {{ destinataire.nom }}<br>
+  {{ destinataire.adresse }}<br>
+  {{ destinataire.cp_commune }}
+</div>
+<div class="lieu-date">{{ labo.commune }}, le {{ date }}</div>
+{% if modele == "nouvel_installe" %}
+<div class="objet">Objet : votre installation à {{ destinataire.commune }} — un laboratoire de prothèse à proximité</div>
+<p>{{ salutation }},</p>
+<p>Vous vous êtes récemment installé(e) à {{ destinataire.commune }} : tous nos vœux de réussite pour cette nouvelle étape.</p>
+<p>Je dirige <strong>{{ labo.nom }}</strong>, laboratoire de prothèse dentaire situé à {{ labo.commune }}. {{ labo.presentation }}</p>
+{% if labo.points_forts %}<ul>{% for p in labo.points_forts %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+<p>Au moment de constituer votre réseau de laboratoires, un partenaire proche, joignable directement et capable de passer
+au cabinet pour un cas délicat peut vous faire gagner du temps.</p>
+{% elif modele == "groupe" %}
+<div class="objet">Objet : un laboratoire de prothèse de proximité pour votre cabinet</div>
+<p>{{ salutation }},</p>
+<p>Je dirige <strong>{{ labo.nom }}</strong>, laboratoire de prothèse dentaire situé à {{ labo.commune }}. {{ labo.presentation }}</p>
+{% if labo.points_forts %}<ul>{% for p in labo.points_forts %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+<p>Dans un cabinet où plusieurs praticiens exercent, la régularité des délais, un interlocuteur unique et des
+échanges simples sur les cas comptent autant que la qualité de la pièce. C'est la manière dont nous travaillons
+avec les cabinets de notre secteur.</p>
+{% else %}
+<div class="objet">Objet : un laboratoire de prothèse de proximité pour votre centre de santé</div>
+<p>Madame, Monsieur,</p>
+<p>Je dirige <strong>{{ labo.nom }}</strong>, laboratoire de prothèse dentaire situé à {{ labo.commune }}. {{ labo.presentation }}</p>
+{% if labo.points_forts %}<ul>{% for p in labo.points_forts %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+<p>Pour un centre de santé, nous savons qu'il faut des délais tenus, des documents de traçabilité complets et un
+interlocuteur identifié pour l'équipe dentaire comme pour la direction.</p>
+{% endif %}
+<p>Je me permettrai de vous appeler dans les prochains jours pour vous proposer un court échange, à votre convenance.
+Vous pouvez aussi me joindre directement{% if labo.telephone %} au {{ labo.telephone }}{% endif %} en citant la
+référence <span class="code">{{ code }}</span>.</p>
+<p>Je vous prie d'agréer, {{ salutation if modele != "centre" else "Madame, Monsieur" }}, l'expression de mes salutations distinguées.</p>
+<div class="signature">{{ labo.signataire }}<br><span class="small">{{ labo.fonction }}, {{ labo.nom }}</span></div>
+{{ mention_rgpd(labo, source) }}
+</section>
+</body></html>

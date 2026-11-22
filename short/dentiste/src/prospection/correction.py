@@ -1,0 +1,134 @@
+"""Enchaînement de la correction gratuite et choix de la valeur livrée par champ (§3.4).
+
+``run()`` exécute les étapes sur le périmètre préparé (``perimetre.prepare``) ;
+``resolve()`` choisit, pour chaque structure, le téléphone, l'e-mail et le SIRET livrés, avec leur
+source, parmi les valeurs d'origine RPPS et les valeurs de ``enrichissement``.
+
+Priorité : valeur RPPS de la structure, puis propagée depuis le même site, puis FINESS, puis
+API Recherche d'entreprises. Avec ``validation``, un téléphone invalide, un e-mail mal formé,
+MSSanté ou sans MX, un SIRET qui n'a pas 14 chiffres ne sont pas livrés.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+import duckdb
+
+from .dedup import group_sites, propagate_contacts
+from .enrich import email as email_check
+from .enrich import ensure_table, phones, reset
+from .enrich import finess as finess_enrich
+from .enrich import siret as siret_enrich
+from .export import date_courte
+from .perimetre import Perimetre
+
+log = logging.getLogger(__name__)
+
+PRIORITE = {"origine": 0, "propagation": 1, "finess": 2, siret_enrich.METHODE: 3}
+
+
+@dataclass(frozen=True)
+class Etape:
+    code: str
+    libelle: str
+    methodes: frozenset[str]
+    validation: bool
+
+
+ETAPES = (
+    Etape("rpps", "RPPS brut (valeurs de la structure)", frozenset({"origine"}), False),
+    Etape("site", "+ regroupement par site et propagation", frozenset({"origine", "propagation"}), False),
+    Etape("controle", "+ contrôle (téléphone E.164, e-mail : syntaxe, MSSanté, MX)",
+          frozenset({"origine", "propagation"}), True),
+    Etape("siret", "+ SIRET par l'API Recherche d'entreprises",
+          frozenset({"origine", "propagation", siret_enrich.METHODE}), True),
+    Etape("finess", "+ FINESS (centres de santé)",
+          frozenset({"origine", "propagation", siret_enrich.METHODE, "finess"}), True),
+)
+COMPLET = ETAPES[-1]
+
+
+def run(pr: Perimetre, *, departements: list[str] | None = None, network: bool = True,
+        siret: bool = True) -> dict:
+    """Toutes les étapes de correction ; ``departements`` limite les appels à l'API SIRET."""
+    con = pr.con
+    reset(con)
+    group_sites(con)
+    stats = {"propagation": propagate_contacts(con, pr.snapshot)}
+    if siret:
+        stats["siret"] = siret_enrich.enrich(con, departements=departements, network=network)
+    else:
+        con.execute("CREATE OR REPLACE TABLE siret_essais (id_structure VARCHAR, motif VARCHAR, siret VARCHAR, "
+                    "requetes INTEGER)")
+    try:
+        stats["finess"], pr.sources["FINESS"] = finess_enrich.enrich(con)
+    except FileNotFoundError as exc:
+        log.warning("%s", exc)
+    phones.check_table(con, """
+        SELECT telephone_rpps FROM structures UNION SELECT valeur FROM enrichissement WHERE champ = 'telephone'
+    """)
+    email_check.check_table(con, """
+        SELECT email_rpps FROM structures UNION SELECT valeur FROM enrichissement WHERE champ = 'email'
+    """, network=network)
+    return stats
+
+
+def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> str:
+    """Table ``table`` : une ligne par structure avec téléphone, e-mail, SIRET livrés et leurs sources."""
+    con = pr.con
+    ensure_table(con)
+    methodes = ", ".join(f"'{m}'" for m in sorted(etape.methodes))
+    prio = " ".join(f"WHEN '{m}' THEN {p}" for m, p in PRIORITE.items())
+    source_rpps = f"RPPS – extraction du {date_courte(pr.snapshot)}".replace("'", "''")
+    tel_val = "t.e164" if etape.validation else "c.valeur"
+    tel_ok = "coalesce(t.valide, false)" if etape.validation else "true"
+    mail_ok = "coalesce(e.valide, false)" if etape.validation else "true"
+    siret_ok = "regexp_matches(c.valeur, '^[0-9]{14}$')" if etape.validation else "true"
+    con.execute(f"""
+        CREATE OR REPLACE TABLE {table} AS
+        WITH cand AS (
+            SELECT id_structure, 'telephone' AS champ, telephone_rpps AS valeur, '{source_rpps}' AS source,
+                   'origine' AS methode, DATE '{pr.snapshot}' AS date_verification, 'A' AS confiance
+            FROM structures WHERE telephone_rpps IS NOT NULL
+            UNION ALL
+            SELECT id_structure, 'email', trim(email_rpps), '{source_rpps}', 'origine', DATE '{pr.snapshot}', 'A'
+            FROM structures WHERE email_rpps IS NOT NULL
+            UNION ALL
+            SELECT id_structure, 'siret', replace(siret_rpps, ' ', ''), '{source_rpps}', 'origine',
+                   DATE '{pr.snapshot}', 'A'
+            FROM structures WHERE siret_rpps IS NOT NULL
+            UNION ALL
+            SELECT id_structure, champ, CASE champ WHEN 'email' THEN trim(valeur) ELSE valeur END, source,
+                   methode, date_verification, confiance
+            FROM enrichissement
+        ), ok AS (
+            SELECT c.*,
+                   CASE c.champ WHEN 'telephone' THEN {tel_val} ELSE c.valeur END AS livre,
+                   CASE c.champ WHEN 'email' THEN e.mx_ok END AS mx_ok,
+                   CASE c.methode {prio} ELSE 9 END AS priorite
+            FROM cand c
+            LEFT JOIN tel_check t ON c.champ = 'telephone' AND t.valeur = c.valeur
+            LEFT JOIN email_check e ON c.champ = 'email' AND e.valeur = c.valeur
+            WHERE c.methode IN ({methodes})
+              AND CASE c.champ WHEN 'telephone' THEN {tel_ok} WHEN 'email' THEN {mail_ok} ELSE {siret_ok} END
+        ), best AS (
+            SELECT * FROM ok
+            QUALIFY row_number() OVER (PARTITION BY id_structure, champ ORDER BY priorite, livre) = 1
+        )
+        SELECT s.id_structure,
+               t.livre AS telephone, t.source AS source_telephone, t.date_verification AS date_telephone,
+               t.confiance AS confiance_telephone, t.methode AS methode_telephone,
+               m.livre AS email, m.source AS source_email, m.mx_ok AS email_mx_ok,
+               m.date_verification AS date_email, m.confiance AS confiance_email, m.methode AS methode_email,
+               r.livre AS siret, r.source AS source_siret, r.methode AS methode_siret,
+               CASE WHEN t.livre IS NULL AND m.livre IS NULL THEN NULL
+                    ELSE least(coalesce(t.confiance, 'Z'), coalesce(m.confiance, 'Z')) END AS confiance_contact,
+               greatest(t.date_verification, m.date_verification) AS date_verification_contact
+        FROM structures s
+        LEFT JOIN best t ON t.id_structure = s.id_structure AND t.champ = 'telephone'
+        LEFT JOIN best m ON m.id_structure = s.id_structure AND m.champ = 'email'
+        LEFT JOIN best r ON r.id_structure = s.id_structure AND r.champ = 'siret'
+    """)
+    return table

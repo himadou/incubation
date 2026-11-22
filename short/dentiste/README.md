@@ -1,10 +1,8 @@
-# Pack de prospection locale — production
+# Fichier de cabinets dentaires configurable — production
 
-These tools produce what the business sells. The data comes from public RPPS, FINESS and BODACC extracts.
+These tools produce what the business sells under dossier **v4.1** (`projet.md`, 22/11/2026): a **file of dental practices** for a chosen zone (départements or a radius around a postal code), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises) and BODACC.
 
-**Dossier v4.1 (`projet.md`, 22/11/2026).** The product is now a **configurable file of dental practices** (zone, period, filters; achat ponctuel, abonnement or alerte) delivered with indicator columns, contact sources and a fill-rate table, plus content templates (§3.3–3.4, §3.7). The plan is `plans/plan-v4.md`; we are in **Phase A** (demand test). The v4.1 commands (`fichier`, `mesure`, the 20-line free extract) are not built yet.
-
-The commands documented below implement the earlier **v2** offer (the per-lab launch pack P1–P5, the quote P6 and the offer sheet). They still work but are **legacy**: see "Legacy (v2)" at the end. The v2 plan is `plans/implementation-plan.md` and the v2 data-test results are in `plans/phase1-results.md`.
+The plan is `plans/plan-v4.md`. We are in **Phase A** (demand test): everything runs from the command line, and there is no API yet. The Phase A measurements are in `plans/phaseA-mesures.md`.
 
 ## Setup (once)
 
@@ -14,48 +12,70 @@ uv run prospection archive                   # first data download (~10 min: dat
 cp templates/vendeur.example.toml data/vendeur.toml   # then fill in your details and prices
 ```
 
-Requirements: [uv](https://docs.astral.sh/uv/). PDFs need Pango (preinstalled on most Linux desktops). The editable `.docx` versions need LibreOffice; without it, only the PDFs are generated.
+Requirements: [uv](https://docs.astral.sh/uv/). PDFs need Pango (preinstalled on most Linux desktops). The editable `.docx` letters need LibreOffice; without it, only the PDFs are generated. The SIRET lookup and the e-mail MX check need network access; their answers are cached in `data/cache/`.
 
-**Keep the archive running.** New practitioners are found only by comparing successive RPPS extracts, and data.gouv.fr keeps only the latest one. v4.1 processes the data **daily** (dossier §3.5): turn on the timers in `deploy/README.md` (the RPPS timer moves from weekly to daily in plan step A1), or run `uv run prospection archive` every day. Until two extracts exist, every practice shows the status "non comparé".
+**Keep the archive running, every day.** RPPS has no installation dates: a practice is "new" only by comparison with earlier extracts, and data.gouv.fr keeps only the latest one. The `apparu_le` column and the period filter depend on this history (dossier §3.5). Use one of:
 
-Everything generated goes under `data/`. It is git-ignored because it holds personal data (practitioners' names and addresses), so don't commit it or share it outside a client's pack.
+- the systemd timers in `deploy/` (see `deploy/README.md`): RPPS checked at 8:00 and 16:00, dentist lines only except for the first extract of each month, kept in full;
+- the Docker worker: `docker compose up -d worker` (see below).
+
+Everything generated goes under `data/`. It is git-ignored because it holds personal data (practitioners' names and addresses). Don't commit it or share it outside a client's delivery.
 
 ## Producing the outputs
 
 | What | Command | Output |
 |---|---|---|
+| File for a zone | `uv run prospection fichier --depts 21` or `--rayon 21000:40` | `data/out/fichiers/<commande or zone>/<extract date>/`: CSV + XLSX (sheets Lisez-moi, Cabinets, Remplissage) |
+| Free 20-line extract | `uv run prospection gratuit --dept 21` (or `--rayon`) | `data/out/gratuit/<zone>/<date>/`: extract, letter C1 "nouvel installé", empty follow-up sheet |
+| Content C1–C3 | `uv run prospection contenus` | `data/out/contenus/<date>/`: 3 letters (PDF + DOCX), follow-up sheet, kit |
+| Quote | `uv run prospection devis-fichier <client.toml> --numero D2026-001 --depts 21 [--abonnement]` | `<client dir>/devis/` |
 | Offer sheet (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
-| Free offer for one département | `uv run prospection gratuit --dept 21` | `data/out/gratuit/21/<date>/`: CSV of new practitioners plus a sample letter, email and call script |
-| Launch pack for a lab | `uv run prospection pack data/clients/<slug>/labo.toml` | `data/clients/<slug>/packs/<date>/` |
-| Quote | `uv run prospection devis data/clients/<slug>/labo.toml --numero D2026-001 [--ouverture] [--sans-suivi]` | `data/clients/<slug>/devis/` |
-| Phase 1 data test | `uv run prospection phase1 --depts 69,21,23` | `data/out/phase1/<date>/` and `plans/phase1-results.md` |
+| Phase A measurement | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (counts only) + `data/out/mesure/<date>/` (samples to check by hand) |
 
-`gratuit` refuses to run with a single extract, because there are no "new practitioners" to show yet. `--demo` exports the full qualified list instead, labelled as a demonstration.
+Options of `fichier`:
+- `--periode 2026-11-20:2026-12-31` keeps practices that **appeared in our archive** between two dates.
+- `--commande ID` names the output folder and prints the ID on the cover sheet.
+- `--opposition file.csv` adds a client-specific opposition list to the common one.
+- `--sans-reseau` uses the caches only, with no API or DNS calls.
+- `--sans-siret` skips the SIRET lookup.
 
-### A new client lab
+The command logs the number of distinct sites and the matching price tier (§3.8, hypothesis).
 
-1. `mkdir -p data/clients/<slug>` and copy `templates/labo.example.toml` there as `labo.toml`.
-2. Fill it in with the lab:
-   - its name, address, phone and signatory, plus a one-sentence presentation and its strengths;
-   - **`commune_insee`**, the INSEE code of the lab's town (look it up on geo.api.gouv.fr), which is used for the distances;
-   - the radius (`rayon_km`), the number of priority letters (`courriers_max`) and the reference prefix (`code_prefixe`).
-3. Run `pack`, read `LISEZ-MOI.txt` in the output, proofread the letters, and send the folder to the lab.
+The client TOML for `devis-fichier` has a `[client]` (or `[labo]`) section with `nom`, `adresse`, `code_postal`, `commune` and optionally `siret` (see `templates/labo.example.toml`).
 
-### What the pack contains
+### Docker
 
-| File | Document |
-|---|---|
-| `P1-liste-qualifiee.xlsx` / `.csv` | Every practice in the radius, sorted by priority. The "Lisez-moi" sheet gives the source, date and definitions. |
-| `P2-courriers/` | Letters to the top `courriers_max` practices, as PDF to print and DOCX to edit. "Nouvelle installation" goes to new or moved practices, "présentation" to the others. Also the emails to send (practices with a published address only) and a sample email. |
-| `P3-script-appel.pdf` | The J+7 call script and answers to objections. |
-| `P4-tableau-de-suivi.xlsx` | Follow-up sheet: the J+7 and J+21 dates are calculated from the mailing date. It also has the opposition sheet and the 6 indicators. |
-| `P5-kit-rgpd.pdf` | The art. 14 notice, the opposition procedure, the anti-gift rules and a processing-register entry. **Template: have a lawyer validate it before the first campaign.** |
+```bash
+docker compose build                                   # add --build-arg WITH_LIBREOFFICE=1 for DOCX letters
+docker compose up -d worker                            # archiving every WORKER_INTERVAL_HOURS (default 8)
+docker compose run --rm worker fichier --depts 21      # any command, run once
+```
 
-Each practice gets a reference (`PRO-001`, …). The letters ask the dentist to quote it, which is how results are attributed.
+The image holds no data: `./data` is mounted on `/data`, and `./plans` on `/app/plans` for `mesure`. Copy `.env.example` to `.env` to set the interval or the user ID. Run either the worker or the systemd timers, not both.
 
-### Opposition (practices that must not be contacted again)
+## The file
 
-Put `data/clients/<slug>/opposition.csv` next to `labo.toml`, `;`-separated, with any one of these columns filled per line:
+**Unit.** One row = one RPPS structure: cabinet individuel, cabinet de groupe, société d'exercice or centre de santé. Hospitals, universities and other sectors are out of the perimeter. `groupe_id` groups the structures of one **physical site**: same SIRET, or same normalised address with a street number. Prices and counts use **distinct sites**.
+
+**Contacts.** They are supplied when they exist, each with its source, and are never guessed. An empty cell means no value was found in the official sources. Values are chosen in this order:
+
+1. the structure's own RPPS value;
+2. a value **propagated** from another structure of the same site, only when the two structures share a practitioner or a SIRET and the site has a single value;
+3. FINESS (health centres);
+4. the API Recherche d'entreprises (SIRET only).
+
+Phones are normalised to E.164. Invalid phones, malformed e-mails, MSSanté addresses and domains without an MX record are not delivered. The `*_rpps` columns keep the original RPPS values untouched.
+
+**SIRET lookup.** A SIRET is accepted only when all of these hold:
+- there is a single active establishment at the RPPS postal code;
+- its address matches (same street number, similar street name; the threshold is a hypothesis);
+- the company has **not** opposed commercial reuse of its Sirene data (RGPD art. 21 §2).
+
+**Status and dates.**
+- `statut` is relative to the previous archived extract: `nouveau`, `déménagé` or `existant`. Rows that disappeared are not delivered in Phase A; the 2–3 day delay comes in Phase B.
+- `apparu_le` is the first archived extract containing the structure; `stock` means it was present when the archive started.
+
+**Opposition.** `data/opposition.csv` is the common list, applied to every export: `;`-separated, with columns `rpps`, `id_structure` and `siret`, and one filled column per line is enough. An opposing practitioner removes every structure where they practise.
 
 ```
 rpps;id_structure;siret
@@ -63,36 +83,16 @@ rpps;id_structure;siret
 ;R10100000785250;
 ```
 
-`pack` removes matching practices automatically. Copy in every line the lab records in the "Opposition" sheet of P4 before preparing the next mailing.
-
-## Definitions and limits
-
-- **Unit:** one practice = one address. A practice can group several RPPS structures (an individual practice and a SELARL at the same address).
-- **Decision-maker:** a liberal dentist who is a practice owner (titulaire) or partner (associé) in standard care activity. Replacements are excluded. Health centres are kept even though their dentists are salaried.
-- **Status:**
-  - `nouveau`: a decision-maker absent from the previous extract.
-  - `déménagé`: a decision-maker previously listed at another site.
-  - `existant`: present before, at the same site.
-  - `non comparé`: only one extract is available.
-- **Priority score:** a hypothesis with adjustable weights (`WEIGHTS` in `src/prospection/score.py`). It adds:
-  - newness,
-  - the latest BODACC notice for the practice's company over 12 months (joined through the SIREN),
-  - distance,
-  - the number of decision-makers,
-  - a penalty for practices with a single orthodontist,
-  - a bonus for oral surgery.
-
-  Tune the weights with campaign results.
-- **BODACC** only covers companies (SEL, SPFPL, SCM). The keyword classification into cabinet / labo / other is a hypothesis.
-- **Coverage (measured 22/11/2026, dossier §3.4):** among chirurgien-dentiste activity lines with a structure, RPPS gives a structure phone for **31 %**, an e-mail for **4.4 %** and a site SIRET for **62 %**; "Téléphone 2" is empty. These are activity lines, not distinct practices. The free correction steps of plan A3 (site deduplication, SIRET lookup, FINESS, MX) will be measured per département. No MSSanté addresses and no tracking pixels.
+**BODACC** is archived and measured in `mesure` (plan A3 bis) but **never delivered** at launch.
 
 ## Legacy (v2)
 
-`pack`, `phase1`, the scoring in `src/prospection/score.py` (`WEIGHTS`, including the BODACC signal), the per-practice letters (P2) and the call script (P3) implement the v2 offer. Under v4.1:
+`pack`, `phase1` and `devis` (the v2 quote) implement the v2 offer: the per-lab launch pack P1–P5 with per-practice letters, BODACC scoring (`WEIGHTS` in `src/prospection/score.py`) and the call script. The v2 data test is in `plans/phase1-results.md`. Under v4.1:
 
-- the per-lab pack is replaced by the configurable file, delivered over the full perimeter;
-- the priority score is reduced to size, structure type and status; the elaborate score is postponed;
-- BODACC is archived and measured only, never delivered at launch;
-- the letters become 3 templates (new practice, group practice, health centre); the call script is postponed.
+- the pack is replaced by the configurable file;
+- the score is postponed;
+- BODACC is measured only;
+- the letters become the 3 C1 templates;
+- the call script is postponed.
 
-The legacy code is kept until the v4.1 flow has been used for a sale, then removed (plan Phase B). Don't extend it. The v2 monthly follow-up, the Google Sheets push and the v2 "À ajouter ensuite" items will not be built.
+This code is kept until the v4.1 flow has been used for a sale, then removed (plan Phase B). Don't extend it.

@@ -6,4 +6,4 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/Documents/projects/incubation/short/dentiste
-ExecStart=%h/.local/bin/uv run --frozen prospection archive --source %i
+ExecStart=%h/.local/bin/uv run --frozen prospection archive --source %i --subset dentistes

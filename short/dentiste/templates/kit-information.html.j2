@@ -1,0 +1,74 @@
+{# C3 — kit d'information et d'opposition (dossier v4.1 §3.7, §3.14). Modèle : à faire valider par un avocat. #}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}</style></head><body>
+<h1>Kit d'information et d'opposition — prospection des cabinets dentaires</h1>
+<div class="note"><strong>Modèle à faire valider par un avocat</strong> avant la première vente (dossier §3.7) :
+conditions de vente, rôle de fournisseur de données (RGPD), périmètre du dispositif anti-cadeaux.</div>
+
+<h2>1. Qui fait quoi</h2>
+<ul>
+  <li><strong>{{ vendeur.nom }}</strong> constitue et met à jour le fichier de cabinets à partir de sources publiques
+    (RPPS – Annuaire Santé ; FINESS ; base Sirene) et le vend : il est <strong>responsable du traitement</strong> de
+    cette base. Il ne contacte aucun cabinet et n'envoie rien au nom de ses clients.</li>
+  <li><strong>Vous (le client)</strong> décidez des cabinets que vous contactez et des messages envoyés : vous êtes
+    <strong>responsable du traitement</strong> de votre prospection. Les deux traitements sont distincts
+    (recommandations CNIL du 12/06/2024 sur la réutilisation de données publiées, à relire).</li>
+  <li>Source à citer : « Source : RPPS – Annuaire Santé (ANS) » et la date de l'extraction (Licence Ouverte 2.0).</li>
+</ul>
+
+<h2>2. Mention d'information à reprendre (art. 14 RGPD)</h2>
+<p>À placer en pied de chaque courrier et de chaque courriel, au plus tard au premier contact. Texte à adapter :</p>
+<p class="small">« [Votre laboratoire] traite vos coordonnées professionnelles, issues de l'annuaire public RPPS
+(Annuaire Santé, Agence du Numérique en Santé), pour vous présenter ses services de laboratoire de prothèse dentaire
+(intérêt légitime, art. 6.1.f RGPD). Elles sont conservées au plus 3 ans après notre dernier échange. Vous pouvez à
+tout moment vous opposer à ce traitement et ne plus être sollicité(e), et exercer vos droits d'accès, de rectification
+et d'effacement, par courriel à [adresse] ou par téléphone au [numéro]. Vous pouvez aussi introduire une réclamation
+auprès de la CNIL (cnil.fr). »</p>
+
+<h2>3. Opposition : procédure</h2>
+<ul>
+  <li>Toute demande « ne plus me contacter » (courrier, appel, courriel) est notée <strong>le jour même</strong> dans
+    l'onglet « Opposition » du tableau de suivi : date, cabinet, praticien, canal.</li>
+  <li>Ne jamais recontacter un cabinet opposé, par aucun canal. Conserver la trace de l'opposition : la CNIL recommande
+    de garder la liste d'opposition au moins 3 ans.</li>
+  <li>Transmettez-nous les oppositions reçues ({{ vendeur.email }}) : elles sont retirées de la liste d'opposition
+    commune, appliquée à chaque fichier livré, pour tous les clients.</li>
+</ul>
+
+<h2>4. Règles de contact (prospection entre professionnels)</h2>
+<ul>
+  <li><strong>Courrier</strong> : possible avec information et droit d'opposition.</li>
+  <li><strong>Courriel professionnel</strong> : possible si l'objet est en rapport avec la profession du destinataire,
+    avec un moyen simple de s'opposer dans chaque message. Les adresses MSSanté (messagerie de santé) sont exclues du
+    fichier et ne doivent pas être utilisées.</li>
+  <li><strong>Téléphone</strong> : le consentement préalable au démarchage (11/08/2026) vise les consommateurs ; entre
+    professionnels, respecter immédiatement un refus.</li>
+  <li><strong>Pas de pixel de suivi</strong> ni de lien traqué dans les courriels (consentement requis).</li>
+  <li>Les coordonnées d'un cabinet exercé en nom propre sont des données personnelles du praticien, même
+    professionnelles : les traiter comme telles.</li>
+</ul>
+
+<h2>5. Dispositif anti-cadeaux</h2>
+<p>Les prothésistes ne peuvent ni proposer ni procurer d'avantages aux chirurgiens-dentistes, au-delà des montants de
+valeur négligeable fixés par l'arrêté du 07/08/2020 (échantillons 20 €, 3 par an ; autre produit ou service 20 €/an ;
+repas 30 €, 2 par an).</p>
+<ul>
+  <li>Les courriers modèles ne contiennent <strong>aucune offre d'essai, aucun cadeau, aucun avantage</strong>. N'en
+    ajoutez pas sans validation.</li>
+  <li>Pratiques questionnées par l'UNPPD : premier cas offert, scanner mis à disposition.</li>
+  <li>Remise commerciale : seulement dans une convention écrite (art. L1453-6 3° CSP) — <strong>à valider par un avocat</strong>.</li>
+</ul>
+
+<h2>6. Fiche du registre des traitements (modèle pour votre prospection)</h2>
+<table>
+<tr><th style="width:35%">Traitement</th><td>Prospection commerciale des cabinets dentaires</td></tr>
+<tr><th>Responsable</th><td>[Votre laboratoire, adresse]</td></tr>
+<tr><th>Finalité</th><td>Présenter les services du laboratoire aux chirurgiens-dentistes de la zone</td></tr>
+<tr><th>Base légale</th><td>Intérêt légitime (art. 6.1.f) ; analyse d'intérêt légitime à conserver</td></tr>
+<tr><th>Personnes concernées</th><td>Chirurgiens-dentistes et centres de santé de la zone</td></tr>
+<tr><th>Données</th><td>Nom, prénom, adresse, téléphone et courriel professionnels publiés, type de structure, historique des contacts</td></tr>
+<tr><th>Source</th><td>Fichier acheté à {{ vendeur.nom }} (RPPS – Annuaire Santé, FINESS, Sirene)</td></tr>
+<tr><th>Durée de conservation</th><td>3 ans après le dernier contact venant du prospect (à fixer avec l'avocat) ; liste d'opposition conservée au moins 3 ans</td></tr>
+<tr><th>Destinataires</th><td>Personnes chargées de la prospection au laboratoire</td></tr>
+<tr><th>Sécurité</th><td>Accès restreint au fichier et au tableau de suivi ; aucune donnée de patient</td></tr>
+</table>
+</body></html>

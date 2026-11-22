@@ -1,0 +1,48 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+@page { margin: 14mm 18mm; } body { font-size: 9.5pt; } h2 { margin: 3.5mm 0 1.5mm; } p { margin-bottom: 2mm; }</style></head><body>
+<table style="border:none"><tr>
+<td style="border:none;width:55%" class="expediteur"><strong>{{ vendeur.nom }}</strong>{% if vendeur.forme %} — {{ vendeur.forme }}{% endif %}<br>
+{{ vendeur.adresse }}<br>{{ vendeur.code_postal }} {{ vendeur.commune }}<br>
+SIRET {{ vendeur.siret }}<br>{{ vendeur.email }}{% if vendeur.telephone %} · {{ vendeur.telephone }}{% endif %}</td>
+<td style="border:none" class="right"><h1 style="margin:0">DEVIS</h1>N° {{ numero }}<br>Date : {{ date }}<br>Valable jusqu'au {{ validite }}</td>
+</tr></table>
+
+<h2>Client</h2>
+<p>{{ client.nom }}<br>{{ client.adresse }}<br>{{ client.code_postal }} {{ client.commune }}{% if client.siret %}<br>SIRET {{ client.siret }}{% endif %}</p>
+
+<h2>Prestations</h2>
+<table>
+<tr><th>Désignation</th><th class="right" style="width:12%">Qté</th><th class="right" style="width:18%">Prix unitaire HT</th><th class="right" style="width:18%">Total HT</th></tr>
+{% for l in lignes %}
+<tr><td><strong>{{ l.titre }}</strong>{% if l.detail %}<br><span class="small">{{ l.detail }}</span>{% endif %}</td>
+<td class="right">{{ l.qte }}</td><td class="right">{{ l.pu }}</td><td class="right">{{ l.total }}</td></tr>
+{% endfor %}
+<tr><th colspan="3" class="right">Total HT</th><th class="right">{{ total_ht }}</th></tr>
+{% if tva_txt %}<tr><td colspan="4" class="small">{{ tva_txt }}</td></tr>{% endif %}
+</table>
+
+<h2>Contenu</h2>
+<ul class="small">
+  <li>Fichier CSV et Excel des structures de la zone (cabinets individuels, de groupe, sociétés d'exercice, centres de santé),
+    avec colonnes indicatrices, statut (nouveau, déménagé, existant) et date d'apparition dans nos données.</li>
+  <li>Contacts fournis quand ils existent, avec leur source et un tableau de remplissage ; aucune valeur devinée.</li>
+  <li>Contenus : 3 courriers modèles, tableau de suivi, kit d'information et d'opposition.</li>
+  <li>Données du jour de la livraison (« Source : RPPS – Annuaire Santé », date indiquée dans le fichier).</li>
+</ul>
+<h2>Usage et exclusions</h2>
+<ul class="small">
+  <li>Finalité déclarée : prospection professionnelle de cabinets dentaires pour une offre en rapport avec leur profession.
+    Usage par le client seulement ; revente et diffusion interdites.</li>
+  <li><strong>Aucune garantie de résultat</strong> ; aucun appel ni envoi au nom du client.</li>
+  <li>Aucun avantage, cadeau ni prestation n'est proposé aux chirurgiens-dentistes.</li>
+</ul>
+
+<h2>Conditions</h2>
+<p class="small">Paiement à réception de facture, par virement{% if vendeur.iban %} (IBAN {{ vendeur.iban }}){% endif %}.
+Abonnement ou alerte : sans engagement de durée, résiliable à tout moment avant l'échéance du mois suivant.
+En cas de retard de paiement : pénalités au taux de trois fois le taux d'intérêt légal et indemnité forfaitaire
+pour frais de recouvrement de 40 € (art. L441-10 du code de commerce). Pas d'escompte pour paiement anticipé.</p>
+
+<table style="margin-top:5mm"><tr><td style="height:24mm;width:50%"><strong>Bon pour accord</strong><br><span class="small">Date, nom, signature et cachet du client</span></td>
+<td><span class="small">{{ vendeur.nom }}</span></td></tr></table>
+</body></html>

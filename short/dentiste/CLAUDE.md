@@ -34,43 +34,48 @@ pandoc projet.md -s -o projet.html
 
 ## Code (`src/prospection/`, Python 3.12, uv)
 
-The implementation follows `plans/plan-v4.md` phase by phase, and each phase is gated by the dossier. **Current phase: A (demand test).** Do not build beyond the current gate: no API, segment-spec engine or persistent database before the Phase B GO.
-
-The existing commands below come from the v2 plan. `pack`, `score.py`, `phase1`, the per-practice letters (P2) and the call script (P3) are **legacy**: kept until the v4.1 flow (`fichier`, `mesure`) is used for a sale, then removed (plan Phase B, step 12). Don't extend them.
+The implementation follows `plans/plan-v4.md` phase by phase, and each phase is gated by the dossier. **Current phase: A (demand test), built; the sales work (30 conversations) decides Phase B.** Do not build beyond the current gate: no API, segment-spec engine or persistent database before the Phase B GO.
 
 ```bash
 uv sync                                      # install
 uv run pytest                                # all tests
-uv run pytest tests/test_archive_and_rpps.py::test_bodacc_where_clause   # one test
+uv run pytest tests/test_v4.py::test_fichier_end_to_end   # one test
 uv run prospection archive                   # archive RPPS + FINESS + BODACC (idempotent)
-uv run prospection archive --source rpps     # one source; --force re-downloads
-uv run prospection phase1 --depts 69,21,23   # legacy v2 data test -> plans/phase1-results.md
-uv run prospection pack data/clients/<slug>/labo.toml   # legacy v2 launch pack P1–P5
-uv run prospection gratuit --dept 21 [--demo] | devis <labo.toml> --numero X | fiche-offre
+uv run prospection archive --source rpps --subset dentistes   # daily form (full copy kept once a month)
+uv run prospection fichier --depts 21 | --rayon 21000:40 [--periode A:B] [--commande ID] [--sans-reseau]
+uv run prospection mesure --depts 21,23,69   # Phase A measurement -> plans/phaseA-mesures.md
+uv run prospection gratuit --dept 21 | contenus | devis-fichier <client.toml> --numero X --depts 21 | fiche-offre
+docker compose build && docker compose run --rm worker fichier --depts 21   # same CLI in the container
 ```
 
-`README.md` is the operator guide: the outputs, the client setup, the opposition list, and the definitions.
+Legacy v2 commands (`pack`, `phase1`, `devis`) and modules (`pack.py`, `score.py` scoring, `phase1.py`, templates P2/P3) are kept until the v4.1 flow is used for a sale, then removed (plan Phase B, step 12). Don't extend them.
 
-Scheduled archiving uses systemd user timers in `deploy/` (see `deploy/README.md`); v4.1 needs RPPS archived **daily** (plan A1), and a Docker `worker` will replace the timers (plan A6). `data/` is git-ignored and `PROSPECTION_DATA_DIR` overrides it.
+`README.md` is the operator guide: outputs, definitions, opposition list, Docker.
+
+Archiving: systemd user timers in `deploy/` (RPPS daily, `--subset dentistes`) or the Docker `worker` (`deploy/worker.sh`, `docker-compose.yml`); one or the other. `data/` is git-ignored and `PROSPECTION_DATA_DIR` overrides it (`/data` in the image).
 
 Architecture:
-- `archive.py`: the immutable raw archive in `data/raw/<source>/<AAAA-MM-JJ>/`, dated by the **upstream** publication date. Each folder has a `manifest.json` (upstream resource id, last_modified, sha256 of the uncompressed bytes). Files are stored as `.gz`. Never rewrite an archived snapshot: monthly diffs depend on this history. Large static files use `download_resumable` because static.data.gouv.fr is slow (≈1.5 MB/s) and drops connections.
+- `archive.py`: the immutable raw archive in `data/raw/<source>/<AAAA-MM-JJ>/`, dated by the **upstream** publication date. Each folder has a `manifest.json` (upstream resource id, last_modified, sha256 of the stored uncompressed bytes, `subset` when filtered). Files are stored as `.gz`. Never rewrite an archived snapshot. Large static files use `download_resumable` because static.data.gouv.fr is slow (≈1.5 MB/s) and drops connections; `transform` filters the download before storage.
 - `datagouv.py`: data.gouv.fr resource URLs change with every publication, so always resolve them through the dataset API and never hard-code `static.data.gouv.fr` URLs.
-- `ingest/rpps.py`: since 02/11/2026 the ANS publishes 3 unzipped TXT files (the ZIP dataset stops at the end of 2026). `relation()` reads them with DuckDB as all-varchar and selects columns **by header name** through `PERSONNE_ACTIVITE_COLUMNS`. Unknown new columns are ignored, and a missing expected column raises. Chirurgien-dentiste is `Code profession = 40`.
-- `ingest/bodacc.py`: the Opendatasoft v2.1 API. Notices have no NAF field, so the join to RPPS goes through SIREN (`registre`). The daily archive keeps dentiste/dentaire notices, excluding `dpc`. The last 3 days are always refetched. In v4.1, BODACC is archived and **measured** (plan A3 bis) but never delivered at launch: no BODACC column in client files, no raw redistribution.
-- `ingest/finess.py`: archives the geolocated establishments CSV (published about twice a year, `;`-separated, no header). It isn't parsed yet.
-- Pipeline:
-  - `qualify.py` produces the `activites` and `sites` tables. A site = an RPPS `id_structure` with at least one decision-maker (liberal + GENR01 + FON-01/FON-02), or a health centre (SA05).
-  - `diff.py` compares two snapshots and gives each site a status: nouveau, déménagé, existant or disparu.
-  - `score.py` (legacy scoring) builds the `cabinets` table: sites merged by address, filtered by radius around the lab's commune (geo.api.gouv.fr centroids in `data/ref/`), joined to BODACC by SIREN (RPPS's own SIREN field is empty, so it is derived from the SIRET), and scored with the hypothesis `WEIGHTS`. The address merge, radius and SIREN join are to be extracted into shared functions for v4.1.
-  - `pack.py` (legacy) turns `cabinets` into P1–P5.
-  - `vente.py` produces the free offer, the quote and the offer sheet.
+- `ingest/rpps.py`: since 02/11/2026 the ANS publishes 3 unzipped TXT files (the ZIP dataset stops at the end of 2026). `relation()` reads them with DuckDB as all-varchar and selects columns **by header name** through `PERSONNE_ACTIVITE_COLUMNS`. Unknown new columns are ignored, and a missing expected column raises. Chirurgien-dentiste is `Code profession = 40`. `archive(subset="dentistes")` keeps only those lines (same file name), except for the first extract of each month.
+- `ingest/bodacc.py`: the Opendatasoft v2.1 API. Notices have no NAF field, so the join to RPPS goes through SIREN (`registre`). The daily archive keeps dentiste/dentaire notices, excluding `dpc`; `load_notices` drops `annulation` notices. In v4.1, BODACC is measured (`mesure`, plan A3 bis) but never delivered: no BODACC column in client files, no raw redistribution.
+- `ingest/finess.py`: archives and parses the geolocated establishments CSV (`;`, no header, `structureet` lines, columns in `STRUCTUREET_COLUMNS`).
+- v4.1 pipeline:
+  - `qualify.build_perimetre` → `structures`: one row per structure in sectors SA05/07/08/09, original RPPS values suffixed `_rpps`, `decideurs_liste`, `a_decideur_liberal`.
+  - `perimetre.prepare()` → `structures`, `diff` (vs previous extract), `apparitions` (first archived extract per structure, cached in `data/cache/ids/`), commune rebuilt from a postal code that maps to one commune, centroid (`geocode_niveau`).
+  - `dedup.py` → `groupes`: `groupe_id` = site (same SIRET or same numbered address) for distinct-site counts; `lien_id` = strict link (same SIRET, or same address and a shared practitioner), the only one that allows contact propagation.
+  - `enrich/`: every added value is a row of `enrichissement` (field, value, source, method, date, confidence A/B/C); never overwrite `*_rpps` columns. `phones.py` (E.164, libphonenumber, DROM regions), `email.py` (syntax, MSSanté excluded, MX via dnspython, cache `data/cache/mx.json`), `siret.py` (API Recherche d'entreprises, ≤ 7 req/s, cache `data/cache/recherche-entreprises/`, acceptance rules in the module docstring, refuses units with `opposition_diffusion_commerciale`), `finess.py` (health centres).
+  - `correction.py`: `run()` executes the steps; `resolve(etape)` builds `contacts` (delivered value + source per field) for a cumulative step of `ETAPES`, used by `mesure` to measure each step.
+  - `fichier.py`: zone (`--depts` / `--rayon`), period, opposition (`opposition.py`, common list `data/opposition.csv`), CSV + XLSX with cover sheet and fill-rate table; `COLUMNS` follows dossier §3.4. Future Phase B executor of the segment spec.
+  - `mesure.py` → `plans/phaseA-mesures.md` (counts only, it is committed) + samples in `data/out/mesure/`.
+  - `vente.py`: free 20-line extract, v4.1 quote (`devis-fichier`, price tier by distinct sites), offer sheet; `contenus.py`: C1 letters, C2 follow-up sheet, C3 kit.
 - Documents: Jinja2 templates in `templates/` (French) are rendered to HTML, then to PDF with WeasyPrint and to DOCX with LibreOffice.
-  - Letters must keep the art. 14 RGPD footer and must never offer anything to the dentist (anti-gift law).
-  - The SQL strings are built with f-strings, so escape any literal containing `'`. Use the `lambda x: ...` syntax in DuckDB (the `->` arrow is deprecated).
+  - Letters must keep the art. 14 RGPD footer and must never offer anything to the dentist (anti-gift law); `test_courriers_modeles_sans_avantage` checks the C1 templates.
+  - The SQL strings are built with f-strings, so escape any literal containing `'`. Use the `lambda x: ...` syntax in DuckDB (the `->` arrow is deprecated). DuckDB relations have no `fetchone()` and a half-read `execute()` blocks the connection: use `fetchall()`.
 
 Data facts:
-- RPPS has **no activity start/end dates**, and "Code Département (structure)" is not filled. Derive the département from the postal code or commune code.
+- RPPS has **no activity start/end dates**, and "Code Département (structure)" is not filled. Derive the département from the postal code or commune code. When the commune is empty, the commune code is empty too; the postal code is always filled.
+- "Code mode exercice" is filled on every line of the downloaded extract (L/S/B); the "empty" observation in the dossier came from the data.gouv.fr tabular API.
+- Within one structure the phone has at most one value; propagation is useful only across structures of the same site. Health centres without an RPPS phone have no FINESS phone either (measured 22/11/2026).
 - The CPS card start date is a poor signal for "new practitioner". New practitioners are found **only by diffing archived snapshots**.
 - Output carries "Source : RPPS – <date>". No patient data, no MSSanté addresses, no tracking pixels.
-- Enriched values (normalised phone, SIRET found via API, FINESS, MX check) go in separate columns with source, date and confidence; never overwrite the original RPPS columns and never guess a value (an absent contact is shown as absent).

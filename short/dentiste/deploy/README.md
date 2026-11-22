@@ -1,5 +1,13 @@
 # Archivage planifié (systemd, utilisateur)
 
+Le dossier v4.1 (§3.5) demande un traitement **quotidien** : on archive plus souvent qu'on ne livre, pour dater l'apparition des cabinets.
+
+| Timer | Fréquence | Remarque |
+|---|---|---|
+| `prospection-archive@rpps.timer` | 8 h et 16 h | Ne télécharge que si l'ANS a publié une nouvelle extraction (≈ 830 Mo brut). Avec `--subset dentistes`, seules les lignes des chirurgiens-dentistes sont gardées (quelques Mo), sauf la **première extraction de chaque mois**, archivée complète. |
+| `prospection-archive@bodacc.timer` | 7 h | Annonces des 7 derniers jours (les 3 derniers sont toujours relus). |
+| `prospection-archive@finess.timer` | lundi 16 h | Publication environ semestrielle. |
+
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/prospection-archive@* ~/.config/systemd/user/
@@ -11,3 +19,7 @@ journalctl --user -u 'prospection-archive@*' -n 50
 
 Pour que les timers tournent sans session ouverte : `loginctl enable-linger $USER`.
 `Persistent=true` rattrape les exécutions manquées (machine éteinte).
+
+Après une modification des fichiers de `deploy/`, recopier puis `systemctl --user daemon-reload`.
+
+Alternative : le service `worker` de `docker-compose.yml` fait le même travail dans un conteneur (voir le README principal). N'activer qu'une des deux méthodes.

@@ -1,4 +1,4 @@
-# Vos coordonnées de prestataire (copier dans data/vendeur.toml)
+# Vos coordonnées de fournisseur (copier dans data/vendeur.toml)
 [vendeur]
 nom = "[Prénom Nom]"
 forme = "EI"                     # entrepreneur individuel (micro-entreprise)
@@ -12,6 +12,17 @@ iban = ""
 franchise_tva = true             # « TVA non applicable, art. 293 B du CGI »
 
 [prix]
+# v4.1 (§3.8) : hypothèses à tester. Paliers en sites distincts.
+fichier_petit = 39
+fichier_moyen = 59
+fichier_grand = 79
+seuil_moyen = 300                # moins de 300 sites : palier petit
+seuil_grand = 800                # jusqu'à 800 sites : palier moyen ; au-delà : grand
+rayon_min = 59
+rayon_max = 89
+abonnement = 19                  # abonnement ou alerte mensuelle, par zone
+alerte_rapide = 29               # alerte quotidienne ou hebdomadaire
+# v2 (legacy : `prospection pack` et `prospection devis`)
 pack = 300
 suivi = 99
-ouverture = 250                  # 10 premiers labos (§3.11) ; 0 pour désactiver
+ouverture = 250

@@ -8,11 +8,12 @@ L'ANS peut ajouter des colonnes : on sélectionne toujours par nom d'en-tête.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Iterator
 
 import duckdb
 
 from .. import RAW_DIR
-from ..archive import ArchivedFile, archive_url
+from ..archive import ArchivedFile, archive_url, read_manifest
 from ..datagouv import find_resource, list_resources
 
 DATASET = (
@@ -28,6 +29,8 @@ FILES = {
 DEFAULT_FILES = ("personne-activite.txt", "savoirfaire.txt")
 
 CODE_PROFESSION_DENTISTE = "40"
+MAIN_FILE = "personne-activite.txt"
+SUBSETS = {"dentistes": ("Code profession", CODE_PROFESSION_DENTISTE)}
 
 # Colonnes utiles (noms exacts de l'en-tête ANS) -> nom interne
 PERSONNE_ACTIVITE_COLUMNS = {
@@ -67,15 +70,64 @@ PERSONNE_ACTIVITE_COLUMNS = {
 }
 
 
-def archive(files: tuple[str, ...] = DEFAULT_FILES, *, force: bool = False) -> list[ArchivedFile]:
-    """Archive la dernière publication. Dossier daté par la date de mise à jour amont."""
+def filtered_lines(path: Path, column: str, value: str) -> Iterator[bytes]:
+    """En-tête puis lignes du fichier brut dont ``column`` vaut ``value`` (colonne trouvée par son nom)."""
+    with path.open("rb") as f:
+        header = f.readline()
+        yield header
+        idx = header.rstrip(b"\r\n").decode("utf-8").split("|").index(column)
+        target = value.encode("utf-8")
+        buf: list[bytes] = []
+        size = 0
+        for line in f:
+            parts = line.split(b"|", idx + 1)
+            if len(parts) > idx and parts[idx].strip() == target:
+                buf.append(line)
+                size += len(line)
+                if size >= 1 << 20:
+                    yield b"".join(buf)
+                    buf, size = [], 0
+        if buf:
+            yield b"".join(buf)
+
+
+def month_has_full_copy(folder: Path, name: str = MAIN_FILE) -> bool:
+    """Vrai si une autre extraction du même mois garde ``name`` complet (sans sous-ensemble)."""
+    month = folder.name[:7]
+    for other in folder.parent.glob(f"{month}-??"):
+        if other == folder:
+            continue
+        entry = read_manifest(other).get(name)
+        if entry and not entry.get("subset") and (other / f"{name}.gz").exists():
+            return True
+    return False
+
+
+def archive(
+    files: tuple[str, ...] = DEFAULT_FILES, *, force: bool = False, subset: str | None = None,
+) -> list[ArchivedFile]:
+    """Archive la dernière publication. Dossier daté par la date de mise à jour amont.
+
+    ``subset="dentistes"`` (archivage quotidien, §3.5) : seules les lignes des chirurgiens-dentistes
+    de ``personne-activite.txt`` sont gardées, sauf pour la première extraction du mois, archivée
+    complète. Le fichier garde son nom ; le manifeste indique le filtre.
+    """
+    if subset and subset not in SUBSETS:
+        raise ValueError(f"Sous-ensemble inconnu : {subset} (connus : {', '.join(SUBSETS)})")
     resources = list_resources(DATASET)
     done = []
     for name in files:
         res = find_resource(resources, FILES[name])
+        folder = RAW_DIR / "rpps" / res.date
+        transform = label = None
+        if subset and name == MAIN_FILE and month_has_full_copy(folder):
+            column, value = SUBSETS[subset]
+            transform = lambda p, c=column, v=value: filtered_lines(p, c, v)  # noqa: E731
+            label = f"{column} = {value}"
         rec = archive_url(
-            RAW_DIR / "rpps" / res.date, name, res.url,
+            folder, name, res.url,
             upstream_id=res.id, upstream_modified=res.last_modified, force=force, resumable=True,
+            transform=transform, subset=label,
         )
         if rec:
             done.append(rec)

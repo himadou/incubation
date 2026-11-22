@@ -1,0 +1,18 @@
+# Phase A : un seul service, le worker (archivage quotidien). L'API (service « api ») arrive en Phase B.
+#   docker compose up -d worker                        # archivage en continu
+#   docker compose run --rm worker fichier --depts 21  # une commande ponctuelle
+# N'activer qu'une méthode d'archivage : ce worker OU les timers systemd de deploy/.
+services:
+  worker:
+    build: .
+    image: prospection:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROSPECTION_DATA_DIR: /data
+    volumes:
+      - ./data:/data
+      - ./plans:/app/plans
+    restart: unless-stopped

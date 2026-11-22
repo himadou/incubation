@@ -17,7 +17,7 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 import httpx
 
@@ -37,6 +37,7 @@ class ArchivedFile:
     sha256: str
     bytes: int
     downloaded_at: str
+    subset: str | None = None  # filtre appliqué avant archivage (None = fichier amont complet)
 
 
 def manifest_path(folder: Path) -> Path:
@@ -88,6 +89,7 @@ def archive_stream(
     source_url: str,
     upstream_id: str,
     upstream_modified: str,
+    subset: str | None = None,
 ) -> ArchivedFile:
     folder.mkdir(parents=True, exist_ok=True)
     sha, size = _store_chunks(chunks, folder / f"{name}.gz")
@@ -99,6 +101,7 @@ def archive_stream(
         sha256=sha,
         bytes=size,
         downloaded_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        subset=subset,
     )
     manifest = read_manifest(folder)
     manifest[name] = asdict(record)
@@ -163,11 +166,14 @@ def _file_chunks(path: Path) -> Iterator[bytes]:
 def archive_url(
     folder: Path, name: str, url: str, *, upstream_id: str, upstream_modified: str,
     params: dict | None = None, force: bool = False, resumable: bool = False,
+    transform: Callable[[Path], Iterator[bytes]] | None = None, subset: str | None = None,
 ) -> ArchivedFile | None:
     """Télécharge ``url`` dans l'archive, sauf si cette version amont y est déjà.
 
     ``resumable`` : téléchargement brut dans un ``.download`` repris en cas de coupure,
     puis compression (gros fichiers statiques) ; sinon flux direct (réponses d'API).
+    ``transform`` (avec ``resumable``) : lit le fichier téléchargé et renvoie les octets à archiver
+    (sous-ensemble décrit par ``subset`` dans le manifeste) ; la somme sha256 porte sur ces octets.
     """
     if not force and already_archived(folder, name, upstream_id, upstream_modified):
         return None
@@ -180,8 +186,9 @@ def archive_url(
     raw = folder / f"{name}.download"
     download_resumable(url, raw)
     rec = archive_stream(
-        folder, name, _file_chunks(raw),
+        folder, name, (transform or _file_chunks)(raw),
         source_url=url, upstream_id=upstream_id, upstream_modified=upstream_modified,
+        subset=subset if transform else None,
     )
     raw.unlink()
     return rec
