@@ -94,6 +94,14 @@ def cmd_suivi_conversations(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_messages_linkedin(args: argparse.Namespace) -> int:
+    from . import linkedin
+
+    out = linkedin.build(Path(args.labos), rayon_km=args.rayon)
+    log.info("Messages LinkedIn : %s", out)
+    return 0
+
+
 def cmd_contenus(args: argparse.Namespace) -> int:
     from . import contenus
 
@@ -196,6 +204,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sortie", help="chemin du fichier (défaut : data/conversations/suivi-conversations.xlsx)")
     p.add_argument("--force", action="store_true", help="remplacer un fichier existant (efface les notes)")
     p.set_defaults(func=cmd_suivi_conversations)
+
+    p = sub.add_parser("messages-linkedin", help="Messages LinkedIn personnalisés pour une liste de labos")
+    p.add_argument("labos", help="CSV ; des labos (modèle : templates/labos-linkedin.example.csv)")
+    p.add_argument("--rayon", type=float, default=40.0, help="rayon par défaut en km (colonne rayon_km sinon)")
+    p.set_defaults(func=cmd_messages_linkedin)
 
     p = sub.add_parser("devis", help="(legacy v2) Devis du pack P1–P5 pour un laboratoire")
     p.add_argument("labo", help="chemin du labo.toml")

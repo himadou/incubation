@@ -44,7 +44,7 @@ uv run prospection archive                   # archive RPPS + FINESS + BODACC (i
 uv run prospection archive --source rpps --subset dentistes   # daily form (full copy kept once a month)
 uv run prospection fichier --depts 21 | --rayon 21000:40 [--periode A:B] [--commande ID] [--sans-reseau]
 uv run prospection mesure --depts 21,23,69   # Phase A measurement -> plans/phaseA-mesures.md
-uv run prospection gratuit --dept 21 | contenus | devis-fichier <client.toml> --numero X --depts 21 | fiche-offre | suivi-conversations
+uv run prospection gratuit --dept 21 | contenus | devis-fichier <client.toml> --numero X --depts 21 | fiche-offre | suivi-conversations | messages-linkedin <labos.csv>
 docker compose build && docker compose run --rm worker fichier --depts 21   # same CLI in the container
 ```
 
@@ -68,7 +68,7 @@ Architecture:
   - `correction.py`: `run()` executes the steps; `resolve(etape)` builds `contacts` (delivered value + source per field) for a cumulative step of `ETAPES`, used by `mesure` to measure each step.
   - `fichier.py`: zone (`--depts` / `--rayon`), period, opposition (`opposition.py`, common list `data/opposition.csv`), CSV + XLSX with cover sheet and fill-rate table; `COLUMNS` follows dossier §3.4. Future Phase B executor of the segment spec.
   - `mesure.py` → `plans/phaseA-mesures.md` (counts only, it is committed) + samples in `data/out/mesure/`.
-  - `vente.py`: free 20-line extract, v4.1 quote (`devis-fichier`, price tier by distinct sites), offer sheet; `contenus.py`: C1 letters, C2 follow-up sheet, C3 kit; `conversations.py`: the demand-test tracking sheet (written under `data/`, never overwritten without `force`).
+  - `vente.py`: free 20-line extract, v4.1 quote (`devis-fichier`, price tier by distinct sites), offer sheet; `contenus.py`: C1 letters, C2 follow-up sheet, C3 kit; `linkedin.py`: personalised LinkedIn messages for a hand-kept list of labs (zone figures per lab; copied by hand, never sent automatically); `conversations.py`: the demand-test tracking sheet (written under `data/`, never overwritten without `force`).
 - Documents: Jinja2 templates in `templates/` (French) are rendered to HTML, then to PDF with WeasyPrint and to DOCX with LibreOffice.
   - Letters must keep the art. 14 RGPD footer and must never offer anything to the dentist (anti-gift law); `test_courriers_modeles_sans_avantage` checks the C1 templates.
   - The SQL strings are built with f-strings, so escape any literal containing `'`. Use the `lambda x: ...` syntax in DuckDB (the `->` arrow is deprecated). DuckDB relations have no `fetchone()` and a half-read `execute()` blocks the connection: use `fetchall()`.

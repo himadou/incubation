@@ -352,3 +352,24 @@ def test_suivi_conversations(tmp_path):
     with pytest.raises(FileExistsError):                      # ne jamais écraser les notes
         conversations.build(path)
     conversations.build(path, force=True)
+
+
+def test_messages_linkedin(v4env):
+    from prospection import linkedin
+
+    labos = v4env / "labos.csv"
+    labos.write_text("prenom;nom;laboratoire;code_postal;commune;profil_linkedin;rayon_km;opposition\n"
+                     "Camille;X;Labo Très Long Nom De Laboratoire De Prothèse Dentaire Exemple;21000;Dijon;;50;\n"
+                     "Alex;Y;Labo Opposé;21000;Dijon;;;oui\n"
+                     "Sam;Z;Labo Inconnu;99999;Nulle Part;;;\n", encoding="utf-8")
+    out = linkedin.build(labos, out_dir=v4env / "li")
+    import csv as _csv
+    rows = list(_csv.DictReader((out / "messages-linkedin.csv").open(encoding="utf-8-sig"), delimiter=";"))
+    assert [r["laboratoire"] for r in rows] == ["Labo Très Long Nom De Laboratoire De Prothèse Dentaire Exemple",
+                                                "Labo Inconnu"]                       # opposition ignorée
+    assert int(rows[0]["nb_caracteres_invitation"]) <= linkedin.LIMITE_INVITATION
+    assert int(rows[0]["sites"]) > 0 and "Dijon" in rows[0]["message"]
+    assert "recontacté" in rows[0]["message"]                                        # moyen de refuser
+    assert rows[1]["remarque"].startswith("non traité")
+    for interdit in ("gratuit", "offert", "garanti"):
+        assert interdit not in rows[0]["message"].lower()

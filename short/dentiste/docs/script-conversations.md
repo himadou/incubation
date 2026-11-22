@@ -43,6 +43,8 @@ Court, sans pièce jointe, avec un moyen simple de refuser. Un seul rappel au pl
 > Si vous ne souhaitez pas être recontacté, dites-le-moi simplement.
 > [Signature]
 
+**Messages personnalisés pour les labos :** `uv run prospection messages-linkedin data/linkedin/labos.csv` produit, pour chaque labo de votre liste (tenue à la main, modèle `templates/labos-linkedin.example.csv`), une invitation de 300 caractères au plus, un message après acceptation avec les chiffres de sa zone, et une relance unique. Copier les messages à la main : pas d'envoi automatique.
+
 **Agent, freelance ou prestataire :** même message, en remplaçant la deuxième phrase par :
 > « Je cherche à comprendre comment vous constituez vos listes de cabinets pour vos missions. »
 
