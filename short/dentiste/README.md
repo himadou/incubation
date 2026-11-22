@@ -1,6 +1,6 @@
 # Fichier de cabinets dentaires configurable — production
 
-These tools produce what the business sells under dossier **v4.1** (`projet.md`, 22/11/2026): a **file of dental practices** for a chosen zone (départements or a radius around a postal code), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises) and BODACC.
+These tools produce what the business sells under dossier **v4.2** (`projet.md`, 22/11/2026; product defined in v4.1): a **file of dental practices** for a chosen zone (départements or a radius around a postal code), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises) and BODACC.
 
 The plan is `plans/plan-v4.md`. We are in **Phase A** (demand test): everything runs from the command line, and there is no API yet. The Phase A measurements are in `plans/phaseA-mesures.md`.
 

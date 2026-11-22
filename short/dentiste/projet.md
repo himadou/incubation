@@ -1,29 +1,56 @@
-# Fichier de prospection configurable + contenus pour laboratoires de prothèse dentaire — Version v4.1 (22/11/2026)
+# Fichier de prospection configurable + contenus pour laboratoires de prothèse dentaire — Version v4.2 (22/11/2026)
 
 > **Décision : ADAPTER, pas rejeter. GO sous conditions** (test de la demande d'abord ; noyau backend complet seulement après ≥ 3 préventes sur 30 conversations).
 > **Entrée :** ROME J1410 – Prothèses dentaires · RNCP42629 – Prothésiste dentaire numérique (niveau 6).
-> **Cette version v4.1** remplace la v4 (22/11/2026) : elle intègre la **mesure réelle des contacts du RPPS**, un **plan de correction de la qualité des données avec des sources gratuites** et les constats sur easyfichiers (section 0, « Ce qui change par rapport à la v4 »). Le reste vient de la v4, qui remplaçait la v3 (21/11/2026) et ajoutait : le **configurateur** (zone, période, filtres, modes), la **livraison du périmètre complet** avec colonnes indicatrices, la **cadence quotidienne** du traitement, les **garde-fous de robustesse**, l'**architecture backend** (noyau complet, fonctions exposées selon la formule, documentation générée) et une **réduction du périmètre du premier lancement**.
+> **Cette version v4.2** remplace la v4.1 (22/11/2026) : elle intègre les **mesures de la Phase A** (correction gratuite des contacts mesurée étape par étape en **sites distincts** sur la Côte-d'Or, la Creuse et le Rhône, nombre réel de sites, premier différentiel) et le **recadrage** qu'elles déclenchent (section 0, « Ce qui change par rapport à la v4.1 »).
+> La v4.1 remplaçait la v4 (22/11/2026) : elle intégrait la **mesure réelle des contacts du RPPS**, un **plan de correction de la qualité des données avec des sources gratuites** et les constats sur easyfichiers (section 0, « Ce qui change par rapport à la v4 »). Le reste vient de la v4, qui remplaçait la v3 (21/11/2026) et ajoutait : le **configurateur** (zone, période, filtres, modes), la **livraison du périmètre complet** avec colonnes indicatrices, la **cadence quotidienne** du traitement, les **garde-fous de robustesse**, l'**architecture backend** (noyau complet, fonctions exposées selon la formule, documentation générée) et une **réduction du périmètre du premier lancement**.
 > Les éléments marqués **hypothèse** n'ont pas de source. Les points non vérifiés sont listés en section 7.
 
 ---
 
 ## 0. Résumé exécutif
 
-| Élément | Décision v4 |
+| Élément | Décision v4.2 |
 |---|---|
 | Verdict | **ADAPTER** ; **GO sous conditions** : préventes d'abord |
 | Rôle de l'auteur | **Curation de données et de contenus.** Ni qualification de leads, ni appels, ni envois au nom du labo |
 | Ce qui est vendu | Un **fichier de cabinets dentaires configurable** : le client choisit sa **zone** (département(s), région, rayon autour de son labo ; national sur licence) et sa **période** (« apparu dans nos données entre deux dates »), et le mode : **achat ponctuel**, **abonnement** ou **alerte**. Livraison par défaut : **tout le périmètre**, avec colonnes indicatrices (nouveau, groupe, a un téléphone…). **Contacts fournis quand ils existent**, avec leur source et un tableau de remplissage par zone. Contenus d'accompagnement en plus |
 | Fraîcheur | Traitement **quotidien**, alertes le jour du traitement, promesse prudente : **jusqu'à 24–48 h après la publication de l'ANS** (hypothèse) |
-| Qualité des contacts (**mesurée le 22/11/2026**) | RPPS, chirurgiens-dentistes, lignes avec structure : **téléphone 31 %, e-mail 4,4 %, SIRET 62 %** avant correction. Plan de correction avec **sources gratuites** (section 3.4) ; le résultat réel sera mesuré sur un département pilote |
+| Qualité des contacts (**mesurée le 22/11/2026**) | En **sites distincts**, après correction gratuite : téléphone **13,4 %** (Côte-d'Or), **17,9 %** (Creuse), **42,3 %** (Rhône) ; e-mail 3,5–7,1 % ; SIRET **89 % / 68 % / 92 %**. France, RPPS seul : téléphone 19,8 %, e-mail 4,9 % des sites. La correction gratuite améliore le SIRET, **pas le téléphone** (section 3.4). En lignes d'activité : téléphone 31 %, e-mail 4,4 %, SIRET 62 % |
 | Clients visés | 6 segments (section 3.2) ; gérants de labos et indépendants d'abord |
-| Prix à tester (**hypothèses**) | Fichier par département : **39 / 59 / 79 € HT** selon la taille du périmètre · option rayon : 59–89 € · abonnement ou alerte par zone : **19–29 €/mois** · licence multi-clients : sur devis (100–200 €/mois) · extrait gratuit de 20 lignes |
+| Prix à tester (**hypothèses**) | Fichier par département : **39 / 59 / 79 € HT** selon le nombre de **sites distincts** (à revoir après le recadrage, **non tranché**, section 3.8) · option rayon : 59–89 € · abonnement ou alerte par zone : **19–29 €/mois** · licence multi-clients : sur devis (100–200 €/mois) · extrait gratuit de 20 lignes |
 | Principe de prix | Le prix dépend de la **taille du périmètre** et du mode, **pas des filtres** (hypothèse) |
 | Backend | **Noyau complet, fonctions limitées** : moteur de segments, archivage, différentiel, géographie, prix, journal de livraison, opposition. Les droits de chaque formule décident de ce qui est exposé |
 | Objectif de revenu | **500 €/mois** : ≈ 11 ventes ponctuelles de 49 €, ou 5–6 ventes par mois avec abonnés cumulés après 12 mois. **Non atteint dans le scénario prudent** (section 5) |
-| Conditions d'arrêt | < 1 nouvel installé indépendant par mois et par département hors métropoles · téléphones trop peu renseignés **après correction gratuite** sur le département pilote (seuil **hypothétique** < 40 % ; le RPPS seul est à 31 %, mesuré) · 0 prévente sur 30 conversations |
+| Conditions d'arrêt | < 1 nouvel installé indépendant par mois et par département hors métropoles · 0 prévente sur 30 conversations. Téléphone < 40 % des sites après correction (seuil **hypothétique**) = **recadrage**, pas arrêt (section 6) : **déclenché** en Côte-d'Or et en Creuse |
 
-### Ce qui change par rapport à la v4
+### Ce qui change par rapport à la v4.1
+
+Mesures de la Phase A du 22/11/2026 (`plans/phaseA-mesures.md`) : extraction RPPS du 20/11/2026 comparée à celle du 19/11/2026, FINESS du 12/05/2026, API Recherche d'entreprises. Périmètre : cabinets individuels, cabinets de groupe, sociétés d'exercice, centres de santé. **Site distinct** = même SIRET, ou même adresse normalisée avec numéro de voie.
+
+1. **Correction gratuite mesurée, en sites distincts** (remplace les hypothèses de la v4.1, section 3.4) :
+
+   | Après correction | Côte-d'Or (21) | Creuse (23) | Rhône (69) | France (RPPS seul) |
+   |---|---|---|---|---|
+   | Structures / sites distincts | 216 / 164 | 30 / 28 | 928 / 660 | 30 266 / 23 257 |
+   | Téléphone (sites) | 13,4 % | 17,9 % | 42,3 % | 19,8 % |
+   | E-mail (sites) | 5,5 % | 7,1 % | 3,5 % | 4,9 % |
+   | SIRET (sites) : avant → après | 54,3 % → 89,0 % | 28,6 % → 67,9 % | 67,6 % → 92,0 % | 48,7 % (sans API) |
+
+   Le dédoublonnage et la propagation ajoutent 123 téléphones et 41 e-mails au niveau des structures (France), **aucun** au niveau des sites. Le contrôle E.164 et MX retire très peu de valeurs. **FINESS n'ajoute rien** : les centres de santé sans téléphone RPPS n'en ont pas non plus dans FINESS. Seul le SIRET progresse nettement.
+2. **Recadrage déclenché.** Le critère de la section 6 (téléphone < 40 % après correction, seuil **hypothétique**) est atteint en Côte-d'Or et en Creuse, pas dans le Rhône. Le discours devient « **adresses + fraîcheur + SIRET** », contacts en bonus quand ils existent. Le **prix** doit être revu selon la même règle : **non tranché** dans cette version ; les paliers 39/59/79 € restent l'hypothèse testée pendant les conversations (section 3.8). Le téléphone semble mieux renseigné en métropole (une seule métropole mesurée : **hypothèse**).
+3. **SIRET retrouvé.** L'hypothèse de 85–90 % est atteinte en Côte-d'Or (89 %) et dans le Rhône (92 %), pas en Creuse (68 %). Contrôle manuel de 8 SIRET retrouvés : 8 corrects (échantillon trop petit pour conclure). **Constat nouveau :** 55 structures (10 + 5 + 40) n'ont pas reçu de SIRET parce que l'unité légale s'oppose à la diffusion commerciale de ses données Sirene. Faut-il aussi exclure ces cabinets du fichier ? **Avocat** (section 3.14).
+4. **Nombre réel de sites distincts : 23 257** en France (30 266 structures du périmètre), contre 30 000–38 000 estimés d'après les fichiers concurrents (hypothèse infirmée). Les 47 000 « dentistes » d'easyfichiers comptent une autre unité (praticiens ou adresses, **non vérifié**).
+5. **Paliers de prix comptés en sites distincts** (incohérence de la v4.1 corrigée : la section 0 parlait de sites, la section 3.8 de structures). Côte-d'Or (164) et Creuse (28) : palier petit ; Rhône (660) : palier moyen.
+6. **Mode d'exercice renseigné** sur 100 % des lignes avec structure de l'extraction téléchargée. Le « mode d'exercice vide » de la v4.1 venait de l'API tabulaire de data.gouv.fr (section 3.4 corrigée).
+7. **Premier différentiel** (19/11 → 20/11/2026, un jour, délai avant « disparu » non appliqué) : France 36 nouveaux, 13 déménagés, 26 disparus ; Côte-d'Or et Creuse 0, Rhône 1 / 1 / 1. Trop court pour tester « ≥ 1 nouvel installé par mois et par département » (hypothèse inchangée).
+8. **BODACC (repère de test, toujours non livré)** : sur 12 mois, 3 créations classées « cabinet » sans SIREN dans le RPPS en Côte-d'Or, 0 en Creuse, 21 dans le Rhône (à vérifier à la main) ; concordance avec le différentiel et délais encore vides (un jour d'archive).
+9. **Pipeline** : il lit bien les 3 fichiers TXT non zippés publiés depuis le 02/11/2026 (point « à vérifier » de la section 3.5 levé). Archive quotidienne du sous-ensemble dentistes, copie complète une fois par mois.
+10. **Incohérence corrigée** : la v4.1 listait encore le téléphone comme condition d'arrêt (section 0) alors que sa section 6 et son changement n° 1 en faisaient un critère de recadrage. La v4.2 retient le **recadrage**.
+
+Le reste de la v4.1 est conservé.
+
+### Ce qui change par rapport à la v4 (conservé de la v4.1)
 
 1. **Mesure réelle des contacts (22/11/2026).** Sur le RPPS ouvert, pour les chirurgiens-dentistes avec une structure : téléphone **31 %**, e-mail **4,4 %**, SIRET **62 %**, « Téléphone 2 » **0 %** (section 3.4). Le seuil de 50 % de téléphones posé comme hypothèse est donc dépassé dans le mauvais sens avant correction. Il n'est plus un arrêt à lui seul : il devient un critère à mesurer **après** correction.
 2. **Plan de correction avec des sources gratuites seulement** : dédoublonnage par site avec propagation des contacts, SIRET via l'API Recherche d'entreprises, FINESS pour les centres, validation MX et de la numérotation ; lecture des sites de cabinets seulement après avis juridique. Les degrés attendus sont des **hypothèses** à mesurer sur un département pilote.
@@ -53,7 +80,7 @@ Le reste de la v4 (configurateur, modes, architecture, cadence, prix de base, co
 | # | Point | Statut |
 |---|---|---|
 | 1 | easyfichiers et autres loueurs | **Confirmé** (pages consultées le 22/11/2026) : « + de 47 000 dentistes », critère « Période de Création », cible explicite des laboratoires, dès 0,05 €/contact, minimum 79 € ; compteurs : 47 188 adresses postales, 23 804 téléphones fixes, 1 111 mobiles, 44 300 dirigeants, 330 fax, **aucun nombre d'e-mails affiché** ; pas de fichier dédié aux laboratoires de prothèses dans la catégorie Santé. **Non vérifié** : CGV, droits d'usage, grille dégressive, option e-mail |
-| 2 | Champs RPPS | **Confirmé** (DSFT v3.1) : téléphone 1 et 2, fax, email de la structure ; aucune date ; « Code département » non rempli ; SIRET seulement pour certaines structures. **Mesuré le 22/11/2026** : téléphone 31 %, e-mail 4,4 %, SIRET 62 % des lignes avec structure ; « Téléphone 2 » vide (section 3.4) |
+| 2 | Champs RPPS | **Confirmé** (DSFT v3.1) : téléphone 1 et 2, fax, email de la structure ; aucune date ; « Code département » non rempli ; SIRET seulement pour certaines structures. **Mesuré le 22/11/2026** : téléphone 31 %, e-mail 4,4 %, SIRET 62 % des lignes avec structure ; « Téléphone 2 » vide ; mode d'exercice renseigné sur 100 % des lignes de l'extraction ; en sites distincts (France) : téléphone 19,8 %, e-mail 4,9 %, SIRET 48,7 % (section 3.4) |
 | 3 | Fréquence de mise à jour | **Confirmé** : l'ANS indique une mise à jour quotidienne de l'Annuaire Santé ; la fréquence dépend de la source des données. Extractions « stock » (pas de fichier de différences). **Non vérifié** : heure de publication, historique des versions sur data.gouv.fr |
 | 4 | BODACC, FINESS, Sirene | **Partiellement confirmé** (BODACC : API gratuite, Licence Ouverte 2.0). Cadence de publication et conditions d'usage des API **non vérifiées** |
 | 5 | Anti-cadeaux | **Seuils confirmés**. L'UNPPD questionne le scanner « mis à disposition ». Cas du prestataire et de la remise : **avocat** |
@@ -61,8 +88,8 @@ Le reste de la v4 (configurateur, modes, architecture, cadence, prix de base, co
 | 7 | Charte RPPS | **Non lue** ; les CGU de l'Annuaire Santé (Licence Ouverte 2.0, mention « RPPS » et date obligatoires) sont connues par le rapport de recherche |
 | 8 | Marché | **Partiellement confirmé** : enquête de branche UNPPD/Xerfi/AG2R. **Non trouvé** : budgets commerciaux des labos, nombre de labos par dentiste récent |
 | 9 | Consentement à payer | **Non vérifiable** sur sources ; indices : mission freelance à moins de 500 €, listes à quelques dizaines d'euros |
-| 10 | Sources gratuites de correction (API Recherche d'entreprises, Sirene, FINESS) | **Confirmé par le rapport de recherche** : Sirene ne fournit ni téléphone ni e-mail ; FINESS fournit téléphone et SIRET pour les établissements ; API gratuite limitée à 7 requêtes/s par IP. **Non mesuré** : taux de réussite sur vos données |
-| 11 | Taux de couverture après correction | **Hypothèses** fondées sur des benchmarks de vendeurs : SIRET 85–90 %, e-mail 15–25 %. Téléphone : **inconnu** avec les seules sources gratuites (55–70 % annoncés avec une API payante, non retenue au lancement). À mesurer |
+| 10 | Sources gratuites de correction (API Recherche d'entreprises, Sirene, FINESS) | **Confirmé par le rapport de recherche** : Sirene ne fournit ni téléphone ni e-mail ; FINESS fournit téléphone et SIRET pour les établissements ; API gratuite limitée à 7 requêtes/s par IP. **Mesuré le 22/11/2026** (21, 23, 69) : 313 SIRET retrouvés ; FINESS n'ajoute ni téléphone ni SIRET aux centres déjà dans le RPPS ; 55 structures écartées pour opposition à la diffusion commerciale (section 3.4) |
+| 11 | Taux de couverture après correction | **Mesuré le 22/11/2026** en sites distincts : SIRET 89 % / 68 % / 92 % (21 / 23 / 69 ; hypothèse 85–90 %) ; téléphone 13,4 % / 17,9 % / 42,3 % (aucun gain des sources gratuites) ; e-mail 3,5–7,1 %. **Reste une hypothèse** : e-mail 15–25 % avec la lecture des sites de cabinets (après avis juridique) ; téléphone 55–70 % avec une API payante (non retenue) |
 | 12 | Revente de données d'API payantes ; lecture des sites de cabinets | **Non vérifié** : avocat |
 
 ---
@@ -183,9 +210,22 @@ Le moteur est le même ; le **format, la fréquence et le prix** changent.
 
 **Côte-d'Or (estimation).** 401 lignes pour les codes postaux 21000 à 21999 (filtre par plage) : 81 avec téléphone (20 %), 24 avec e-mail (6 %). Chiffre non comparable aux 216 structures de `sites_21.csv`, qui sont regroupées par structure.
 
-**Limites.** Lignes d'activité, pas praticiens ni structures : un praticien dans deux structures compte deux fois. Le mode d'exercice est vide sur les lignes vues : les salariés et les libéraux ne sont pas séparés. La validité des numéros n'est pas vérifiée. Les taux sont bas parce que l'ANS ne publie pas les coordonnées de correspondance des praticiens en libre accès.
+**Limites.** Lignes d'activité, pas praticiens ni structures : un praticien dans deux structures compte deux fois. Le mode d'exercice paraissait vide via l'API tabulaire ; il est renseigné sur 100 % des lignes avec structure de l'extraction téléchargée (mesuré le 22/11/2026, Phase A) : libéraux et salariés peuvent être séparés. La validité des numéros n'est pas vérifiée. Les taux sont bas parce que l'ANS ne publie pas les coordonnées de correspondance des praticiens en libre accès.
 
-**Nombre de sites distincts :** estimé entre 30 000 et 38 000 d'après les fichiers concurrents (**hypothèse**) ; le dédoublonnage le fixera.
+#### Remplissage par structure et par site (mesuré le 22/11/2026, Phase A)
+
+**Méthode.** Extraction téléchargée du 20/11/2026 ; périmètre : cabinets individuels, cabinets de groupe, sociétés d'exercice, centres de santé (secteurs SA05, SA07, SA08, SA09). Un **site distinct** regroupe les structures de même SIRET ou de même adresse normalisée avec numéro de voie ; un site « a » un champ si l'une de ses structures l'a. Détail : `plans/phaseA-mesures.md`.
+
+| RPPS seul | Côte-d'Or (21) | Creuse (23) | Rhône (69) | France |
+|---|---|---|---|---|
+| Structures / sites distincts | 216 / 164 | 30 / 28 | 928 / 660 | 30 266 / 23 257 |
+| Téléphone (sites) | 13,4 % | 17,9 % | 42,3 % | 19,9 % |
+| E-mail (sites) | 5,5 % | 7,1 % | 3,5 % | 4,9 % |
+| SIRET (sites) | 54,3 % | 28,6 % | 67,6 % | 48,7 % |
+
+Les taux par site sont nettement plus bas que les taux par ligne d'activité (téléphone 31 %). Explication probable (**hypothèse**) : les lignes avec téléphone sont surreprésentées dans les grandes structures et hors du périmètre (hôpitaux, établissements).
+
+**Nombre de sites distincts : 23 257** (France, mesuré), contre 30 000–38 000 estimés d'après les fichiers concurrents dans la v4.1.
 
 #### Colonnes du fichier livré (périmètre complet)
 
@@ -213,16 +253,16 @@ Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km
 **À ne pas chercher à compléter :** les SIRET de dentistes en nom propre masqués par la diffusion partielle de Sirene (limite structurelle), spécialité (peu renseignée par nature), adresses MSSanté (exclues), matériel du cabinet (non disponible en données ouvertes).
 
 
-#### Degré de correction attendu avec des sources gratuites (**hypothèses** à mesurer)
+#### Degré de correction avec des sources gratuites (attendu en v4.1, mesuré en Phase A le 22/11/2026)
 
-| Étape gratuite | Effet attendu | Statut |
+| Étape gratuite | Effet attendu (v4.1) | Mesuré (sites distincts, 21 / 23 / 69) |
 |---|---|---|
-| Dédoublonnage et propagation intra-site | Gain de téléphones et d'e-mails, non chiffré | À mesurer sur `sites_21.csv` |
-| SIRET par l'API Recherche d'entreprises | De 62 % à environ 85–90 % ; plafond : dentistes en nom propre masqués | Hypothèse |
-| FINESS pour les centres de santé | Téléphone et SIRET des centres seulement (une analyse secondaire du 02/11/2026 relève un téléphone sur 84 % des structures FINESS) | Hypothèse |
-| Validation MX et numérotation | Retire les valeurs invalides, n'en ajoute pas | — |
-| Lecture des sites de cabinets (après avis juridique) | E-mail de 4,4 % à environ 15–25 % ; les vendeurs de fichiers affichent 16–18 % | Hypothèse |
-| Téléphone avec les seules sources gratuites | **Inconnu** ; 55–70 % annoncés avec une API payante, non retenue au lancement | À mesurer sur le pilote |
+| Dédoublonnage et propagation intra-site | Gain de téléphones et d'e-mails, non chiffré | Aucun gain par site ; au niveau des structures, +123 téléphones et +41 e-mails (France). Propagation seulement entre structures liées (même SIRET, ou même adresse et un praticien commun) |
+| SIRET par l'API Recherche d'entreprises | De 62 % à environ 85–90 % ; plafond : dentistes en nom propre masqués | 54 → 89 % / 29 → 68 % / 68 → 92 % ; 313 SIRET acceptés, 55 structures écartées pour opposition à la diffusion commerciale ; seuil de concordance d'adresse : **hypothèse** ; 8 contrôles manuels sur 8 corrects |
+| FINESS pour les centres de santé | Téléphone et SIRET des centres seulement (une analyse secondaire du 02/11/2026 relève un téléphone sur 84 % des structures FINESS) | **0 téléphone, 0 SIRET** ajoutés : les centres sans valeur RPPS n'en ont pas dans FINESS |
+| Validation MX et numérotation | Retire les valeurs invalides, n'en ajoute pas | Retire très peu (France : téléphone 19,9 → 19,8 % des sites) |
+| Lecture des sites de cabinets (après avis juridique) | E-mail de 4,4 % à environ 15–25 % ; les vendeurs de fichiers affichent 16–18 % | Non testé (avis juridique d'abord) ; **hypothèse** |
+| Téléphone avec les seules sources gratuites | **Inconnu** ; 55–70 % annoncés avec une API payante, non retenue au lancement | 13,4 % / 17,9 % / 42,3 % : **aucun gain** ; sous le seuil de recadrage en 21 et 23 |
 
 **Hors périmètre (v4.1) :** API payantes (societe.com, Pappers) avant avis juridique sur la revente des contacts ; Google Places (seul l'identifiant du lieu est stockable) ; Pages Jaunes, Doctolib et annuaire de l'Ordre ; OpenStreetMap (licence ODbL, partage à l'identique) ; adresses nominatives devinées ; boîtes MSSanté.
 
@@ -236,7 +276,7 @@ Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km
 
 - L'ANS indique que les données de l'Annuaire Santé sont mises à jour quotidiennement, mais précise que la fréquence dépend de la source des données. Aller plus vite qu'une fois par jour n'apporte rien ; aller plus lentement fait perdre de la fraîcheur et de la précision sur la date d'apparition.
 - Les extractions sont des extractions « stock » : elles contiennent toutes les données, sans fichier de différences. Le calcul des changements est à votre charge.
-- Depuis le 02/11/2026, les extractions sont accessibles uniquement sur data.gouv.fr ; la version ZIP s'arrête fin 2026. **À vérifier :** que le pipeline lit bien le jeu non zippé. L'API tabulaire de data.gouv.fr (utilisée pour la mesure du 22/11/2026) permet aussi des comptages sans télécharger le fichier d'environ 833 Mo.
+- Depuis le 02/11/2026, les extractions sont accessibles uniquement sur data.gouv.fr ; la version ZIP s'arrête fin 2026. **Vérifié le 22/11/2026 (Phase A) :** le pipeline lit les 3 fichiers TXT non zippés. L'API tabulaire de data.gouv.fr (utilisée pour la mesure du 22/11/2026) permet aussi des comptages sans télécharger le fichier d'environ 833 Mo.
 
 | Tâche | Fréquence |
 |---|---|
@@ -360,9 +400,9 @@ Python (libphonenumber pour les téléphones, Base Adresse Nationale pour les ad
 | Composant | Prix | Justification |
 |---|---|---|
 | Extrait gratuit | 0 € | Démontre la qualité sans livrer le fichier |
-| Fichier par département, **petit** (< 300 structures ; Côte-d'Or : 216) | **39 € HT** | Hypothèse ; easyfichiers impose un minimum de 79 € |
-| **Moyen** (300–800 structures) | **59 € HT** | Hypothèse |
-| **Grand** (> 800 structures) | **79 € HT** | Hypothèse ; équivalent du minimum easyfichiers |
+| Fichier par département, **petit** (< 300 sites distincts ; Côte-d'Or : 164, Creuse : 28) | **39 € HT** | Hypothèse ; easyfichiers impose un minimum de 79 € |
+| **Moyen** (300–800 sites distincts ; Rhône : 660) | **59 € HT** | Hypothèse |
+| **Grand** (> 800 sites distincts) | **79 € HT** | Hypothèse ; équivalent du minimum easyfichiers |
 | Option rayon autour du labo | 59–89 € HT | Hypothèse |
 | Abonnement ou alerte par zone, mensuel | **19 €/mois** (retenu pour les calculs) | Hypothèse ; plus bas que la veille d'ADNMK (frais fixes de 150 € HT) |
 | Alerte quotidienne ou hebdomadaire | 29 €/mois | Hypothèse à tester (option payante) |
@@ -371,6 +411,8 @@ Python (libphonenumber pour les téléphones, Base Adresse Nationale pour les ad
 **Principe :** le prix dépend de la taille du périmètre et du mode, **pas des filtres**. Repères : easyfichiers (0,05 €/contact, minimum 79 €), Ideactif-MD (0,03–0,055 €/adresse, minimum 230 € HT + 80 €, d'après le rapport), ADNMK (frais fixes de 150 € HT pour les nouveaux emails), Bases & Fichiers (mise à jour tous les 6 mois). **Point faible :** aucun prix publié pour des services destinés aux labos ; le consentement à payer reste à prouver.
 
 **Point d'attention (v4.1) :** d'après le rapport de recherche (non vérifié par moi), des fichiers nationaux de dentistes se vendent 79,63 € HT (Génération Prospects : 37 138 entreprises, 6 636 e-mails vérifiés) et 99 € (Fichiers des professionnels : 38 930 dentistes, 6 180 e-mails). Un labo qui veut plusieurs départements peut donc payer moins avec un fichier national qu'avec des paliers départementaux. La valeur à défendre est la **fraîcheur quotidienne, le rayon, les nouveaux installés et la transparence des sources**, pas le volume. À tester dès les premières conversations ; le prix par site distinct et les paliers peuvent être revus.
+
+**Recadrage (v4.2) :** le téléphone reste sous 40 % des sites après correction en Côte-d'Or et en Creuse (section 3.4). Selon la règle de la section 6, le prix est à revoir. **Non tranché :** aucun nouveau prix n'est fixé sans retour client ; les conversations testent les paliers actuels face à un fichier vendu comme « adresses + fraîcheur + SIRET », contacts en bonus.
 
 ### 3.9 ROI (pour le client)
 
@@ -414,7 +456,7 @@ Les contacts sont fournis quand ils existent, avec leur source ; la promesse por
 | Complexité de construction | **Risque nouveau** | Un backend complet retarde le test de vente ; atténué par le noyau limité, la commande en ligne d'abord et les préventes avant la construction |
 | Conformité des exports | **Risque nouveau** | Plus de souplesse = plus d'usages possibles ; atténué par les droits par formule, la finalité à la commande et l'absence d'export national en libre-service |
 | Clarté du ROI | **Survit sous condition** | ROI seulement via les cabinets gagnés |
-| Qualité des contacts | **Affaibli (mesuré)** | RPPS seul : téléphone 31 %, e-mail 4,4 % ; l'effet de la correction gratuite reste à mesurer ; l'e-mail restera rare (16–18 % chez les vendeurs, d'après le rapport) |
+| Qualité des contacts | **Affaibli (mesuré)** | Après correction gratuite, en sites distincts : téléphone 13–42 % selon le département, e-mail 3,5–7,1 % ; la correction n'améliore que le SIRET ; recadrage déclenché en Côte-d'Or et en Creuse |
 | Prix face aux fichiers nationaux | **Risque nouveau** | Des fichiers nationaux à 79–99 € (d'après le rapport) peuvent coûter moins qu'un client multi-départements ne paierait avec les paliers ; valeur à défendre : fraîcheur, rayon, nouveaux installés |
 | Dépendance aux conditions de tiers | **Risque nouveau** | API gratuites à débit limité ; conditions de revente des API payantes et de réutilisation des sites de cabinets non vérifiées ; atténué : sources officielles seulement au lancement |
 | Juridique | **Affaibli, non fatal** | Fournisseur de données, charte RPPS non lue, CNIL 2024 lue via le rapport (texte à relire), anti-cadeaux, lecture des sites de cabinets, information individuelle : avocat |
@@ -436,7 +478,7 @@ Les contacts sont fournis quand ils existent, avec leur source ; la promesse por
 **Précision v4.1 :** la jointure Sirene du lancement ne sert qu'à retrouver le SIRET. La date de création Sirene et BODACC ne sont pas livrées au lancement : ils servent seulement de repères de test en J1 (section 6). FINESS au lancement = téléphone et SIRET des centres ; la jointure avancée reste reportée.
 
 **Feuille de route :**
-- **Phase A (test de demande, ≈ 3 jours, hypothèse) :** scripts en ligne de commande, fichier d'un département **avec dédoublonnage et correction gratuite mesurée**, extrait gratuit, formulaire simple, lien de paiement, archivage quotidien démarré.
+- **Phase A (test de demande, ≈ 3 jours, hypothèse) :** scripts en ligne de commande, fichier d'un département **avec dédoublonnage et correction gratuite mesurée**, extrait gratuit, formulaire simple, lien de paiement, archivage quotidien démarré. **Partie code faite le 22/11/2026** (mesures en section 3.4) ; formulaire, paiement et activation de l'archivage restent à faire.
 - **Phase B (après ≥ 3 préventes) :** noyau backend complet, documentation générée et README, tests sur jeu réel, aperçu et prix automatiques. **Durée à chiffrer avant de commencer** (nettement plus longue que la phase A).
 - **Phase C :** alertes et abonnements planifiés, puis espace client si les ventes le justifient.
 
@@ -472,19 +514,20 @@ Les contacts sont fournis quand ils existent, avec leur source ; la promesse por
 | API payantes (societe.com, Pappers) | Droit de revente des champs de contact **non vérifié** | Hors lancement ; avocat avant tout achat |
 | OpenStreetMap | Licence ODbL : attribution et partage à l'identique | Non utilisé au lancement |
 | Conservation des données | Prospects : 3 ans à compter de la collecte ou du dernier contact venant du prospect (référentiel CNIL de 2021, d'après le rapport) | Durée à fixer avec l'avocat |
+| Opposition à la diffusion commerciale (Sirene) | Mesuré le 22/11/2026 : 55 structures des départements 21, 23 et 69 appartiennent à une unité légale opposée à la diffusion commerciale de ses données Sirene (champ renvoyé par l'API Recherche d'entreprises) | Le SIRET n'est pas livré ; exclure aussi le cabinet du fichier ? **Avocat** |
 | Réutilisation du RPPS | Licence Ouverte 2.0 ; mention de la source « RPPS » et de la date de mise à jour obligatoire ; données des militaires non réutilisables | Mention dans chaque fichier ; colonnes d'origine et colonnes enrichies séparées |
 
 ### 3.15 Hypothèses à tester d'abord (par risque décroissant)
 
 1. **Consentement à payer** pour un fichier à 39–79 € et un abonnement ou une alerte à 19–29 €/mois, par segment.
-2. **Taux de remplissage après correction gratuite** : mesuré avant correction (téléphone 31 %, e-mail 4,4 %, SIRET 62 %) ; à mesurer après chaque étape sur le département pilote (seuil **hypothétique** : < 40 % de téléphones = recadrage du discours).
+2. **Valeur d'un fichier recadré** (« adresses + fraîcheur + SIRET ») : la correction gratuite est **mesurée** (téléphone 13–42 % des sites selon le département, sans gain ; section 3.4) ; reste à savoir si les clients paient malgré des téléphones rares.
 3. **Volume de nouveaux installés** : ≥ 1 par mois et par département hors métropoles.
 4. **Paramètres réellement demandés** : zone, période, fréquence, filtres. Lesquels les clients choisissent-ils, lesquels ignorent-ils ?
 5. **Avantage perçu face à easyfichiers et ADNMK** (rayon, période datée, fraîcheur quotidienne, contenus).
 6. **Intérêt des prestataires et agents** pour une licence multi-clients.
 7. **Validation juridique** (avocat, charte RPPS, CNIL 2024).
 8. **Rétention** de l'abonnement ou de l'alerte au-delà de 4 mois.
-9. **Part de SIRET retrouvés** par l'API Recherche d'entreprises (cible **hypothétique** 85–90 %) et part masquée par la diffusion partielle.
+9. **Part masquée par la diffusion partielle** de Sirene (SIRET retrouvés : mesuré, 68–92 % des sites selon le département) et justesse des SIRET retrouvés sur un échantillon plus grand que 8.
 10. **Part d'e-mails trouvés** sur les sites de cabinets et part valide au contrôle MX (cible **hypothétique** 15–25 %).
 11. **Effet du prix** face aux fichiers nationaux à 79–99 € (d'après le rapport).
 
@@ -532,7 +575,7 @@ Fichier des laboratoires de prothèses dentaires pour leurs fournisseurs (aucun 
 - Les **500 €/mois** sont atteints au 12e mois à partir de **5 à 6 ventes de fichiers par mois** avec 30–40 % d'abonnés. **Le scénario prudent ne les atteint pas.**
 - Sans abonnement, il faudrait ≈ 11 ventes ponctuelles par mois (49 € − 1,62 € de frais = 47,38 € net).
 - Le scénario optimiste reste sous la franchise de TVA (37 500 €) et le plafond micro (83 600 €).
-- **Attention :** ces scénarios ne comprennent pas le coût en temps de construction du backend complet (phase B), ni l'hébergement et les outils (environ 10–20 €/mois d'hébergement selon le rapport de recherche, **hypothèse**). Les hypothèses P et a **ne tiennent pas compte** de la qualité réelle des contacts : si le téléphone reste autour de 31 % et l'e-mail sous 25 %, la conversion peut être plus faible (non modélisé). La correction gratuite coûte peu en euros ; son coût est du temps de développement et de contrôle.
+- **Attention :** ces scénarios ne comprennent pas le coût en temps de construction du backend complet (phase B), ni l'hébergement et les outils (environ 10–20 €/mois d'hébergement selon le rapport de recherche, **hypothèse**). Les hypothèses P et a **ne tiennent pas compte** de la qualité réelle des contacts : le téléphone est mesuré à 13–42 % des sites après correction et l'e-mail sous 8 % (section 3.4) ; la conversion peut être plus faible (non modélisé). La correction gratuite coûte peu en euros ; son coût est du temps de développement et de contrôle.
 
 ---
 
@@ -541,9 +584,9 @@ Fichier des laboratoires de prothèses dentaires pour leurs fournisseurs (aucun 
 | Jours | Action | Critère |
 |---|---|---|
 | J1 | **Démarrer l'archivage quotidien** (extraction du 19/11/2026 déjà disponible pour la Côte-d'Or). Vérifier si data.gouv.fr conserve des versions antérieures (non vérifié) | Sans archive antérieure, le **premier différentiel exige une 2e extraction** ; utiliser des indices en attendant (identifiants récents, BODACC, date de création Sirene des sociétés : **hypothèses**, **pour le test seulement** ; elles ne sont pas dans le produit du lancement, section 3.12) |
-| J1–2 | **Mesure nationale déjà faite** (22/11/2026). Sur 3 départements (petit, moyen, grand) : dédoublonner par site ; propager les contacts ; retrouver le SIRET (API Recherche d'entreprises) ; joindre FINESS pour les centres ; valider MX et numérotation. **Mesurer le gain après chaque étape.** Comparer avec un export easyfichiers « Période de Création » à 79 € | **Recadrage** si téléphone < 40 % après correction (seuil **hypothétique**) : vendre « adresses + fraîcheur », contacts en bonus, prix revu ; **STOP** si Sirene couvre déjà ≥ 90 % de la liste RPPS qualifiée (seuil hypothétique) |
+| J1–2 | **Mesure nationale déjà faite** (22/11/2026). Sur 3 départements (petit, moyen, grand) : dédoublonner par site ; propager les contacts ; retrouver le SIRET (API Recherche d'entreprises) ; joindre FINESS pour les centres ; valider MX et numérotation. **Mesurer le gain après chaque étape.** Comparer avec un export easyfichiers « Période de Création » à 79 € | **Recadrage** si téléphone < 40 % après correction (seuil **hypothétique**) : vendre « adresses + fraîcheur », contacts en bonus, prix revu ; **STOP** si Sirene couvre déjà ≥ 90 % de la liste RPPS qualifiée (seuil hypothétique). **Fait le 22/11/2026** (`plans/phaseA-mesures.md`) : téléphone 13,4 % (21), 17,9 % (23), 42,3 % (69) des sites → **recadrage** en 21 et 23. Comparaison easyfichiers et test Sirene ≥ 90 % : non faits |
 | J3–5 (option) | Test de lecture des sites sur 100 cabinets, **seulement après avis juridique** | Part d'e-mails trouvés et valides ; abandon si le gain est faible |
-| J3–5 | Fichier d'un département complet, extrait gratuit de 20 lignes, contenus C1 à C3, formulaire simple de configuration, lien de paiement | Prêt à montrer |
+| J3–5 | Fichier d'un département complet, extrait gratuit de 20 lignes, contenus C1 à C3, formulaire simple de configuration, lien de paiement | Prêt à montrer. **Fichier, extrait et contenus produits le 22/11/2026** ; formulaire et lien de paiement : à faire |
 | J5–12 | **30 conversations** : gérants, agents et freelances, prestataires, agences. Questions : « comment avez-vous gagné vos cinq derniers cabinets ? », « quelle zone, quelle période, quelle fréquence ? », « que vaut un cabinet pour vous (CA et marge sur coûts variables) ? », « combien paieriez-vous ? » | Noter les paramètres demandés, les objections et la tolérance au prix |
 | J8–14 | **Préventes** (lien de paiement ou devis signé) | **GO** si ≥ 3 préventes sur 30 ; **AJUSTER** si 1–2 ; **STOP** si 0 |
 | En parallèle | Consultation d'un avocat ; lecture de la charte RPPS et de la fiche CNIL du 12/06/2024 | Obligatoire avant la première vente |
@@ -555,12 +598,12 @@ Le noyau backend complet (phase B) ne démarre **qu'après un GO**.
 ## 7. Ce qui n'a pas pu être vérifié
 
 - **easyfichiers :** CGV, droits d'usage détaillés, option e-mail (le lien « Achat emails entreprises » n'a pas été exploré ; aucun nombre d'e-mails n'est affiché pour les dentistes), grille dégressive, contradiction « mise à jour quotidienne » (texte) / « hebdomadaire » (métadonnées).
-- **RPPS :** taux de remplissage **par structure unique et pour les seuls libéraux** (la mesure du 22/11/2026 porte sur des lignes d'activité, mode d'exercice vide) ; charte de réutilisation (texte intégral) ; position de l'ANS ou de la CNIL sur la prospection à partir du RPPS ; heure de publication quotidienne ; historique des versions sur data.gouv.fr ; taille des fichiers ; nombre d'installations de dentistes par département ; délai entre l'inscription à l'Ordre et l'apparition dans le RPPS.
+- **RPPS :** taux de remplissage **pour les seuls libéraux** (mesuré le 22/11/2026 par structure et par site, sans séparer les modes d'exercice) ; charte de réutilisation (texte intégral) ; position de l'ANS ou de la CNIL sur la prospection à partir du RPPS ; heure de publication quotidienne ; historique des versions sur data.gouv.fr ; taille des fichiers ; nombre d'installations de dentistes par département ; délai entre l'inscription à l'Ordre et l'apparition dans le RPPS.
 - **CNIL :** texte intégral des recommandations du 12/06/2024 (lu via le rapport de recherche) ; Digital Omnibus / ePrivacy 2026.
 - **Anti-cadeaux :** texte ou jurisprudence sur un fournisseur de données ou de contenus mandaté par un labo.
-- **BODACC, FINESS, Sirene :** cadence de publication, filtrage par NAF 8623Z, présence de téléphones pour les centres de santé.
+- **BODACC, FINESS, Sirene :** cadence de publication, filtrage par NAF 8623Z.
 - **Outils :** conditions d'usage et limites de l'API de géocodage de l'État et de l'API Sirene.
-- **Correction gratuite :** taux réels de SIRET retrouvés, d'e-mails trouvés sur les sites et d'e-mails valides ; débit effectif de l'API Recherche d'entreprises ; part de dentistes masqués par la diffusion partielle ; nombre réel de sites distincts (estimé 30 000–38 000 d'après les fichiers concurrents) ; validité des téléphones remplis ; conditions de revente des API payantes ; conformité de la lecture des sites de cabinets. Les chiffres des concurrents venant du rapport de recherche (Génération Prospects, Fichiers des professionnels) n'ont pas été vérifiés par moi.
+- **Correction gratuite :** taux d'e-mails trouvés sur les sites de cabinets ; débit effectif de l'API Recherche d'entreprises ; part de dentistes masqués par la diffusion partielle ; justesse des SIRET retrouvés au-delà de 8 contrôles manuels et calibrage du seuil de concordance d'adresse ; traitement des unités opposées à la diffusion commerciale (avocat) ; attribution réelle des téléphones remplis (le format est contrôlé, pas le titulaire) ; taux de téléphone hors des 3 départements mesurés ; conditions de revente des API payantes ; conformité de la lecture des sites de cabinets. Les chiffres des concurrents venant du rapport de recherche (Génération Prospects, Fichiers des professionnels) n'ont pas été vérifiés par moi.
 - **Marché :** nombre moyen de labos par dentiste (thèse de Nice 2018 inaccessible), budgets commerciaux des labos, marge sur coûts variables d'un cabinet additionnel, valeur moyenne d'un cabinet client, fermetures de laboratoires (sources non indépendantes).
 - **Prix et construction :** consentement à payer par segment, prix des agences dentaires, durée réelle de la phase B, coûts d'hébergement.
 
@@ -577,5 +620,6 @@ Le noyau backend complet (phase B) ne démarre **qu'après un GO**.
 - **Marché** : [Question orale n°551, Assemblée nationale (27/01/2026)](https://questions.assemblee-nationale.fr/dyn/17/questions/QANR5L17QOSD551.pdf) · [Question écrite n°17400 (28/07/2026)](https://questions.assemblee-nationale.fr/dyn/17/questions/QANR5L17QE17400) · [Thèse Broudin, Université de Lille (2025)](https://pepite-depot.univ-lille.fr/LIBRE/Th_Chirdent/2025/2025ULILC071.pdf) · [3D Dental Labs – baromètre](https://www.3ddentallabs.fr/blog/initiatives-2/rediffusion-de-webinaire-resultats-du-barometre-de-la-profession-de-prothesiste-dentaire-5)
 - **Marge des labos** : [Pappers – exemple de laboratoire](https://www.pappers.fr/entreprise/laboratoire-de-protheses-dentaires-mp-414211003) · [Fusacq – annonce de cession](https://www.fusacq.com/vente-entreprise-laboratoire-de-protheses-dentaires-nord-ouest-de-la-france,89851_fr_)
 - **Prix et pratique** : [Tarifs postaux 2027](https://tarifs-postaux.org/tarifs-postaux-2027) · [Margedaily – frais Stripe](https://margedaily.com/blog/frais-stripe/) · [Compta-Online – facturation électronique](https://www.compta-online.com/facturation-electronique-ao5562) · [Portail auto-entrepreneur – plafonds](https://www.portail-autoentrepreneur.fr/academie/statut-auto-entrepreneur/plafond-chiffre-daffaires) · [Congrès ADF – FAQ](https://adfcongres.com/faq/)
+- **Mesures internes (Phase A, 22/11/2026)** : `plans/phaseA-mesures.md` (extraction RPPS du 20/11/2026 comparée à celle du 19/11/2026) · [API Recherche d'entreprises](https://recherche-entreprises.api.gouv.fr/docs/) · [data.gouv.fr – FINESS, extraction du fichier des établissements](https://www.data.gouv.fr/datasets/finess-extraction-du-fichier-des-etablissements)
 - **Certification** : [France compétences – RNCP42629](https://www.francecompetences.fr/recherche/rncp/42629)
 - **Qualité des données et enrichissement (v4.1)** : [API Recherche d'entreprises](https://recherche-entreprises.api.gouv.fr/docs/) · [Insee – diffusion partielle Sirene](https://www.insee.fr/fr/information/7722095) · [societe.com – API](https://www.societe.com/solutions/api) · [Pappers – API](https://www.pappers.fr/api) · [Scalon – base FINESS](https://scalon.fr/blog/base-finess) · [CNIL – recommandations aux réutilisateurs de données publiées sur Internet (06/2024)](https://www.cnil.fr/sites/default/files/2024-06/recommandations_reutilisateurs_donnees_publiees_sur_internet.pdf) · [Annuaire Santé – CGU](https://annuaire.esante.gouv.fr/cgu) · [Génération Prospects – dentistes](https://www.generation-prospects.fr/dentistes) · [Fichiers des professionnels – chirurgiens-dentistes](https://www.fichiers-des-professionnels.fr/fichier-des-chirurgiens-dentistes-c102x1126366) · [easyfichiers – fichier des dentistes (consulté le 22/11/2026)](https://www.easyfichiers.com/fr/achat-fichier-dentistes) · [easyfichiers – fichiers santé et médecine](https://www.easyfichiers.com/fr/fichiers-sante-medecine) · mesure du RPPS du 22/11/2026 : API tabulaire de data.gouv.fr (ressource « ps-libreacces-personne-activite »)

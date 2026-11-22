@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this directory is
 
-A business-validation dossier, written in French, plus the Python tooling that serves it. The business idea (dossier v4.1): a **configurable file of dental practices** plus supporting content, sold to dental prosthesis labs, sales agents, freelancers and appointment-setting providers (ROME J1410 / RNCP42629). The client picks a zone (départements, région, radius around a postal code; national only under licence), a period ("apparu dans nos données entre deux dates") and a mode: **achat ponctuel**, **abonnement** or **alerte**. The full perimeter is delivered with indicator columns; contacts are supplied when they exist, with their source and a fill-rate table. The author curates data and content only: no calls, no mailings on behalf of the lab.
+A business-validation dossier, written in French, plus the Python tooling that serves it. The business idea (dossier v4.2; the product was defined in v4.1): a **configurable file of dental practices** plus supporting content, sold to dental prosthesis labs, sales agents, freelancers and appointment-setting providers (ROME J1410 / RNCP42629). The client picks a zone (départements, région, radius around a postal code; national only under licence), a period ("apparu dans nos données entre deux dates") and a mode: **achat ponctuel**, **abonnement** or **alerte**. The full perimeter is delivered with indicator columns; contacts are supplied when they exist, with their source and a fill-rate table. The author curates data and content only: no calls, no mailings on behalf of the lab.
 
 The decision recorded in the dossier is **"ADAPTER ; GO sous conditions"**: Phase A (demand test, CLI only) now; the full backend (Phase B) only after at least 3 pre-sales out of 30 conversations; Phase C (scheduled modes, client space) only if sales justify it.
 
-- `projet.md` is the source of truth: the verified, versioned dossier (currently v4.1, 22/11/2026). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
+- `projet.md` is the source of truth: the verified, versioned dossier (currently v4.2, 22/11/2026: v4.1 plus the Phase A measurements and the resulting recadrage). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
 - `projet.html` is a pandoc render of `projet.md`. It goes stale whenever `projet.md` is edited.
 - `plans/plan-v4.md` is the implementation plan for v4.1 (Phases 0, A, B, C). `plans/implementation-plan.md` is the superseded v2 plan.
 
@@ -30,7 +30,7 @@ pandoc projet.md -s -o projet.html
 - Section structure: 0 executive summary, 1 occupation/certification, 2 candidate ideas, 3 the "format GO" sections (3.1–3.15: problème, clients, offre et configurateur, données, cadence, architecture, contenus, prix, ROI, concurrence, revue adversariale, périmètre, première vente, risques juridiques, hypothèses), 4 ideas visited, 5 revenue scenarios, 6 14-day validation plan, 7 unverified, 8 sources. Keep the numbering consistent and update cross-references when sections move.
 - Prices are € HT. Payment-fee calculations use the conservative Stripe rate (2.8% + €0.25, business/premium cards).
 - Legal points (anti-cadeaux law L1453-x, RGPD/CNIL, RPPS charter, reading practice websites, resale of paid-API data) are flagged "à faire valider par un avocat". Do not turn them into definitive legal advice.
-- Contact-coverage figures are measured on RPPS **activity lines**, not distinct sites (22/11/2026: telephone 31 %, e-mail 4.4 %, SIRET 62 % of lines with a structure). Say which unit a figure uses.
+- Contact-coverage figures exist in two units; always say which one a figure uses. **Activity lines** (22/11/2026: telephone 31 %, e-mail 4.4 %, SIRET 62 % of lines with a structure) and **distinct sites** after free correction (Phase A: telephone 13.4 % / 17.9 % / 42.3 % in 21 / 23 / 69, 19.8 % France; SIRET 89 % / 68 % / 92 %). The 40 % telephone threshold triggers a **recadrage**, not a stop; the new price is not decided.
 
 ## Code (`src/prospection/`, Python 3.12, uv)
 

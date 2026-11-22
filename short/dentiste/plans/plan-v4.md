@@ -2,7 +2,7 @@
 
 Rédigé le 22/11/2026. Source : `projet.md` v4.1 (22/11/2026), anciennement `project-v4.md`.
 
-**Statut :** Phase 0 faite le 22/11/2026. Phase A construite le 22/11/2026 (A1–A6, mesures dans `plans/phaseA-mesures.md`) ; reste le travail commercial (30 conversations) et les actions hors code (formulaire, lien de paiement, avocat, activation de l'archivage).
+**Statut :** Phase 0 faite le 22/11/2026. Phase A construite le 22/11/2026 (A1–A6, mesures dans `plans/phaseA-mesures.md`, reportées dans le dossier v4.2 : recadrage déclenché en 21 et 23) ; reste le travail commercial (30 conversations) et les actions hors code (formulaire, lien de paiement, avocat, activation de l'archivage).
 
 `plans/implementation-plan.md` (v2) est conservé et renvoie vers ce plan.
 
