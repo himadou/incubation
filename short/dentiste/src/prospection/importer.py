@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import DATA_DIR, store
-from .conversations import CHEMIN as SUIVI
 
 log = logging.getLogger(__name__)
 
@@ -94,8 +93,11 @@ def run(con: sqlite3.Connection | None = None, *, listes: dict[Path, str] | None
         for path, source in (listes if listes is not None else LISTES).items():
             if Path(path).exists():
                 importer_prospects(con, Path(path), source, bilan)
-        s = Path(suivi or SUIVI)
-        if s.exists():
-            importer_suivi(con, s, bilan)
+        # La base est la seule source des conversations (plan v5) : un tableur n'est relu que si son
+        # chemin est donné explicitement (reprise unique), pour ne pas écraser les saisies de l'interface.
+        if suivi is not None:
+            if not Path(suivi).exists():
+                raise FileNotFoundError(f"{suivi} introuvable")
+            importer_suivi(con, Path(suivi), bilan)
     log.info("Import : %s", bilan)
     return bilan

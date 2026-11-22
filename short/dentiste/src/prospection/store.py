@@ -272,3 +272,144 @@ def reprendre_taches_interrompues(con: sqlite3.Connection) -> int:
     """Au démarrage du worker : une tâche restée « en cours » (arrêt brutal) repasse en attente."""
     return con.execute("UPDATE tache SET statut = 'en_attente', debut = NULL "
                        "WHERE statut = 'en_cours'").rowcount
+
+
+# --- conversations (la base est la seule source ; le tableur XLSX n'est qu'un export) ------------
+
+class ValeurInvalide(ValueError):
+    pass
+
+
+def lignes_conversations(con: sqlite3.Connection) -> list[dict[str, str]]:
+    """Les conversations au format d'une ligne du tableur (clé « n° » comprise), pour les relances."""
+    out = []
+    for r in con.execute("SELECT * FROM conversation ORDER BY numero"):
+        d = {"n°": str(r["numero"]), "_id": r["id"], "_prospect_id": r["prospect_id"]}
+        d.update({c: r[c] or "" for c in CONVERSATION_COLONNES})
+        out.append(d)
+    return out
+
+
+def _valider_champs(champs: dict[str, Any]) -> dict[str, str]:
+    from .conversations import CHOIX
+
+    inconnus = [k for k in champs if k not in CONVERSATION_COLONNES]
+    if inconnus:
+        raise ValeurInvalide(f"champ(s) inconnu(s) : {', '.join(inconnus)}")
+    out = {}
+    for k, v in champs.items():
+        v = "" if v is None else str(v).strip()
+        if v and k in CHOIX and v not in CHOIX[k]:
+            raise ValeurInvalide(f"{k} : « {v} » n'est pas une valeur permise ({', '.join(CHOIX[k])})")
+        out[k] = v
+    return out
+
+
+def creer_conversation(con: sqlite3.Connection, champs: dict[str, Any] | None = None,
+                       prospect_id: int | None = None) -> int:
+    data = _valider_champs(champs or {})
+    if prospect_id is not None:
+        p = con.execute("SELECT * FROM prospect WHERE id = ?", (prospect_id,)).fetchone()
+        if not p:
+            raise ValeurInvalide(f"prospect {prospect_id} introuvable")
+        prefill = {"segment": p["segment"], "entreprise": p["entreprise"],
+                   "interlocuteur": f"{p['prenom']} {p['nom']}".strip(), "courriel": p["courriel"],
+                   "telephone": p["telephone"], "zone": p["zone"] or (
+                       f"{p['code_postal']}:{p['rayon_km'] or 40:g}" if p["code_postal"] else ""),
+                   "opposition": "oui" if p["opposition"] else ""}
+        data = {**{k: v for k, v in prefill.items() if v}, **data}
+    with transaction(con):
+        numero = (con.execute("SELECT max(numero) FROM conversation").fetchone()[0] or 0) + 1
+        cols = ["numero", "prospect_id", *data, "maj_le"]
+        cur = con.execute(f"INSERT INTO conversation ({', '.join(chr(34) + c + chr(34) for c in cols)}) "
+                          f"VALUES ({', '.join('?' * len(cols))})", (numero, prospect_id, *data.values(), maintenant()))
+    return cur.lastrowid
+
+
+def maj_conversation(con: sqlite3.Connection, id_: int, champs: dict[str, Any]) -> None:
+    data = _valider_champs(champs)
+    if not con.execute("SELECT 1 FROM conversation WHERE id = ?", (id_,)).fetchone():
+        raise KeyError(id_)
+    if data:
+        sets = ", ".join(f'"{k}" = ?' for k in data)
+        con.execute(f"UPDATE conversation SET {sets}, maj_le = ? WHERE id = ?", (*data.values(), maintenant(), id_))
+
+
+def synthese(con: sqlite3.Connection) -> dict[str, Any]:
+    """Les mêmes indicateurs que l'onglet « Synthèse » du tableur, et la décision du test."""
+    from .conversations import OBJECTIF, OBJECTIONS, PREVENTE_COMPTEE, SEGMENTS, SEUIL_GO
+
+    lignes = lignes_conversations(con)
+    tenues = [r for r in lignes if r["date"]]
+    prevendues = [r for r in lignes if r["prevente"] in PREVENTE_COMPTEE]
+
+    def montant(r):
+        try:
+            return float(r["montant"].replace(",", ".") or 0)
+        except ValueError:
+            return 0.0
+
+    n_prev = len(prevendues)
+    decision = ("GO" if n_prev >= SEUIL_GO else "AJUSTER" if n_prev >= 1
+                else "STOP" if len(tenues) >= OBJECTIF else "en cours")
+    return {
+        "objectif": OBJECTIF, "seuil_go": SEUIL_GO,
+        "prospects_suivis": len(lignes),
+        "conversations_tenues": len(tenues),
+        "preventes": n_prev,
+        "montant_prevendu_ht": round(sum(montant(r) for r in prevendues), 2),
+        "devis_envoyes_sans_reponse": sum(r["prevente"] == "devis envoyé" for r in lignes),
+        "oppositions": sum(r["opposition"] == "oui" for r in lignes),
+        "interet_alerte_cessions": sum(r["interet_alerte_cessions"] == "oui" for r in lignes),
+        "interet_licence": sum(r["interet_licence"] == "oui" for r in lignes),
+        "decision": decision,
+        "par_segment": [{"segment": s, "objectif": o, "suivis": sum(r["segment"] == s for r in lignes),
+                         "tenues": sum(r["segment"] == s for r in tenues),
+                         "preventes": sum(r["segment"] == s for r in prevendues)} for s, o in SEGMENTS.items()],
+        "objections": {o: sum(r["objection_principale"] == o for r in lignes) for o in OBJECTIONS},
+    }
+
+
+# --- oppositions, numéros ------------------------------------------------------------------------
+
+TYPES_OPPOSITION = ("rpps", "id_structure", "siret")
+
+
+def exporter_oppositions(con: sqlite3.Connection, path: Path) -> Path:
+    """La liste d'opposition de la base au format lu par ``opposition.load`` (rpps;id_structure;siret)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lignes = ["rpps;id_structure;siret"]
+    for r in con.execute("SELECT type, valeur FROM opposition ORDER BY id"):
+        cols = {t: "" for t in TYPES_OPPOSITION}
+        cols[r["type"]] = r["valeur"].replace(";", "")
+        lignes.append(";".join(cols[t] for t in TYPES_OPPOSITION))
+    path.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    return path
+
+
+def prochain_numero(con: sqlite3.Connection, prefixe: str, annee: int | None = None) -> str:
+    """« C2026-001 », « C2026-002 »… : premier numéro libre de l'année dans la table commande."""
+    annee = annee or datetime.now().year
+    base = f"{prefixe}{annee}-"
+    nums = [int(r[0][len(base):]) for r in con.execute("SELECT numero FROM commande WHERE numero LIKE ?", (base + "%",))
+            if r[0][len(base):].isdigit()]
+    return f"{base}{(max(nums) if nums else 0) + 1:03d}"
+
+
+
+# --- commandes et livraisons ----------------------------------------------------------------------
+
+STATUTS_COMMANDE = ("brouillon", "devis_envoye", "payee", "livree", "annulee")
+
+
+def enregistrer_livraison(con: sqlite3.Connection, commande_id: int, *, fichier: str, extraction: str,
+                          ids: list[str], sha256: str = "") -> int:
+    """Journal des livraisons : fichier produit, empreinte, structures livrées (anti-doublon des alertes)."""
+    with transaction(con):
+        cur = con.execute("INSERT INTO livraison (commande_id, extraction, fichier, sha256, nb_lignes, livre_le) "
+                          "VALUES (?, ?, ?, ?, ?, ?)", (commande_id, extraction, fichier, sha256, len(ids), maintenant()))
+        lid = cur.lastrowid
+        con.executemany("INSERT OR IGNORE INTO livraison_ligne (livraison_id, id_structure) VALUES (?, ?)",
+                        [(lid, i) for i in ids])
+        con.execute("UPDATE commande SET maj_le = ? WHERE id = ?", (maintenant(), commande_id))
+    return lid

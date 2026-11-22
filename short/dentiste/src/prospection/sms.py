@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import DATA_DIR
 from .enrich.phones import normalise
-from .relances import SUIVI, _zone, lire_suivi, type_relance
+from .relances import _zone, charger_suivi, type_relance
 
 log = logging.getLogger(__name__)
 
@@ -80,14 +80,12 @@ def _texte(kind: str, r: dict, vendeur: dict) -> str:
 def build(suivi: Path | None = None, *, out_dir: Path | None = None) -> Path:
     from .vente import vendeur as charger_vendeur
 
-    path = suivi or SUIVI
-    if not path.exists():
-        raise FileNotFoundError(f"{path} introuvable : uv run prospection suivi-conversations")
+    lignes_suivi = charger_suivi(suivi)
     v = charger_vendeur()["vendeur"]
     out = out_dir or DATA_DIR / "out" / "relances" / date.today().isoformat()
     out.mkdir(parents=True, exist_ok=True)
     lignes, blocs = [], []
-    for r in lire_suivi(path):
+    for r in lignes_suivi:
         kind = type_relance(r)
         if kind is None or kind == "premier_contact":     # pas de SMS à froid
             continue

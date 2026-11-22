@@ -273,7 +273,8 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
                          siret=siret, colonnes=spec.colonnes_livrees(), spec_version=spec.libelle_version,
                          zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None)
     principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
-    return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out)}
+    ids = [r[fichier.COLUMNS.index("id_structure")] for r in rows]
+    return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out), "ids": ids}
 
 
 def prix(spec: Spec, sites: int, grille: dict | None = None) -> dict:

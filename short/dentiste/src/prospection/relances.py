@@ -160,17 +160,31 @@ def lire_suivi(path: Path) -> list[dict]:
     return out
 
 
+def charger_suivi(suivi: Path | None = None) -> list[dict]:
+    """Les lignes du suivi : depuis la base locale (source unique, plan v5) ; depuis un tableur XLSX
+    seulement si son chemin est donné explicitement."""
+    if suivi is not None:
+        if not Path(suivi).exists():
+            raise FileNotFoundError(f"{suivi} introuvable")
+        return lire_suivi(Path(suivi))
+    from . import store
+
+    con = store.connect()
+    try:
+        return store.lignes_conversations(con)
+    finally:
+        con.close()
+
+
 def build(suivi: Path | None = None, *, out_dir: Path | None = None) -> Path:
     from .vente import vendeur as charger_vendeur
 
-    path = suivi or SUIVI
-    if not path.exists():
-        raise FileNotFoundError(f"{path} introuvable : uv run prospection suivi-conversations")
+    lignes_suivi = charger_suivi(suivi)
     v = charger_vendeur()["vendeur"]
     out = out_dir or DATA_DIR / "out" / "relances" / date.today().isoformat()
     out.mkdir(parents=True, exist_ok=True)
     lignes, blocs = [], []
-    for r in lire_suivi(path):
+    for r in lignes_suivi:
         kind = type_relance(r)
         base = {"n°": r.get("n°"), "entreprise": r.get("entreprise"), "interlocuteur": r.get("interlocuteur"),
                 "courriel": r.get("courriel")}

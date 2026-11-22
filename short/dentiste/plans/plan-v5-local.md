@@ -58,7 +58,10 @@ Choix de réalisation : l'historique est **recalculé en entier** à partir des 
 4. Garde-fous avant publication : chute anormale bloquante, colonnes attendues, fichier amont inchangé N jours, reproductibilité (commande + extraction + version de spec dans chaque fichier).
 5. `POST /v1/apercu` : spec → sites distincts, % téléphone / e-mail / SIRET par source, prix par palier (règle la plus favorable au client), lignes masquées par opposition.
 
-### L3 — API métier (≈ 4–5 jours, hypothèse)
+### L3 — API métier (≈ 4–5 jours, hypothèse) — réduite et faite le 22/11/2026
+**Réduction décidée le 22/11/2026** : seul ce qui sert pendant les 30 conversations et la première prévente est construit (prospects et messages, extrait sur demande, conversations et synthèse, clients, commandes avec devis, production et journal des livraisons, oppositions). **La base locale devient la seule source des conversations** ; le tableur XLSX n'est plus qu'un export. Reportés : Stripe en mode test (un lien de paiement prêt suffit pour une prévente), abonnements et alertes planifiés (à la main tant qu'il n'y a pas d'abonné ; L5), liens de téléchargement signés, relances dans l'API (la CLI les produit depuis la base), mesures en tâche.
+
+Plan initial :
 - Commandes : `POST /v1/commandes` (spec + client + mode), `GET /v1/commandes[/{id}]`, production en tâche, `GET /v1/telechargements/{jeton}` (lien signé à durée limitée, servi localement).
 - Vente : `POST /v1/devis` (PDF), `POST /v1/extraits` (20 lignes), fiche d'offre.
 - Prospection : `GET/POST/PATCH /v1/prospects`, `POST /v1/prospects/{id}/messages` (LinkedIn), `GET/PATCH /v1/conversations`, `GET /v1/synthese` (décision GO / AJUSTER / STOP), `POST /v1/relances` (courriel `.eml`, téléphone, SMS : brouillons, jamais envoyés).

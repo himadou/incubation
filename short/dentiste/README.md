@@ -29,10 +29,10 @@ Everything generated goes under `data/`. It is git-ignored because it holds pers
 | Free 20-line extract | `uv run prospection gratuit --dept 21` (or `--rayon`) | `data/out/gratuit/<zone>/<date>/`: extract, letter C1 "nouvel installé", empty follow-up sheet |
 | Content C1–C3 | `uv run prospection contenus` | `data/out/contenus/<date>/`: 3 letters (PDF + DOCX), follow-up sheet, kit |
 | Quote | `uv run prospection devis-fichier <client.toml> --numero D2026-001 --depts 21 [--abonnement]` | `<client dir>/devis/` |
-| Conversation tracking sheet | `uv run prospection suivi-conversations` | `data/conversations/suivi-conversations.xlsx` (never overwritten without `--force`) |
+| Conversation tracking sheet (export) | `uv run prospection suivi-conversations` (`--vierge` for an empty 30-row sheet) | `data/out/conversations/suivi-conversations-<date>.xlsx`: export of the local base, which is the only source; edits made in the sheet are not read back |
 | LinkedIn messages (labs, agents, freelances, appointment providers, agencies) | `uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]` (list kept by hand, model in `templates/prospects-linkedin.example.csv`; `zone` = départements or `CP:km`) | `data/out/linkedin/<date>/`: CSV + Markdown (invitation ≤ 300 characters; message after acceptance = figures of the prospect's zone, no personal data, then "répondez « extrait »"; one follow-up). The 20-line extract is sent only when the prospect replies |
-| E-mail follow-ups | `uv run prospection relances-courriel` (reads the tracking sheet) | `data/out/relances/<date>/`: one `.eml` draft per e-mail + CSV/Markdown summary |
-| Phone follow-ups | `uv run prospection relances-telephone` (reads the tracking sheet) | `data/out/relances/<date>/relances-telephone.md` + CSV: opening line, answers, voicemail, what to record |
+| E-mail follow-ups | `uv run prospection relances-courriel` (reads the local base; `--suivi file.xlsx` to read a sheet) | `data/out/relances/<date>/`: one `.eml` draft per e-mail + CSV/Markdown summary |
+| Phone follow-ups | `uv run prospection relances-telephone` (reads the local base) | `data/out/relances/<date>/relances-telephone.md` + CSV: opening line, answers, voicemail, what to record |
 | SMS follow-ups (after a conversation only, mobiles only) | `uv run prospection relances-sms` | `data/out/relances/<date>/relances-sms.md` + CSV (length, encoding, segments) |
 | Offer sheet (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
 | Phase A measurement | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (counts only) + `data/out/mesure/<date>/` (samples to check by hand) |
@@ -69,15 +69,24 @@ docker compose up -d --build          # worker + API ; http://localhost:8000/doc
 # or without Docker, in two terminals:
 uv run prospection api                # http://127.0.0.1:8000/docs
 uv run prospection worker             # task queue + archiving every 8 h (--sans-archive, --une-fois)
-uv run prospection import             # load data/linkedin/prospects*.csv and the tracking sheet into the base
+uv run prospection import             # load data/linkedin/prospects*.csv into the base (--suivi X.xlsx: one-off import of a sheet)
 uv run prospection openapi            # re-export api/openapi.json after any API change (a test checks it)
 ```
 
 - **Business base:** `data/app.sqlite` (prospects, conversations, clients, orders, deliveries, subscriptions, opt-outs, tasks). Personal data: never commit it. Schema changes go through numbered migrations in `store.py`.
+- **Conversations live only in the base** (since L3): enter them in the UI or through the API; the XLSX sheet is an export. The old sheet `data/conversations/suivi-conversations.xlsx` was imported once on 22/11/2026; it is read again only with `import --suivi`, and a field filled there then replaces the base value.
 - **Import** is idempotent: running it again updates rows and never erases a filled value with an empty cell. Contacts not found yet (`[Prénom]`) are imported with an empty first name.
 - **Long jobs** (the 20-line extract: up to 5 minutes the first time because of SIRET lookups) are queued with `POST /v1/taches` and run by the worker; `GET /v1/taches/{id}` gives the status, and produced files are downloaded from `GET /v1/sorties/<path>` (only under `data/out/`).
 - **Errors** use `application/problem+json`. CORS allows `CORS_ORIGINS` only (default `http://localhost:3000`). The API listens on 127.0.0.1: local use only before the GO.
 - One worker only: the Docker `worker` or `uv run prospection worker`, not both.
+
+### Business API (L3, trimmed)
+
+- **Prospects:** `GET/POST /v1/prospects`, `GET/PATCH/DELETE /v1/prospects/{id}`; `POST /v1/prospects/{id}/messages` returns the LinkedIn invitation, the message after acceptance (zone summary) and the follow-up, to copy by hand; `POST /v1/prospects/{id}/extrait` queues the 20-line extract of the prospect's zone, **only when the prospect replied « extrait »**. A prospect marked `opposition` gets neither, and the refusal is copied to their conversations.
+- **Conversations:** `GET/POST /v1/conversations`, `PATCH /v1/conversations/{id}` (fields of the notes sheet, allowed values checked), `GET /v1/conversations/export` (XLSX), `GET /v1/synthese`: the same figures as the sheet's summary and the decision (GO ≥ 3 pre-sales, i.e. quote signed or paid; AJUSTER 1–2; STOP 0 after 30 conversations).
+- **Clients and orders:** `GET/POST/PATCH /v1/clients`; `POST /v1/commandes` (client + segment spec; price from the preview, or imposed for a national licence; numbers `C<year>-NNN`), `PATCH` (status `brouillon → devis_envoye → payee → livree`, or `annulee`), `POST /v1/commandes/{id}/devis` (PDF `D<year>-NNN`), `POST /v1/commandes/{id}/produire` (worker task; paid orders only, or `essai=true` for a check file that is not logged). Each production is logged in `livraison` (extraction date, file, sha256, delivered structures).
+- **Opt-outs:** `GET/POST /v1/oppositions`, `DELETE` to correct a typo only. They apply to every preview and every file, on top of `data/opposition.csv`.
+- **Deferred** (decided 22/11/2026): Stripe test mode (a ready-made payment link is enough for a pre-sale), scheduled subscriptions and alerts (by hand until there is a subscriber; L5), signed download links, follow-up drafts in the API (the CLI produces them from the base).
 
 ### Segment spec, history and preview (L2)
 

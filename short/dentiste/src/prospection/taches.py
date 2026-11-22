@@ -87,11 +87,31 @@ def fichier(params: dict, progres: Progres) -> dict:
         spec = segment.charger(params.get("spec") or {})
     except ValueError as exc:
         raise ParametreInvalide(str(exc)) from exc
+    from . import store
+
     progres(f"Fichier : {spec.libelle_zone()}")
-    principal, stats = segment.produire(spec, commande=params.get("commande"), network=params.get("reseau", True),
-                                        siret=params.get("siret", True))
-    return {"fichier": _relatif(principal), "fichiers": _fichiers(principal.parent),
-            "structures": stats["structures"], "sites": stats["sites"], "extraction": stats["extraction"]}
+    con = store.connect()
+    try:
+        # liste d'opposition de la base, ajoutée à la liste commune data/opposition.csv
+        opp = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base.csv")
+        principal, stats = segment.produire(spec, commande=params.get("commande"), opposition=opp,
+                                            network=params.get("reseau", True), siret=params.get("siret", True))
+        livraison = None
+        if params.get("commande_id"):
+            livraison = store.enregistrer_livraison(con, params["commande_id"], fichier=_relatif(principal),
+                                                    extraction=stats["extraction"], ids=stats["ids"],
+                                                    sha256=_sha256(principal))
+    finally:
+        con.close()
+    return {"fichier": _relatif(principal), "fichiers": _fichiers(principal.parent), "livraison_id": livraison,
+            "structures": stats["structures"], "sites": stats["sites"], "extraction": stats["extraction"],
+            "retirees_opposition": stats["retirees_opposition"]}
+
+
+def _sha256(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 TYPES: dict[str, Callable[[dict, Progres], Any]] = {

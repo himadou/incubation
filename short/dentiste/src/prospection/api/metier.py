@@ -1,0 +1,345 @@
+"""Routes métier ``/v1`` (plan v5, L3 réduit) : prospects et messages, conversations et décision,
+clients, commandes (devis, production, journal des livraisons), oppositions.
+
+La base locale est la seule source des prospects et des conversations ; le tableur XLSX est un export.
+Rien n'est envoyé : messages et fichiers sont copiés ou transmis à la main par l'opérateur.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Iterator
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+
+from .. import DATA_DIR, segment, store
+from . import cache
+from . import schemas as s
+
+router = APIRouter(prefix="/v1")
+
+
+def con(request: Request) -> Iterator[sqlite3.Connection]:
+    c = store.connect(request.app.state.db_path)
+    try:
+        yield c
+    finally:
+        c.close()
+
+
+def _relatif(p: Path) -> str:
+    return str(Path(p).resolve().relative_to(DATA_DIR.resolve()))
+
+
+def _ligne(c: sqlite3.Connection, table: str, id_: int) -> dict:
+    r = c.execute(f"SELECT * FROM {table} WHERE id = ?", (id_,)).fetchone()
+    if not r:
+        raise HTTPException(404, f"{table} {id_} introuvable")
+    return dict(r)
+
+
+def _spec(d: dict) -> segment.Spec:
+    from pydantic import ValidationError
+
+    try:
+        return segment.charger(d)
+    except ValidationError as exc:
+        raise HTTPException(422, "; ".join(f"{'.'.join(str(x) for x in e['loc'])} : {e['msg']}"
+                                           for e in exc.errors())) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+# --- prospects -------------------------------------------------------------------------------------
+
+@router.post("/prospects", response_model=s.Prospect, status_code=201, tags=["prospects"])
+def creer_prospect(p: s.ProspectEntree, c: sqlite3.Connection = Depends(con)):
+    data = p.model_dump()
+    if not (data["zone"] or data["code_postal"]):
+        raise HTTPException(422, "Indiquer une zone (départements ou CP:km) ou un code postal")
+    if c.execute("SELECT 1 FROM prospect WHERE cle = ?", (store.cle_prospect(data),)).fetchone():
+        raise HTTPException(409, "Ce prospect existe déjà (même segment, nom, entreprise et zone)")
+    data["opposition"] = "oui" if data["opposition"] else ""
+    pid, _ = store.upsert_prospect(c, data)
+    return _ligne(c, "prospect", pid)
+
+
+@router.get("/prospects/{id_}", response_model=s.Prospect, tags=["prospects"])
+def lire_prospect(id_: int, c: sqlite3.Connection = Depends(con)):
+    return _ligne(c, "prospect", id_)
+
+
+@router.patch("/prospects/{id_}", response_model=s.Prospect, tags=["prospects"])
+def maj_prospect(id_: int, m: s.ProspectMaj, c: sqlite3.Connection = Depends(con)):
+    avant = _ligne(c, "prospect", id_)
+    data = m.model_dump(exclude_unset=True)
+    if "opposition" in data:
+        data["opposition"] = int(bool(data["opposition"]))
+    if data:
+        nouveau = {**avant, **data}
+        cle = store.cle_prospect(nouveau)
+        if c.execute("SELECT 1 FROM prospect WHERE cle = ? AND id <> ?", (cle, id_)).fetchone():
+            raise HTTPException(409, "Un autre prospect a déjà ce segment, ce nom, cette entreprise et cette zone")
+        sets = ", ".join(f"{k} = ?" for k in data)
+        c.execute(f"UPDATE prospect SET {sets}, cle = ?, maj_le = ? WHERE id = ?",
+                  (*data.values(), cle, store.maintenant(), id_))
+        if data.get("opposition"):          # un refus vaut pour tous les canaux : reporté dans le suivi
+            c.execute("UPDATE conversation SET opposition = 'oui', maj_le = ? WHERE prospect_id = ?",
+                      (store.maintenant(), id_))
+    return _ligne(c, "prospect", id_)
+
+
+@router.delete("/prospects/{id_}", status_code=204, tags=["prospects"])
+def supprimer_prospect(id_: int, c: sqlite3.Connection = Depends(con)):
+    _ligne(c, "prospect", id_)
+    c.execute("DELETE FROM prospect WHERE id = ?", (id_,))
+    return Response(status_code=204)
+
+
+@router.post("/prospects/{id_}/messages", response_model=s.MessagesProspect, tags=["prospects"])
+def messages(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Invitation LinkedIn, message après acceptation (portrait de la zone) et relance, calculés sur
+    l'extraction courante. Copiés à la main : rien n'est envoyé."""
+    from ..dedup import group_sites
+    from ..linkedin import messages_prospect
+
+    p = _ligne(c, "prospect", id_)
+    if p["opposition"]:
+        raise HTTPException(409, "Ce prospect a refusé d'être recontacté")
+    with cache.VERROU:
+        pr = cache.perimetre()
+        group_sites(pr.con)
+        r = messages_prospect(p, pr, rayon_km=p["rayon_km"] or 40.0)
+    r.pop("_zone", None)
+    return {**r, "prospect_id": id_}
+
+
+def _zone_params(p: dict) -> dict:
+    z = (p["zone"] or "").strip()
+    if ":" in z:
+        return {"rayon": z}
+    if z:
+        return {"depts": z}
+    return {"rayon": f"{p['code_postal']}:{p['rayon_km'] or 40:g}"}
+
+
+@router.post("/prospects/{id_}/extrait", response_model=s.Tache, status_code=202, tags=["prospects"])
+def extrait_prospect(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse
+    « extrait ») : jamais à froid (dossier v4.3)."""
+    p = _ligne(c, "prospect", id_)
+    if p["opposition"]:
+        raise HTTPException(409, "Ce prospect a refusé d'être recontacté")
+    params = {**_zone_params(p), "docx": False}
+    from .. import taches
+
+    try:
+        taches._zone(params)
+    except taches.ParametreInvalide as exc:
+        raise HTTPException(422, f"Zone du prospect invalide : {exc}") from exc
+    return store.tache(c, store.ajouter_tache(c, "extrait", params))
+
+
+# --- conversations et décision ----------------------------------------------------------------------
+
+def _conversation(c: sqlite3.Connection, id_: int) -> dict:
+    r = _ligne(c, "conversation", id_)
+    champs = {k: r.pop(k) for k in store.CONVERSATION_COLONNES}
+    return {**r, "champs": champs}
+
+
+@router.post("/conversations", response_model=s.Conversation, status_code=201, tags=["conversations"])
+def creer_conversation(e: s.ConversationEntree, c: sqlite3.Connection = Depends(con)):
+    try:
+        cid = store.creer_conversation(c, e.champs, e.prospect_id)
+    except store.ValeurInvalide as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return _conversation(c, cid)
+
+
+@router.patch("/conversations/{id_}", response_model=s.Conversation, tags=["conversations"])
+def maj_conversation(id_: int, m: s.ConversationMaj, c: sqlite3.Connection = Depends(con)):
+    try:
+        store.maj_conversation(c, id_, m.champs)
+    except store.ValeurInvalide as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except KeyError:
+        raise HTTPException(404, f"conversation {id_} introuvable") from None
+    return _conversation(c, id_)
+
+
+@router.get("/synthese", response_model=s.Synthese, tags=["conversations"])
+def synthese(c: sqlite3.Connection = Depends(con)):
+    """Indicateurs du test de demande et décision : GO si ≥ 3 préventes (devis signé ou payé) sur 30
+    conversations, AJUSTER si 1 ou 2, STOP si 0 après 30 conversations."""
+    return store.synthese(c)
+
+
+@router.get("/conversations/export", tags=["conversations"], response_class=FileResponse)
+def export_conversations(c: sqlite3.Connection = Depends(con)):
+    """Tableur XLSX daté (export : ses modifications ne sont pas relues)."""
+    from ..conversations import exporter
+
+    path = exporter(c)
+    return FileResponse(path, filename=path.name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# --- clients ----------------------------------------------------------------------------------------
+
+@router.get("/clients", response_model=list[s.Client], tags=["clients"])
+def clients(c: sqlite3.Connection = Depends(con)):
+    return store.rows(c.execute("SELECT * FROM client ORDER BY nom"))
+
+
+@router.post("/clients", response_model=s.Client, status_code=201, tags=["clients"])
+def creer_client(e: s.ClientEntree, c: sqlite3.Connection = Depends(con)):
+    data = e.model_dump()
+    if data["prospect_id"] is not None:
+        _ligne(c, "prospect", data["prospect_id"])
+    cols = [*data, "cree_le"]
+    cur = c.execute(f"INSERT INTO client ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                    (*data.values(), store.maintenant()))
+    return _ligne(c, "client", cur.lastrowid)
+
+
+@router.get("/clients/{id_}", response_model=s.Client, tags=["clients"])
+def lire_client(id_: int, c: sqlite3.Connection = Depends(con)):
+    return _ligne(c, "client", id_)
+
+
+@router.patch("/clients/{id_}", response_model=s.Client, tags=["clients"])
+def maj_client(id_: int, m: s.ClientMaj, c: sqlite3.Connection = Depends(con)):
+    _ligne(c, "client", id_)
+    data = m.model_dump(exclude_unset=True)
+    if data:
+        c.execute(f"UPDATE client SET {', '.join(f'{k} = ?' for k in data)} WHERE id = ?", (*data.values(), id_))
+    return _ligne(c, "client", id_)
+
+
+# --- commandes ----------------------------------------------------------------------------------------
+
+def _commande(c: sqlite3.Connection, id_: int) -> dict:
+    r = _ligne(c, "commande", id_)
+    r["spec"] = json.loads(r["spec"])
+    nom = c.execute("SELECT nom FROM client WHERE id = ?", (r["client_id"],)).fetchone()
+    r["client_nom"] = nom["nom"] if nom else None
+    devis = DATA_DIR / "out" / "devis" / f"devis-{_numero_devis(r['numero'])}.pdf"
+    r["devis"] = _relatif(devis) if devis.exists() else None
+    r["livraisons"] = store.rows(c.execute(
+        "SELECT id, extraction, fichier, sha256, nb_lignes, livre_le FROM livraison WHERE commande_id = ? ORDER BY id",
+        (id_,)))
+    return r
+
+
+def _numero_devis(numero: str) -> str:
+    return "D" + numero[1:] if numero.startswith("C") else numero
+
+
+@router.get("/commandes", response_model=list[s.Commande], tags=["commandes"])
+def commandes(c: sqlite3.Connection = Depends(con)):
+    return [_commande(c, r["id"]) for r in c.execute("SELECT id FROM commande ORDER BY id DESC").fetchall()]
+
+
+@router.post("/commandes", response_model=s.Commande, status_code=201, tags=["commandes"])
+def creer_commande(e: s.CommandeEntree, c: sqlite3.Connection = Depends(con)):
+    _ligne(c, "client", e.client_id)
+    sp = _spec(e.spec)
+    prix = e.prix_ht
+    if prix is None:
+        with cache.VERROU:
+            a = segment.apercu(sp, pr=cache.perimetre(), opposition=cache.oppositions(c_path(c)))
+        prix = a["prix"]["fichier_ht"]
+    now = store.maintenant()
+    with store.transaction(c):
+        numero = store.prochain_numero(c, "C")
+        cur = c.execute("INSERT INTO commande (numero, client_id, spec, mode, prix_ht, finalite, cree_le, maj_le) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (numero, e.client_id, sp.model_dump_json(), sp.mode.type, prix, e.finalite, now, now))
+    return _commande(c, cur.lastrowid)
+
+
+def c_path(c: sqlite3.Connection) -> Path | None:
+    """Chemin du fichier SQLite d'une connexion (pour relire la liste d'opposition)."""
+    r = c.execute("PRAGMA database_list").fetchone()
+    return Path(r[2]) if r and r[2] else None
+
+
+@router.get("/commandes/{id_}", response_model=s.Commande, tags=["commandes"])
+def lire_commande(id_: int, c: sqlite3.Connection = Depends(con)):
+    return _commande(c, id_)
+
+
+@router.patch("/commandes/{id_}", response_model=s.Commande, tags=["commandes"])
+def maj_commande(id_: int, m: s.CommandeMaj, c: sqlite3.Connection = Depends(con)):
+    _ligne(c, "commande", id_)
+    data = m.model_dump(exclude_unset=True)
+    if data:
+        c.execute(f"UPDATE commande SET {', '.join(f'{k} = ?' for k in data)}, maj_le = ? WHERE id = ?",
+                  (*data.values(), store.maintenant(), id_))
+    return _commande(c, id_)
+
+
+@router.post("/commandes/{id_}/devis", response_model=s.Fichier, tags=["commandes"])
+def devis(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Devis PDF de la commande (numéro D… correspondant au C… de la commande)."""
+    from ..vente import devis_spec
+
+    cmd = _commande(c, id_)
+    if cmd["client_id"] is None:
+        raise HTTPException(409, "Commande sans client")
+    cl = _ligne(c, "client", cmd["client_id"])
+    sp = _spec(cmd["spec"])
+    with cache.VERROU:
+        a = segment.apercu(sp, pr=cache.perimetre(), opposition=cache.oppositions(c_path(c)))
+    try:
+        path = devis_spec(cl, _numero_devis(cmd["numero"]), sp, sites=a["sites"], montant=cmd["prix_ht"])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if cmd["statut"] == "brouillon":
+        c.execute("UPDATE commande SET statut = 'devis_envoye', maj_le = ? WHERE id = ?", (store.maintenant(), id_))
+    return {"fichier": _relatif(path)}
+
+
+@router.post("/commandes/{id_}/produire", response_model=s.Tache, status_code=202, tags=["commandes"])
+def produire(id_: int, essai: bool = False, c: sqlite3.Connection = Depends(con)):
+    """Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.
+    Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle)."""
+    cmd = _commande(c, id_)
+    if cmd["statut"] not in ("payee", "livree") and not essai:
+        raise HTTPException(409, f"Commande au statut « {cmd['statut']} » : production réservée aux commandes "
+                                 "payées (ou essai=true pour un fichier de contrôle)")
+    params = {"spec": cmd["spec"], "commande": cmd["numero"] + ("-essai" if essai else "")}
+    if not essai:
+        params["commande_id"] = id_
+    return store.tache(c, store.ajouter_tache(c, "fichier", params))
+
+
+# --- oppositions ------------------------------------------------------------------------------------
+
+@router.get("/oppositions", response_model=list[s.Opposition], tags=["oppositions"])
+def oppositions(c: sqlite3.Connection = Depends(con)):
+    return store.rows(c.execute("SELECT * FROM opposition ORDER BY id DESC"))
+
+
+@router.post("/oppositions", response_model=s.Opposition, status_code=201, tags=["oppositions"])
+def creer_opposition(e: s.OppositionEntree, c: sqlite3.Connection = Depends(con)):
+    """Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients."""
+    valeur = e.valeur.replace(" ", "") if e.type == "siret" else e.valeur.strip()
+    try:
+        cur = c.execute("INSERT INTO opposition (type, valeur, source, recu_le, notes) VALUES (?, ?, ?, ?, ?)",
+                        (e.type, valeur, e.source, store.maintenant(), e.notes))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "Opposition déjà enregistrée") from None
+    return _ligne(c, "opposition", cur.lastrowid)
+
+
+@router.delete("/oppositions/{id_}", status_code=204, tags=["oppositions"])
+def supprimer_opposition(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Pour corriger une saisie erronée seulement : une opposition réelle ne se retire pas."""
+    _ligne(c, "opposition", id_)
+    c.execute("DELETE FROM opposition WHERE id = ?", (id_,))
+    return Response(status_code=204)

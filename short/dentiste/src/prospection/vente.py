@@ -136,3 +136,39 @@ def devis_fichier(client_path: Path, numero: str, zone, *, abonnement: bool = Fa
     )
     out = out_dir or client_path.parent / "devis"
     return write_pdf(html, out / f"devis-{numero}.pdf")
+
+
+def devis_spec(client: dict, numero: str, spec, *, sites: int, montant: float | None = None,
+               out_dir: Path | None = None) -> Path:
+    """Devis d'une spécification de segment (plan v5) : prix selon ``segment.prix`` (ou ``montant``
+    imposé, par exemple pour une licence nationale), option mensuelle si le mode n'est pas ponctuel."""
+    from . import segment
+
+    v = vendeur()
+    p = segment.prix(spec, sites, v["prix"])
+    fichier_ht = montant if montant is not None else p["fichier_ht"]
+    if fichier_ht is None:
+        raise ValueError("zone nationale : licence sur devis, indiquer le montant")
+    filtres = segment.resume_filtres(spec)
+    lignes = [{"titre": f"Fichier des cabinets dentaires – {spec.libelle_zone()}",
+               "detail": f"{sites} sites distincts" + (f" (palier {p['palier']})" if p["palier"] else "")
+                         + (f" ; {filtres}" if filtres else "")
+                         + " ; contacts quand ils existent avec leur source, tableau de remplissage ; contenus C1 à C3.",
+               "qte": 1, "pu": euros(fichier_ht), "total": euros(fichier_ht)}]
+    total = fichier_ht
+    if p["mensuel_ht"]:
+        titre = {"abonnement": "Abonnement", "alerte": "Alerte"}[spec.mode.type] + f" {spec.mode.frequence}"
+        lignes.append({"titre": f"{titre} (option, sans engagement)",
+                       "detail": "Changements de la zone (nouveaux, déménagés), liste d'opposition à jour. "
+                                 "Facturé mensuellement.",
+                       "qte": "1 mois", "pu": euros(p["mensuel_ht"]), "total": euros(p["mensuel_ht"])})
+        total += p["mensuel_ht"]
+    vend = v["vendeur"]
+    today = date.today()
+    html = render_html(
+        "devis-fichier.html.j2", client=client, vendeur=vend, numero=numero, date=today.strftime("%d/%m/%Y"),
+        validite=(today + timedelta(days=30)).strftime("%d/%m/%Y"), lignes=lignes, total_ht=euros(total),
+        tva_txt="TVA non applicable, art. 293 B du CGI" if vend.get("franchise_tva", True) else "",
+    )
+    out = out_dir or DATA_DIR / "out" / "devis"
+    return write_pdf(html, out / f"devis-{numero}.pdf")

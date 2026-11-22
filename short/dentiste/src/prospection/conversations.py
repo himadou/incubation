@@ -1,7 +1,8 @@
 """Tableur de suivi des 30 conversations du test de demande (docs/script-conversations.md, §7–8).
 
-Le fichier contient des données personnelles (prospects) : il est écrit sous ``data/`` (non versionné)
-et n'est jamais réécrit sans ``force``, pour ne pas effacer les notes.
+Depuis le plan v5, la **base locale** (``store``, table ``conversation``) est la seule source : le
+tableur est un **export** (``exporter``), à ouvrir ou partager, dont les modifications ne sont pas
+relues. Il contient des données personnelles (prospects) : il est écrit sous ``data/`` (non versionné).
 """
 
 from __future__ import annotations
@@ -52,7 +53,8 @@ def _col(name: str) -> str:
     return get_column_letter([c for c, _ in COLONNES].index(name) + 1)
 
 
-def build(path: Path | None = None, *, force: bool = False) -> Path:
+def build(path: Path | None = None, *, force: bool = False, lignes: list[dict] | None = None) -> Path:
+    """Tableur vide (30 lignes numérotées), ou rempli avec ``lignes`` (format ``store.lignes_conversations``)."""
     path = path or CHEMIN
     if path.exists() and not force:
         raise FileExistsError(f"{path} existe déjà (il contient peut-être vos notes) ; --force pour le remplacer")
@@ -66,8 +68,15 @@ def build(path: Path | None = None, *, force: bool = False) -> Path:
         ("Confidentialité", "Données personnelles de prospects : ne pas partager ni versionner ce fichier. "
                             "Le report dans le dossier se fait sans nom (onglet Synthèse seulement)."),
         ("Créé le", date.today().strftime("%d/%m/%Y")),
+        ("Source", "Export de la base locale (data/app.sqlite) : les modifications faites dans ce tableur ne "
+                   "sont pas relues ; saisir dans l'interface ou l'API." if lignes else "Tableur vierge."),
     ])
-    rows = [[i] + [None] * (len(COLONNES) - 1) for i in range(1, OBJECTIF + 1)]
+    if lignes:
+        rows = [[int(r["n°"])] + [r.get(c) or None for c, _ in COLONNES[1:]] for r in lignes]
+        dernier = max(int(r["n°"]) for r in lignes)
+        rows += [[i] + [None] * (len(COLONNES) - 1) for i in range(dernier + 1, max(OBJECTIF, dernier) + 1)]
+    else:
+        rows = [[i] + [None] * (len(COLONNES) - 1) for i in range(1, OBJECTIF + 1)]
     ws = add_table_sheet(wb, "Conversations", [c for c, _ in COLONNES], rows,
                          widths=dict(COLONNES), choices=CHOIX)
     for name in ("date", "date_relance"):
@@ -123,3 +132,12 @@ def _synthese(wb: Workbook) -> None:
     for o in OBJECTIONS:
         r = ws.max_row + 1
         ws.append([o, f"=COUNTIF({obj},A{r})"])
+
+
+def exporter(con=None, path: Path | None = None) -> Path:
+    """Export daté du suivi depuis la base locale (la base reste la seule source)."""
+    from . import store
+
+    con = con or store.connect()
+    path = path or DATA_DIR / "out" / "conversations" / f"suivi-conversations-{date.today().isoformat()}.xlsx"
+    return build(path, force=True, lignes=store.lignes_conversations(con))

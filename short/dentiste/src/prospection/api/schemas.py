@@ -177,3 +177,178 @@ class Apercu(BaseModel):
     licence_requise: bool
     colonnes: list[str]
     version_spec: int
+
+
+# --- L3 : objets métier ----------------------------------------------------------------------------
+
+Segment = Literal["labo", "agent", "freelance", "prestataire RDV", "agence"]
+
+
+class ProspectEntree(BaseModel):
+    segment: Segment = "labo"
+    prenom: str = ""
+    nom: str = ""
+    entreprise: str = ""
+    code_postal: str = Field("", pattern=r"^(\d{5})?$")
+    commune: str = ""
+    zone: str = Field("", description="départements « 21,71 » ou rayon « 21000:40 » ; vide : rayon autour du code postal")
+    rayon_km: float | None = Field(None, gt=0, le=200)
+    profil_linkedin: str = ""
+    courriel: str = ""
+    telephone: str = ""
+    siret: str = ""
+    source: str = ""
+    opposition: bool = False
+    notes: str = ""
+
+
+class ProspectMaj(BaseModel):
+    segment: Segment | None = None
+    prenom: str | None = None
+    nom: str | None = None
+    entreprise: str | None = None
+    code_postal: str | None = Field(None, pattern=r"^(\d{5})?$")
+    commune: str | None = None
+    zone: str | None = None
+    rayon_km: float | None = Field(None, gt=0, le=200)
+    profil_linkedin: str | None = None
+    courriel: str | None = None
+    telephone: str | None = None
+    siret: str | None = None
+    source: str | None = None
+    opposition: bool | None = None
+    notes: str | None = None
+
+
+class MessagesProspect(BaseModel):
+    prospect_id: int
+    zone: str | None = None
+    sites: int | None = None
+    apparus_depuis_archive: int | None = None
+    pct_sites_telephone: str | None = Field(None, description="préparation seulement, à ne pas annoncer")
+    invitation: str | None = None
+    nb_caracteres_invitation: int | None = None
+    message: str | None = None
+    relance: str | None = None
+    extraction: str | None = None
+    remarque: str = ""
+
+
+class ConversationEntree(BaseModel):
+    prospect_id: int | None = None
+    champs: dict[str, str | None] = Field(default_factory=dict)
+
+
+class ConversationMaj(BaseModel):
+    champs: dict[str, str | None]
+
+
+class SegmentSynthese(BaseModel):
+    segment: str
+    objectif: int
+    suivis: int
+    tenues: int
+    preventes: int
+
+
+class Synthese(BaseModel):
+    objectif: int
+    seuil_go: int
+    prospects_suivis: int
+    conversations_tenues: int
+    preventes: int
+    montant_prevendu_ht: float
+    devis_envoyes_sans_reponse: int
+    oppositions: int
+    interet_alerte_cessions: int
+    interet_licence: int
+    decision: Literal["GO", "AJUSTER", "STOP", "en cours"]
+    par_segment: list[SegmentSynthese]
+    objections: dict[str, int]
+
+
+class ClientEntree(BaseModel):
+    nom: str = Field(min_length=1)
+    adresse: str = ""
+    code_postal: str = ""
+    commune: str = ""
+    commune_insee: str = ""
+    siret: str = ""
+    courriel: str = ""
+    telephone: str = ""
+    signataire: str = ""
+    prospect_id: int | None = None
+
+
+class ClientMaj(BaseModel):
+    nom: str | None = Field(None, min_length=1)
+    adresse: str | None = None
+    code_postal: str | None = None
+    commune: str | None = None
+    commune_insee: str | None = None
+    siret: str | None = None
+    courriel: str | None = None
+    telephone: str | None = None
+    signataire: str | None = None
+
+
+class Client(ClientEntree):
+    id: int
+    cree_le: str
+
+
+StatutCommande = Literal["brouillon", "devis_envoye", "payee", "livree", "annulee"]
+
+
+class CommandeEntree(BaseModel):
+    client_id: int
+    spec: dict[str, Any] = Field(description="spécification de segment (voir /v1/segments/valider)")
+    finalite: str = Field("", description="finalité déclarée par le client (prospection en rapport avec la profession)")
+    prix_ht: float | None = Field(None, ge=0, description="imposé (licence) ; sinon calculé par l'aperçu")
+
+
+class CommandeMaj(BaseModel):
+    statut: StatutCommande | None = None
+    prix_ht: float | None = Field(None, ge=0)
+    finalite: str | None = None
+
+
+class Livraison(BaseModel):
+    id: int
+    extraction: str
+    fichier: str
+    sha256: str
+    nb_lignes: int
+    livre_le: str
+
+
+class Commande(BaseModel):
+    id: int
+    numero: str
+    client_id: int | None
+    client_nom: str | None = None
+    spec: dict[str, Any]
+    mode: str
+    statut: StatutCommande
+    prix_ht: float | None
+    finalite: str
+    cree_le: str
+    maj_le: str
+    devis: str | None = Field(None, description="chemin du devis PDF (sous data/out), s'il a été produit")
+    livraisons: list[Livraison] = Field(default_factory=list)
+
+
+class Fichier(BaseModel):
+    fichier: str
+
+
+class OppositionEntree(BaseModel):
+    type: Literal["rpps", "id_structure", "siret"]
+    valeur: str = Field(min_length=1)
+    source: str = Field("", description="qui l'a reçue : client, courriel, téléphone…")
+    notes: str = ""
+
+
+class Opposition(OppositionEntree):
+    id: int
+    recu_le: str

@@ -308,7 +308,8 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
 
 
 def test_api_apercu_et_validation(v4env, client):  # noqa: F811
-    api_app._CACHE.clear()
+    from prospection.api import cache as api_cache
+    api_cache.vider()
     spec = {"zone": {"type": "departements", "codes": ["21"]}}
     a = client.post("/v1/apercu", json=spec).json()
     assert a["sites"] > 0 and a["extraction"] == "2026-12-01" and a["prix"]["fichier_ht"] == 39
@@ -319,3 +320,108 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     r = client.post("/v1/segments/valider", json={"zone": {"type": "region", "code": "00"}})
     assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
     assert client.post("/v1/segments/valider", json=spec).json()["version"] == 1
+
+
+# --- L3 réduit : prospection, conversations, commandes, oppositions ---------------------------------
+
+def test_prospects_et_conversations_base_seule_source(client, db, tmp_path, monkeypatch):
+    r = client.post("/v1/prospects", json={"segment": "labo", "prenom": "Camille", "nom": "Martin",
+                                           "entreprise": "Laboratoire Martin", "code_postal": "21000"})
+    assert r.status_code == 201
+    pid = r.json()["id"]
+    assert client.post("/v1/prospects", json={"segment": "labo", "prenom": "Camille", "nom": "Martin",
+                                              "entreprise": "Laboratoire Martin", "code_postal": "21000"}).status_code == 409
+    assert client.post("/v1/prospects", json={"segment": "labo", "prenom": "X"}).status_code == 422
+    assert client.post("/v1/prospects", json={"segment": "dentiste", "code_postal": "21000"}).status_code == 422
+    c = client.post("/v1/conversations", json={"prospect_id": pid, "champs": {"date": "2026-11-23"}}).json()
+    assert c["numero"] == 1 and c["champs"]["entreprise"] == "Laboratoire Martin" and c["champs"]["zone"] == "21000:40"
+    assert client.patch(f"/v1/conversations/{c['id']}", json={"champs": {"prevente": "peut-être demain"}}).status_code == 422
+    assert client.patch(f"/v1/conversations/{c['id']}", json={"champs": {"inconnu": "x"}}).status_code == 422
+    assert client.patch("/v1/conversations/999", json={"champs": {}}).status_code == 404
+    client.patch(f"/v1/conversations/{c['id']}", json={"champs": {"prevente": "devis signé", "montant": "59"}})
+    for i in range(2):
+        client.post("/v1/conversations", json={"champs": {"segment": "agent", "date": "2026-11-24", "entreprise": f"Agent {i}",
+                                                          "prevente": "payé", "montant": "39,5"}})
+    syn = client.get("/v1/synthese").json()
+    assert (syn["preventes"], syn["conversations_tenues"], syn["decision"]) == (3, 3, "GO")
+    assert syn["montant_prevendu_ht"] == 138.0
+    assert {s["segment"]: s["preventes"] for s in syn["par_segment"]}["agent"] == 2
+    # un refus de prospect est reporté dans le suivi
+    client.patch(f"/v1/prospects/{pid}", json={"opposition": True})
+    assert client.get("/v1/conversations").json()[0]["champs"]["opposition"] == "oui"
+    assert client.post(f"/v1/prospects/{pid}/messages").status_code == 409
+    assert client.post(f"/v1/prospects/{pid}/extrait").status_code == 409
+    # les relances lisent la base par défaut ; le tableur n'est qu'un export
+    from prospection import conversations, relances
+
+    con = store.connect(db)
+    monkeypatch.setattr(store, "CHEMIN", db)
+    assert [r["n°"] for r in relances.charger_suivi()] == ["1", "2", "3"]
+    x = conversations.exporter(con, tmp_path / "export.xlsx")
+    lu = relances.lire_suivi(x)
+    assert lu[0]["entreprise"] == "Laboratoire Martin" and lu[0]["prevente"] == "devis signé"
+    assert len(lu) == 3
+
+
+def test_prospect_messages_et_extrait(v4env, client, db):  # noqa: F811
+    from prospection.api import cache as api_cache
+
+    api_cache.vider()
+    pid = client.post("/v1/prospects", json={"segment": "agent", "prenom": "Dominique", "nom": "Bernard",
+                                             "zone": "21"}).json()["id"]
+    m = client.post(f"/v1/prospects/{pid}/messages").json()
+    assert m["sites"] > 0 and "Dominique" in m["invitation"] and m["extraction"] == "2026-12-01"
+    assert "extrait" in m["message"] and m["remarque"] == ""
+    sans_prenom = client.post("/v1/prospects", json={"segment": "labo", "entreprise": "Labo X",
+                                                     "code_postal": "21000"}).json()["id"]
+    assert "[Prénom]" in client.post(f"/v1/prospects/{sans_prenom}/messages").json()["invitation"]
+    t = client.post(f"/v1/prospects/{pid}/extrait").json()
+    assert t["type"] == "extrait" and t["params"]["depts"] == "21"
+
+
+def test_commande_devis_production_livraison_opposition(v4env, client, db, monkeypatch):  # noqa: F811
+    from prospection import fichier, taches, vente, worker
+    from prospection.api import cache as api_cache, metier
+
+    for mod in (metier, api_cache, vente, taches, fichier):
+        monkeypatch.setattr(mod, "DATA_DIR", v4env)
+    monkeypatch.setattr(store, "CHEMIN", db)
+    api_cache.vider()
+    cl = client.post("/v1/clients", json={"nom": "Laboratoire Martin", "code_postal": "21000",
+                                          "commune": "Dijon"}).json()
+    spec = {"zone": {"type": "departements", "codes": ["21"]}}
+    assert client.post("/v1/commandes", json={"client_id": 999, "spec": spec}).status_code == 404
+    assert client.post("/v1/commandes", json={"client_id": cl["id"], "spec": {"zone": {}}}).status_code == 422
+    cmd = client.post("/v1/commandes", json={"client_id": cl["id"], "spec": spec, "finalite": "prospection"}).json()
+    annee = cmd["numero"][1:5]
+    assert cmd["numero"] == f"C{annee}-001" and cmd["prix_ht"] == 39 and cmd["statut"] == "brouillon"
+    assert client.post("/v1/commandes", json={"client_id": cl["id"], "spec": spec}).json()["numero"] == f"C{annee}-002"
+    d = client.post(f"/v1/commandes/{cmd['id']}/devis").json()
+    assert d["fichier"] == f"out/devis/devis-D{annee}-001.pdf" and (v4env / d["fichier"]).exists()
+    cmd = client.get(f"/v1/commandes/{cmd['id']}").json()
+    assert cmd["statut"] == "devis_envoye" and cmd["devis"] == d["fichier"]
+    # production réservée aux commandes payées
+    assert client.post(f"/v1/commandes/{cmd['id']}/produire").status_code == 409
+    essai = client.post(f"/v1/commandes/{cmd['id']}/produire", params={"essai": "true"}).json()
+    assert "commande_id" not in essai["params"]
+    client.patch(f"/v1/commandes/{cmd['id']}", json={"statut": "payee"})
+    # opposition saisie dans la base : retirée du fichier livré
+    o = client.post("/v1/oppositions", json={"type": "id_structure", "valeur": "S1", "source": "courriel"})
+    assert o.status_code == 201
+    assert client.post("/v1/oppositions", json={"type": "id_structure", "valeur": "S1"}).status_code == 409
+    t = client.post(f"/v1/commandes/{cmd['id']}/produire").json()
+    con = store.connect(db)
+    while (x := store.prendre_tache(con)):
+        params = x["params"]
+        x["params"] = {**params, "reseau": False, "siret": False}
+        worker.executer(con, x)
+    fini = store.tache(con, t["id"])
+    assert fini["statut"] == "termine", fini["erreur"]
+    assert fini["resultat"]["retirees_opposition"] >= 1
+    cmd = client.get(f"/v1/commandes/{cmd['id']}").json()
+    assert len(cmd["livraisons"]) == 1
+    liv = cmd["livraisons"][0]
+    assert liv["extraction"] == "2026-12-01" and liv["nb_lignes"] == fini["resultat"]["structures"]
+    ids = {r[0] for r in con.execute("SELECT id_structure FROM livraison_ligne").fetchall()}
+    assert ids and "S1" not in ids
+    assert len(liv["sha256"]) == 64

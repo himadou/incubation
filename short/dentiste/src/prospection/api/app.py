@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import DATA_DIR, RAW_DIR, segment, store, taches
+from . import cache, metier
 from . import schemas as s
 
 VERSION = "1.0.0"
@@ -207,9 +208,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         """Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,
         sans appel réseau (quelques secondes). Une spécification d'une version antérieure passe d'abord
         par ``/v1/segments/valider``."""
-        with _VERROU:
-            return segment.apercu(sp, pr=_perimetre())
+        with cache.VERROU:
+            return segment.apercu(sp, pr=cache.perimetre(), opposition=cache.oppositions(app.state.db_path))
 
+    app.include_router(metier.router)
     return app
 
 
@@ -223,25 +225,6 @@ def _charger_spec(spec: dict[str, Any]) -> segment.SpecV1:
             f"{'.'.join(str(x) for x in e['loc'])} : {e['msg']}" for e in exc.errors())) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-
-
-# Périmètre de l'extraction courante, gardé en mémoire (≈ 3 s à charger) ; rechargé quand une
-# nouvelle extraction est archivée. DuckDB n'est pas partagé entre threads : un verrou sérialise.
-_VERROU = threading.Lock()
-_CACHE: dict[str, Any] = {}
-
-
-def _perimetre():
-    from ..ingest import rpps
-    from ..perimetre import prepare
-
-    snaps = rpps.snapshots()
-    if not snaps:
-        raise HTTPException(503, "Aucune extraction RPPS archivée")
-    if _CACHE.get("jour") != snaps[-1].name:
-        _CACHE.clear()
-        _CACHE["pr"], _CACHE["jour"] = prepare(), snaps[-1].name
-    return _CACHE["pr"]
 
 
 app = create_app()

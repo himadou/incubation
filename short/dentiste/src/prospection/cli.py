@@ -86,11 +86,14 @@ def cmd_devis_fichier(args: argparse.Namespace) -> int:
 def cmd_suivi_conversations(args: argparse.Namespace) -> int:
     from . import conversations
 
-    try:
-        out = conversations.build(Path(args.sortie) if args.sortie else None, force=args.force)
-    except FileExistsError as exc:
-        log.error("%s", exc)
-        return 1
+    if args.vierge:
+        try:
+            out = conversations.build(Path(args.sortie) if args.sortie else None, force=args.force)
+        except FileExistsError as exc:
+            log.error("%s", exc)
+            return 1
+    else:
+        out = conversations.exporter(path=Path(args.sortie) if args.sortie else None)
     log.info("Suivi des conversations : %s", out)
     return 0
 
@@ -216,7 +219,7 @@ def cmd_openapi(args: argparse.Namespace) -> int:
 def cmd_import(args: argparse.Namespace) -> int:
     from . import importer
 
-    b = importer.run()
+    b = importer.run(suivi=Path(args.suivi) if args.suivi else None)
     log.info("Prospects : %d créés, %d mis à jour ; conversations : %d créées, %d mises à jour",
              b.prospects_crees, b.prospects_maj, b.conversations_creees, b.conversations_maj)
     return 0
@@ -271,9 +274,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-docx", action="store_true", help="ne pas générer les versions DOCX")
     p.set_defaults(func=cmd_contenus)
 
-    p = sub.add_parser("suivi-conversations", help="Tableur de suivi des 30 conversations du test de demande")
-    p.add_argument("--sortie", help="chemin du fichier (défaut : data/conversations/suivi-conversations.xlsx)")
-    p.add_argument("--force", action="store_true", help="remplacer un fichier existant (efface les notes)")
+    p = sub.add_parser("suivi-conversations",
+                       help="Export XLSX du suivi des conversations depuis la base locale (la base reste la source)")
+    p.add_argument("--sortie", help="chemin du fichier (défaut : data/out/conversations/suivi-conversations-<date>.xlsx)")
+    p.add_argument("--vierge", action="store_true", help="tableur vierge de 30 lignes (ancien usage)")
+    p.add_argument("--force", action="store_true", help="avec --vierge : remplacer un fichier existant")
     p.set_defaults(func=cmd_suivi_conversations)
 
     p = sub.add_parser("messages-linkedin", help="Messages LinkedIn personnalisés (labos, agents, prestataires…)")
@@ -282,15 +287,15 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_messages_linkedin)
 
     p = sub.add_parser("relances-courriel", help="Brouillons de relance par courriel d'après le suivi des conversations")
-    p.add_argument("--suivi", help="tableur de suivi (défaut : data/conversations/suivi-conversations.xlsx)")
+    p.add_argument("--suivi", help="lire un tableur XLSX au lieu de la base locale (défaut : la base)")
     p.set_defaults(func=cmd_relances_courriel)
 
     p = sub.add_parser("relances-telephone", help="Fiche d'appels de relance d'après le suivi des conversations")
-    p.add_argument("--suivi", help="tableur de suivi (défaut : data/conversations/suivi-conversations.xlsx)")
+    p.add_argument("--suivi", help="lire un tableur XLSX au lieu de la base locale (défaut : la base)")
     p.set_defaults(func=cmd_relances_telephone)
 
     p = sub.add_parser("relances-sms", help="SMS de relance (après conversation seulement) d'après le suivi")
-    p.add_argument("--suivi", help="tableur de suivi (défaut : data/conversations/suivi-conversations.xlsx)")
+    p.add_argument("--suivi", help="lire un tableur XLSX au lieu de la base locale (défaut : la base)")
     p.set_defaults(func=cmd_relances_sms)
 
     p = sub.add_parser("devis", help="(legacy v2) Devis du pack P1–P5 pour un laboratoire")
@@ -337,7 +342,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, default=PROJECT_ROOT / "api" / "openapi.json")
     p.set_defaults(func=cmd_openapi)
 
-    p = sub.add_parser("import", help="Importer prospects (CSV) et suivi des conversations (XLSX) dans la base locale")
+    p = sub.add_parser("import", help="Importer les listes de prospects (CSV) dans la base locale")
+    p.add_argument("--suivi", help="reprise unique d'un tableur de suivi XLSX (la base reste ensuite la seule source ; "
+                                   "un champ rempli dans le tableur remplace celui de la base)")
     p.set_defaults(func=cmd_import)
 
     args = parser.parse_args(argv)

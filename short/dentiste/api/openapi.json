@@ -304,6 +304,45 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Creer Prospect",
+        "operationId": "creer_prospect_v1_prospects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectEntree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prospect"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/conversations": {
@@ -324,6 +363,45 @@
                   },
                   "type": "array",
                   "title": "Response Conversations V1 Conversations Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Creer Conversation",
+        "operationId": "creer_conversation_v1_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationEntree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -568,6 +646,815 @@
           }
         }
       }
+    },
+    "/v1/prospects/{id_}": {
+      "get": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Lire Prospect",
+        "operationId": "lire_prospect_v1_prospects__id___get",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prospect"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Maj Prospect",
+        "operationId": "maj_prospect_v1_prospects__id___patch",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectMaj"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prospect"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Supprimer Prospect",
+        "operationId": "supprimer_prospect_v1_prospects__id___delete",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/prospects/{id_}/messages": {
+      "post": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Messages",
+        "description": "Invitation LinkedIn, message après acceptation (portrait de la zone) et relance, calculés sur\nl'extraction courante. Copiés à la main : rien n'est envoyé.",
+        "operationId": "messages_v1_prospects__id___messages_post",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesProspect"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/prospects/{id_}/extrait": {
+      "post": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Extrait Prospect",
+        "description": "Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse\n« extrait ») : jamais à froid (dossier v4.3).",
+        "operationId": "extrait_prospect_v1_prospects__id___extrait_post",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tache"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id_}": {
+      "patch": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Maj Conversation",
+        "operationId": "maj_conversation_v1_conversations__id___patch",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationMaj"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/synthese": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Synthese",
+        "description": "Indicateurs du test de demande et décision : GO si ≥ 3 préventes (devis signé ou payé) sur 30\nconversations, AJUSTER si 1 ou 2, STOP si 0 après 30 conversations.",
+        "operationId": "synthese_v1_synthese_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Synthese"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/export": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Export Conversations",
+        "description": "Tableur XLSX daté (export : ses modifications ne sont pas relues).",
+        "operationId": "export_conversations_v1_conversations_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/v1/clients": {
+      "get": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Clients",
+        "operationId": "clients_v1_clients_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Client"
+                  },
+                  "type": "array",
+                  "title": "Response Clients V1 Clients Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Creer Client",
+        "operationId": "creer_client_v1_clients_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientEntree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clients/{id_}": {
+      "get": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Lire Client",
+        "operationId": "lire_client_v1_clients__id___get",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Maj Client",
+        "operationId": "maj_client_v1_clients__id___patch",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientMaj"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commandes": {
+      "get": {
+        "tags": [
+          "commandes"
+        ],
+        "summary": "Commandes",
+        "operationId": "commandes_v1_commandes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Commande"
+                  },
+                  "type": "array",
+                  "title": "Response Commandes V1 Commandes Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "commandes"
+        ],
+        "summary": "Creer Commande",
+        "operationId": "creer_commande_v1_commandes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandeEntree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commande"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commandes/{id_}": {
+      "get": {
+        "tags": [
+          "commandes"
+        ],
+        "summary": "Lire Commande",
+        "operationId": "lire_commande_v1_commandes__id___get",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commande"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "commandes"
+        ],
+        "summary": "Maj Commande",
+        "operationId": "maj_commande_v1_commandes__id___patch",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandeMaj"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commande"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commandes/{id_}/devis": {
+      "post": {
+        "tags": [
+          "commandes"
+        ],
+        "summary": "Devis",
+        "description": "Devis PDF de la commande (numéro D… correspondant au C… de la commande).",
+        "operationId": "devis_v1_commandes__id___devis_post",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fichier"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commandes/{id_}/produire": {
+      "post": {
+        "tags": [
+          "commandes"
+        ],
+        "summary": "Produire",
+        "description": "Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.\nRéservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle).",
+        "operationId": "produire_v1_commandes__id___produire_post",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          },
+          {
+            "name": "essai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Essai"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tache"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/oppositions": {
+      "get": {
+        "tags": [
+          "oppositions"
+        ],
+        "summary": "Oppositions",
+        "operationId": "oppositions_v1_oppositions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Opposition"
+                  },
+                  "type": "array",
+                  "title": "Response Oppositions V1 Oppositions Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "oppositions"
+        ],
+        "summary": "Creer Opposition",
+        "description": "Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients.",
+        "operationId": "creer_opposition_v1_oppositions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OppositionEntree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Opposition"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/oppositions/{id_}": {
+      "delete": {
+        "tags": [
+          "oppositions"
+        ],
+        "summary": "Supprimer Opposition",
+        "description": "Pour corriger une saisie erronée seulement : une opposition réelle ne se retire pas.",
+        "operationId": "supprimer_opposition_v1_oppositions__id___delete",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -714,6 +1601,448 @@
         ],
         "title": "BilanImport"
       },
+      "Client": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          },
+          "adresse": {
+            "type": "string",
+            "title": "Adresse",
+            "default": ""
+          },
+          "code_postal": {
+            "type": "string",
+            "title": "Code Postal",
+            "default": ""
+          },
+          "commune": {
+            "type": "string",
+            "title": "Commune",
+            "default": ""
+          },
+          "commune_insee": {
+            "type": "string",
+            "title": "Commune Insee",
+            "default": ""
+          },
+          "siret": {
+            "type": "string",
+            "title": "Siret",
+            "default": ""
+          },
+          "courriel": {
+            "type": "string",
+            "title": "Courriel",
+            "default": ""
+          },
+          "telephone": {
+            "type": "string",
+            "title": "Telephone",
+            "default": ""
+          },
+          "signataire": {
+            "type": "string",
+            "title": "Signataire",
+            "default": ""
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "cree_le": {
+            "type": "string",
+            "title": "Cree Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "id",
+          "cree_le"
+        ],
+        "title": "Client"
+      },
+      "ClientEntree": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          },
+          "adresse": {
+            "type": "string",
+            "title": "Adresse",
+            "default": ""
+          },
+          "code_postal": {
+            "type": "string",
+            "title": "Code Postal",
+            "default": ""
+          },
+          "commune": {
+            "type": "string",
+            "title": "Commune",
+            "default": ""
+          },
+          "commune_insee": {
+            "type": "string",
+            "title": "Commune Insee",
+            "default": ""
+          },
+          "siret": {
+            "type": "string",
+            "title": "Siret",
+            "default": ""
+          },
+          "courriel": {
+            "type": "string",
+            "title": "Courriel",
+            "default": ""
+          },
+          "telephone": {
+            "type": "string",
+            "title": "Telephone",
+            "default": ""
+          },
+          "signataire": {
+            "type": "string",
+            "title": "Signataire",
+            "default": ""
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "ClientEntree"
+      },
+      "ClientMaj": {
+        "properties": {
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adresse"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "commune_insee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune Insee"
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret"
+          },
+          "courriel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courriel"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone"
+          },
+          "signataire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signataire"
+          }
+        },
+        "type": "object",
+        "title": "ClientMaj"
+      },
+      "Commande": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "string",
+            "title": "Numero"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Nom"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Spec"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "brouillon",
+              "devis_envoye",
+              "payee",
+              "livree",
+              "annulee"
+            ],
+            "title": "Statut"
+          },
+          "prix_ht": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prix Ht"
+          },
+          "finalite": {
+            "type": "string",
+            "title": "Finalite"
+          },
+          "cree_le": {
+            "type": "string",
+            "title": "Cree Le"
+          },
+          "maj_le": {
+            "type": "string",
+            "title": "Maj Le"
+          },
+          "devis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devis",
+            "description": "chemin du devis PDF (sous data/out), s'il a été produit"
+          },
+          "livraisons": {
+            "items": {
+              "$ref": "#/components/schemas/Livraison"
+            },
+            "type": "array",
+            "title": "Livraisons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "client_id",
+          "spec",
+          "mode",
+          "statut",
+          "prix_ht",
+          "finalite",
+          "cree_le",
+          "maj_le"
+        ],
+        "title": "Commande"
+      },
+      "CommandeEntree": {
+        "properties": {
+          "client_id": {
+            "type": "integer",
+            "title": "Client Id"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Spec",
+            "description": "spécification de segment (voir /v1/segments/valider)"
+          },
+          "finalite": {
+            "type": "string",
+            "title": "Finalite",
+            "description": "finalité déclarée par le client (prospection en rapport avec la profession)",
+            "default": ""
+          },
+          "prix_ht": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prix Ht",
+            "description": "imposé (licence) ; sinon calculé par l'aperçu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "spec"
+        ],
+        "title": "CommandeEntree"
+      },
+      "CommandeMaj": {
+        "properties": {
+          "statut": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "brouillon",
+                  "devis_envoye",
+                  "payee",
+                  "livree",
+                  "annulee"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statut"
+          },
+          "prix_ht": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prix Ht"
+          },
+          "finalite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalite"
+          }
+        },
+        "type": "object",
+        "title": "CommandeMaj"
+      },
       "Commune": {
         "properties": {
           "code_insee": {
@@ -797,6 +2126,60 @@
           "maj_le"
         ],
         "title": "Conversation"
+      },
+      "ConversationEntree": {
+        "properties": {
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "champs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Champs"
+          }
+        },
+        "type": "object",
+        "title": "ConversationEntree"
+      },
+      "ConversationMaj": {
+        "properties": {
+          "champs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Champs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "champs"
+        ],
+        "title": "ConversationMaj"
       },
       "Departement": {
         "properties": {
@@ -1051,6 +2434,19 @@
         ],
         "title": "Evenement"
       },
+      "Fichier": {
+        "properties": {
+          "fichier": {
+            "type": "string",
+            "title": "Fichier"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fichier"
+        ],
+        "title": "Fichier"
+      },
       "Filtres": {
         "properties": {
           "types_structure": {
@@ -1175,6 +2571,162 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "Livraison": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "extraction": {
+            "type": "string",
+            "title": "Extraction"
+          },
+          "fichier": {
+            "type": "string",
+            "title": "Fichier"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "nb_lignes": {
+            "type": "integer",
+            "title": "Nb Lignes"
+          },
+          "livre_le": {
+            "type": "string",
+            "title": "Livre Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "extraction",
+          "fichier",
+          "sha256",
+          "nb_lignes",
+          "livre_le"
+        ],
+        "title": "Livraison"
+      },
+      "MessagesProspect": {
+        "properties": {
+          "prospect_id": {
+            "type": "integer",
+            "title": "Prospect Id"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          },
+          "sites": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sites"
+          },
+          "apparus_depuis_archive": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apparus Depuis Archive"
+          },
+          "pct_sites_telephone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct Sites Telephone",
+            "description": "préparation seulement, à ne pas annoncer"
+          },
+          "invitation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation"
+          },
+          "nb_caracteres_invitation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Caracteres Invitation"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "relance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relance"
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction"
+          },
+          "remarque": {
+            "type": "string",
+            "title": "Remarque",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "prospect_id"
+        ],
+        "title": "MessagesProspect"
+      },
       "Mode": {
         "properties": {
           "type": {
@@ -1233,6 +2785,86 @@
           "type"
         ],
         "title": "NouvelleTache"
+      },
+      "Opposition": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "rpps",
+              "id_structure",
+              "siret"
+            ],
+            "title": "Type"
+          },
+          "valeur": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Valeur"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "qui l'a reçue : client, courriel, téléphone…",
+            "default": ""
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "recu_le": {
+            "type": "string",
+            "title": "Recu Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "valeur",
+          "id",
+          "recu_le"
+        ],
+        "title": "Opposition"
+      },
+      "OppositionEntree": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "rpps",
+              "id_structure",
+              "siret"
+            ],
+            "title": "Type"
+          },
+          "valeur": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Valeur"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "qui l'a reçue : client, courriel, téléphone…",
+            "default": ""
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "valeur"
+        ],
+        "title": "OppositionEntree"
       },
       "Periode": {
         "properties": {
@@ -1415,6 +3047,285 @@
         ],
         "title": "Prospect"
       },
+      "ProspectEntree": {
+        "properties": {
+          "segment": {
+            "type": "string",
+            "enum": [
+              "labo",
+              "agent",
+              "freelance",
+              "prestataire RDV",
+              "agence"
+            ],
+            "title": "Segment",
+            "default": "labo"
+          },
+          "prenom": {
+            "type": "string",
+            "title": "Prenom",
+            "default": ""
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom",
+            "default": ""
+          },
+          "entreprise": {
+            "type": "string",
+            "title": "Entreprise",
+            "default": ""
+          },
+          "code_postal": {
+            "type": "string",
+            "pattern": "^(\\d{5})?$",
+            "title": "Code Postal",
+            "default": ""
+          },
+          "commune": {
+            "type": "string",
+            "title": "Commune",
+            "default": ""
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone",
+            "description": "départements « 21,71 » ou rayon « 21000:40 » ; vide : rayon autour du code postal",
+            "default": ""
+          },
+          "rayon_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rayon Km"
+          },
+          "profil_linkedin": {
+            "type": "string",
+            "title": "Profil Linkedin",
+            "default": ""
+          },
+          "courriel": {
+            "type": "string",
+            "title": "Courriel",
+            "default": ""
+          },
+          "telephone": {
+            "type": "string",
+            "title": "Telephone",
+            "default": ""
+          },
+          "siret": {
+            "type": "string",
+            "title": "Siret",
+            "default": ""
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": ""
+          },
+          "opposition": {
+            "type": "boolean",
+            "title": "Opposition",
+            "default": false
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "ProspectEntree"
+      },
+      "ProspectMaj": {
+        "properties": {
+          "segment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "labo",
+                  "agent",
+                  "freelance",
+                  "prestataire RDV",
+                  "agence"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          },
+          "prenom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prenom"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "entreprise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entreprise"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(\\d{5})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          },
+          "rayon_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rayon Km"
+          },
+          "profil_linkedin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profil Linkedin"
+          },
+          "courriel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courriel"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone"
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "opposition": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opposition"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "ProspectMaj"
+      },
       "Region": {
         "properties": {
           "code": {
@@ -1466,6 +3377,39 @@
           "par_source"
         ],
         "title": "Remplissage"
+      },
+      "SegmentSynthese": {
+        "properties": {
+          "segment": {
+            "type": "string",
+            "title": "Segment"
+          },
+          "objectif": {
+            "type": "integer",
+            "title": "Objectif"
+          },
+          "suivis": {
+            "type": "integer",
+            "title": "Suivis"
+          },
+          "tenues": {
+            "type": "integer",
+            "title": "Tenues"
+          },
+          "preventes": {
+            "type": "integer",
+            "title": "Preventes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment",
+          "objectif",
+          "suivis",
+          "tenues",
+          "preventes"
+        ],
+        "title": "SegmentSynthese"
       },
       "Source": {
         "properties": {
@@ -1610,6 +3554,91 @@
           "zone"
         ],
         "title": "SpecV1"
+      },
+      "Synthese": {
+        "properties": {
+          "objectif": {
+            "type": "integer",
+            "title": "Objectif"
+          },
+          "seuil_go": {
+            "type": "integer",
+            "title": "Seuil Go"
+          },
+          "prospects_suivis": {
+            "type": "integer",
+            "title": "Prospects Suivis"
+          },
+          "conversations_tenues": {
+            "type": "integer",
+            "title": "Conversations Tenues"
+          },
+          "preventes": {
+            "type": "integer",
+            "title": "Preventes"
+          },
+          "montant_prevendu_ht": {
+            "type": "number",
+            "title": "Montant Prevendu Ht"
+          },
+          "devis_envoyes_sans_reponse": {
+            "type": "integer",
+            "title": "Devis Envoyes Sans Reponse"
+          },
+          "oppositions": {
+            "type": "integer",
+            "title": "Oppositions"
+          },
+          "interet_alerte_cessions": {
+            "type": "integer",
+            "title": "Interet Alerte Cessions"
+          },
+          "interet_licence": {
+            "type": "integer",
+            "title": "Interet Licence"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "GO",
+              "AJUSTER",
+              "STOP",
+              "en cours"
+            ],
+            "title": "Decision"
+          },
+          "par_segment": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentSynthese"
+            },
+            "type": "array",
+            "title": "Par Segment"
+          },
+          "objections": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Objections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objectif",
+          "seuil_go",
+          "prospects_suivis",
+          "conversations_tenues",
+          "preventes",
+          "montant_prevendu_ht",
+          "devis_envoyes_sans_reponse",
+          "oppositions",
+          "interet_alerte_cessions",
+          "interet_licence",
+          "decision",
+          "par_segment",
+          "objections"
+        ],
+        "title": "Synthese"
       },
       "Tache": {
         "properties": {

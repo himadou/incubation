@@ -235,6 +235,32 @@ def lire_prospects(path: Path) -> list[dict]:
     return out
 
 
+def messages_prospect(p: dict, pr: Perimetre, *, rayon_km: float = RAYON_DEFAUT) -> dict:
+    """Invitation, message après acceptation et relance d'un prospect, avec les chiffres de sa zone.
+    ``remarque`` explique un prospect non traité (segment inconnu, zone invalide)."""
+    p = {k: ("" if v is None else str(v)) for k, v in p.items()}
+    p["segment"] = p.get("segment") or "labo"
+    seg = p["segment"]
+    base = {k: p.get(k, "") for k in ("segment", "prenom", "nom", "entreprise", "profil_linkedin")}
+    if seg not in SEGMENTS:
+        return {**base, "remarque": f"non traité : segment inconnu ({', '.join(SEGMENTS)})"}
+    if not p.get("prenom"):
+        p["prenom"] = "[Prénom]"
+    try:
+        zone, court, long = zone_de(p, rayon_km)
+        z = chiffres(pr, zone)
+    except (KeyError, ValueError) as exc:
+        return {**base, "zone": p.get("zone") or p.get("code_postal"), "remarque": f"non traité : {exc}"}
+    inv = invitation(seg, p, z, court)
+    return {**base, "zone": zone.libelle, "sites": z.sites, "apparus_depuis_archive": z.apparus,
+            "pct_sites_telephone": _pct(z.pct_telephone), "invitation": inv,
+            "nb_caracteres_invitation": len(inv),
+            "message": message(seg, p, z, long, pr.archive_start, pr.snapshot, rayon=zone.est_rayon),
+            "relance": relance(seg, p, long), "extraction": pr.snapshot,
+            "remarque": "zone sans cabinet : vérifier la zone" if not z.sites else "",
+            "_zone": zone}
+
+
 def build(prospects: Path, *, rayon_km: float = RAYON_DEFAUT, pr: Perimetre | None = None,
           out_dir: Path | None = None) -> Path:
     pr = pr or prepare()
@@ -246,31 +272,18 @@ def build(prospects: Path, *, rayon_km: float = RAYON_DEFAUT, pr: Perimetre | No
         if p.get("opposition", "").lower() in ("oui", "o", "x", "1"):
             log.info("Ignoré (opposition) : %s", p.get("entreprise") or p.get("prenom"))
             continue
-        seg = p["segment"]
-        base = {k: p.get(k, "") for k in ("segment", "prenom", "nom", "entreprise", "profil_linkedin")}
-        if seg not in SEGMENTS:
-            lignes.append({**base, "remarque": f"non traité : segment inconnu ({', '.join(SEGMENTS)})"})
-            continue
-        try:
-            zone, court, long = zone_de(p, rayon_km)
-            z = chiffres(pr, zone)
-        except (KeyError, ValueError) as exc:
-            lignes.append({**base, "zone": p.get("zone") or p.get("code_postal"), "remarque": f"non traité : {exc}"})
-            continue
-        inv = invitation(seg, p, z, court)
-        row = {**base, "zone": zone.libelle, "sites": z.sites, "apparus_depuis_archive": z.apparus,
-               "pct_sites_telephone": _pct(z.pct_telephone), "invitation": inv,
-               "nb_caracteres_invitation": len(inv), "message": message(seg, p, z, long, pr.archive_start, pr.snapshot, rayon=zone.est_rayon),
-               "relance": relance(seg, p, long),
-               "remarque": "zone sans cabinet : vérifier la zone" if not z.sites else ""}
+        row = messages_prospect(p, pr, rayon_km=rayon_km)
         lignes.append(row)
+        if "invitation" not in row:
+            continue
+        seg, zone, inv = row["segment"], row.pop("_zone"), row["invitation"]
         licence = ("\n\nÀ poser en conversation : utiliserait-il le fichier pour plusieurs clients ? "
                    "(licence multi-clients, sur devis)" if seg in ("prestataire RDV", "agence", "freelance") else "")
         blocs.append(
             f"## [{seg}] {p.get('entreprise') or '—'} — {p['prenom']} {p.get('nom', '')}\n\n"
-            f"Profil : {p.get('profil_linkedin') or '—'} · zone : {zone.libelle} · {z.sites} sites · "
-            f"{z.apparus} apparus depuis le {date_courte(pr.archive_start)} · téléphone sur "
-            f"{_pct(z.pct_telephone)} des sites (préparation, ne pas annoncer en premier){licence}\n\n"
+            f"Profil : {p.get('profil_linkedin') or '—'} · zone : {zone.libelle} · {row['sites']} sites · "
+            f"{row['apparus_depuis_archive']} apparus depuis le {date_courte(pr.archive_start)} · téléphone sur "
+            f"{row['pct_sites_telephone']} des sites (préparation, ne pas annoncer en premier){licence}\n\n"
             "Quand le prospect répond « extrait » : `uv run prospection gratuit` sur sa zone, envoyer les 20 "
             "lignes, puis noter `prochaine_action` = envoyer extrait dans le suivi.\n\n"
             f"**Invitation ({len(inv)} caractères)**\n\n{inv}\n\n"
