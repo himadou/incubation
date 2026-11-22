@@ -457,3 +457,43 @@ def test_relances_telephone(tmp_path):
     for r in rows:
         for interdit in ("gratuit", "offert", "garanti"):
             assert interdit not in (r["accroche"] + r["si_oui"] + r["repondeur"]).lower()
+
+
+def test_relances_sms(tmp_path):
+    import csv as _csv
+
+    from prospection import conversations, sms
+
+    assert sms.segments("é à è") == ("GSM-7", 5, 1)
+    assert sms.segments("être")[0] == "UCS-2"
+    assert sms.segments("a" * 161)[2] == 2 and sms.segments("€")[1] == 2
+    path = conversations.build(tmp_path / "suivi.xlsx")
+    wb = load_workbook(path)
+    ws = wb["Conversations"]
+    col = {c.value: c.column for c in ws[1]}
+    data = [
+        {"entreprise": "Labo A", "interlocuteur": "Camille A", "telephone": "06 12 34 56 78", "zone": "21"},
+        {"entreprise": "Labo B", "interlocuteur": "Lou B", "telephone": "06 12 34 56 79", "date": "01/12/2026",
+         "zone": "21"},
+        {"entreprise": "Labo C", "interlocuteur": "Sam C", "telephone": "03 80 00 00 00", "prevente": "devis envoyé"},
+        {"entreprise": "Labo D", "interlocuteur": "Noa D", "telephone": "06 12 34 56 70", "prevente": "devis envoyé",
+         "prix_annonce": 59},
+        {"entreprise": "Labo E", "interlocuteur": "Eli E", "telephone": "06 12 34 56 71", "date": "01/12/2026",
+         "opposition": "oui"},
+    ]
+    for i, d in enumerate(data, start=2):
+        for k, v in d.items():
+            ws.cell(i, col[k], v)
+    wb.save(path)
+    out = sms.build(path, out_dir=tmp_path / "out")
+    rows = {r["entreprise"]: r for r in _csv.DictReader((out / "relances-sms.csv").open(encoding="utf-8-sig"),
+                                                        delimiter=";")}
+    assert set(rows) == {"Labo B", "Labo C", "Labo D"}           # pas de SMS à froid, opposition exclue
+    assert rows["Labo C"]["remarque"].startswith("pas un numéro mobile")
+    for e in ("Labo B", "Labo D"):
+        r = rows[e]
+        assert r["encodage"] == "GSM-7" and int(r["segments"]) <= sms.MAX_SEGMENTS and "STOP" in r["sms"], r
+        assert r["telephone"].startswith("+336")
+    assert "59 € HT" in rows["Labo D"]["sms"]
+    md = (out / "relances-sms.md").read_text(encoding="utf-8")
+    assert "Labo C" not in md

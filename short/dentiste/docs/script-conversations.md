@@ -52,6 +52,8 @@ Court, sans pièce jointe, avec un moyen simple de refuser. Un seul rappel au pl
 
 **Relances par téléphone :** `uv run prospection relances-telephone` prépare, avec les mêmes règles, une fiche d'appels : accroche, suite selon la réponse, message de répondeur (≈ 20 secondes, une seule fois) et ce qu'il faut noter. La relance du premier contact n'a lieu qu'une fois, **tous canaux confondus** : choisir le courriel ou le téléphone, pas les deux. Tout refus au téléphone est noté le jour même (`opposition` = oui).
 
+**Relances par SMS :** `uv run prospection relances-sms` prépare des SMS courts (2 segments au plus, encodage vérifié) **seulement après une conversation** (extrait envoyé, fiche d'offre, devis) et **vers un mobile**, avec « Répondez STOP ». Aucun SMS à froid : la prospection par SMS est encadrée (art. L34-5 du code des postes et des communications électroniques) et le mobile d'un gérant est souvent personnel ; **à faire valider par un avocat**. Toute réponse « STOP » : `opposition` = oui le jour même.
+
 **Information (RGPD) :** mettre en signature d'où vient le contact (annuaire, LinkedIn) et le droit d'opposition. Noter immédiatement tout refus dans la fiche, et ne plus recontacter la personne. La prospection B2B est possible sur l'intérêt légitime si l'objet est en rapport avec la profession (§3.14). Texte exact **à faire valider par un avocat**, comme le kit C3.
 
 ## 4. Déroulé de la conversation (20 minutes)
