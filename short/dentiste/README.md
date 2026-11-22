@@ -1,6 +1,10 @@
 # Pack de prospection locale — production
 
-These tools produce what the business sells (dossier `projet.md` §3.3–3.4): the free offer, the launch pack for one lab (documents P1 to P5), the quote (P6) and the one-page offer sheet. The data comes from public RPPS, FINESS and BODACC extracts. The plan and the status of each phase are in `plans/implementation-plan.md`, and the Phase 1 data-test results are in `plans/phase1-results.md`.
+These tools produce what the business sells. The data comes from public RPPS, FINESS and BODACC extracts.
+
+**Dossier v4.1 (`projet.md`, 22/11/2026).** The product is now a **configurable file of dental practices** (zone, period, filters; achat ponctuel, abonnement or alerte) delivered with indicator columns, contact sources and a fill-rate table, plus content templates (§3.3–3.4, §3.7). The plan is `plans/plan-v4.md`; we are in **Phase A** (demand test). The v4.1 commands (`fichier`, `mesure`, the 20-line free extract) are not built yet.
+
+The commands documented below implement the earlier **v2** offer (the per-lab launch pack P1–P5, the quote P6 and the offer sheet). They still work but are **legacy**: see "Legacy (v2)" at the end. The v2 plan is `plans/implementation-plan.md` and the v2 data-test results are in `plans/phase1-results.md`.
 
 ## Setup (once)
 
@@ -12,7 +16,7 @@ cp templates/vendeur.example.toml data/vendeur.toml   # then fill in your detail
 
 Requirements: [uv](https://docs.astral.sh/uv/). PDFs need Pango (preinstalled on most Linux desktops). The editable `.docx` versions need LibreOffice; without it, only the PDFs are generated.
 
-**Keep the archive running.** New practitioners are found only by comparing successive RPPS extracts, and data.gouv.fr keeps only the latest one. Turn on the weekly timers in `deploy/README.md`, or run `uv run prospection archive` at least once a week. Until two extracts exist, every practice shows the status "non comparé".
+**Keep the archive running.** New practitioners are found only by comparing successive RPPS extracts, and data.gouv.fr keeps only the latest one. v4.1 processes the data **daily** (dossier §3.5): turn on the timers in `deploy/README.md` (the RPPS timer moves from weekly to daily in plan step A1), or run `uv run prospection archive` every day. Until two extracts exist, every practice shows the status "non comparé".
 
 Everything generated goes under `data/`. It is git-ignored because it holds personal data (practitioners' names and addresses), so don't commit it or share it outside a client's pack.
 
@@ -80,10 +84,15 @@ rpps;id_structure;siret
 
   Tune the weights with campaign results.
 - **BODACC** only covers companies (SEL, SPFPL, SCM). The keyword classification into cabinet / labo / other is a hypothesis.
-- **Coverage:** RPPS publishes a phone number for about 15 % of liberal dentists and an email for about 5 %. No MSSanté addresses and no tracking pixels.
+- **Coverage (measured 22/11/2026, dossier §3.4):** among chirurgien-dentiste activity lines with a structure, RPPS gives a structure phone for **31 %**, an e-mail for **4.4 %** and a site SIRET for **62 %**; "Téléphone 2" is empty. These are activity lines, not distinct practices. The free correction steps of plan A3 (site deduplication, SIRET lookup, FINESS, MX) will be measured per département. No MSSanté addresses and no tracking pixels.
 
-## Not built yet
+## Legacy (v2)
 
-- The monthly follow-up (S1–S6, plan Phase 5).
-- The Google Sheets push: the XLSX files import into Sheets as they are.
-- QR codes, the visit route, and anything else in "À ajouter ensuite" (§3.4).
+`pack`, `phase1`, the scoring in `src/prospection/score.py` (`WEIGHTS`, including the BODACC signal), the per-practice letters (P2) and the call script (P3) implement the v2 offer. Under v4.1:
+
+- the per-lab pack is replaced by the configurable file, delivered over the full perimeter;
+- the priority score is reduced to size, structure type and status; the elaborate score is postponed;
+- BODACC is archived and measured only, never delivered at launch;
+- the letters become 3 templates (new practice, group practice, health centre); the call script is postponed.
+
+The legacy code is kept until the v4.1 flow has been used for a sale, then removed (plan Phase B). Don't extend it. The v2 monthly follow-up, the Google Sheets push and the v2 "À ajouter ensuite" items will not be built.

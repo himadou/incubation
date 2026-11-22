@@ -1,5 +1,7 @@
 # Implementation plan — Pack de prospection locale + suivi mensuel
 
+> **Superseded (22/11/2026).** The dossier is now v4.1 (`projet.md`); the current plan is `plans/plan-v4.md`. This v2 plan is kept for history. Section numbers below refer to dossier v2 (git history).
+
 Source: `projet.md` v2 (17/11/2026). Section numbers below refer to that document.
 Written 19/11/2026.
 
