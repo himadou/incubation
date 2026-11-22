@@ -119,7 +119,7 @@ Puis demander : « Qu'est-ce qui vous serait utile là-dedans ? Qu'est-ce qui ma
 
 ## 7. Fiche de notes (une par conversation)
 
-À tenir dans un tableur sous `data/` (il contient des données personnelles et ne doit pas être versionné). Une ligne par conversation :
+Tableur prêt à remplir : `uv run prospection suivi-conversations` crée `data/conversations/suivi-conversations.xlsx` (onglets Lisez-moi, Conversations avec listes déroulantes, Synthèse calculée avec la décision). Il contient des données personnelles : non versionné, jamais réécrit sans `--force`. Une ligne par conversation :
 
 | Colonne | Contenu |
 |---|---|
@@ -146,6 +146,8 @@ Puis demander : « Qu'est-ce qui vous serait utile là-dedans ? Qu'est-ce qui ma
 | opposition | oui si la personne refuse d'être recontactée |
 
 ## 8. Synthèse et décision (J14)
+
+L'onglet « Synthèse » du tableur calcule les premières lignes (conversations, préventes, décision, segments, objections).
 
 | Indicateur | Résultat |
 |---|---|

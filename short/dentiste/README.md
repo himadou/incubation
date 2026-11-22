@@ -29,6 +29,7 @@ Everything generated goes under `data/`. It is git-ignored because it holds pers
 | Free 20-line extract | `uv run prospection gratuit --dept 21` (or `--rayon`) | `data/out/gratuit/<zone>/<date>/`: extract, letter C1 "nouvel installé", empty follow-up sheet |
 | Content C1–C3 | `uv run prospection contenus` | `data/out/contenus/<date>/`: 3 letters (PDF + DOCX), follow-up sheet, kit |
 | Quote | `uv run prospection devis-fichier <client.toml> --numero D2026-001 --depts 21 [--abonnement]` | `<client dir>/devis/` |
+| Conversation tracking sheet | `uv run prospection suivi-conversations` | `data/conversations/suivi-conversations.xlsx` (never overwritten without `--force`) |
 | Offer sheet (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
 | Phase A measurement | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (counts only) + `data/out/mesure/<date>/` (samples to check by hand) |
 

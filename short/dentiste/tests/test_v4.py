@@ -336,3 +336,19 @@ def test_courriers_modeles_sans_avantage():
         for interdit in ("gratuit", "offert", "cadeau", "remise", "essai"):
             assert interdit not in html, (m, interdit)
         assert "vous opposer" in html and "rpps" in html
+
+
+def test_suivi_conversations(tmp_path):
+    from prospection import conversations
+
+    path = conversations.build(tmp_path / "suivi.xlsx")
+    wb = load_workbook(path)
+    assert wb.sheetnames == ["Lisez-moi", "Conversations", "Synthèse"]
+    ws = wb["Conversations"]
+    assert ws["A31"].value == 30 and ws["A32"].value is None
+    syn = {r[0]: r[1] for r in wb["Synthèse"].iter_rows(values_only=True) if r[0]}
+    assert syn["Décision"].startswith("=IF(B3>=3")
+    assert sum(conversations.SEGMENTS.values()) == conversations.OBJECTIF
+    with pytest.raises(FileExistsError):                      # ne jamais écraser les notes
+        conversations.build(path)
+    conversations.build(path, force=True)

@@ -82,6 +82,18 @@ def cmd_devis_fichier(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_suivi_conversations(args: argparse.Namespace) -> int:
+    from . import conversations
+
+    try:
+        out = conversations.build(Path(args.sortie) if args.sortie else None, force=args.force)
+    except FileExistsError as exc:
+        log.error("%s", exc)
+        return 1
+    log.info("Suivi des conversations : %s", out)
+    return 0
+
+
 def cmd_contenus(args: argparse.Namespace) -> int:
     from . import contenus
 
@@ -179,6 +191,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("contenus", help="Contenus C1–C3 : 3 courriers modèles, tableau de suivi, kit")
     p.add_argument("--no-docx", action="store_true", help="ne pas générer les versions DOCX")
     p.set_defaults(func=cmd_contenus)
+
+    p = sub.add_parser("suivi-conversations", help="Tableur de suivi des 30 conversations du test de demande")
+    p.add_argument("--sortie", help="chemin du fichier (défaut : data/conversations/suivi-conversations.xlsx)")
+    p.add_argument("--force", action="store_true", help="remplacer un fichier existant (efface les notes)")
+    p.set_defaults(func=cmd_suivi_conversations)
 
     p = sub.add_parser("devis", help="(legacy v2) Devis du pack P1–P5 pour un laboratoire")
     p.add_argument("labo", help="chemin du labo.toml")
