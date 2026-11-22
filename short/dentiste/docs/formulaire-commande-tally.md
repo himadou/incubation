@@ -150,7 +150,7 @@ siret = ""         # 16
 | Fichier, seulement les apparus depuis une date (question 9) | ajouter `--periode <date>:<date du jour>` |
 | Contenus à joindre au premier fichier | `uv run prospection contenus` |
 
-Plusieurs départements : le devis applique **un palier au total des sites** de la zone. Le dossier prévoit des paliers **par département** (§3.8) ; pour une commande de plusieurs départements, comparer les deux calculs et retenir le plus favorable au client tant que la règle n'est pas tranchée (**non tranché**, à noter dans les retours de prix).
+Plusieurs départements : le dossier (§3.8, v4.2) retient le calcul **le plus favorable au client**, soit en pratique **un palier unique sur le total des sites** de la zone, donc au plus 79 € HT. C'est ce que calcule `devis-fichier`. Noter les réactions au prix dans les retours (la règle est une hypothèse).
 
 Abonnement et alerte en Phase A : relancer `fichier` (abonnement) ou `fichier --periode <date du dernier envoi>:<aujourd'hui>` (alerte) au rythme choisi, et envoyer le résultat. Facturation mensuelle par lien de paiement ou abonnement Stripe créé à la main.
 
