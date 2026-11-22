@@ -159,7 +159,7 @@ def message(seg: str, p: dict, z: ChiffresZone, long: str, archive_start: str) -
 
 
 def relance(seg: str, p: dict, long: str) -> str:
-    quoi = "un partenariat" if seg == "agence" else "20 minutes d'échange"
+    quoi = "en parler 20 minutes" if seg == "agence" else "20 minutes d'échange"
     return (f"Bonjour {p['prenom']}, une seule relance de ma part : je peux vous envoyer l'extrait des cabinets "
             f"dentaires {long} si cela vous intéresse, et {quoi} quand vous voulez. Sinon, pas de souci, je ne "
             "vous recontacterai pas.")

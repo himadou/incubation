@@ -384,6 +384,9 @@ def test_messages_linkedin(v4env):
     assert "en Côte-d'Or" in by["Lou"]["invitation"]
     labo = next(r for r in by.values() if r["segment"] == "labo")
     assert "comment votre laboratoire trouve" in labo["invitation"] and "comme le vôtre" in labo["message"]
+    from prospection.linkedin import relance
+    assert "et en parler 20 minutes quand vous voulez" in relance("agence", {"prenom": "Morgan"}, "en Côte-d'Or")
+    assert "et 20 minutes d'échange quand vous voulez" in relance("labo", {"prenom": "Camille"}, "en Côte-d'Or")
     assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
     assert "plusieurs clients" in by["Eli"]["message"] and "En Côte-d'Or et à Paris" in by["Eli"]["message"]
 
