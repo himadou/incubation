@@ -24,7 +24,7 @@ from . import DATA_DIR
 from .dedup import group_sites
 from .export import date_courte
 from .fichier import Zone, parse_zone, select_zone
-from .geo import dans_departements
+from .geo import dans_departements, de_lieu
 from .perimetre import Perimetre, prepare
 
 log = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ def zone_de(p: dict, rayon_km: float) -> tuple[Zone, str, str]:
         km = float((p.get("rayon_km") or "").replace(",", ".") or rayon_km)
         zone = parse_zone(rayon=f"{p.get('code_postal', '')}:{km:g}")
     lieu = p.get("commune") or zone.code_postal
-    return zone, f"à {zone.rayon_km:g} km de {lieu}", f"dans un rayon de {zone.rayon_km:g} km autour de {lieu}"
+    return zone, f"à {zone.rayon_km:g} km {de_lieu(lieu)}", f"dans un rayon de {zone.rayon_km:g} km autour {de_lieu(lieu)}"
 
 
 # --- textes par segment -------------------------------------------------------------------------

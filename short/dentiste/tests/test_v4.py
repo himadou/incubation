@@ -515,3 +515,10 @@ def test_departements_locatif():
     assert dans_departements(["75", "92", "93", "94"]) == "dans les départements 75, 92, 93 et 94"
     assert dans_departements(["2a"]) == "en Corse-du-Sud"
     assert nom_departement("974") == "La Réunion" and nom_departement("99") == "département 99"
+
+
+def test_de_lieu():
+    from prospection.geo import de_lieu
+
+    assert [de_lieu(x) for x in ("Dijon", "Le Creusot", "Les Mureaux", "Ahuy", "Écully", "Mâcon")] == [
+        "de Dijon", "du Creusot", "des Mureaux", "d'Ahuy", "d'Écully", "de Mâcon"]

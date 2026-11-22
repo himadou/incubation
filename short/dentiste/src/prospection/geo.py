@@ -176,3 +176,14 @@ def dans_departements(codes: list[str], *, max_noms: int = 3) -> str:
     if len(codes) == 1:
         return f"dans le département {codes[0]}"
     return f"dans les départements {', '.join(codes[:-1])} et {codes[-1]}"
+
+
+def de_lieu(lieu: str) -> str:
+    """« de Dijon », « du Creusot », « des Mureaux », « d'Ahuy »."""
+    if lieu.startswith("Le "):
+        return f"du {lieu[3:]}"
+    if lieu.startswith("Les "):
+        return f"des {lieu[4:]}"
+    if lieu[:1].upper() in "AEIOUYÉÈÊH" and not lieu[:1].isdigit():
+        return f"d'{lieu}"
+    return f"de {lieu}"
