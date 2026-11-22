@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this directory is
 
-A business-validation dossier, written in French, plus the Python tooling that serves it. The business idea (dossier v4.3; the product was defined in v4.1): a **configurable file of dental practices** plus supporting content, sold to dental prosthesis labs, sales agents, freelancers and appointment-setting providers (ROME J1410 / RNCP42629). The client picks a zone (départements, région, radius around a postal code; national only under licence), a period ("apparu dans nos données entre deux dates") and a mode: **achat ponctuel**, **abonnement** or **alerte**. The full perimeter is delivered with indicator columns; contacts are supplied when they exist, with their source and a fill-rate table. The author curates data and content only: no calls, no mailings on behalf of the lab.
+A business-validation dossier, written in French, plus the Python tooling that serves it. The business idea (dossier v4.4; the product was defined in v4.1): a **configurable file of dental practices** plus supporting content, sold to dental prosthesis labs, sales agents, freelancers and appointment-setting providers (ROME J1410 / RNCP42629). The client picks a zone (départements, région, radius around a postal code; national only under licence), a period ("apparu dans nos données entre deux dates") and a mode: **achat ponctuel**, **abonnement** or **alerte**. The full perimeter is delivered with indicator columns; contacts are supplied when they exist, with their source and a fill-rate table. The author curates data and content only: no calls, no mailings on behalf of the lab.
 
 The decision recorded in the dossier is **"ADAPTER ; GO sous conditions"**: Phase A (demand test, CLI only) now; the full backend (Phase B) only after at least 3 pre-sales out of 30 conversations; Phase C (scheduled modes, client space) only if sales justify it.
 
-- `projet.md` is the source of truth: the verified, versioned dossier (currently v4.3, 22/11/2026: v4.2 plus the value-first first contact and the Sirene lab list; v4.2 added the Phase A measurements and the resulting recadrage). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
+- `projet.md` is the source of truth: the verified, versioned dossier (currently v4.4, 22/11/2026: local build of backend + frontend before the GO; v4.3 added the value-first first contact and the Sirene lab list; v4.2 added the Phase A measurements and the resulting recadrage). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
 - `projet.html` is a pandoc render of `projet.md`. It goes stale whenever `projet.md` is edited.
-- `plans/plan-v4.md` is the implementation plan for v4.1 (Phases 0, A, B, C). `plans/implementation-plan.md` is the superseded v2 plan.
+- `plans/plan-v5-local.md` is the current implementation plan (local backend + Nuxt frontend, steps L0–L5). `plans/plan-v4.md` is the v4.1 plan; its Phase A is done and its Phases B/C are superseded by plan v5. `plans/implementation-plan.md` is the superseded v2 plan.
 
 Sibling projects live in `../` (e.g. `ValiWaste AI`), and a related dentist-lab idea is in `../../quick/dentist/`. Do not touch them unless asked.
 
@@ -34,7 +34,7 @@ pandoc projet.md -s -o projet.html
 
 ## Code (`src/prospection/`, Python 3.12, uv)
 
-The implementation follows `plans/plan-v4.md` phase by phase, and each phase is gated by the dossier. **Current phase: A (demand test), built; the sales work (30 conversations) decides Phase B.** Do not build beyond the current gate: no API, segment-spec engine or persistent database before the Phase B GO.
+The implementation follows `plans/plan-v4.md` phase by phase, and each phase is gated by the dossier. **Current phase (dossier v4.4, 22/11/2026): Phase A built; the author decided to build the full backend and a Nuxt 4 + Nuxt UI 4 frontend now, locally only, following `plans/plan-v5-local.md` (steps L0–L5).** The GO still comes from real pre-sales (≥ 3 of 30 conversations). Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
 
 ```bash
 uv sync                                      # install

@@ -230,39 +230,47 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.3-22112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.4-22112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.3 (22/11/2026)</h1>
+dentaire — Version v4.4 (22/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
-(test de la demande d’abord ; noyau backend complet seulement après ≥ 3
-préventes sur 30 conversations). <strong>Entrée :</strong> ROME J1410 –
-Prothèses dentaires · RNCP42629 – Prothésiste dentaire numérique (niveau
-6). <strong>Cette version v4.3</strong> remplace la v4.2 (22/11/2026) :
-le <strong>premier contact donne de la valeur avant de demander</strong>
-(portrait chiffré de la zone du prospect, sans donnée personnelle ;
-extrait de 20 lignes sur réponse seulement ; conversation ensuite) et la
-liste des laboratoires à contacter est tirée du répertoire Sirene
-(section 0, « Ce qui change par rapport à la v4.2 »). La v4.2 remplaçait
-la v4.1 (22/11/2026) : elle intégrait les <strong>mesures de la Phase
-A</strong> (correction gratuite des contacts mesurée étape par étape en
-<strong>sites distincts</strong> sur la Côte-d’Or, la Creuse et le
-Rhône, nombre réel de sites, premier différentiel) et le
-<strong>recadrage</strong> qu’elles déclenchaient (section 0, « Ce qui
-change par rapport à la v4.1 »). La v4.1 remplaçait la v4 (22/11/2026) :
-elle intégrait la <strong>mesure réelle des contacts du RPPS</strong>,
-un <strong>plan de correction de la qualité des données avec des sources
-gratuites</strong> et les constats sur easyfichiers (section 0, « Ce qui
-change par rapport à la v4 »). Le reste vient de la v4, qui remplaçait
-la v3 (21/11/2026) et ajoutait : le <strong>configurateur</strong>
-(zone, période, filtres, modes), la <strong>livraison du périmètre
-complet</strong> avec colonnes indicatrices, la <strong>cadence
-quotidienne</strong> du traitement, les <strong>garde-fous de
-robustesse</strong>, l’<strong>architecture backend</strong> (noyau
-complet, fonctions exposées selon la formule, documentation générée) et
-une <strong>réduction du périmètre du premier lancement</strong>. Les
-éléments marqués <strong>hypothèse</strong> n’ont pas de source. Les
-points non vérifiés sont listés en section 7.</p>
+(test de la demande d’abord ; GO commercial seulement après ≥ 3
+préventes sur 30 conversations. Depuis la v4.4, le backend complet et
+l’interface sont construits <strong>en local</strong> avant le GO ; mise
+en ligne, paiement réel et accès clients restent après le GO).
+<strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
+Prothésiste dentaire numérique (niveau 6). <strong>Cette version
+v4.4</strong> remplace la v4.3 (22/11/2026) : décision de construire
+<strong>dès maintenant, en local</strong>, le backend complet et une
+interface web (Nuxt 4 + Nuxt UI 4) qui remplace le formulaire Tally,
+sans attendre le GO (section 0, « Ce qui change par rapport à la v4.3 »
+; <code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
+(22/11/2026) : le <strong>premier contact donne de la valeur avant de
+demander</strong> (portrait chiffré de la zone du prospect, sans donnée
+personnelle ; extrait de 20 lignes sur réponse seulement ; conversation
+ensuite) et la liste des laboratoires à contacter est tirée du
+répertoire Sirene (section 0, « Ce qui change par rapport à la v4.2 »).
+La v4.2 remplaçait la v4.1 (22/11/2026) : elle intégrait les
+<strong>mesures de la Phase A</strong> (correction gratuite des contacts
+mesurée étape par étape en <strong>sites distincts</strong> sur la
+Côte-d’Or, la Creuse et le Rhône, nombre réel de sites, premier
+différentiel) et le <strong>recadrage</strong> qu’elles déclenchaient
+(section 0, « Ce qui change par rapport à la v4.1 »). La v4.1 remplaçait
+la v4 (22/11/2026) : elle intégrait la <strong>mesure réelle des
+contacts du RPPS</strong>, un <strong>plan de correction de la qualité
+des données avec des sources gratuites</strong> et les constats sur
+easyfichiers (section 0, « Ce qui change par rapport à la v4 »). Le
+reste vient de la v4, qui remplaçait la v3 (21/11/2026) et ajoutait : le
+<strong>configurateur</strong> (zone, période, filtres, modes), la
+<strong>livraison du périmètre complet</strong> avec colonnes
+indicatrices, la <strong>cadence quotidienne</strong> du traitement, les
+<strong>garde-fous de robustesse</strong>, l’<strong>architecture
+backend</strong> (noyau complet, fonctions exposées selon la formule,
+documentation générée) et une <strong>réduction du périmètre du premier
+lancement</strong>. Les éléments marqués <strong>hypothèse</strong>
+n’ont pas de source. Les points non vérifiés sont listés en section
+7.</p>
 </blockquote>
 <hr />
 <h2 id="résumé-exécutif">0. Résumé exécutif</h2>
@@ -359,6 +367,34 @@ sites après correction (seuil <strong>hypothétique</strong>) =
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.3">Ce qui change par rapport à
+la v4.3</h3>
+<ol type="1">
+<li><strong>Construction avant le GO, en local (décision de l’auteur,
+22/11/2026).</strong> Les v4.1 à v4.3 réservaient le noyau backend
+(phase B) à l’après-GO et l’interface (phase C) à l’après-ventes. La
+v4.4 décide de construire les deux <strong>maintenant</strong>, en local
+seulement (<code>plans/plan-v5-local.md</code>) : API FastAPI, base
+métier, différentiel quotidien complet, et une interface <strong>Nuxt 4
++ Nuxt UI 4</strong> (tableau de bord, configurateur de commande avec
+aperçu et prix, commandes, prospects, conversations, relances, devis,
+oppositions, mesures). Motif : voir le parcours entier et piloter le
+test de demande depuis une seule interface.</li>
+<li><strong>Ce qui ne change pas.</strong> Le <strong>GO reste fondé sur
+les préventes réelles</strong> (≥ 3 sur 30). Les conversations
+commencent en parallèle de la construction. Rien n’est exposé aux
+clients avant le GO et l’avis de l’avocat : pas de mise en ligne, Stripe
+en mode test seulement, pas de comptes clients. Le formulaire Tally
+n’est plus nécessaire pour le test : les commandes sont saisies dans
+l’interface locale à partir de l’échange avec le client.</li>
+<li><strong>Risque assumé, non résolu :</strong> du temps de
+construction (estimé à 3 à 5 semaines, <strong>hypothèse</strong>) est
+engagé avant de savoir si quelqu’un paie, ce que la règle « on ne
+construit pas au-delà de la porte courante » des versions précédentes
+cherchait à éviter. La contradiction est consignée ici et tranchée par
+l’auteur ; si le test donne STOP, ce temps est perdu.</li>
+</ol>
+<p>Le reste de la v4.3 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.2">Ce qui change par rapport à
 la v4.2</h3>
 <ol type="1">
@@ -2122,12 +2158,15 @@ fichier d’un département <strong>avec dédoublonnage et correction
 gratuite mesurée</strong>, extrait gratuit, formulaire simple, lien de
 paiement, archivage quotidien démarré. <strong>Partie code faite le
 22/11/2026</strong> (mesures en section 3.4) ; formulaire, paiement et
-activation de l’archivage restent à faire. - <strong>Phase B (après ≥ 3
-préventes) :</strong> noyau backend complet, documentation générée et
-README, tests sur jeu réel, aperçu et prix automatiques. <strong>Durée à
-chiffrer avant de commencer</strong> (nettement plus longue que la phase
-A). - <strong>Phase C :</strong> alertes et abonnements planifiés, puis
-espace client si les ventes le justifient.</p>
+activation de l’archivage restent à faire. - <strong>Phase B (v4.4 :
+construite en local dès maintenant ; mise en ligne après ≥ 3 préventes)
+:</strong> noyau backend complet, documentation générée et README, tests
+sur jeu réel, aperçu et prix automatiques. <strong>Durée à chiffrer
+avant de commencer</strong> (nettement plus longue que la phase A). -
+<strong>Phase C (v4.4 : interface Nuxt 4 + Nuxt UI 4 et modes planifiés
+construits en local ; espace client en ligne si les ventes le
+justifient) :</strong> alertes et abonnements planifiés, puis espace
+client.</p>
 <h3 id="plan-de-première-vente">3.13 Plan de première vente</h3>
 <ul>
 <li><strong>Gérants de labos :</strong> annuaires de labos
@@ -2581,7 +2620,10 @@ CNIL du 12/06/2024</td>
 </tr>
 </tbody>
 </table>
-<p>Le noyau backend complet (phase B) ne démarre <strong>qu’après un
+<p>Le noyau backend complet et l’interface sont construits <strong>en
+local</strong> en parallèle des conversations (v4.4,
+<code>plans/plan-v5-local.md</code>) ; leur <strong>mise en
+ligne</strong> et l’accès des clients n’ont lieu <strong>qu’après un
 GO</strong>.</p>
 <hr />
 <h2 id="ce-qui-na-pas-pu-être-vérifié">7. Ce qui n’a pas pu être

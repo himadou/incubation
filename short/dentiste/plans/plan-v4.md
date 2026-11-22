@@ -1,3 +1,5 @@
+> **22/11/2026 :** les phases B et C de ce plan sont remplacées par `plans/plan-v5-local.md` (construction locale du backend complet et d'une interface Nuxt 4 + Nuxt UI 4 avant le GO, dossier v4.4). La Phase A ci-dessous est terminée.
+
 # Plan de portage vers la v4.1 — fichier configurable + contenus
 
 Rédigé le 22/11/2026. Source : `projet.md` v4.1 (22/11/2026), anciennement `project-v4.md`.
