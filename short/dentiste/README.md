@@ -46,7 +46,7 @@ Options of `fichier`:
 
 The command logs the number of distinct sites and the matching price tier (§3.8, hypothesis).
 
-Orders come in through a Tally form: its specification and the mapping from answers to commands are in `docs/formulaire-commande-tally.md`. Payment goes through Stripe payment links, one per amount: see `docs/liens-paiement-stripe.md` and `scripts/stripe-liens.sh` (test mode by default). The interview guide for the 30 demand-test conversations is `docs/script-conversations.md`.
+Orders come in through a Tally form: its specification and the mapping from answers to commands are in `docs/formulaire-commande-tally.md`. Payment goes through Stripe payment links, one per amount: see `docs/liens-paiement-stripe.md` and `scripts/stripe-liens.sh` (test mode by default). The interview guide for the 30 demand-test conversations is `docs/script-conversations.md`. The questions to put to the lawyer before the first sale are in `docs/questions-avocat.md`.
 
 The client TOML for `devis-fichier` has a `[client]` (or `[labo]`) section with `nom`, `adresse`, `code_postal`, `commune` and optionally `siret` (see `templates/labo.example.toml`).
 
