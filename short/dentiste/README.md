@@ -60,6 +60,25 @@ docker compose run --rm worker fichier --depts 21      # any command, run once
 
 The image holds no data: `./data` is mounted on `/data`, and `./plans` on `/app/plans` for `mesure`. Copy `.env.example` to `.env` to set the interval or the user ID. Run either the worker or the systemd timers, not both.
 
+## Local API and worker (plan v5, L1)
+
+The backend runs locally (`plans/plan-v5-local.md`); the Nuxt frontend comes in step L4.
+
+```bash
+docker compose up -d --build          # worker + API ; http://localhost:8000/docs
+# or without Docker, in two terminals:
+uv run prospection api                # http://127.0.0.1:8000/docs
+uv run prospection worker             # task queue + archiving every 8 h (--sans-archive, --une-fois)
+uv run prospection import             # load data/linkedin/prospects*.csv and the tracking sheet into the base
+uv run prospection openapi            # re-export api/openapi.json after any API change (a test checks it)
+```
+
+- **Business base:** `data/app.sqlite` (prospects, conversations, clients, orders, deliveries, subscriptions, opt-outs, tasks). Personal data: never commit it. Schema changes go through numbered migrations in `store.py`.
+- **Import** is idempotent: running it again updates rows and never erases a filled value with an empty cell. Contacts not found yet (`[Prénom]`) are imported with an empty first name.
+- **Long jobs** (the 20-line extract: up to 5 minutes the first time because of SIRET lookups) are queued with `POST /v1/taches` and run by the worker; `GET /v1/taches/{id}` gives the status, and produced files are downloaded from `GET /v1/sorties/<path>` (only under `data/out/`).
+- **Errors** use `application/problem+json`. CORS allows `CORS_ORIGINS` only (default `http://localhost:3000`). The API listens on 127.0.0.1: local use only before the GO.
+- One worker only: the Docker `worker` or `uv run prospection worker`, not both.
+
 ## The file
 
 **Unit.** One row = one RPPS structure: cabinet individuel, cabinet de groupe, société d'exercice or centre de santé. Hospitals, universities and other sectors are out of the perimeter. `groupe_id` groups the structures of one **physical site**: same SIRET, or same normalised address with a street number. Prices and counts use **distinct sites**.

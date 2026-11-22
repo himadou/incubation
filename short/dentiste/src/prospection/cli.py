@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
-from . import RAW_DIR
+from . import PROJECT_ROOT, RAW_DIR
 from .archive import disk_free_gb
 from .ingest import bodacc, finess, rpps
 
@@ -187,6 +188,40 @@ def cmd_fiche_offre(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_api(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run("prospection.api.app:app", host=args.host, port=args.port, reload=args.reload)
+    return 0
+
+
+def cmd_worker(args: argparse.Namespace) -> int:
+    from . import worker
+
+    worker.run(intervalle_h=args.intervalle_h, une_fois=args.une_fois, archiver=not args.sans_archive)
+    return 0
+
+
+def cmd_openapi(args: argparse.Namespace) -> int:
+    import json
+
+    from .api import create_app
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(create_app().openapi(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    log.info("Contrat OpenAPI : %s", args.out)
+    return 0
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    from . import importer
+
+    b = importer.run()
+    log.info("Prospects : %d créés, %d mis à jour ; conversations : %d créées, %d mises à jour",
+             b.prospects_crees, b.prospects_maj, b.conversations_creees, b.conversations_maj)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prospection")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -284,6 +319,26 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)
+
+    p = sub.add_parser("api", help="API locale /v1 (FastAPI) : http://localhost:8000/docs")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--reload", action="store_true", help="redémarrer à chaque modification du code")
+    p.set_defaults(func=cmd_api)
+
+    p = sub.add_parser("worker", help="Worker local : file de tâches + archivage périodique")
+    p.add_argument("--intervalle-h", type=float, default=float(os.environ.get("WORKER_INTERVAL_HOURS", 8)),
+                   help="heures entre deux archivages")
+    p.add_argument("--une-fois", action="store_true", help="traiter les tâches en attente puis s'arrêter")
+    p.add_argument("--sans-archive", action="store_true", help="ne pas lancer l'archivage périodique")
+    p.set_defaults(func=cmd_worker)
+
+    p = sub.add_parser("openapi", help="Exporter le contrat OpenAPI (api/openapi.json)")
+    p.add_argument("--out", type=Path, default=PROJECT_ROOT / "api" / "openapi.json")
+    p.set_defaults(func=cmd_openapi)
+
+    p = sub.add_parser("import", help="Importer prospects (CSV) et suivi des conversations (XLSX) dans la base locale")
+    p.set_defaults(func=cmd_import)
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

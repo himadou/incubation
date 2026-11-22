@@ -1,18 +1,28 @@
-# Phase A : un seul service, le worker (archivage quotidien). L'API (service « api ») arrive en Phase B.
-#   docker compose up -d worker                        # archivage en continu
+# Plan v5 (local) : worker (file de tâches + archivage) et API /v1. Le frontend Nuxt arrive en L4.
+#   docker compose up -d                               # worker + API (http://localhost:8000/docs)
 #   docker compose run --rm worker fichier --depts 21  # une commande ponctuelle
 # N'activer qu'une méthode d'archivage : ce worker OU les timers systemd de deploy/.
+# Usage local seulement : l'API n'écoute que sur 127.0.0.1.
+x-backend: &backend
+  build: .
+  image: prospection:latest
+  user: "${UID:-1000}:${GID:-1000}"
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    PROSPECTION_DATA_DIR: /data
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  volumes:
+    - ./data:/data
+    - ./plans:/app/plans
+  restart: unless-stopped
+
 services:
   worker:
-    build: .
-    image: prospection:latest
-    user: "${UID:-1000}:${GID:-1000}"
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      PROSPECTION_DATA_DIR: /data
-    volumes:
-      - ./data:/data
-      - ./plans:/app/plans
-    restart: unless-stopped
+    <<: *backend
+  api:
+    <<: *backend
+    command: ["api", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"

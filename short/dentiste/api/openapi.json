@@ -1,0 +1,926 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Prospection — fichier des cabinets dentaires",
+    "description": "API locale (plan v5). Données : RPPS – Annuaire Santé, FINESS, Sirene. Usage local seulement avant le GO.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/etat": {
+      "get": {
+        "tags": [
+          "état"
+        ],
+        "summary": "Etat",
+        "operationId": "etat_v1_etat_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Etat"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/zones": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Zones",
+        "operationId": "zones_v1_zones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Zones"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/zones/communes": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Communes",
+        "operationId": "communes_v1_zones_communes_get",
+        "parameters": [
+          {
+            "name": "code_postal",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{5}$",
+              "title": "Code Postal"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Commune"
+                  },
+                  "title": "Response Communes V1 Zones Communes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taches": {
+      "get": {
+        "tags": [
+          "tâches"
+        ],
+        "summary": "Liste Taches",
+        "operationId": "liste_taches_v1_taches_get",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Tache"
+                  },
+                  "title": "Response Liste Taches V1 Taches Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tâches"
+        ],
+        "summary": "Creer Tache",
+        "operationId": "creer_tache_v1_taches_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NouvelleTache"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tache"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taches/{id_}": {
+      "get": {
+        "tags": [
+          "tâches"
+        ],
+        "summary": "Lire Tache",
+        "operationId": "lire_tache_v1_taches__id___get",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tache"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sorties/{chemin}": {
+      "get": {
+        "tags": [
+          "fichiers"
+        ],
+        "summary": "Sortie",
+        "operationId": "sortie_v1_sorties__chemin__get",
+        "parameters": [
+          {
+            "name": "chemin",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chemin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/import": {
+      "post": {
+        "tags": [
+          "base"
+        ],
+        "summary": "Importer",
+        "operationId": "importer_v1_import_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BilanImport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/prospects": {
+      "get": {
+        "tags": [
+          "prospects"
+        ],
+        "summary": "Prospects",
+        "operationId": "prospects_v1_prospects_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Prospect"
+                  },
+                  "type": "array",
+                  "title": "Response Prospects V1 Prospects Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Conversations",
+        "operationId": "conversations_v1_conversations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Conversation"
+                  },
+                  "type": "array",
+                  "title": "Response Conversations V1 Conversations Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Base": {
+        "properties": {
+          "prospects": {
+            "type": "integer",
+            "title": "Prospects"
+          },
+          "conversations": {
+            "type": "integer",
+            "title": "Conversations"
+          },
+          "clients": {
+            "type": "integer",
+            "title": "Clients"
+          },
+          "commandes": {
+            "type": "integer",
+            "title": "Commandes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prospects",
+          "conversations",
+          "clients",
+          "commandes"
+        ],
+        "title": "Base"
+      },
+      "BilanImport": {
+        "properties": {
+          "prospects_crees": {
+            "type": "integer",
+            "title": "Prospects Crees"
+          },
+          "prospects_maj": {
+            "type": "integer",
+            "title": "Prospects Maj"
+          },
+          "conversations_creees": {
+            "type": "integer",
+            "title": "Conversations Creees"
+          },
+          "conversations_maj": {
+            "type": "integer",
+            "title": "Conversations Maj"
+          },
+          "fichiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fichiers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prospects_crees",
+          "prospects_maj",
+          "conversations_creees",
+          "conversations_maj",
+          "fichiers"
+        ],
+        "title": "BilanImport"
+      },
+      "Commune": {
+        "properties": {
+          "code_insee": {
+            "type": "string",
+            "title": "Code Insee"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code_insee",
+          "nom",
+          "departement",
+          "lat",
+          "lon"
+        ],
+        "title": "Commune"
+      },
+      "Conversation": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "champs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Champs",
+            "description": "Colonnes de la fiche de notes (docs/script-conversations.md §7)"
+          },
+          "maj_le": {
+            "type": "string",
+            "title": "Maj Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "prospect_id",
+          "champs",
+          "maj_le"
+        ],
+        "title": "Conversation"
+      },
+      "Departement": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "locatif": {
+            "type": "string",
+            "title": "Locatif",
+            "description": "Forme usuelle dans une phrase : « en Côte-d'Or », « dans le Rhône »"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "nom",
+          "locatif"
+        ],
+        "title": "Departement"
+      },
+      "Etat": {
+        "properties": {
+          "version_api": {
+            "type": "string",
+            "title": "Version Api"
+          },
+          "rpps": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "bodacc": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "finess": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "base": {
+            "$ref": "#/components/schemas/Base"
+          },
+          "taches": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Taches"
+          },
+          "worker": {
+            "$ref": "#/components/schemas/Worker"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version_api",
+          "rpps",
+          "bodacc",
+          "finess",
+          "base",
+          "taches",
+          "worker"
+        ],
+        "title": "Etat"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "NouvelleTache": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "examples": [
+              "extrait"
+            ]
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params",
+            "examples": [
+              {
+                "rayon": "71850:40"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "NouvelleTache"
+      },
+      "Prospect": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "segment": {
+            "type": "string",
+            "title": "Segment"
+          },
+          "prenom": {
+            "type": "string",
+            "title": "Prenom"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "entreprise": {
+            "type": "string",
+            "title": "Entreprise"
+          },
+          "code_postal": {
+            "type": "string",
+            "title": "Code Postal"
+          },
+          "commune": {
+            "type": "string",
+            "title": "Commune"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "rayon_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rayon Km"
+          },
+          "profil_linkedin": {
+            "type": "string",
+            "title": "Profil Linkedin"
+          },
+          "courriel": {
+            "type": "string",
+            "title": "Courriel"
+          },
+          "telephone": {
+            "type": "string",
+            "title": "Telephone"
+          },
+          "siret": {
+            "type": "string",
+            "title": "Siret"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "opposition": {
+            "type": "integer",
+            "title": "Opposition"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "cree_le": {
+            "type": "string",
+            "title": "Cree Le"
+          },
+          "maj_le": {
+            "type": "string",
+            "title": "Maj Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "segment",
+          "prenom",
+          "nom",
+          "entreprise",
+          "code_postal",
+          "commune",
+          "zone",
+          "rayon_km",
+          "profil_linkedin",
+          "courriel",
+          "telephone",
+          "siret",
+          "source",
+          "opposition",
+          "notes",
+          "cree_le",
+          "maj_le"
+        ],
+        "title": "Prospect"
+      },
+      "Region": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "departements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Departements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "nom",
+          "departements"
+        ],
+        "title": "Region"
+      },
+      "Source": {
+        "properties": {
+          "extractions": {
+            "type": "integer",
+            "title": "Extractions"
+          },
+          "premiere": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premiere"
+          },
+          "derniere": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derniere"
+          }
+        },
+        "type": "object",
+        "required": [
+          "extractions"
+        ],
+        "title": "Source"
+      },
+      "Tache": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "en_attente",
+              "en_cours",
+              "termine",
+              "echec"
+            ],
+            "title": "Statut"
+          },
+          "progression": {
+            "type": "string",
+            "title": "Progression"
+          },
+          "resultat": {
+            "title": "Resultat"
+          },
+          "erreur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erreur"
+          },
+          "cree_le": {
+            "type": "string",
+            "title": "Cree Le"
+          },
+          "debut": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debut"
+          },
+          "fin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "statut",
+          "progression",
+          "cree_le"
+        ],
+        "title": "Tache"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Worker": {
+        "properties": {
+          "actif": {
+            "type": "boolean",
+            "title": "Actif"
+          },
+          "dernier_signe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dernier Signe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actif"
+        ],
+        "title": "Worker"
+      },
+      "Zones": {
+        "properties": {
+          "departements": {
+            "items": {
+              "$ref": "#/components/schemas/Departement"
+            },
+            "type": "array",
+            "title": "Departements"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "type": "array",
+            "title": "Regions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departements",
+          "regions"
+        ],
+        "title": "Zones"
+      }
+    }
+  }
+}

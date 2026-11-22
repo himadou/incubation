@@ -1,4 +1,4 @@
-# Backend « prospection » (Phase A : CLI + worker d'archivage ; l'API arrive en Phase B).
+# Backend « prospection » (plan v5, local) : CLI, worker (tâches + archivage) et API /v1.
 # Construire : docker compose build   ·   Avec LibreOffice (DOCX) : --build-arg WITH_LIBREOFFICE=1
 FROM ghcr.io/astral-sh/uv:0.9 AS uv
 
@@ -23,4 +23,5 @@ RUN uv sync --frozen --no-dev && mkdir -p /data /app/plans
 ENV PROSPECTION_DATA_DIR=/data PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 TZ=Europe/Paris
 RUN useradd --create-home --uid 1000 app && chown app /data /app/plans
 USER app
+EXPOSE 8000
 ENTRYPOINT ["/app/deploy/worker.sh"]
