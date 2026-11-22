@@ -50,6 +50,8 @@ Court, sans pièce jointe, avec un moyen simple de refuser. Un seul rappel au pl
 
 **Relances par courriel :** `uv run prospection relances-courriel` lit le tableur de suivi et prépare un brouillon `.eml` par prospect à relancer, selon l'état de la ligne : relance du premier contact (une seule : mettre `relance_envoyee` à « oui » après l'envoi, sur LinkedIn ou par courriel), suivi de la conversation avec l'extrait, envoi de la fiche d'offre, ou relance du devis. Rien n'est préparé pour une opposition, une prévente signée ou payée, ou `prochaine_action` = rien. Relire, joindre les pièces indiquées et envoyer à la main.
 
+**Relances par téléphone :** `uv run prospection relances-telephone` prépare, avec les mêmes règles, une fiche d'appels : accroche, suite selon la réponse, message de répondeur (≈ 20 secondes, une seule fois) et ce qu'il faut noter. La relance du premier contact n'a lieu qu'une fois, **tous canaux confondus** : choisir le courriel ou le téléphone, pas les deux. Tout refus au téléphone est noté le jour même (`opposition` = oui).
+
 **Information (RGPD) :** mettre en signature d'où vient le contact (annuaire, LinkedIn) et le droit d'opposition. Noter immédiatement tout refus dans la fiche, et ne plus recontacter la personne. La prospection B2B est possible sur l'intérêt légitime si l'objet est en rapport avec la profession (§3.14). Texte exact **à faire valider par un avocat**, comme le kit C3.
 
 ## 4. Déroulé de la conversation (20 minutes)

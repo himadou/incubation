@@ -155,7 +155,7 @@ def lire_suivi(path: Path) -> list[dict]:
     out = []
     for values in rows:
         r = {h: _txt(v) for h, v in zip(header, values)}
-        if any(r.get(k) for k in ("entreprise", "interlocuteur", "courriel")):
+        if any(r.get(k) for k in ("entreprise", "interlocuteur", "courriel", "telephone")):
             out.append(r)
     return out
 

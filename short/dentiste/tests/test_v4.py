@@ -423,3 +423,37 @@ def test_relances_courriel(tmp_path):
     assert msg["Subject"] == "Cabinets dentaires dans le département 21 : 20 minutes d'échange ?"
     devis = message_from_bytes((out / rows[2]["fichier_eml"]).read_bytes(), policy=policy.default)
     assert "79 € HT" in devis.get_content() and "départements 21 et 71" in devis["Subject"]
+
+
+def test_relances_telephone(tmp_path):
+    import csv as _csv
+
+    from prospection import appels, conversations
+
+    path = conversations.build(tmp_path / "suivi.xlsx")
+    wb = load_workbook(path)
+    ws = wb["Conversations"]
+    col = {c.value: c.column for c in ws[1]}
+    data = [
+        {"entreprise": "Labo A", "interlocuteur": "Camille A", "telephone": "03 80 00 00 00", "zone": "21",
+         "sites_zone": 164},
+        {"entreprise": "Labo B", "interlocuteur": "Lou B", "telephone": "03 80 00 00 01", "relance_envoyee": "oui"},
+        {"entreprise": "Labo C", "interlocuteur": "Sam C", "telephone": "", "prevente": "devis envoyé",
+         "prix_annonce": 59, "zone": "21000:40"},
+        {"entreprise": "Labo D", "interlocuteur": "Noa D", "telephone": "03 80 00 00 03", "opposition": "oui"},
+    ]
+    for i, d in enumerate(data, start=2):
+        for k, v in d.items():
+            ws.cell(i, col[k], v)
+    wb.save(path)
+    out = appels.build(path, out_dir=tmp_path / "out")
+    rows = list(_csv.DictReader((out / "relances-telephone.csv").open(encoding="utf-8-sig"), delimiter=";"))
+    assert [r["entreprise"] for r in rows] == ["Labo A", "Labo C"]
+    a, c = rows
+    assert "une seule fois" in a["accroche"] and "164 cabinets" in a["si_oui"]
+    assert "ne rappellerai pas" in a["repondeur"] and "opposition" in a["si_non"]
+    assert "59 € HT" in c["accroche"] and "rayon de 40 km" in c["accroche"]
+    assert c["remarque"] == "téléphone manquant dans le suivi"
+    for r in rows:
+        for interdit in ("gratuit", "offert", "garanti"):
+            assert interdit not in (r["accroche"] + r["si_oui"] + r["repondeur"]).lower()

@@ -114,6 +114,18 @@ def cmd_relances_courriel(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_relances_telephone(args: argparse.Namespace) -> int:
+    from . import appels
+
+    try:
+        out = appels.build(Path(args.suivi) if args.suivi else None)
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
+    log.info("Relances par téléphone : %s", out)
+    return 0
+
+
 def cmd_contenus(args: argparse.Namespace) -> int:
     from . import contenus
 
@@ -225,6 +237,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("relances-courriel", help="Brouillons de relance par courriel d'après le suivi des conversations")
     p.add_argument("--suivi", help="tableur de suivi (défaut : data/conversations/suivi-conversations.xlsx)")
     p.set_defaults(func=cmd_relances_courriel)
+
+    p = sub.add_parser("relances-telephone", help="Fiche d'appels de relance d'après le suivi des conversations")
+    p.add_argument("--suivi", help="tableur de suivi (défaut : data/conversations/suivi-conversations.xlsx)")
+    p.set_defaults(func=cmd_relances_telephone)
 
     p = sub.add_parser("devis", help="(legacy v2) Devis du pack P1–P5 pour un laboratoire")
     p.add_argument("labo", help="chemin du labo.toml")
