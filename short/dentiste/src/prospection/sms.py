@@ -47,7 +47,20 @@ def segments(text: str) -> tuple[str, int, int]:
     return "UCS-2", n, 1 if n <= 70 else -(-n // 67)
 
 
+SANS_GSM = str.maketrans({"ô": "o", "ê": "e", "â": "a", "î": "i", "û": "u", "ç": "c", "ë": "e", "ï": "i",
+                          "Ô": "O", "Ê": "E", "Â": "A", "Î": "I", "Û": "U", "œ": "oe", "’": "'", "«": '"', "»": '"'})
+
+
+def gsm(text: str) -> str:
+    """Remplace les rares caractères hors alphabet GSM (« Côte-d'Or » → « Cote-d'Or ») ; é, è, à sont conservés."""
+    return text.translate(SANS_GSM).replace("\u00a0", " ")
+
+
 def texte(kind: str, r: dict, vendeur: dict) -> str:
+    return gsm(_texte(kind, r, vendeur))
+
+
+def _texte(kind: str, r: dict, vendeur: dict) -> str:
     moi = vendeur.get("nom", "[Votre nom]")
     prenom = (r.get("interlocuteur", "").split() or [""])[0]
     bonjour = f"Bonjour {prenom}," if prenom else "Bonjour,"

@@ -27,6 +27,7 @@ from openpyxl import load_workbook
 
 from . import DATA_DIR
 from .conversations import CHEMIN as SUIVI
+from .geo import dans_departements
 
 log = logging.getLogger(__name__)
 
@@ -83,8 +84,7 @@ def _zone(r: dict) -> str:
     if ":" in z:
         cp, km = z.split(":", 1)
         return f"dans un rayon de {km.strip()} km autour de {cp.strip()}"
-    d = [x.strip() for x in z.split(",") if x.strip()]
-    return f"dans le département {d[0]}" if len(d) == 1 else f"dans les départements {', '.join(d[:-1])} et {d[-1]}"
+    return dans_departements([x.strip() for x in z.split(",") if x.strip()])
 
 
 def contenu(kind: str, r: dict, vendeur: dict) -> tuple[str, str]:

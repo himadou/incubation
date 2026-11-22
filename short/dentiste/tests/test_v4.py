@@ -380,9 +380,10 @@ def test_messages_linkedin(v4env):
         assert int(r["sites"]) > 0 and "recontacté" in r["message"], p
         for interdit in ("gratuit", "offert", "garanti"):
             assert interdit not in r["message"].lower(), (p, interdit)
-    assert "département 21" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
+    assert "En Côte-d'Or, je compte" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
+    assert "en Côte-d'Or" in by["Lou"]["invitation"]
     assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
-    assert "plusieurs clients" in by["Eli"]["message"] and "départements 21 et 75" in by["Eli"]["message"]
+    assert "plusieurs clients" in by["Eli"]["message"] and "En Côte-d'Or et à Paris" in by["Eli"]["message"]
 
 
 def test_relances_courriel(tmp_path):
@@ -418,11 +419,11 @@ def test_relances_courriel(tmp_path):
     assert rows[3]["remarque"] == "courriel manquant dans le suivi"
     msg = message_from_bytes((out / rows[0]["fichier_eml"]).read_bytes(), policy=policy.default)
     body = msg.get_content()
-    assert msg["To"].endswith("<a@labo.fr>") and "département 21" in msg["Subject"]
+    assert msg["To"].endswith("<a@labo.fr>") and "en Côte-d'Or" in msg["Subject"]
     assert "164 cabinets" in body and "opposer" in body and "une seule relance" in body
-    assert msg["Subject"] == "Cabinets dentaires dans le département 21 : 20 minutes d'échange ?"
+    assert msg["Subject"] == "Cabinets dentaires en Côte-d'Or : 20 minutes d'échange ?"
     devis = message_from_bytes((out / rows[2]["fichier_eml"]).read_bytes(), policy=policy.default)
-    assert "79 € HT" in devis.get_content() and "départements 21 et 71" in devis["Subject"]
+    assert "79 € HT" in devis.get_content() and "en Côte-d'Or et en Saône-et-Loire" in devis["Subject"]
 
 
 def test_relances_telephone(tmp_path):
@@ -495,5 +496,17 @@ def test_relances_sms(tmp_path):
         assert r["encodage"] == "GSM-7" and int(r["segments"]) <= sms.MAX_SEGMENTS and "STOP" in r["sms"], r
         assert r["telephone"].startswith("+336")
     assert "59 € HT" in rows["Labo D"]["sms"]
+    assert "en Cote-d'Or" in rows["Labo B"]["sms"] or "Cote-d'Or" in sms.gsm("Côte-d'Or")
     md = (out / "relances-sms.md").read_text(encoding="utf-8")
     assert "Labo C" not in md
+
+
+def test_departements_locatif():
+    from prospection.geo import DEPARTEMENTS_LOCATIF, dans_departements, nom_departement
+
+    assert len(DEPARTEMENTS_LOCATIF) == 102
+    assert dans_departements(["69"]) == "dans le Rhône"
+    assert dans_departements(["21", "71", "89"]) == "en Côte-d'Or, en Saône-et-Loire et dans l'Yonne"
+    assert dans_departements(["75", "92", "93", "94"]) == "dans les départements 75, 92, 93 et 94"
+    assert dans_departements(["2a"]) == "en Corse-du-Sud"
+    assert nom_departement("974") == "La Réunion" and nom_departement("99") == "département 99"

@@ -24,6 +24,7 @@ from . import DATA_DIR
 from .dedup import group_sites
 from .export import date_courte
 from .fichier import Zone, parse_zone, select_zone
+from .geo import dans_departements
 from .perimetre import Perimetre, prepare
 
 log = logging.getLogger(__name__)
@@ -81,9 +82,8 @@ def zone_de(p: dict, rayon_km: float) -> tuple[Zone, str, str]:
     if z and ":" not in z:
         zone = parse_zone(depts=z)
         d = zone.departements
-        court = f"dans le {d[0]}" if len(d) == 1 else f"dans vos {len(d)} départements"
-        long = (f"dans le département {d[0]}" if len(d) == 1
-                else f"dans les départements {', '.join(d[:-1])} et {d[-1]}")
+        long = dans_departements(d)
+        court = long if len(d) == 1 else f"dans vos {len(d)} départements"
         return zone, court, long
     if z:
         zone = parse_zone(rayon=z)
