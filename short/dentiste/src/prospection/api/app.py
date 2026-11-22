@@ -48,7 +48,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         openapi_url="/openapi.json",
     )
     app.state.db_path = db_path
-    origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
+    origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if o.strip()]
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 
     @app.exception_handler(StarletteHTTPException)

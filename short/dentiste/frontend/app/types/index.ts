@@ -1,0 +1,22 @@
+// Alias des schémas du contrat OpenAPI (api/openapi.json → app/types/api.d.ts, `pnpm types`).
+import type { components } from './api'
+
+type S = components['schemas']
+export type Etat = S['Etat']
+export type Synthese = S['Synthese']
+export type Prospect = S['Prospect']
+export type ProspectEntree = S['ProspectEntree']
+export type MessagesProspect = S['MessagesProspect']
+export type Conversation = S['Conversation']
+export type Client = S['Client']
+export type ClientEntree = S['ClientEntree']
+export type Commande = S['Commande']
+export type Tache = S['Tache']
+export type Opposition = S['Opposition']
+export type OppositionEntree = S['OppositionEntree']
+export type Apercu = S['Apercu']
+export type Referentiels = S['Referentiels']
+export type EtatHistorique = S['EtatHistorique']
+export type Evenement = S['Evenement']
+export type Zones = S['Zones']
+export type SpecV1 = S['SpecV1']

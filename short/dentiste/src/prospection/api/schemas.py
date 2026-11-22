@@ -352,3 +352,27 @@ class OppositionEntree(BaseModel):
 class Opposition(OppositionEntree):
     id: int
     recu_le: str
+
+
+class Choix(BaseModel):
+    valeur: str
+    libelle: str
+
+
+class ChampConversation(BaseModel):
+    nom: str
+    choix: list[str] | None = None
+
+
+class Referentiels(BaseModel):
+    """Listes de valeurs pour l'interface : une seule source, le backend."""
+    champs_conversation: list[ChampConversation]
+    objectif_conversations: int
+    seuil_go: int
+    objectifs_segment: dict[str, int]
+    types_structure: list[Choix]
+    statuts: list[Choix]
+    colonnes: list[str]
+    colonnes_essentielles: list[str]
+    types_evenement: list[str]
+    prix: dict[str, float]

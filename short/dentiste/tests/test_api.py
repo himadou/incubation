@@ -425,3 +425,12 @@ def test_commande_devis_production_livraison_opposition(v4env, client, db, monke
     ids = {r[0] for r in con.execute("SELECT id_structure FROM livraison_ligne").fetchall()}
     assert ids and "S1" not in ids
     assert len(liv["sha256"]) == 64
+
+
+def test_referentiels_pour_l_interface(client):
+    r = client.get("/v1/referentiels").json()
+    champs = {c["nom"]: c["choix"] for c in r["champs_conversation"]}
+    assert champs["prevente"] == ["non", "devis envoyé", "devis signé", "payé"] and champs["notes"] is None
+    assert r["seuil_go"] == 3 and r["objectifs_segment"]["labo"] == 15
+    assert {t["valeur"] for t in r["types_structure"]} == {"individuel", "groupe", "societe", "centre"}
+    assert r["prix"]["fichier_petit"] == 39 and "id_structure" in r["colonnes"]

@@ -647,6 +647,27 @@
         }
       }
     },
+    "/v1/referentiels": {
+      "get": {
+        "tags": [
+          "base"
+        ],
+        "summary": "Referentiels",
+        "operationId": "referentiels_v1_referentiels_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Referentiels"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/prospects/{id_}": {
       "get": {
         "tags": [
@@ -1600,6 +1621,51 @@
           "fichiers"
         ],
         "title": "BilanImport"
+      },
+      "ChampConversation": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "choix": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "ChampConversation"
+      },
+      "Choix": {
+        "properties": {
+          "valeur": {
+            "type": "string",
+            "title": "Valeur"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valeur",
+          "libelle"
+        ],
+        "title": "Choix"
       },
       "Client": {
         "properties": {
@@ -3325,6 +3391,89 @@
         },
         "type": "object",
         "title": "ProspectMaj"
+      },
+      "Referentiels": {
+        "properties": {
+          "champs_conversation": {
+            "items": {
+              "$ref": "#/components/schemas/ChampConversation"
+            },
+            "type": "array",
+            "title": "Champs Conversation"
+          },
+          "objectif_conversations": {
+            "type": "integer",
+            "title": "Objectif Conversations"
+          },
+          "seuil_go": {
+            "type": "integer",
+            "title": "Seuil Go"
+          },
+          "objectifs_segment": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Objectifs Segment"
+          },
+          "types_structure": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Types Structure"
+          },
+          "statuts": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Statuts"
+          },
+          "colonnes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colonnes"
+          },
+          "colonnes_essentielles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colonnes Essentielles"
+          },
+          "types_evenement": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Types Evenement"
+          },
+          "prix": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Prix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "champs_conversation",
+          "objectif_conversations",
+          "seuil_go",
+          "objectifs_segment",
+          "types_structure",
+          "statuts",
+          "colonnes",
+          "colonnes_essentielles",
+          "types_evenement",
+          "prix"
+        ],
+        "title": "Referentiels",
+        "description": "Listes de valeurs pour l'interface : une seule source, le backend."
       },
       "Region": {
         "properties": {

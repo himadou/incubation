@@ -133,7 +133,7 @@ Puis demander : « Qu'est-ce qui vous serait utile là-dedans ? Qu'est-ce qui ma
 
 ## 7. Fiche de notes (une par conversation)
 
-Tableur prêt à remplir : `uv run prospection suivi-conversations` crée `data/conversations/suivi-conversations.xlsx` (onglets Lisez-moi, Conversations avec listes déroulantes, Synthèse calculée avec la décision). Il contient des données personnelles : non versionné, jamais réécrit sans `--force`. Une ligne par conversation :
+Depuis le 22/11/2026 (plan v5), la fiche se remplit dans l'interface locale, page **Conversations** (http://localhost:3000) ; la base locale `data/app.sqlite` est la seule source. `uv run prospection suivi-conversations` en produit un export XLSX daté (onglets Lisez-moi, Conversations, Synthèse) ; les modifications faites dans l'export ne sont pas relues. Données personnelles : non versionnées. Une ligne par conversation :
 
 | Colonne | Contenu |
 |---|---|

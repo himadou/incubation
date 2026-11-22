@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
+import type { EtatHistorique, Evenement } from '~/types'
+
+const api = useApi()
+const { zones, charger: chargerZones } = useReferentiels()
+const etat = ref<EtatHistorique | null>()
+const evenements = ref<Evenement[]>([])
+const types = ref<string[]>([])
+const departements = ref<string[]>([])
+const du = ref('')
+const au = ref('')
+const chargement = ref(false)
+
+const LIBELLES: Record<string, string> = {
+  apparu: 'Nouveau cabinet', praticien_nouveau: 'Nouveau praticien', demenage: 'Déménagement',
+  contact_modifie: 'Contact modifié', disparu: 'Disparu', reapparu: 'Réapparu'
+}
+
+async function charger() {
+  chargement.value = true
+  evenements.value = (await appel(api.GET('/v1/evenements', {
+    params: { query: {
+      type: types.value.length ? types.value : undefined,
+      departement: departements.value.length ? departements.value : undefined,
+      du: du.value || undefined, au: au.value || undefined, limite: 1000
+    } }
+  }))) ?? []
+  chargement.value = false
+}
+onMounted(async () => {
+  await chargerZones()
+  etat.value = await appel(api.GET('/v1/historique'))
+  await charger()
+})
+watch([types, departements, du, au], charger, { deep: true })
+
+const colonnes: TableColumn<Evenement>[] = [
+  { accessorKey: 'jour', header: 'Jour' },
+  { accessorKey: 'type', header: 'Événement' },
+  { id: 'structure', header: 'Structure' },
+  { id: 'lieu', header: 'Lieu' },
+  { accessorKey: 'detail', header: 'Détail' }
+]
+</script>
+
+<template>
+  <Panneau id="historique" titre="Historique RPPS">
+    <div v-if="etat" class="grid gap-4 sm:grid-cols-4 mb-6">
+      <Stat label="Extractions acceptées" :valeur="etat.extractions.length" :detail="`du ${dateFr(etat.premiere)} au ${dateFr(etat.derniere)}`" />
+      <Stat label="Structures présentes" :valeur="etat.structures_presentes.toLocaleString('fr-FR')" />
+      <Stat label="Nouveaux cabinets" :valeur="etat.evenements.apparu ?? 0" :detail="`${etat.evenements.praticien_nouveau ?? 0} nouveaux praticiens`" />
+      <Stat label="Disparus" :valeur="etat.evenements.disparu ?? 0" :detail="`après ${etat.delai_disparu} extractions d'absence`" />
+    </div>
+    <UAlert v-for="a in etat?.alertes ?? []" :key="a" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="a" class="mb-3" />
+    <UAlert
+      v-for="(raison, jour) in etat?.bloquees ?? {}" :key="jour" color="error" variant="subtle" icon="i-lucide-shield-alert"
+      :title="`Extraction du ${dateFr(String(jour))} bloquée`" :description="raison" class="mb-3"
+    />
+
+    <div class="flex flex-wrap gap-3 mb-4">
+      <USelectMenu
+        v-model="types" multiple class="w-72" placeholder="Tous les événements" value-key="value"
+        :items="Object.entries(LIBELLES).map(([value, label]) => ({ value, label }))"
+      />
+      <USelectMenu
+        v-model="departements" multiple class="w-72" placeholder="Tous les départements" value-key="value"
+        :items="(zones?.departements ?? []).map(d => ({ value: d.code, label: `${d.code} – ${d.nom}` }))"
+      />
+      <UInput v-model="du" type="date" />
+      <UInput v-model="au" type="date" />
+      <span class="text-sm text-muted self-center">{{ evenements.length }} événement(s)</span>
+    </div>
+    <UTable :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement.">
+      <template #jour-cell="{ row }">{{ dateFr(row.original.jour) }}</template>
+      <template #type-cell="{ row }"><UBadge variant="subtle">{{ LIBELLES[row.original.type] ?? row.original.type }}</UBadge></template>
+      <template #structure-cell="{ row }">
+        {{ row.original.enseigne || row.original.raison_sociale || row.original.id_structure }}
+        <span class="text-xs text-muted block">{{ row.original.type_structure }}{{ row.original.rpps ? ` · RPPS ${row.original.rpps}` : '' }}</span>
+      </template>
+      <template #lieu-cell="{ row }">{{ row.original.code_postal }} {{ row.original.commune }}</template>
+    </UTable>
+    <p class="text-xs text-muted mt-4">Source : RPPS – Annuaire Santé. Différentiel calculé sur les extractions archivées ; usage interne.</p>
+  </Panneau>
+</template>

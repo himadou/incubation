@@ -88,6 +88,19 @@ uv run prospection openapi            # re-export api/openapi.json after any API
 - **Opt-outs:** `GET/POST /v1/oppositions`, `DELETE` to correct a typo only. They apply to every preview and every file, on top of `data/opposition.csv`.
 - **Deferred** (decided 22/11/2026): Stripe test mode (a ready-made payment link is enough for a pre-sale), scheduled subscriptions and alerts (by hand until there is a subscriber; L5), signed download links, follow-up drafts in the API (the CLI produces them from the base).
 
+### Web interface (L4: Nuxt 4 + Nuxt UI 4)
+
+```bash
+docker compose up -d --build          # worker + API + interface: http://localhost:3000
+# or without Docker (API and worker started as above):
+cd frontend && corepack pnpm install && corepack pnpm dev      # http://127.0.0.1:3000
+```
+
+- Pages: **Tableau de bord** (GO / AJUSTER / STOP decision, pre-sales and conversations against their targets, per-segment table, objections, archive and worker state, recent appearances), **Configurateur** (replaces the Tally form: zone, period, filters, columns, format, mode, live preview and price, client commitments, order creation), **Commandes** (quote PDF, status, production, delivery log with downloads), **Clients**, **Prospects** (LinkedIn messages with copy buttons; the 20-line extract only after ticking that the prospect replied « extrait »; new conversation; refusal of contact), **Conversations** (the notes sheet of the script, grouped by part, allowed values as lists; XLSX export), **Historique** (events with filters, blocked days, alerts), **Oppositions**.
+- The interface only calls the API `/v1`; it holds no business rule. Types come from the contract: after an API change, `uv run prospection openapi` then `corepack pnpm types` in `frontend/`. Reference lists (fields, allowed values, prices) come from `GET /v1/referentiels`.
+- Nothing is sent from the interface: messages are copied by hand, files are downloaded and sent by the operator.
+- Checks: `corepack pnpm typecheck`; `corepack pnpm test:e2e` runs the Playwright journey (prospect → messages → client → configurator → order → quote → paid → production → delivery) against its own API on port 8001 and a fresh database in `frontend/.e2e-data` (the real `data/app.sqlite` is never touched; uses the installed Google Chrome, `PW_CHANNEL` to change).
+
 ### Segment spec, history and preview (L2)
 
 - **Segment spec** (`segment.py`, dossier §3.6): zone (`departements`, `region`, `rayon`, `national` = licence), optional period « apparus entre », filters (structure types, minimum size, status, with phone / e-mail / SIRET, excluded specialties), columns (`standard`, `essentielles` or a list), format, mode (ponctuel, abonnement, alerte + frequency). Its version is written in every delivered file. `POST /v1/segments/valider` normalises a spec; a task of type `fichier` produces the file of a spec.

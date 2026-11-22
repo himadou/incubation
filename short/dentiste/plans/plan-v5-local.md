@@ -70,7 +70,8 @@ Plan initial :
 - Stripe **mode test** : session Checkout pour un devis, webhook via `stripe listen`, statut « payé » sur la commande.
 - Mesures : `POST /v1/mesures` (rythme des apparitions, remplissage) en tâche.
 
-### L4 — Frontend Nuxt 4 + Nuxt UI 4 (≈ 6–8 jours, hypothèse)
+### L4 — Frontend Nuxt 4 + Nuxt UI 4 (≈ 6–8 jours, hypothèse) — fait le 22/11/2026
+Réalisé : les pages 1 à 5, 7 (devis, clients, oppositions) et l'historique ; types générés, client `openapi-fetch`, parcours Playwright sur données isolées (Vitest non retenu : pas de logique dans les composants). Non réalisés, avec la réduction de L3 : page Relances (la CLI produit les brouillons depuis la base) et page Mesures (`prospection mesure`).
 Dossier `frontend/` (pnpm), hors de l'image backend, en français. Pages :
 1. **Tableau de bord** : état de l'archive, préventes / conversations, décision GO / AJUSTER / STOP, oppositions, apparitions récentes.
 2. **Configurateur de commande** (remplace Tally) : zone (départements, région, rayon autour d'un code postal), période « apparu entre », filtres, colonnes, format, mode (ponctuel, abonnement, alerte) ; **aperçu et prix en direct** ; engagements cochés et mention d'information repris de `docs/formulaire-commande-tally.md`.

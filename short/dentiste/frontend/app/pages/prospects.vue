@@ -1,0 +1,229 @@
+<script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
+import type { MessagesProspect, Prospect, ProspectEntree, Tache } from '~/types'
+
+const api = useApi()
+const router = useRouter()
+const prospects = ref<Prospect[]>([])
+const chargement = ref(true)
+const recherche = ref('')
+const segment = ref<string>('tous')
+
+async function charger() {
+  chargement.value = true
+  prospects.value = (await appel(api.GET('/v1/prospects'))) ?? []
+  chargement.value = false
+}
+onMounted(charger)
+
+const SEGMENTS = ['labo', 'agent', 'freelance', 'prestataire RDV', 'agence'] as const
+const filtres = computed(() => {
+  const q = recherche.value.toLowerCase()
+  return prospects.value.filter(p => (segment.value === 'tous' || p.segment === segment.value)
+    && (!q || `${p.prenom} ${p.nom} ${p.entreprise} ${p.commune} ${p.code_postal} ${p.zone}`.toLowerCase().includes(q)))
+})
+
+const colonnes: TableColumn<Prospect>[] = [
+  { accessorKey: 'segment', header: 'Segment' },
+  { id: 'nom', header: 'Contact' },
+  { accessorKey: 'entreprise', header: 'Entreprise' },
+  { id: 'zone', header: 'Zone' },
+  { accessorKey: 'source', header: 'Source' },
+  { id: 'actions', header: '' }
+]
+
+const zoneProspect = (p: Prospect) => p.zone || (p.code_postal ? `${p.code_postal} (${p.rayon_km ?? 40} km)` : '—')
+
+// --- ajout / modification ---------------------------------------------------------------------------
+const VIDE: ProspectEntree = {
+  segment: 'labo', prenom: '', nom: '', entreprise: '', code_postal: '', commune: '', zone: '', rayon_km: null,
+  profil_linkedin: '', courriel: '', telephone: '', siret: '', source: 'liste tenue à la main', opposition: false, notes: ''
+}
+const edition = ref(false)
+const editionId = ref<number | null>(null)
+const form = ref<ProspectEntree>({ ...VIDE })
+function nouveau() {
+  editionId.value = null
+  form.value = { ...VIDE }
+  edition.value = true
+}
+function modifier(p: Prospect) {
+  editionId.value = p.id
+  form.value = { ...VIDE, ...p, opposition: !!p.opposition, segment: p.segment as ProspectEntree['segment'] }
+  edition.value = true
+}
+async function enregistrer() {
+  const body = { ...form.value, rayon_km: form.value.rayon_km || null }
+  const r = editionId.value === null
+    ? await appel(api.POST('/v1/prospects', { body }), 'Prospect ajouté')
+    : await appel(api.PATCH('/v1/prospects/{id_}', { params: { path: { id_: editionId.value } }, body }), 'Prospect mis à jour')
+  if (r) {
+    edition.value = false
+    await charger()
+  }
+}
+
+// --- messages LinkedIn ----------------------------------------------------------------------------------
+const messages = ref<MessagesProspect>()
+const messagesPour = ref<Prospect>()
+const messagesOuvert = ref(false)
+const messagesChargement = ref(false)
+async function voirMessages(p: Prospect) {
+  messagesPour.value = p
+  messages.value = undefined
+  messagesOuvert.value = true
+  messagesChargement.value = true
+  messages.value = await appel(api.POST('/v1/prospects/{id_}/messages', { params: { path: { id_: p.id } } }))
+  messagesChargement.value = false
+}
+
+// --- extrait sur demande ------------------------------------------------------------------------------
+const extraitPour = ref<Prospect>()
+const extraitOuvert = ref(false)
+const confirme = ref(false)
+const tache = ref<Tache>()
+function demanderExtrait(p: Prospect) {
+  extraitPour.value = p
+  confirme.value = false
+  tache.value = undefined
+  extraitOuvert.value = true
+}
+async function lancerExtrait() {
+  const t = await appel(api.POST('/v1/prospects/{id_}/extrait', { params: { path: { id_: extraitPour.value!.id } } }))
+  if (!t) return
+  tache.value = t
+  await suivreTache(t.id, x => (tache.value = x))
+}
+const fichiersExtrait = computed(() => ((tache.value?.resultat as { fichiers?: string[] } | undefined)?.fichiers ?? []))
+
+async function conversation(p: Prospect) {
+  const c = await appel(api.POST('/v1/conversations', { body: { prospect_id: p.id, champs: {} } }), 'Conversation créée')
+  if (c) router.push({ path: '/conversations', query: { id: c.id } })
+}
+
+async function opposition(p: Prospect) {
+  if (!confirm(`${p.prenom} ${p.nom} (${p.entreprise}) refuse d'être recontacté ? Le refus vaut pour tous les canaux.`)) return
+  await appel(api.PATCH('/v1/prospects/{id_}', { params: { path: { id_: p.id } }, body: { opposition: true } }), 'Opposition enregistrée')
+  await charger()
+}
+
+function actions(p: Prospect) {
+  return [[
+    { label: 'Messages LinkedIn', icon: 'i-lucide-linkedin', disabled: !!p.opposition, onSelect: () => voirMessages(p) },
+    { label: 'Envoyer l\'extrait (a répondu « extrait »)', icon: 'i-lucide-file-down', disabled: !!p.opposition, onSelect: () => demanderExtrait(p) },
+    { label: 'Nouvelle conversation', icon: 'i-lucide-message-square-plus', onSelect: () => conversation(p) }
+  ], [
+    { label: 'Modifier', icon: 'i-lucide-pencil', onSelect: () => modifier(p) },
+    { label: 'Refuse d\'être recontacté', icon: 'i-lucide-ban', color: 'error' as const, disabled: !!p.opposition, onSelect: () => opposition(p) }
+  ]]
+}
+</script>
+
+<template>
+  <Panneau id="prospects" titre="Prospects">
+    <template #actions>
+      <UButton icon="i-lucide-plus" label="Ajouter" @click="nouveau" />
+    </template>
+    <div class="flex flex-wrap gap-2 mb-4">
+      <UInput v-model="recherche" icon="i-lucide-search" placeholder="Rechercher…" class="w-72" />
+      <USelect v-model="segment" :items="['tous', ...SEGMENTS]" class="w-48" />
+      <span class="text-sm text-muted self-center">{{ filtres.length }} prospect(s)</span>
+    </div>
+    <UTable :data="filtres" :columns="colonnes" :loading="chargement">
+      <template #segment-cell="{ row }">
+        <UBadge variant="subtle" color="neutral">{{ row.original.segment }}</UBadge>
+      </template>
+      <template #nom-cell="{ row }">
+        <span :class="row.original.prenom ? '' : 'text-warning'">{{ row.original.prenom || '[Prénom à trouver]' }}</span> {{ row.original.nom }}
+        <UBadge v-if="row.original.opposition" color="error" variant="subtle" class="ml-1">opposition</UBadge>
+      </template>
+      <template #zone-cell="{ row }">{{ zoneProspect(row.original) }}</template>
+      <template #source-cell="{ row }"><span class="text-xs text-muted">{{ row.original.source }}</span></template>
+      <template #actions-cell="{ row }">
+        <UDropdownMenu :items="actions(row.original)">
+          <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" />
+        </UDropdownMenu>
+      </template>
+    </UTable>
+
+    <USlideover v-model:open="edition" :title="editionId === null ? 'Nouveau prospect' : 'Modifier le prospect'">
+      <template #body>
+        <div class="space-y-3">
+          <UFormField label="Segment">
+            <USelect v-model="form.segment" :items="[...SEGMENTS]" class="w-full" />
+          </UFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <UFormField label="Prénom"><UInput v-model="form.prenom" /></UFormField>
+            <UFormField label="Nom"><UInput v-model="form.nom" /></UFormField>
+          </div>
+          <UFormField label="Entreprise"><UInput v-model="form.entreprise" class="w-full" /></UFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <UFormField label="Code postal"><UInput v-model="form.code_postal" maxlength="5" /></UFormField>
+            <UFormField label="Commune"><UInput v-model="form.commune" /></UFormField>
+          </div>
+          <UFormField label="Zone" help="Départements « 21,71,89 » ou rayon « 21000:40 » ; vide : rayon autour du code postal">
+            <UInput v-model="form.zone" class="w-full" />
+          </UFormField>
+          <UFormField label="Rayon (km), si la zone est vide"><UInputNumber v-model="form.rayon_km" :min="1" :max="200" placeholder="40" /></UFormField>
+          <UFormField label="Profil LinkedIn"><UInput v-model="form.profil_linkedin" class="w-full" /></UFormField>
+          <div class="grid grid-cols-2 gap-3">
+            <UFormField label="Courriel"><UInput v-model="form.courriel" type="email" /></UFormField>
+            <UFormField label="Téléphone"><UInput v-model="form.telephone" /></UFormField>
+          </div>
+          <UFormField label="Source"><UInput v-model="form.source" class="w-full" /></UFormField>
+          <UFormField label="Notes"><UTextarea v-model="form.notes" class="w-full" /></UFormField>
+          <UCheckbox v-model="form.opposition" label="Refuse d'être recontacté" />
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2 w-full">
+          <UButton color="neutral" variant="ghost" label="Annuler" @click="edition = false" />
+          <UButton label="Enregistrer" @click="enregistrer" />
+        </div>
+      </template>
+    </USlideover>
+
+    <UModal v-model:open="messagesOuvert" :title="`Messages LinkedIn – ${messagesPour?.entreprise || messagesPour?.prenom || ''}`" :ui="{ content: 'max-w-3xl' }">
+      <template #body>
+        <div v-if="messagesChargement" class="text-sm text-muted">Calcul des chiffres de la zone…</div>
+        <div v-else-if="messages" class="space-y-4">
+          <UAlert v-if="messages.remarque" color="warning" variant="subtle" :title="messages.remarque" />
+          <p class="text-sm text-muted">
+            {{ messages.zone }} · {{ messages.sites }} sites · {{ messages.apparus_depuis_archive }} apparus depuis le début de l'archive ·
+            téléphone sur {{ messages.pct_sites_telephone }} des sites (préparation, ne pas annoncer en premier) · extraction du {{ dateFr(messages.extraction) }}
+          </p>
+          <div v-for="m in [
+            { titre: `Invitation (${messages.nb_caracteres_invitation} caractères sur 300)`, texte: messages.invitation },
+            { titre: 'Après acceptation', texte: messages.message },
+            { titre: 'Relance (J+7, une seule)', texte: messages.relance }]" :key="m.titre"
+          >
+            <div class="flex items-center justify-between mb-1">
+              <p class="font-medium text-sm">{{ m.titre }}</p>
+              <UButton size="xs" variant="outline" icon="i-lucide-copy" label="Copier" @click="copier(m.texte ?? '', m.titre)" />
+            </div>
+            <pre class="whitespace-pre-wrap text-sm rounded-md bg-elevated p-3 font-sans">{{ m.texte }}</pre>
+          </div>
+          <p class="text-xs text-muted">À copier à la main dans LinkedIn : rien n'est envoyé automatiquement.</p>
+        </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="extraitOuvert" title="Extrait de 20 lignes">
+      <template #body>
+        <div class="space-y-3">
+          <p class="text-sm">
+            {{ extraitPour?.entreprise || extraitPour?.prenom }} – zone {{ extraitPour ? zoneProspect(extraitPour) : '' }}
+          </p>
+          <UCheckbox v-model="confirme" label="Le prospect a répondu « extrait » : il a demandé l'extrait (jamais d'envoi à froid)." />
+          <UButton icon="i-lucide-play" label="Préparer l'extrait" :disabled="!confirme || !!tache" @click="lancerExtrait" />
+          <div v-if="tache" class="rounded-md bg-elevated p-3 text-sm">
+            <p>{{ tache.statut }} · <span class="text-muted">{{ tache.progression }}</span></p>
+            <p v-if="tache.erreur" class="text-error">{{ tache.erreur }}</p>
+            <ULink v-for="f in fichiersExtrait" :key="f" :href="lienSortie(f)" target="_blank" class="block text-primary">{{ f.split('/').pop() }}</ULink>
+          </div>
+          <p class="text-xs text-muted">Quelques minutes la première fois (recherche des SIRET). Après l'envoi, noter « envoyer extrait » dans la conversation.</p>
+        </div>
+      </template>
+    </UModal>
+  </Panneau>
+</template>

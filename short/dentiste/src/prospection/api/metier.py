@@ -53,6 +53,24 @@ def _spec(d: dict) -> segment.Spec:
         raise HTTPException(422, str(exc)) from exc
 
 
+# --- référentiels ------------------------------------------------------------------------------------
+
+@router.get("/referentiels", response_model=s.Referentiels, tags=["base"])
+def referentiels():
+    from .. import conversations as cv, fichier, historique
+    from ..vente import vendeur
+
+    return {
+        "champs_conversation": [{"nom": c, "choix": cv.CHOIX.get(c)} for c in store.CONVERSATION_COLONNES],
+        "objectif_conversations": cv.OBJECTIF, "seuil_go": cv.SEUIL_GO, "objectifs_segment": cv.SEGMENTS,
+        "types_structure": [{"valeur": k, "libelle": v} for k, v in segment.TYPES_STRUCTURE.items()],
+        "statuts": [{"valeur": k, "libelle": v} for k, v in segment.STATUTS.items()],
+        "colonnes": fichier.COLUMNS, "colonnes_essentielles": segment.COLONNES_ESSENTIELLES,
+        "types_evenement": list(historique.TYPES_EVENEMENT),
+        "prix": {k: float(v) for k, v in vendeur()["prix"].items() if isinstance(v, (int, float))},
+    }
+
+
 # --- prospects -------------------------------------------------------------------------------------
 
 @router.post("/prospects", response_model=s.Prospect, status_code=201, tags=["prospects"])

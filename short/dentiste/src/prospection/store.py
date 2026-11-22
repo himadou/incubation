@@ -140,7 +140,9 @@ def maintenant() -> str:
 def connect(path: Path | None = None) -> sqlite3.Connection:
     path = Path(path or CHEMIN)
     path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path, timeout=30, isolation_level=None)   # autocommit ; transactions explicites
+    # autocommit, transactions explicites ; check_same_thread=False : FastAPI peut ouvrir la connexion
+    # (dépendance) et l'utiliser (route) dans deux threads différents ; elle n'est jamais partagée entre requêtes.
+    con = sqlite3.connect(path, timeout=30, isolation_level=None, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA foreign_keys=ON")
