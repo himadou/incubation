@@ -383,3 +383,43 @@ def test_messages_linkedin(v4env):
     assert "département 21" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
     assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
     assert "plusieurs clients" in by["Eli"]["message"] and "départements 21 et 75" in by["Eli"]["message"]
+
+
+def test_relances_courriel(tmp_path):
+    from email import message_from_bytes, policy
+
+    from prospection import conversations, relances
+
+    path = conversations.build(tmp_path / "suivi.xlsx")
+    wb = load_workbook(path)
+    ws = wb["Conversations"]
+    col = {c.value: c.column for c in ws[1]}
+    data = [
+        {"entreprise": "Labo A", "interlocuteur": "Camille A", "courriel": "a@labo.fr", "zone": "21",
+         "sites_zone": 164},                                                         # premier contact
+        {"entreprise": "Labo B", "interlocuteur": "Lou B", "courriel": "b@labo.fr", "zone": "21",
+         "relance_envoyee": "oui"},                                                  # déjà relancé : rien
+        {"entreprise": "Labo C", "interlocuteur": "Sam C", "courriel": "c@labo.fr", "zone": "21000:40",
+         "date": "01/12/2026", "prix_annonce": 39},                                  # après conversation
+        {"entreprise": "Labo D", "interlocuteur": "Noa D", "courriel": "d@labo.fr", "zone": "21,71",
+         "prevente": "devis envoyé", "prix_annonce": 79},                            # relance du devis
+        {"entreprise": "Labo E", "interlocuteur": "Eli E", "courriel": "e@labo.fr", "opposition": "oui"},
+        {"entreprise": "Labo F", "interlocuteur": "Max F", "courriel": "", "prochaine_action": "envoyer documentation"},
+        {"entreprise": "Labo G", "interlocuteur": "Ali G", "courriel": "g@labo.fr", "prevente": "payé"},
+    ]
+    for i, d in enumerate(data, start=2):
+        for k, v in d.items():
+            ws.cell(i, col[k], v)
+    wb.save(path)
+    out = relances.build(path, out_dir=tmp_path / "out")
+    import csv as _csv
+    rows = list(_csv.DictReader((out / "relances-courriel.csv").open(encoding="utf-8-sig"), delimiter=";"))
+    assert [r["entreprise"] for r in rows] == ["Labo A", "Labo C", "Labo D", "Labo F"]
+    assert rows[3]["remarque"] == "courriel manquant dans le suivi"
+    msg = message_from_bytes((out / rows[0]["fichier_eml"]).read_bytes(), policy=policy.default)
+    body = msg.get_content()
+    assert msg["To"].endswith("<a@labo.fr>") and "département 21" in msg["Subject"]
+    assert "164 cabinets" in body and "opposer" in body and "une seule relance" in body
+    assert msg["Subject"] == "Cabinets dentaires dans le département 21 : 20 minutes d'échange ?"
+    devis = message_from_bytes((out / rows[2]["fichier_eml"]).read_bytes(), policy=policy.default)
+    assert "79 € HT" in devis.get_content() and "départements 21 et 71" in devis["Subject"]

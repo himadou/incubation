@@ -26,22 +26,25 @@ PREVENTE_COMPTEE = ("devis signé", "payé")
 OBJECTIONS = ["prix", "téléphone", "zone", "confiance", "timing", "besoin", "autre", "aucune"]
 OUI_NON = ["oui", "non", "neutre"]
 FREQUENCES = ["quotidienne", "hebdomadaire", "mensuelle", "jamais"]
+ACTIONS = ["relancer", "envoyer extrait", "envoyer documentation", "relancer devis", "rien"]
 CANAUX = ["LinkedIn", "annuaire", "recommandation", "courriel", "téléphone", "autre"]
 
 # (colonne, largeur) — ordre de la fiche de notes du script, §7
 COLONNES = [
-    ("n°", 5), ("date", 11), ("segment", 16), ("entreprise", 24), ("interlocuteur", 20), ("zone", 14),
+    ("n°", 5), ("date", 11), ("segment", 16), ("entreprise", 24), ("interlocuteur", 20), ("courriel", 26), ("zone", 14),
     ("sites_zone", 10), ("prix_annonce", 11), ("canal_origine", 14), ("cinq_derniers_cabinets", 40),
     ("delai_connaissance_installation", 22), ("fichier_deja_achete", 20), ("prix_paye", 10),
     ("temps_prospection_mois", 14), ("valeur_cabinet_an", 16), ("zone_voulue", 16), ("interets", 24),
     ("frequence", 13), ("interet_alerte_cessions", 12), ("interet_licence", 12), ("utile", 30), ("manque", 30),
     ("reaction_prix", 36), ("objection_principale", 14), ("prevente", 14), ("montant", 10),
     ("recommandations", 24), ("opposition", 11), ("prochaine_action", 22), ("date_relance", 11),
+    ("relance_envoyee", 11),
 ]
 CHOIX = {
     "segment": list(SEGMENTS), "canal_origine": CANAUX, "frequence": FREQUENCES,
     "interet_alerte_cessions": OUI_NON, "interet_licence": OUI_NON, "objection_principale": OBJECTIONS,
-    "prevente": PREVENTE, "opposition": ["oui", "non"],
+    "prevente": PREVENTE, "opposition": ["oui", "non"], "relance_envoyee": ["oui", "non"],
+    "prochaine_action": ACTIONS,
 }
 
 
