@@ -20,7 +20,7 @@ Préparé le 22/11/2026 (dossier v4.2, §3.14 « Risques juridiques », §7 « C
 
 ### A2. Information individuelle des praticiens (art. 14)
 5. Comment remplir l'obligation d'information envers des milliers de praticiens dont je ne contacte aucun ? Pistes du dossier : **page publique d'information** (source par champ, finalité, durée, opposition) et **e-mail d'information annuel** aux adresses détenues (≈ 5 % des sites). L'exception d'« effort disproportionné » (art. 14.5.b) peut-elle s'appliquer au reste ?
-6. Les clients reprennent une mention art. 14 au premier contact (kit C3). Le texte vous convient-il ?
+6. Les clients reprennent une mention art. 14 au premier contact (kit d'information et d'opposition joint). Le texte vous convient-il ?
 
 ### A3. Réutilisation des sources
 7. **RPPS / Annuaire Santé** : la Licence Ouverte 2.0 et les CGU de l'Annuaire Santé autorisent-elles la **revente** d'un fichier dérivé à des fins de prospection ? Je n'ai **pas lu la charte de réutilisation du RPPS** : pouvez-vous en vérifier les conditions ? Mentions faites aujourd'hui : « Source : RPPS – Annuaire Santé » et la date de l'extraction sur chaque fichier.
@@ -36,7 +36,7 @@ Préparé le 22/11/2026 (dossier v4.2, §3.14 « Risques juridiques », §7 « C
 ### A6. Liste d'opposition commune
 12. Une opposition reçue par un client (ou par moi) est retirée de **tous** les fichiers livrés, pour tous les clients, et conservée au moins 3 ans. Est-ce correct (base légale, durée, information de la personne) ?
 
-### A7. Conditions de vente et licence d'usage (contenu C4, à rédiger)
+### A7. Conditions de vente et licence d'usage (à rédiger)
 13. Rédaction des **conditions générales de vente et de la licence d'usage** : finalité déclarée (prospection d'une offre en rapport avec la profession), usage pour le compte du client seulement, interdiction de revente et de diffusion, application de la liste d'opposition, **aucune garantie de résultat**, limitation de responsabilité, durée de conservation des fichiers livrés, licence multi-clients pour les prestataires et agences.
 14. Ma responsabilité si un client fait un **usage illicite** du fichier (démarchage hors profession, non-respect des oppositions) : que doivent prévoir les conditions, et quels contrôles raisonnables dois-je faire (finalité déclarée dans le formulaire de commande, engagements cochés) ?
 15. Mentions obligatoires du **formulaire de commande** (Tally) et du **site** (mentions légales, information RGPD des clients) ; hébergement par Tally et paiement par Stripe : contrats de sous-traitance (DPA) à signer ?
