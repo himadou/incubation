@@ -1,0 +1,6 @@
+segment;prenom;nom;entreprise;code_postal;commune;zone;rayon_km;profil_linkedin;opposition
+labo;Camille;EXEMPLE;Laboratoire Exemple;21000;Dijon;;40;https://www.linkedin.com/in/exemple;
+agent;Alex;MODELE;;;;21,71,89;;;
+freelance;Sam;TYPE;;;;69;;;
+prestataire RDV;Charlie;ESSAI;Rendez-vous Exemple;;;13,83,84;;;
+agence;Dominique;DEMO;Agence Exemple;;;75,92,93,94;;;

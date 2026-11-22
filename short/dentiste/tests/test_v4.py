@@ -355,21 +355,31 @@ def test_suivi_conversations(tmp_path):
 
 
 def test_messages_linkedin(v4env):
+    import csv as _csv
+
     from prospection import linkedin
 
-    labos = v4env / "labos.csv"
-    labos.write_text("prenom;nom;laboratoire;code_postal;commune;profil_linkedin;rayon_km;opposition\n"
-                     "Camille;X;Labo Très Long Nom De Laboratoire De Prothèse Dentaire Exemple;21000;Dijon;;50;\n"
-                     "Alex;Y;Labo Opposé;21000;Dijon;;;oui\n"
-                     "Sam;Z;Labo Inconnu;99999;Nulle Part;;;\n", encoding="utf-8")
-    out = linkedin.build(labos, out_dir=v4env / "li")
-    import csv as _csv
+    prospects = v4env / "prospects.csv"
+    prospects.write_text(
+        "segment;prenom;nom;entreprise;code_postal;commune;zone;rayon_km;profil_linkedin;opposition\n"
+        "labo;Camille;X;Labo Très Long Nom De Laboratoire De Prothèse Dentaire Exemple;21000;Dijon;;50;;\n"
+        "labo;Alex;Y;Labo Opposé;21000;Dijon;;;;oui\n"
+        "labo;Sam;Z;Labo Inconnu;99999;Nulle Part;;;;\n"
+        "agent;Lou;A;;;;21;;;\n"
+        "prestataire RDV;Noa;B;RDV Pro;;;21000:30;;;\n"
+        "agence;Eli;C;Agence Longue Dénomination Sociale Pour Tester La Limite;;;21,75;;;\n"
+        "inconnu;Max;D;;;;21;;;\n", encoding="utf-8")
+    out = linkedin.build(prospects, out_dir=v4env / "li")
     rows = list(_csv.DictReader((out / "messages-linkedin.csv").open(encoding="utf-8-sig"), delimiter=";"))
-    assert [r["laboratoire"] for r in rows] == ["Labo Très Long Nom De Laboratoire De Prothèse Dentaire Exemple",
-                                                "Labo Inconnu"]                       # opposition ignorée
-    assert int(rows[0]["nb_caracteres_invitation"]) <= linkedin.LIMITE_INVITATION
-    assert int(rows[0]["sites"]) > 0 and "Dijon" in rows[0]["message"]
-    assert "recontacté" in rows[0]["message"]                                        # moyen de refuser
-    assert rows[1]["remarque"].startswith("non traité")
-    for interdit in ("gratuit", "offert", "garanti"):
-        assert interdit not in rows[0]["message"].lower()
+    by = {r["prenom"]: r for r in rows}
+    assert "Alex" not in by                                                   # opposition ignorée
+    assert by["Sam"]["remarque"].startswith("non traité") and by["Max"]["remarque"].startswith("non traité")
+    for p in ("Camille", "Lou", "Noa", "Eli"):
+        r = by[p]
+        assert int(r["nb_caracteres_invitation"]) <= linkedin.LIMITE_INVITATION, p
+        assert int(r["sites"]) > 0 and "recontacté" in r["message"], p
+        for interdit in ("gratuit", "offert", "garanti"):
+            assert interdit not in r["message"].lower(), (p, interdit)
+    assert "département 21" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
+    assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
+    assert "plusieurs clients" in by["Eli"]["message"] and "départements 21 et 75" in by["Eli"]["message"]

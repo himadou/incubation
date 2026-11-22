@@ -205,8 +205,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--force", action="store_true", help="remplacer un fichier existant (efface les notes)")
     p.set_defaults(func=cmd_suivi_conversations)
 
-    p = sub.add_parser("messages-linkedin", help="Messages LinkedIn personnalisés pour une liste de labos")
-    p.add_argument("labos", help="CSV ; des labos (modèle : templates/labos-linkedin.example.csv)")
+    p = sub.add_parser("messages-linkedin", help="Messages LinkedIn personnalisés (labos, agents, prestataires…)")
+    p.add_argument("labos", help="CSV ; des prospects (modèle : templates/prospects-linkedin.example.csv)")
     p.add_argument("--rayon", type=float, default=40.0, help="rayon par défaut en km (colonne rayon_km sinon)")
     p.set_defaults(func=cmd_messages_linkedin)
 
