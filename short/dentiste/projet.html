@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.6-23112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.7-23112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.6 (23/11/2026)</h1>
+dentaire — Version v4.7 (23/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,24 +241,29 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.6</strong> remplace la v4.5 (23/11/2026) : FINESS lu dans le flux
-quotidien de l’ANS, <strong>standard de l’organisme
-gestionnaire</strong> des centres de santé livré dans une colonne
-séparée, <strong>vérification manuelle sourcée</strong> (confiance B)
-pour les contacts restants et les retours des clients ; ROR vérifié et
-écarté (section 0, « Ce qui change par rapport à la v4.5 »). La v4.5
-remplaçait la v4.4 (22/11/2026) : une <strong>nouvelle source de
-téléphones</strong>, l’annuaire santé Ameli de la CNAM (données
-ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en <strong>sites
-distincts</strong>, le téléphone passe de 13,4 % à 66,5 % en Côte-d’Or,
-de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans le Rhône
-(section 0, « Ce qui change par rapport à la v4.4 »). Sa réutilisation
-est <strong>à faire valider par un avocat</strong>. La v4.4 remplaçait
-la v4.3 (22/11/2026) : décision de construire <strong>dès maintenant, en
-local</strong>, le backend complet et une interface web (Nuxt 4 + Nuxt
-UI 4) qui remplace le formulaire Tally, sans attendre le GO (section 0,
-« Ce qui change par rapport à la v4.3 » ;
-<code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
+v4.7</strong> remplace la v4.6 (23/11/2026) : deux <strong>règles de
+rapprochement Ameli</strong> en plus (un seul fixe parmi plusieurs
+numéros ; adresse RPPS vide), téléphone France <strong>77,4 → 78,4
+%</strong> des sites ; <strong>liste nationale à compléter</strong> avec
+propositions pré-remplies, confirmées à la main (section 0, « Ce qui
+change par rapport à la v4.6 »). La v4.6 remplaçait la v4.5 (23/11/2026)
+: FINESS lu dans le flux quotidien de l’ANS, <strong>standard de
+l’organisme gestionnaire</strong> des centres de santé livré dans une
+colonne séparée, <strong>vérification manuelle sourcée</strong>
+(confiance B) pour les contacts restants et les retours des clients ;
+ROR vérifié et écarté (section 0, « Ce qui change par rapport à la v4.5
+»). La v4.5 remplaçait la v4.4 (22/11/2026) : une <strong>nouvelle
+source de téléphones</strong>, l’annuaire santé Ameli de la CNAM
+(données ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en
+<strong>sites distincts</strong>, le téléphone passe de 13,4 % à 66,5 %
+en Côte-d’Or, de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans
+le Rhône (section 0, « Ce qui change par rapport à la v4.4 »). Sa
+réutilisation est <strong>à faire valider par un avocat</strong>. La
+v4.4 remplaçait la v4.3 (22/11/2026) : décision de construire
+<strong>dès maintenant, en local</strong>, le backend complet et une
+interface web (Nuxt 4 + Nuxt UI 4) qui remplace le formulaire Tally,
+sans attendre le GO (section 0, « Ce qui change par rapport à la v4.3 »
+; <code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
 (22/11/2026) : le <strong>premier contact donne de la valeur avant de
 demander</strong> (portrait chiffré de la zone du prospect, sans donnée
 personnelle ; extrait de 20 lignes sur réponse seulement ; conversation
@@ -336,10 +341,11 @@ publication de l’ANS</strong> (hypothèse)</td>
 (Côte-d’Or), <strong>17,9 %</strong> (Creuse), <strong>42,3 %</strong>
 (Rhône) ; e-mail 3,5–7,1 % ; SIRET <strong>89 % / 68 % / 92 %</strong>.
 <strong>Avec l’annuaire santé Ameli (v4.5)</strong> : téléphone
-<strong>66,5 % / 85,7 % / 88,4 %</strong>, France 77,4 % des sites
-(réutilisation <strong>à faire valider par un avocat</strong>). France,
-RPPS seul : téléphone 19,8 %, e-mail 4,9 % des sites (section 3.4). En
-lignes d’activité : téléphone 31 %, e-mail 4,4 %, SIRET 62 %</td>
+<strong>66,5 % / 85,7 % / 88,4 %</strong>, France 78,4 % des sites
+depuis la v4.7 (77,4 % en v4.5 ; réutilisation <strong>à faire valider
+par un avocat</strong>). France, RPPS seul : téléphone 19,8 %, e-mail
+4,9 % des sites (section 3.4). En lignes d’activité : téléphone 31 %,
+e-mail 4,4 %, SIRET 62 %</td>
 </tr>
 <tr class="even">
 <td>Clients visés</td>
@@ -385,6 +391,44 @@ levée du recadrage : <strong>non tranché</strong> (v4.5)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.6">Ce qui change par rapport à
+la v4.6</h3>
+<ol type="1">
+<li><strong>Mesure des cas Ameli écartés</strong> (23/11/2026, données
+du 22/11) : en France, 945 structures sans téléphone avaient un numéro
+Ameli écarté par le rapprochement (« adresse discordante » ou «
+plusieurs numéros »). Répartition : un seul fixe parmi des mobiles 165 ;
+numéro partagé par plus de praticiens 99 ; autres numéros déjà livrés à
+un autre site 96 ; adresse RPPS vide 75 ; cabinet de groupe, une ligne
+par praticien 183 ; numéro d’un autre site du praticien 79 + 38 ;
+déménagement possible 201 ; autres 9.</li>
+<li><strong>Deux règles automatiques en plus</strong> (confiance A,
+règle indiquée dans la source) : plusieurs numéros à la bonne adresse
+dont <strong>un seul fixe</strong>, les autres mobiles → le fixe ;
+<strong>adresse RPPS vide</strong> → le numéro Ameli unique du praticien
+au même code postal, sauf s’il est à l’adresse d’une autre structure
+RPPS du même praticien. La règle de la v4.5 « plusieurs numéros
+différents = aucun » reste vraie pour les autres cas. Gain mesuré :
+<strong>+296 structures</strong> ; téléphone en sites distincts
+<strong>66,5 % / 85,7 % / 88,4 %</strong> (inchangé en 21, 23, 69) et
+<strong>77,4 → 78,4 %</strong> en France.</li>
+<li><strong>Liste nationale à compléter</strong>
+(<code>a-completer --national</code>) : 5 022 sites sans téléphone, par
+priorité. Les 531 lignes de priorité 1 portent une
+<strong>proposition</strong> pré-remplie par une règle (déménagement
+possible 192, cabinet de groupe 160, numéro majoritaire 89, seul numéro
+restant 81) ; elle n’entre dans <code>data/contacts-manuels.csv</code>
+(confiance B) qu’après confirmation à la main. Les numéros d’un autre
+site du praticien ne sont plus proposés. Un LLM a été envisagé et écarté
+: les cas faciles se règlent par des règles explicables, les cas
+difficiles demandent l’adresse actuelle du cabinet, donc le web et les
+sources exclues (<strong>hypothèse</strong> de jugement, non
+mesurée).</li>
+<li><strong>Correction</strong> : un numéro de voie écrit avec un zéro
+initial (« 08 RUE ») ne correspondait pas au même numéro sans zéro (11
+structures ; rapprochements Ameli et SIRET).</li>
+</ol>
+<p>Le reste de la v4.6 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.5">Ce qui change par rapport à
 la v4.5</h3>
 <ol type="1">
@@ -881,10 +925,10 @@ dentaires sur 145 en PACA, écarté</td>
 % / 68 % / 92 % (21 / 23 / 69 ; hypothèse 85–90 %) ; téléphone 13,4 % /
 17,9 % / 42,3 % sans Ameli ; e-mail 3,5–7,1 %. <strong>Mesuré le
 23/11/2026</strong> avec l’annuaire santé Ameli : téléphone <strong>66,5
-% / 85,7 % / 88,4 %</strong>, France 77,4 % des sites ; numéro identique
-au RPPS dans 88,4 % des cas comparables. <strong>Reste une
-hypothèse</strong> : e-mail 15–25 % avec la lecture des sites de
-cabinets (après avis juridique)</td>
+% / 85,7 % / 88,4 %</strong>, France 77,4 % des sites, 78,4 % avec les
+règles de la v4.7 ; numéro identique au RPPS dans 88,4 % des cas
+comparables. <strong>Reste une hypothèse</strong> : e-mail 15–25 % avec
+la lecture des sites de cabinets (après avis juridique)</td>
 </tr>
 <tr class="even">
 <td>12</td>
@@ -1482,9 +1526,11 @@ avocat</strong></td>
 <td>Téléphone manquant (v4.5)</td>
 <td>Annuaire santé Ameli (CNAM, Licence Ouverte 2.0, hebdomadaire) :
 praticien retrouvé par nom, premier prénom et code postal, adresse
-concordante avec le RPPS ; plusieurs numéros différents = aucun ;
-centres de santé par numéro FINESS ; <strong>réutilisation à faire
-valider par un avocat</strong></td>
+concordante avec le RPPS ; plusieurs numéros différents = aucun, sauf un
+seul fixe parmi des mobiles (v4.7) ; adresse RPPS vide : numéro unique
+du praticien au même code postal (v4.7) ; centres de santé par numéro
+FINESS ; <strong>réutilisation à faire valider par un
+avocat</strong></td>
 <td>1</td>
 </tr>
 <tr class="odd">
@@ -1577,9 +1623,9 @@ seuil de recadrage en 21 et 23</td>
 <tr class="odd">
 <td>Annuaire santé Ameli (v4.5, mesuré le 23/11/2026)</td>
 <td>Non prévu en v4.1</td>
-<td><strong>66,5 % / 85,7 % / 88,4 %</strong> ; France 19,8 → 77,4 % ;
-numéro identique au RPPS dans 88,4 % des 3 016 cas comparables ; avis
-juridique avant toute vente</td>
+<td><strong>66,5 % / 85,7 % / 88,4 %</strong> ; France 19,8 → 77,4 %
+(78,4 % en v4.7) ; numéro identique au RPPS dans 88,4 % des 3 016 cas
+comparables ; avis juridique avant toute vente</td>
 </tr>
 </tbody>
 </table>

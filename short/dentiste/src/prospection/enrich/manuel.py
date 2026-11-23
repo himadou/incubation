@@ -39,7 +39,8 @@ CHAMPS = ("telephone", "email")
 ACTIONS = ("ajouter", "invalider")
 MOTIF_SITE = "site de l'organisme gestionnaire"
 MOTIF_FICHIER = "fichier de l'organisme gestionnaire (autorisation écrite)"
-MOTIFS = (MOTIF_SITE, MOTIF_FICHIER, "retour client", "appel du client")
+MOTIF_AMELI = "annuaire santé Ameli (rapprochement vérifié à la main)"
+MOTIFS = (MOTIF_SITE, MOTIF_FICHIER, MOTIF_AMELI, "retour client", "appel du client")
 EXPIRATION_MOIS = 6           # hypothèse : durée de validité d'une vérification manuelle
 DOMAINES_EXCLUS = ("google.", "goo.gl", "pagesjaunes.", "doctolib.", "ordre-chirurgiens-dentistes.",
                    "oncd.", "facebook.", "linkedin.")

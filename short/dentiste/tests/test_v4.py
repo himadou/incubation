@@ -752,10 +752,77 @@ def test_manuel_end_to_end(v4env):
 
 def test_a_completer(v4env):
     path = completer.ecrire(fichier.parse_zone("21"), out_dir=v4env / "a-completer")
-    ws = load_workbook(path)["À compléter"]
+    wb = load_workbook(path)
+    assert wb.sheetnames == ["Lisez-moi", "Synthèse", "À compléter"]
+    ws = wb["À compléter"]
     hdr = [c.value for c in ws[1]]
-    ids = {row[0] for row in ws.iter_rows(min_row=2, values_only=True)}
+    rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
     assert hdr == completer.COLONNES
-    assert "S1" not in ids and "S1B" not in ids and "S2B" not in ids        # leur site a un numéro
-    assert "S4" in ids
-    assert manuel.FICHIER.exists()
+    assert set(manuel.COLONNES) - {"finess"} <= set(hdr)                 # colonnes du fichier manuel
+    assert not {"S1", "S1B", "S2B"} & set(rows)                           # leur site a un numéro
+    s4 = rows["S4"]
+    assert s4["priorite"] == 1 and s4["motif_ameli"] == "adresse discordante"
+    assert "0380333333" in s4["ameli_candidats"] and "9 AVENUE FOCH" in s4["ameli_candidats"]
+    assert s4["aide_verification"] and s4["champ"] == "telephone" and s4["action"] == "ajouter"
+    assert (path.with_suffix(".csv")).exists() and manuel.FICHIER.exists()
+
+
+def test_a_completer_national_et_import(v4env):
+    path = completer.ecrire(None, out_dir=v4env / "a-completer")
+    assert path.name == "a-completer-france.xlsx"
+    wb = load_workbook(path)
+    synth = {r[0]: r for r in wb["Synthèse"].iter_rows(min_row=2, values_only=True)}
+    assert "France" in synth and synth["France"][1] == 1                  # S4 seul site sans numéro
+    ws = wb["À compléter"]
+    hdr = [c.value for c in ws[1]]
+    col = {h: i + 1 for i, h in enumerate(hdr)}
+    assert ws.cell(2, col["id_structure"]).value == "S4"
+    # proposition pré-remplie : seul numéro Ameli du praticien, à une autre adresse
+    assert ws.cell(2, col["valeur"]).value == "0380333333"
+    assert ws.cell(2, col["regle_proposition"]).value == completer.REGLE_DEMENAGEMENT
+    assert ws.cell(2, col["motif"]).value == manuel.MOTIF_AMELI
+    # 1) non confirmée : ignorée
+    assert completer.importer(path, auteur="test") == (0, []) and manuel.lire() == []
+    # 2) confirmée mais source exclue : refusée
+    ws.cell(2, col["confirme"], "oui")
+    ws.cell(2, col["source_url"], "https://www.pagesjaunes.fr/x")
+    wb.save(path)
+    n, refus = completer.importer(path, auteur="test")
+    assert n == 0 and len(refus) == 1 and "exclue" in refus[0][1] and manuel.lire() == []
+    # 3) confirmée : ajoutée, une seule fois
+    ws.cell(2, col["source_url"]).value = None
+    wb.save(path)
+    assert completer.importer(path, auteur="test") == (1, [])
+    assert completer.importer(path, auteur="test") == (0, [])              # pas de doublon
+    contenu = manuel.lire()
+    assert contenu[0]["id_structure"] == "S4" and contenu[0]["auteur"] == "test"
+    assert contenu[0]["date_verification"] == date.today().isoformat()
+    pr, rows, _ = fichier.compute(fichier.parse_zone("21"), network=False, siret=False)
+    idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
+    s4 = next(r for r in rows if r[idx["id_structure"]] == "S4")
+    assert s4[idx["telephone"]] == "+33380333333" and s4[idx["confiance_contact"]] == "B"
+
+
+def test_a_completer_valeur_modifiee_sans_confirmation(v4env):
+    path = completer.ecrire(None, out_dir=v4env / "a-completer")
+    wb = load_workbook(path)
+    ws = wb["À compléter"]
+    col = {c.value: i + 1 for i, c in enumerate(ws[1])}
+    ws.cell(2, col["valeur"], "03 80 12 12 12")                            # saisie personnelle
+    ws.cell(2, col["motif"], "retour client")
+    wb.save(path)
+    assert completer.importer(path, auteur="test") == (1, [])
+
+
+def test_ameli_regles_seul_fixe_et_adresse_vide():
+    from prospection.enrich import ameli as A
+    index = {("DUPONT", "21000"): [("Jean", "03 80 10 10 10", "1 RUE A"), ("Jean", "06 10 10 10 10", "1 RUE A")],
+             ("DURAND", "21000"): [("Paul", "03 80 20 20 20", "1 RUE A"), ("Paul", "03 80 30 30 30", "1 RUE A")],
+             ("MARTIN", "21000"): [("Luc", "03 80 40 40 40", "5 RUE B")]}
+    assert A.choose([("Jean", "Dupont")], "1 RUE A", "21000", index) == ("03 80 10 10 10", A.ACCEPTE_FIXE)
+    assert A.choose([("Paul", "Durand")], "1 RUE A", "21000", index) == (None, "plusieurs numéros")
+    assert A.choose([("Luc", "Martin")], None, "21000", index) == ("03 80 40 40 40", A.ACCEPTE_ADRESSE_VIDE)
+    assert A.choose([("Luc", "Martin")], "", "21000", index, ["5 RUE B"]) == (None, "adresse discordante")
+    assert A.choose([("Luc", "Martin")], "9 RUE C", "21000", index) == (None, "adresse discordante")
+    from prospection.enrich.siret import address_match
+    assert address_match("08 RUE DU FAUX BAIL", "8 RUE DU FAUX BAIL", "10000")

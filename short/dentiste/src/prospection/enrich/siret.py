@@ -67,7 +67,7 @@ def split_address(text: str | None, code_postal: str | None = None) -> tuple[str
     if colle:                                   # « 1T COURS ... » : indice colle au numéro
         tokens[0:1] = [colle.group(1), colle.group(2)]
     if tokens and tokens[0].isdigit():
-        num = tokens.pop(0)
+        num = tokens.pop(0).lstrip("0") or "0"      # « 08 RUE » = « 8 RUE »
         if tokens and tokens[0] in INDICES:
             tokens.pop(0)
     return num, " ".join(ABREVIATIONS.get(tok, tok) for tok in tokens)

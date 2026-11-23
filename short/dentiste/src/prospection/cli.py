@@ -189,9 +189,19 @@ def cmd_mesure(args: argparse.Namespace) -> int:
 def cmd_a_completer(args: argparse.Namespace) -> int:
     from . import completer, fichier
 
-    path = completer.ecrire(fichier.parse_zone(args.depts, args.rayon), centres=args.centres,
-                            network=not args.sans_reseau)
-    log.info("Sites à vérifier à la main : %s", path)
+    if args.importer:
+        n, refus = completer.importer(Path(args.importer), auteur=args.auteur)
+        log.info("%d ligne(s) ajoutée(s) à data/contacts-manuels.csv ; %d refusée(s)", n, len(refus))
+        return 1 if refus else 0
+    if args.national:
+        path = completer.ecrire(None, centres=args.centres, network=args.reseau)
+    elif args.depts or args.rayon:
+        path = completer.ecrire(fichier.parse_zone(args.depts, args.rayon), centres=args.centres,
+                                network=not args.sans_reseau)
+    else:
+        log.error("Indiquer --national, --depts, --rayon ou --importer")
+        return 2
+    log.info("Sites à vérifier à la main : %s (+ CSV)", path)
     return 0
 
 
@@ -329,10 +339,14 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("a-completer", help="Sites encore sans téléphone, à vérifier à la main (contacts-manuels.csv)")
     g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--national", action="store_true", help="France entière (caches seulement, sauf --reseau)")
     g.add_argument("--depts", help="départements séparés par des virgules (ex. 21,71)")
     g.add_argument("--rayon", help="CODE_POSTAL:KM (ex. 21000:40)")
+    g.add_argument("--importer", metavar="XLSX", help="ajouter à contacts-manuels.csv les lignes remplies d'une liste")
     p.add_argument("--centres", action="store_true", help="centres de santé seulement, regroupés par gestionnaire")
     p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
+    p.add_argument("--reseau", action="store_true", help="--national : interroger l'API SIRET et les MX (long)")
+    p.add_argument("--auteur", help="--importer : auteur des lignes dont la colonne auteur est vide")
     p.set_defaults(func=cmd_a_completer)
 
     p = sub.add_parser("mesure", help="Phase A : remplissage avant/après chaque correction + repère BODACC")
