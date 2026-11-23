@@ -7,18 +7,18 @@ conditions de vente, rôle de fournisseur de données (RGPD), périmètre du dis
 <h2>1. Qui fait quoi</h2>
 <ul>
   <li><strong>{{ vendeur.nom }}</strong> constitue et met à jour le fichier de cabinets à partir de sources publiques
-    (RPPS – Annuaire Santé ; FINESS ; base Sirene) et le vend : il est <strong>responsable du traitement</strong> de
+    (RPPS – Annuaire Santé ; annuaire santé Ameli pour les téléphones ; FINESS ; base Sirene) et le vend : il est <strong>responsable du traitement</strong> de
     cette base. Il ne contacte aucun cabinet et n'envoie rien au nom de ses clients.</li>
   <li><strong>Vous (le client)</strong> décidez des cabinets que vous contactez et des messages envoyés : vous êtes
     <strong>responsable du traitement</strong> de votre prospection. Les deux traitements sont distincts
     (recommandations CNIL du 12/06/2024 sur la réutilisation de données publiées, à relire).</li>
-  <li>Source à citer : « Source : RPPS – Annuaire Santé (ANS) » et la date de l'extraction (Licence Ouverte 2.0).</li>
+  <li>Source à citer : « Source : RPPS – Annuaire Santé (ANS) » et la date de l'extraction (Licence Ouverte 2.0) ; pour un téléphone dont la colonne <code>source_telephone</code> indique l'annuaire santé Ameli, « annuaire santé Ameli (CNAM) ».</li>
 </ul>
 
 <h2>2. Mention d'information à reprendre (art. 14 RGPD)</h2>
 <p>À placer en pied de chaque courrier et de chaque courriel, au plus tard au premier contact. Texte à adapter :</p>
 <p class="small">« [Votre laboratoire] traite vos coordonnées professionnelles, issues de l'annuaire public RPPS
-(Annuaire Santé, Agence du Numérique en Santé), pour vous présenter ses services de laboratoire de prothèse dentaire
+(Annuaire Santé, Agence du Numérique en Santé) et, pour le téléphone, de l'annuaire santé Ameli (CNAM), pour vous présenter ses services de laboratoire de prothèse dentaire
 (intérêt légitime, art. 6.1.f RGPD). Elles sont conservées au plus 3 ans après notre dernier échange. Vous pouvez à
 tout moment vous opposer à ce traitement et ne plus être sollicité(e), et exercer vos droits d'accès, de rectification
 et d'effacement, par courriel à [adresse] ou par téléphone au [numéro]. Vous pouvez aussi introduire une réclamation
@@ -66,7 +66,7 @@ repas 30 €, 2 par an).</p>
 <tr><th>Base légale</th><td>Intérêt légitime (art. 6.1.f) ; analyse d'intérêt légitime à conserver</td></tr>
 <tr><th>Personnes concernées</th><td>Chirurgiens-dentistes et centres de santé de la zone</td></tr>
 <tr><th>Données</th><td>Nom, prénom, adresse, téléphone et courriel professionnels publiés, type de structure, historique des contacts</td></tr>
-<tr><th>Source</th><td>Fichier acheté à {{ vendeur.nom }} (RPPS – Annuaire Santé, FINESS, Sirene)</td></tr>
+<tr><th>Source</th><td>Fichier acheté à {{ vendeur.nom }} (RPPS – Annuaire Santé, annuaire santé Ameli, FINESS, Sirene)</td></tr>
 <tr><th>Durée de conservation</th><td>3 ans après le dernier contact venant du prospect (à fixer avec l'avocat) ; liste d'opposition conservée au moins 3 ans</td></tr>
 <tr><th>Destinataires</th><td>Personnes chargées de la prospection au laboratoire</td></tr>
 <tr><th>Sécurité</th><td>Accès restreint au fichier et au tableau de suivi ; aucune donnée de patient</td></tr>
