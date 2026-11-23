@@ -58,9 +58,9 @@ Téléphone après correction : 85,7 % des sites, au-dessus du seuil hypothétiq
 | + SIRET par l'API Recherche d'entreprises | 37,0 % | 42,4 % | 3,5 % | 84,4 % | 92,0 % |
 | + FINESS (centres de santé) | 37,0 % | 42,4 % | 3,5 % | 84,4 % | 92,0 % |
 | + annuaire santé Ameli (téléphone) | 84,1 % | 88,4 % | 3,5 % | 84,4 % | 92,0 % |
-| + vérification manuelle (confiance B) | 84,1 % | 88,4 % | 3,5 % | 84,4 % | 92,0 % |
+| + vérification manuelle (confiance B) | 85,3 % | 90,0 % | 3,5 % | 84,4 % | 92,0 % |
 
-Téléphone après correction : 88,4 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
+Téléphone après correction : 90,0 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
 
 ### France entière — 30267 structures, 23258 sites distincts
 
@@ -72,7 +72,7 @@ Téléphone après correction : 88,4 % des sites, au-dessus du seuil hypothétiq
 | + SIRET par l'API Recherche d'entreprises | 17,7 % | 19,8 % | 4,9 % | 44,6 % | 49,7 % |
 | + FINESS (centres de santé) | 17,7 % | 19,8 % | 4,9 % | 44,6 % | 49,7 % |
 | + annuaire santé Ameli (téléphone) | 75,0 % | 78,4 % | 4,9 % | 44,6 % | 49,7 % |
-| + vérification manuelle (confiance B) | 75,0 % | 78,4 % | 4,9 % | 44,6 % | 49,7 % |
+| + vérification manuelle (confiance B) | 76,1 % | 79,8 % | 4,9 % | 44,6 % | 49,7 % |
 
 ### Détail des étapes
 
@@ -87,7 +87,7 @@ Téléphone après correction : 88,4 % des sites, au-dessus du seuil hypothétiq
 | 23 | 21 | 0 | 0 | 2 | 2 | 0 |
 | 69 | 436 | 1 | 7 | 121 | 3 | 17 |
 
-- Vérification manuelle (`data/contacts-manuels.csv`, confiance B) : 2 valeurs ajoutées, 0 invalidées, 0 lignes rejetées, 0 désaccords avec une valeur officielle (France).
+- Vérification manuelle (`data/contacts-manuels.csv`, confiance B) : 331 valeurs ajoutées, 0 invalidées, 0 lignes rejetées, 0 désaccords avec une valeur officielle (France).
 - Contrôle : un téléphone invalide, un e-mail mal formé, MSSanté ou sans enregistrement MX ne sont pas livrés.
 - API Recherche d'entreprises (structures sans SIRET, hors centres) :
 
