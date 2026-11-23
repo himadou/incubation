@@ -30,9 +30,9 @@ Unités : **structures** RPPS et **sites distincts** (même SIRET, ou même adre
 | + SIRET par l'API Recherche d'entreprises | 10,6 % | 13,4 % | 5,5 % | 84,7 % | 89,0 % |
 | + FINESS (centres de santé) | 10,6 % | 13,4 % | 5,5 % | 84,7 % | 89,0 % |
 | + annuaire santé Ameli (téléphone) | 60,2 % | 66,5 % | 5,5 % | 84,7 % | 89,0 % |
-| + vérification manuelle (confiance B) | 60,2 % | 66,5 % | 5,5 % | 84,7 % | 89,0 % |
+| + vérification manuelle (confiance B) | 61,1 % | 67,7 % | 5,5 % | 84,7 % | 89,0 % |
 
-Téléphone après correction : 66,5 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
+Téléphone après correction : 67,7 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
 
 ### Département 23 — 30 structures, 28 sites distincts
 
@@ -87,6 +87,7 @@ Téléphone après correction : 88,4 % des sites, au-dessus du seuil hypothétiq
 | 23 | 21 | 0 | 0 | 2 | 2 | 0 |
 | 69 | 436 | 1 | 7 | 121 | 3 | 17 |
 
+- Vérification manuelle (`data/contacts-manuels.csv`, confiance B) : 2 valeurs ajoutées, 0 invalidées, 0 lignes rejetées, 0 désaccords avec une valeur officielle (France).
 - Contrôle : un téléphone invalide, un e-mail mal formé, MSSanté ou sans enregistrement MX ne sont pas livrés.
 - API Recherche d'entreprises (structures sans SIRET, hors centres) :
 
