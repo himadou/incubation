@@ -322,6 +322,29 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     assert client.post("/v1/segments/valider", json=spec).json()["version"] == 1
 
 
+def test_apercu_reutilise_la_correction(v4env, tmp_path, monkeypatch):  # noqa: F811
+    """L'aperçu fait la correction une fois (tout le périmètre, sans réseau) et la refait quand une
+    entrée change ; les lignes sont celles du calcul limité à la zone."""
+    from prospection import fichier
+    from prospection.enrich import manuel
+    from prospection.perimetre import prepare
+
+    appels = []
+    vrai_run = fichier.run
+    monkeypatch.setattr(fichier, "run", lambda pr, **kw: appels.append(kw) or vrai_run(pr, **kw))
+    monkeypatch.setattr(manuel, "FICHIER", tmp_path / "contacts-manuels.csv")
+    spec = segment.SpecV1.model_validate({"zone": {"type": "departements", "codes": ["21"]}})
+    pr = prepare()
+    a = segment.apercu(spec, pr=pr)
+    assert segment.apercu(spec, pr=pr) == a and len(appels) == 1 and appels[0]["departements"] is None
+    manuel.FICHIER.write_text("id_structure;champ;valeur\n", encoding="utf-8")     # une entrée change
+    segment.apercu(spec, pr=pr)
+    assert len(appels) == 2
+    _, memo, _ = segment.executer(spec, pr=pr, network=False, memoriser=True)
+    _, ref, _ = segment.executer(spec, pr=prepare(), network=False)
+    assert sorted(map(tuple, memo)) == sorted(map(tuple, ref)) and len(appels) == 3
+
+
 # --- L3 réduit : prospection, conversations, commandes, oppositions ---------------------------------
 
 def test_prospects_et_conversations_base_seule_source(client, db, tmp_path, monkeypatch):

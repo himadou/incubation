@@ -105,7 +105,7 @@ const ouvert = ref(false)
 const clientId = ref<number>()
 const finalite = ref('Prospection de cabinets dentaires pour une offre en rapport avec la profession')
 const prixImpose = ref<number | null>(null)
-const coches = ref<number[]>([])
+const coches = ref<string[]>([])
 const manque = computed(() => [
   ...(clientId.value ? [] : ['choisir un client']),
   ...(coches.value.length === ENGAGEMENTS.length ? [] : ['cocher les 4 engagements']),
@@ -291,7 +291,7 @@ async function commander() {
           </UFormField>
           <div class="space-y-2">
             <p class="text-sm font-medium">Engagements du client (tous obligatoires)</p>
-            <UCheckboxGroup v-model="coches" :items="ENGAGEMENTS.map((e, i) => ({ label: e, value: i }))" />
+            <UCheckboxGroup v-model="coches" :items="ENGAGEMENTS.map((e, i) => ({ label: e, value: String(i) }))" />
           </div>
           <p class="text-xs text-muted">
             Aucune garantie de résultat : nous fournissons des données et des modèles, nous n'appelons et n'écrivons à personne au nom du client.

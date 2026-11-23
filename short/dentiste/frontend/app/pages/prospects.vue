@@ -107,8 +107,21 @@ async function opposition(p: Prospect) {
   await charger()
 }
 
+// Recherche à la main sur LinkedIn (pas de moissonnage) : ouvre la recherche de personnes sur le nom de l'entreprise,
+// ou le profil s'il est déjà connu.
+function lienLinkedin(p: Prospect) {
+  if (p.profil_linkedin) return p.profil_linkedin.startsWith('http') ? p.profil_linkedin : `https://${p.profil_linkedin}`
+  const mots = p.entreprise || `${p.prenom} ${p.nom}`.trim()
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(mots)}`
+}
+
 function actions(p: Prospect) {
   return [[
+    {
+      label: p.profil_linkedin ? 'Ouvrir le profil LinkedIn' : 'Chercher sur LinkedIn', icon: 'i-lucide-search',
+      disabled: !!p.opposition || !(p.profil_linkedin || p.entreprise || p.nom),
+      onSelect: () => window.open(lienLinkedin(p), '_blank', 'noopener')
+    },
     { label: 'Messages LinkedIn', icon: 'i-lucide-linkedin', disabled: !!p.opposition, onSelect: () => voirMessages(p) },
     { label: 'Envoyer l\'extrait (a répondu « extrait »)', icon: 'i-lucide-file-down', disabled: !!p.opposition, onSelect: () => demanderExtrait(p) },
     { label: 'Nouvelle conversation', icon: 'i-lucide-message-square-plus', onSelect: () => conversation(p) }

@@ -220,13 +220,14 @@ def _garder(spec: Spec, idx: dict[str, int]) -> Callable[[list], bool]:
     return ok
 
 
-def executer(spec: Spec, *, pr=None, opposition=None, network: bool = True, siret: bool = True):
+def executer(spec: Spec, *, pr=None, opposition=None, network: bool = True, siret: bool = True,
+             memoriser: bool = False):
     """(périmètre, lignes au format ``fichier.COLUMNS`` après filtres, statistiques)."""
     from .fichier import COLUMNS, compute
 
     periode = (spec.periode.du, spec.periode.au) if spec.periode else None
     pr, rows, stats = compute(spec.zone_fichier(), periode=periode, opposition=opposition, network=network,
-                              siret=siret, pr=pr)
+                              siret=siret, pr=pr, memoriser=memoriser)
     idx = {c: i for i, c in enumerate(COLUMNS)}
     avant = len(rows)
     rows = [r for r in rows if _garder(spec, idx)(r)]
@@ -302,7 +303,7 @@ def apercu(spec: Spec, *, pr=None, opposition=None) -> dict:
     à la recherche SIRET près (le fichier interroge l'API pour les SIRET absents du cache)."""
     from .fichier import COLUMNS, remplissage
 
-    pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=False, siret=True)
+    pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=False, siret=True, memoriser=True)
     idx = {c: i for i, c in enumerate(COLUMNS)}
     contacts: dict[str, dict] = {}
     for champ, source, n, _pct, n_sites, pct_sites in remplissage(rows):

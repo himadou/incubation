@@ -36,6 +36,7 @@ class Perimetre:
     previous: str | None          # extraction précédente (comparaison), ou None
     archive_start: str            # première extraction archivée
     sources: dict[str, str] = field(default_factory=dict)  # source -> date des données
+    correction: tuple | None = None   # empreinte des entrées de la dernière correction hors réseau (aperçu)
 
 
 def _ids_path(day: str) -> Path:

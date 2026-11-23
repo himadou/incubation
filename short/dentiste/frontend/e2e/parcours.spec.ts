@@ -10,6 +10,12 @@ const worker = () => execSync('uv run prospection worker --une-fois --sans-archi
 })
 
 test('prospect, messages, commande, devis, livraison', async ({ page }) => {
+  // En cas d'échec, les erreurs de l'API et de la console disent pourquoi.
+  page.on('response', async (r) => {
+    if (r.url().includes('/v1/') && r.status() >= 400) console.log(`API ${r.status()} ${r.request().method()} ${r.url()} ${await r.text().catch(() => '')}`)
+  })
+  page.on('console', m => m.type() === 'error' && console.log(`console : ${m.text()}`))
+
   // 1. prospect et messages
   await page.goto('/prospects')
   await page.getByRole('button', { name: 'Ajouter' }).click()
@@ -20,6 +26,15 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   const ligne = page.getByRole('row', { name: /Laboratoire Essai/ })
   await expect(ligne).toBeVisible()
+  await ligne.getByRole('button').click()
+  // recherche LinkedIn à la main : nouvel onglet sur la recherche de personnes (rien n'est chargé ici)
+  await page.context().route('https://www.linkedin.com/**', r => r.fulfill({ body: 'ok' }))
+  const [onglet] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('menuitem', { name: 'Chercher sur LinkedIn' }).click()
+  ])
+  expect(onglet.url()).toBe('https://www.linkedin.com/search/results/people/?keywords=Laboratoire%20Essai')
+  await onglet.close()
   await ligne.getByRole('button').click()
   await page.getByRole('menuitem', { name: 'Messages LinkedIn' }).click()
   await expect(page.getByText(/Merci Camille d'avoir accepté/)).toBeVisible({ timeout: 60_000 })
@@ -47,7 +62,7 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
     await expect(c).toHaveAttribute('aria-checked', 'true')
   }
   await modale.getByRole('button', { name: 'Créer la commande' }).click()
-  await expect(page).toHaveURL(/\/commandes\/\d+/)
+  await expect(page).toHaveURL(/\/commandes\/\d+/, { timeout: 60_000 })   // 1er aperçu complet : ≈ 20 s
   await expect(page.getByText('Brouillon')).toBeVisible()
 
   // 4. devis, puis payée

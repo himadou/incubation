@@ -294,13 +294,36 @@ def count_sites(zone: Zone, pr: Perimetre | None = None) -> tuple[int, int]:
     ).fetchall()[0])
 
 
+def _empreinte_correction(siret: bool) -> tuple:
+    """Ce dont dépend une correction sans réseau : sources archivées, contacts manuels, caches."""
+    def dernier(source: str) -> str:
+        d = DATA_DIR / "raw" / source
+        return max((x.name for x in d.iterdir()), default="") if d.is_dir() else ""
+
+    def mtime(p: Path) -> float:
+        return p.stat().st_mtime if p.exists() else 0.0
+
+    from .enrich import manuel
+    return (siret, dernier("ameli"), dernier("finess"), dernier("finess-structures"), mtime(manuel.FICHIER),
+            mtime(DATA_DIR / "cache" / "recherche-entreprises"), mtime(DATA_DIR / "cache" / "mx.json"))
+
+
 def compute(zone: Zone, *, periode: tuple[date, date] | None = None, opposition: Path | None = None,
-            network: bool = True, siret: bool = True, pr: Perimetre | None = None):
-    """Zone, correction, contacts, opposition : renvoie (périmètre, lignes, statistiques)."""
+            network: bool = True, siret: bool = True, pr: Perimetre | None = None, memoriser: bool = False):
+    """Zone, correction, contacts, opposition : renvoie (périmètre, lignes, statistiques).
+
+    ``memoriser`` (aperçu de l'API, sans réseau) : la correction est faite une fois sur tout le périmètre et
+    réutilisée tant que ses entrées ne changent pas (≈ 15 s sinon à chaque aperçu, à cause d'Ameli)."""
     pr = pr or prepare()
     select_zone(pr, zone)
     depts = zone_departements(pr)
-    run(pr, departements=depts, network=network, siret=siret)
+    if memoriser and not network:
+        if pr.correction != _empreinte_correction(siret):
+            run(pr, departements=None, network=False, siret=siret)
+            pr.correction = _empreinte_correction(siret)     # après : la correction écrit elle-même dans les caches
+    else:
+        run(pr, departements=depts, network=network, siret=siret)
+        pr.correction = None
     resolve(pr, COMPLET)
     n_opp = opp.load(pr.con, [opposition])
     rows, stats = build_rows(pr, periode=periode)
