@@ -28,6 +28,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
             force=args.force, subset=args.subset,
         ),
         "finess": lambda: finess.archive(force=args.force),
+        "finess-structures": lambda: finess.archive_structures(force=args.force),
         "ameli": lambda: ameli.archive(force=args.force),
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
         + bodacc.archive_months(args.bodacc_months, force=args.force),
@@ -185,6 +186,15 @@ def cmd_mesure(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_a_completer(args: argparse.Namespace) -> int:
+    from . import completer, fichier
+
+    path = completer.ecrire(fichier.parse_zone(args.depts, args.rayon), centres=args.centres,
+                            network=not args.sans_reseau)
+    log.info("Sites à vérifier à la main : %s", path)
+    return 0
+
+
 def cmd_fiche_offre(args: argparse.Namespace) -> int:
     from . import vente
 
@@ -231,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("archive", help="Archiver les extractions RPPS, FINESS, BODACC et Ameli")
-    p.add_argument("--source", choices=["all", "rpps", "finess", "bodacc", "ameli"], default="all")
+    p.add_argument("--source", choices=["all", "rpps", "finess", "finess-structures", "bodacc", "ameli"], default="all")
     p.add_argument("--bodacc-days", type=int, default=7, help="jours de parution BODACC à couvrir")
     p.add_argument("--bodacc-months", type=int, default=24, help="mois d'historique BODACC à couvrir")
     p.add_argument("--with-diplomes", action="store_true", help="archiver aussi le fichier diplômes (280 Mo)")
@@ -316,6 +326,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
     p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
     p.set_defaults(func=cmd_fichier)
+
+    p = sub.add_parser("a-completer", help="Sites encore sans téléphone, à vérifier à la main (contacts-manuels.csv)")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--depts", help="départements séparés par des virgules (ex. 21,71)")
+    g.add_argument("--rayon", help="CODE_POSTAL:KM (ex. 21000:40)")
+    p.add_argument("--centres", action="store_true", help="centres de santé seulement, regroupés par gestionnaire")
+    p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
+    p.set_defaults(func=cmd_a_completer)
 
     p = sub.add_parser("mesure", help="Phase A : remplissage avant/après chaque correction + repère BODACC")
     p.add_argument("--depts", default="21,23,69", help="départements mesurés (petit, moyen, grand)")

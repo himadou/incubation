@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.5-23112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.6-23112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.5 (23/11/2026)</h1>
+dentaire — Version v4.6 (23/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,18 +241,24 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.5</strong> remplace la v4.4 (22/11/2026) : une <strong>nouvelle
-source de téléphones</strong>, l’annuaire santé Ameli de la CNAM
-(données ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en
-<strong>sites distincts</strong>, le téléphone passe de 13,4 % à 66,5 %
-en Côte-d’Or, de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans
-le Rhône (section 0, « Ce qui change par rapport à la v4.4 »). Sa
-réutilisation est <strong>à faire valider par un avocat</strong>. La
-v4.4 remplaçait la v4.3 (22/11/2026) : décision de construire
-<strong>dès maintenant, en local</strong>, le backend complet et une
-interface web (Nuxt 4 + Nuxt UI 4) qui remplace le formulaire Tally,
-sans attendre le GO (section 0, « Ce qui change par rapport à la v4.3 »
-; <code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
+v4.6</strong> remplace la v4.5 (23/11/2026) : FINESS lu dans le flux
+quotidien de l’ANS, <strong>standard de l’organisme
+gestionnaire</strong> des centres de santé livré dans une colonne
+séparée, <strong>vérification manuelle sourcée</strong> (confiance B)
+pour les contacts restants et les retours des clients ; ROR vérifié et
+écarté (section 0, « Ce qui change par rapport à la v4.5 »). La v4.5
+remplaçait la v4.4 (22/11/2026) : une <strong>nouvelle source de
+téléphones</strong>, l’annuaire santé Ameli de la CNAM (données
+ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en <strong>sites
+distincts</strong>, le téléphone passe de 13,4 % à 66,5 % en Côte-d’Or,
+de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans le Rhône
+(section 0, « Ce qui change par rapport à la v4.4 »). Sa réutilisation
+est <strong>à faire valider par un avocat</strong>. La v4.4 remplaçait
+la v4.3 (22/11/2026) : décision de construire <strong>dès maintenant, en
+local</strong>, le backend complet et une interface web (Nuxt 4 + Nuxt
+UI 4) qui remplace le formulaire Tally, sans attendre le GO (section 0,
+« Ce qui change par rapport à la v4.3 » ;
+<code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
 (22/11/2026) : le <strong>premier contact donne de la valeur avant de
 demander</strong> (portrait chiffré de la zone du prospect, sans donnée
 personnelle ; extrait de 20 lignes sur réponse seulement ; conversation
@@ -379,6 +385,54 @@ levée du recadrage : <strong>non tranché</strong> (v4.5)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.5">Ce qui change par rapport à
+la v4.5</h3>
+<ol type="1">
+<li><strong>ROR vérifié, écarté.</strong> Les données publiques du
+Répertoire national de l’offre et des ressources en santé (<a
+href="https://www.data.gouv.fr/datasets/6177b42dcc97a215ddd09ca5">data.gouv.fr,
+ANS</a>, Licence Ouverte 2.0, XML par région) ne contiennent presque pas
+de centres dentaires (3 sur 145 en Provence-Alpes-Côte d’Azur, 0 en
+Bourgogne-Franche-Comté) et aucun cabinet libéral (mesuré le
+23/11/2026). L’annuaire de l’accessibilité des cabinets (Santé.fr) est
+aussi écarté : 533 chirurgiens-dentistes seulement.</li>
+<li><strong>FINESS lu dans le flux quotidien de l’ANS</strong> (« <a
+href="https://www.data.gouv.fr/datasets/69fb10fd3d405934d1077e01">FINESS
+– Structures</a> », JSON, Licence Ouverte 2.0, quotidien ; une copie
+archivée par semaine). Il remplace l’extraction géolocalisée du
+04/05/2026 pour les centres de santé. Gain mesuré : <strong>1 téléphone
+de centre</strong> en France ; la couverture en sites distincts ne
+change pas.</li>
+<li><strong>Standard de l’organisme gestionnaire, colonne
+séparée.</strong> Le même flux donne l’entité juridique qui gère chaque
+centre et son téléphone. Livré dans <code>gestionnaire</code> et
+<code>telephone_gestionnaire</code> pour 1 101 centres (France), dont 67
+des 310 centres encore sans téléphone. Ce n’est <strong>pas</strong> la
+ligne du centre : ce standard ne remplit jamais <code>telephone</code>
+et n’est pas compté dans la couverture. Exemple : le centre de Sombernon
+(21) n’a de numéro dans aucune source officielle ; son gestionnaire,
+VYV3 Bourgogne, a un standard à Dijon.</li>
+<li><strong>Vérification manuelle sourcée</strong>
+(<code>data/contacts-manuels.csv</code>, confiance B, priorité la plus
+basse). Chaque ligne est un fait vérifié par une personne, avec son
+motif (site de l’organisme gestionnaire, fichier transmis par le
+gestionnaire avec autorisation écrite, retour ou appel d’un client), sa
+source et sa date. Google, Pages Jaunes, Doctolib, l’annuaire de
+l’Ordre, Facebook et LinkedIn sont refusés comme sources. Une valeur
+officielle passe toujours avant ; un numéro signalé faux peut être
+retiré ; une vérification expire après 6 mois
+(<strong>hypothèse</strong>). C’est aussi le support des <strong>retours
+des clients</strong> prévus en section 3.4. La commande
+<code>a-completer</code> liste les sites encore sans téléphone, centres
+regroupés par gestionnaire.</li>
+<li><strong>Points juridiques ajoutés</strong> (section 3.14) : lecture
+des sites des organismes gestionnaires (personnes morales) ; fichiers
+transmis par les gestionnaires avec autorisation écrite. <strong>À faire
+valider par un avocat.</strong> Les cabinets libéraux sans numéro publié
+ne sont pas recherchés ailleurs (risque signalé en section 3.14,
+sanction KASPR).</li>
+</ol>
+<p>Le reste de la v4.5 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.4">Ce qui change par rapport à
 la v4.4</h3>
 <ol type="1">
@@ -816,7 +870,9 @@ les établissements ; API gratuite limitée à 7 requêtes/s par IP.
 55 structures écartées pour opposition à la diffusion commerciale
 (section 3.4). <strong>Ajouté le 23/11/2026</strong> : annuaire santé
 Ameli (CNAM, Licence Ouverte 2.0), téléphone de 69 % des lignes «
-Dentistes »</td>
+Dentistes » ; FINESS – Structures (ANS, quotidien) : +1 téléphone de
+centre, standard du gestionnaire pour 1 101 centres. ROR : 3 centres
+dentaires sur 145 en PACA, écarté</td>
 </tr>
 <tr class="odd">
 <td>11</td>
@@ -833,7 +889,8 @@ cabinets (après avis juridique)</td>
 <tr class="even">
 <td>12</td>
 <td>Revente de données d’API payantes ; lecture des sites de cabinets ;
-revente des téléphones de l’annuaire Ameli (v4.5)</td>
+revente des téléphones de l’annuaire Ameli (v4.5) ; lecture des sites
+des organismes gestionnaires et fichiers transmis par eux (v4.6)</td>
 <td><strong>Non vérifié</strong> : avocat</td>
 </tr>
 </tbody>
@@ -1324,7 +1381,9 @@ Personnes : <code>praticiens</code>, <code>nb_praticiens</code>,
 <code>telephone</code>, <code>email</code>, <code>site_web</code>,
 <code>source_telephone</code>, <code>source_email</code>,
 <code>date_verification_contact</code>, <code>confiance_contact</code>
-(A : source officielle ; B : site du cabinet ; C : autre),
+(A : source officielle ; B : site du cabinet ou vérification manuelle
+sourcée, v4.6 ; C : autre), <code>gestionnaire</code> et
+<code>telephone_gestionnaire</code> (centres de santé, v4.6),
 <code>email_mx_ok</code>. <code>telephone_2</code> est retiré du jeu
 standard (vide dans le RPPS). Statut et dates : <code>statut</code>
 (nouveau, existant, déménagé, disparu), <code>apparu_le</code>,
@@ -1402,6 +1461,21 @@ proche de celle du RPPS (seuil à calibrer)</td>
 <td>Téléphone des centres de santé</td>
 <td>Jointure FINESS (téléphone, SIRET) ; ne concerne pas les cabinets
 libéraux</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td>Standard de l’organisme gestionnaire (v4.6)</td>
+<td>FINESS – Structures : entité juridique du centre et son téléphone ;
+colonne séparée, jamais dans <code>telephone</code></td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td>Vérification manuelle (v4.6)</td>
+<td><code>data/contacts-manuels.csv</code> : site de l’organisme
+gestionnaire, fichier transmis avec autorisation écrite, retour client ;
+confiance B ; expiration 6 mois (<strong>hypothèse</strong>) ;
+<strong>sites des gestionnaires et fichiers : à faire valider par un
+avocat</strong></td>
 <td>2</td>
 </tr>
 <tr class="even">
@@ -1486,6 +1560,19 @@ affichent 16–18 %</td>
 non retenue au lancement</td>
 <td>13,4 % / 17,9 % / 42,3 % : <strong>aucun gain</strong> ; sous le
 seuil de recadrage en 21 et 23</td>
+</tr>
+<tr class="odd">
+<td>FINESS – Structures, flux quotidien (v4.6, mesuré le
+23/11/2026)</td>
+<td>Non prévu</td>
+<td>+1 téléphone de centre (France) ; standard du gestionnaire pour 1
+101 centres, <strong>non compté</strong></td>
+</tr>
+<tr class="even">
+<td>ROR, données publiques (v4.6)</td>
+<td>Non prévu</td>
+<td>3 centres dentaires sur 145 en PACA, 0 en Bourgogne-Franche-Comté :
+écarté</td>
 </tr>
 <tr class="odd">
 <td>Annuaire santé Ameli (v4.5, mesuré le 23/11/2026)</td>
@@ -2436,6 +2523,23 @@ d’entreprises)</td>
 <strong>Avocat</strong></td>
 </tr>
 <tr class="odd">
+<td>Sites des organismes gestionnaires de centres (v4.6)</td>
+<td>Coordonnées d’une <strong>personne morale</strong> (mutuelle,
+association, commune), publiées pour être contactées ; le cadre de la
+lecture des sites (section ci-dessus) s’applique</td>
+<td>Saisie manuelle seulement, avec l’URL et la date ; pas de
+moissonnage automatique ; <strong>à faire valider par un
+avocat</strong></td>
+</tr>
+<tr class="even">
+<td>Fichiers transmis par les gestionnaires (v4.6)</td>
+<td>Un gestionnaire peut autoriser par écrit la réutilisation des
+coordonnées de ses centres</td>
+<td>Référence de l’autorisation conservée dans chaque ligne ; périmètre
+et durée de l’autorisation : <strong>à faire valider par un
+avocat</strong></td>
+</tr>
+<tr class="odd">
 <td>Annuaire santé Ameli (v4.5)</td>
 <td>Licence Ouverte 2.0 ; publié en application de l’article L1461-2 du
 code de la santé publique ; la page du jeu de données signale des
@@ -2773,6 +2877,10 @@ de vérification) ; seuil de concordance d’adresse
 (<strong>hypothèse</strong>) ; mise à jour réelle (dernière publication
 du fichier des professionnels : 09/11/2026, alors que le jeu est annoncé
 hebdomadaire).</li>
+<li><strong>Vérification manuelle (v4.6) :</strong> durée de validité
+d’une vérification (6 mois, <strong>hypothèse</strong>) ; volume réel de
+centres complétés depuis les sites des gestionnaires ; conditions des
+fichiers transmis par les gestionnaires (avocat).</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>
@@ -2896,6 +3004,14 @@ tabulaire de data.gouv.fr (ressource « ps-libreacces-personne-activite
 ») · <a
 href="https://www.data.gouv.fr/datasets/68e51e04c4258097a201a3cc">data.gouv.fr
 – Annuaire santé Ameli (CNAM)</a> · <a
+href="https://www.data.gouv.fr/datasets/69fb10fd3d405934d1077e01">data.gouv.fr
+– FINESS – Structures (ANS)</a> · <a
+href="https://www.data.gouv.fr/datasets/6177b42dcc97a215ddd09ca5">data.gouv.fr
+– ROR, offres de santé (ANS)</a> · <a
+href="https://esante.gouv.fr/produits-et-services/repertoire-ror">ANS –
+ROR national</a> · <a
+href="https://www.data.gouv.fr/datasets/annuaire-de-laccessibilite-des-cabinets-sante-fr">data.gouv.fr
+– annuaire de l’accessibilité des cabinets (Santé.fr)</a> · <a
 href="https://annuairesante.ameli.fr/">annuairesante.ameli.fr</a> · <a
 href="https://www.legifrance.gouv.fr/affichCodeArticle.do?cidTexte=LEGITEXT000006072665&amp;idArticle=LEGIARTI000031923894">Légifrance
 – article L1461-2 du code de la santé publique</a></li>

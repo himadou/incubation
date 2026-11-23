@@ -2,7 +2,7 @@
 
 *Version française : [README.fr.md](README.fr.md).*
 
-These tools produce what the business sells under dossier **v4.5** (`projet.md`, 23/11/2026; product defined in v4.1): a **file of dental practices** for a chosen zone (départements, région, or a radius around a postal code; national only under licence), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises), the CNAM's Annuaire santé Ameli (phones) and BODACC.
+These tools produce what the business sells under dossier **v4.6** (`projet.md`, 23/11/2026; product defined in v4.1): a **file of dental practices** for a chosen zone (départements, région, or a radius around a postal code; national only under licence), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises), the CNAM's Annuaire santé Ameli (phones) and BODACC.
 
 **Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
 
@@ -80,6 +80,7 @@ The CLI calls the same functions as the API and remains available for every outp
 | Phone follow-ups | `uv run prospection relances-telephone` | `data/out/relances/<date>/relances-telephone.md` + CSV: opening line, answers, voicemail, what to record |
 | SMS follow-ups (after a conversation only, mobiles only) | `uv run prospection relances-sms` | `data/out/relances/<date>/relances-sms.md` + CSV (length, encoding, segments) |
 | Offer sheet (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
+| Sites still without a phone (manual check) | `uv run prospection a-completer --depts 21 [--centres]` | `data/out/a-completer/<date>/a-completer-<zone>.xlsx` |
 | Phase A measurement | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (counts only) + `data/out/mesure/<date>/` (samples to check by hand) |
 | Import prospects | `uv run prospection import` (`--suivi X.xlsx`: one-off import of a sheet) | rows in `data/app.sqlite` |
 
@@ -133,11 +134,22 @@ The Playwright journey (prospect → messages → client → configurator → or
 
 1. the structure's own RPPS value;
 2. a value **propagated** from another structure of the same site, only when the two structures share a practitioner or a SIRET and the site has a single value;
-3. FINESS (health centres);
+3. FINESS (health centres): the ANS's daily **FINESS – Structures** JSON (archived weekly, open establishments only), or the geolocated extract when it is not archived;
 4. the API Recherche d'entreprises (SIRET only);
-5. the CNAM's **Annuaire santé Ameli** (phone only; open data, Licence Ouverte 2.0, weekly).
+5. the CNAM's **Annuaire santé Ameli** (phone only; open data, Licence Ouverte 2.0, weekly);
+6. a **manual check** recorded in `data/contacts-manuels.csv` (confidence B, see below).
 
 Phones are normalised to E.164. Invalid phones, malformed e-mails, MSSanté addresses and domains without an MX record are not delivered. The `*_rpps` columns keep the original RPPS values untouched.
+
+**Centre operator.** For health centres, `gestionnaire` and `telephone_gestionnaire` give the legal entity that runs the centre (FINESS – Structures) and its **switchboard**. It is not the centre's own line, so it never fills `telephone` and is not counted in phone coverage.
+
+**Manual corrections (`data/contacts-manuels.csv`).** A `;`-separated file kept by hand, created empty (header only) when missing and never overwritten. Each row is a fact someone checked:
+- columns: `id_structure` (or `finess` for every structure of a centre), `champ` (`telephone`/`email`), `valeur`, `action` (`ajouter`/`invalider`), `motif`, `source_url`, `reference_autorisation`, `date_verification`, `auteur`, `commentaire`;
+- `motif` is one of: `site de l'organisme gestionnaire` (needs `source_url`), `fichier de l'organisme gestionnaire (autorisation écrite)` (needs `reference_autorisation`), `retour client`, `appel du client`;
+- URLs from Google, Pages Jaunes, Doctolib, the Ordre's directory, Facebook or LinkedIn are rejected; so are invalid phones, dates in the future and checks older than 6 months (a hypothesis);
+- an added value has confidence B and the lowest priority: an official value always wins, and a disagreement is logged (`manuel_conflits`); `invalider` stops delivering a wrong value without touching the `*_rpps` columns; rejected rows go to `manuel_rejets` with their reason.
+
+`uv run prospection a-completer --depts 21 [--centres]` lists the sites still without a phone in `data/out/a-completer/<date>/`, centres grouped by operator, with the columns to copy into the file after checking. Reading operator websites and using operator files are points for the lawyer.
 
 **Ameli phone lookup.** The Ameli file has no RPPS number. For a structure without an RPPS phone, a practitioner is found by surname + first name + postal code, and the Ameli line is kept only if its address matches the structure's (same rule as the SIRET lookup). A structure that gets several different numbers gets none. Health centres are matched on their FINESS number. The reason for each attempt is in the `ameli_essais` table and in `plans/phaseA-mesures.md`. An accepted number is also propagated within the same strict link when it is the site's only number. Measured on 23/11/2026: where RPPS already has a phone, the Ameli match gives the same number in 88 % of cases. Ameli can supply mobile numbers; reusing this data is a point for the lawyer.
 

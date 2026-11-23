@@ -307,7 +307,7 @@ def apercu(spec: Spec, *, pr=None, opposition=None) -> dict:
     contacts: dict[str, dict] = {}
     for champ, source, n, _pct, n_sites, pct_sites in remplissage(rows):
         c = contacts.setdefault(champ, {"sites": 0, "pct_sites": 0.0, "par_source": []})
-        if source == "toutes sources":
+        if source == "toutes sources" or champ == "telephone_gestionnaire":   # une seule source pour ce champ
             c["sites"], c["pct_sites"] = n_sites, pct_sites
         else:
             c["par_source"].append({"source": source, "sites": n_sites, "pct_sites": pct_sites})

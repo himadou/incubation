@@ -184,7 +184,8 @@ def write_note(pr: Perimetre, depts: list[str], lines: dict, rates: list[dict], 
         f"Extraction RPPS du {date_courte(pr.snapshot)}"
         + (f", comparée à celle du {date_courte(pr.previous)}" if pr.previous else " (une seule extraction)")
         + f". Archive depuis le {date_courte(pr.archive_start)}."
-        + (f" FINESS du {date_courte(pr.sources['FINESS'])}." if "FINESS" in pr.sources else "")
+        + (f" {pr.sources.get('FINESS_libelle') or 'FINESS du ' + date_courte(pr.sources['FINESS'])}."
+           if "FINESS" in pr.sources else "")
         + (f" Annuaire santé Ameli du {date_courte(pr.sources['Ameli'])}." if "Ameli" in pr.sources else ""))
     add(f"Échantillons à vérifier à la main : `{out_dir.relative_to(DATA_DIR.parent) if out_dir.is_relative_to(DATA_DIR.parent) else out_dir}/` "
         "(git-ignoré, données nominatives). Ce fichier ne contient que des comptages.")
@@ -240,6 +241,9 @@ def write_note(pr: Perimetre, depts: list[str], lines: dict, rates: list[dict], 
     if "finess" in stats:
         add(f"- FINESS, centres de santé sans valeur RPPS : {stats['finess']['telephone']} téléphones, "
             f"{stats['finess']['siret']} SIRET ajoutés (France).")
+        if stats["finess"].get("gestionnaire"):
+            add(f"- Standard de l'organisme gestionnaire (FINESS, entité juridique) : {stats['finess']['gestionnaire']} "
+                "centres (France), livré dans « telephone_gestionnaire », **non compté** dans le téléphone.")
     if "ameli" in stats:
         a = stats["ameli"]
         add(f"- Annuaire santé Ameli (structures sans téléphone RPPS ; nom, premier prénom et code postal, puis "
@@ -253,6 +257,11 @@ def write_note(pr: Perimetre, depts: list[str], lines: dict, rates: list[dict], 
             for dep, d in ameli_motifs.items():
                 add(f"| {dep} | " + " | ".join(str(d.get(m, 0)) for m in motifs_a) + " |")
             add("")
+    if stats.get("manuel") and any(stats["manuel"].values()):
+        m = stats["manuel"]
+        add(f"- Vérification manuelle (`data/contacts-manuels.csv`, confiance B) : {m['ajoutes']} valeurs ajoutées, "
+            f"{m['invalides']} invalidées, {m['rejetes']} lignes rejetées, {m['conflits']} désaccords avec une "
+            "valeur officielle (France).")
     add("- Contrôle : un téléphone invalide, un e-mail mal formé, MSSanté ou sans enregistrement MX ne sont pas livrés.")
     if siret_motifs:
         add("- API Recherche d'entreprises (structures sans SIRET, hors centres) :")

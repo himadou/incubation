@@ -313,7 +313,7 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     spec = {"zone": {"type": "departements", "codes": ["21"]}}
     a = client.post("/v1/apercu", json=spec).json()
     assert a["sites"] > 0 and a["extraction"] == "2026-12-01" and a["prix"]["fichier_ht"] == 39
-    assert set(a["contacts"]) == {"telephone", "email", "siret"}
+    assert set(a["contacts"]) == {"telephone", "email", "siret", "telephone_gestionnaire"}
     filtre = client.post("/v1/apercu", json={**spec, "filtres": {"types_structure": ["centre"]}}).json()
     assert filtre["sites"] < a["sites"] and filtre["retirees_filtres"] > 0
     assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True

@@ -2,7 +2,7 @@
 
 import gzip
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
@@ -11,10 +11,10 @@ import pytest
 from openpyxl import load_workbook
 from test_pipeline import COMMUNES, act, write_snapshot
 
-from prospection import contenus, correction, fichier, geo, mesure, opposition, perimetre, vente
+from prospection import completer, contenus, correction, fichier, geo, mesure, opposition, perimetre, vente
 from prospection.dedup import group_sites, propagate_contacts
 from prospection.enrich import ameli as ameli_enrich
-from prospection.enrich import email, phones, siret
+from prospection.enrich import email, manuel, phones, siret
 from prospection.ingest import ameli, bodacc, finess, rpps
 
 
@@ -186,6 +186,26 @@ AMELI_PS = [
 ]
 
 
+def finess_structures(pmej_info=None):
+    """JSON « FINESS – Structures » minimal : une entité juridique, une EGE fermée puis l'EGE ouverte de S5."""
+    def ege(n, tel, fermeture=None, siret_=None):
+        return {"informationsGeneralesEGE": {"numFinessEge": n, "siret": siret_, "dateFermeture": fermeture},
+                "contact": [{"typeContact": {"roleContact": "01"}, "telecom": {"telephone": tel}}]}
+    info = pmej_info or {"denominationPm": "MUTUELLE TEST", "siren": "775567761", "numFinessPm": "210000000"}
+    return {"schemaVersion": "v1.0.0", "gco": [], "gcc": [], "pmej": [{
+        "informationsGeneralesPMEJ": info,
+        "contact": [{"typeContact": {"roleContact": "01"}, "telecom": {"telephone": "0380555555"}}],
+        "ege": [ege("210000001", "0380777777", fermeture="2020-01-01"),
+                ege("210000001", "0380999999", siret_="12345678900099")],
+    }]}
+
+
+def write_finess_structures(folder: Path, data=None) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    with gzip.open(folder / f"{finess.NAME_STRUCTURES}.gz", "wt", encoding="utf-8") as f:
+        json.dump(data or finess_structures(), f)
+
+
 def write_ameli(folder: Path, rows, header=AMELI_HEADER) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     lines = [";".join(header)]
@@ -231,6 +251,9 @@ def v4env(tmp_path, monkeypatch):
         ]:
             f.write(json.dumps(n) + "\n")
     write_ameli(raw / "ameli" / "2026-11-09", AMELI_PS)
+    write_finess_structures(raw / finess.SOURCE_STRUCTURES / "2026-11-20")
+    monkeypatch.setattr(manuel, "FICHIER", tmp_path / "contacts-manuels.csv")
+    monkeypatch.setattr(finess, "CACHE_DIR", tmp_path / "cache-finess")
     for mod in (rpps, finess, bodacc, ameli):
         monkeypatch.setattr(mod, "RAW_DIR", raw)
     monkeypatch.setattr(geo, "REF_PATH", ref)
@@ -296,6 +319,10 @@ def test_fichier_end_to_end(v4env):
     assert rows["S1B"]["source_telephone"].startswith("RPPS – même site")
     assert rows["S1B"]["telephone_rpps"] is None                          # colonne d'origine intacte
     assert rows["S5"]["telephone"] == "+33380999999" and rows["S5"]["source_telephone"].startswith("FINESS")
+    assert rows["S5"]["source_telephone"].startswith("FINESS – structures du 20/11/2026")   # EGE fermée ignorée
+    assert rows["S5"]["gestionnaire"] == "MUTUELLE TEST"
+    assert rows["S5"]["telephone_gestionnaire"] == "+33380555555"          # standard : colonne séparée
+    assert rows["S1"]["gestionnaire"] is None and rows["S1"]["telephone_gestionnaire"] is None
     assert rows["S5"]["siret"] == "12345678900099"
     assert rows["S1"]["telephone"] == "+33380000001"                      # RPPS avant Ameli
     assert rows["S2B"]["telephone"] == "+33380111111"
@@ -312,6 +339,7 @@ def test_fichier_end_to_end(v4env):
     assert cover["Archive disponible depuis"] == "01/11/2026"
     assert "Annuaire santé Ameli (CNAM) – extraction du 09/11/2026" in cover["Données"]
     assert ("telephone", "Annuaire santé Ameli") in {(r[0], r[1]) for r in rem}
+    assert ("telephone_gestionnaire", "FINESS (entité juridique)") in {(r[0], r[1]) for r in rem}
 
 
 def test_fichier_rayon_et_periode(v4env):
@@ -644,3 +672,90 @@ def test_ameli_propagation_meme_lien():
     rows = con.execute("SELECT id_structure, valeur, source FROM enrichissement WHERE source LIKE '%même site%'"
                        ).fetchall()
     assert rows == [("X2", "0380000001", "Ameli – même site (X1)")]      # LY : deux numéros, rien
+
+
+# ---------------------------------------------------------------- FINESS – Structures, corrections manuelles
+
+def test_finess_structures_champ_absent(tmp_path, monkeypatch):
+    monkeypatch.setattr(finess, "CACHE_DIR", tmp_path / "cache")
+    write_finess_structures(tmp_path / "2026-11-20", finess_structures({"denominationPm": "X", "numFinessPm": "1"}))
+    with pytest.raises(KeyError):
+        finess.load_structures(duckdb.connect(), tmp_path / "2026-11-20")
+
+
+def _manuel(path: Path, rows: list[dict]) -> None:
+    manuel.ensure_file(path)
+    with path.open("a", encoding="utf-8", newline="") as f:
+        for r in rows:
+            f.write(";".join(r.get(c, "") for c in manuel.COLONNES) + "\n")
+
+
+def test_manuel_fichier_cree_vide_et_jamais_ecrase(tmp_path):
+    path = tmp_path / "contacts-manuels.csv"
+    manuel.ensure_file(path)
+    assert path.read_text(encoding="utf-8-sig").strip() == ";".join(manuel.COLONNES)
+    path.write_text("contenu à garder", encoding="utf-8")
+    manuel.ensure_file(path)
+    assert path.read_text(encoding="utf-8") == "contenu à garder"
+
+
+def test_manuel_controles():
+    today = date(2026, 11, 23)
+    ok = {"id_structure": "S1", "champ": "telephone", "valeur": "03 80 12 34 56", "action": "ajouter",
+          "motif": manuel.MOTIF_SITE, "source_url": "https://www.mutuelle.example/centres",
+          "date_verification": "2026-11-20"}
+    assert manuel.controler(ok, today) is None
+    assert "exclue" in manuel.controler(ok | {"source_url": "https://www.google.com/maps/place/x"}, today)
+    assert "exclue" in manuel.controler(ok | {"source_url": "https://www.pagesjaunes.fr/pros/1"}, today)
+    assert "source_url" in manuel.controler(ok | {"source_url": ""}, today)
+    assert "invalide" in manuel.controler(ok | {"valeur": "12345"}, today)
+    assert "futur" in manuel.controler(ok | {"date_verification": "2026-12-01"}, today)
+    assert "6 mois" in manuel.controler(ok | {"date_verification": "2026-05-01"}, today)
+    assert "reference_autorisation" in manuel.controler(ok | {"motif": manuel.MOTIF_FICHIER}, today)
+    assert manuel.controler(ok | {"motif": "retour client", "source_url": ""}, today) is None
+    assert "motif inconnu" in manuel.controler(ok | {"motif": "google"}, today)
+
+
+def test_manuel_end_to_end(v4env):
+    jour = (date.today() - timedelta(days=3)).isoformat()
+    vieux = (date.today() - timedelta(days=250)).isoformat()
+    base = {"champ": "telephone", "action": "ajouter", "date_verification": jour, "auteur": "test"}
+    _manuel(manuel.FICHIER, [
+        base | {"id_structure": "S4", "valeur": "03 80 12 34 56", "motif": manuel.MOTIF_SITE,
+                "source_url": "https://www.mutuelle.example/centres"},                       # livré, B
+        base | {"id_structure": "S4", "valeur": "03 80 65 43 21", "motif": "retour client",
+                "date_verification": vieux},                                                # expiré
+        base | {"id_structure": "S1", "valeur": "03 80 00 00 99", "motif": "retour client"},  # RPPS prioritaire
+        base | {"id_structure": "S2B", "valeur": "0380111111", "motif": "retour client",
+                "action": "invalider"},                                                     # numéro Ameli faux
+        base | {"id_structure": "S2", "valeur": "03 80 44 44 44", "motif": "retour client"},  # opposé : retiré
+        base | {"id_structure": "S1B", "valeur": "03 80 44 44 45", "motif": manuel.MOTIF_SITE,
+                "source_url": "https://www.google.fr/maps"},                                # source exclue
+        base | {"id_structure": "INCONNUE", "valeur": "03 80 44 44 46", "motif": "retour client"},
+    ])
+    (v4env / "opposition.csv").write_text("rpps;id_structure;siret\n;S2;\n", encoding="utf-8")
+    pr, rows, _ = fichier.compute(fichier.parse_zone("21"), network=False, siret=False)
+    idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
+    r = {row[idx["id_structure"]]: row for row in rows}
+    assert r["S4"][idx["telephone"]] == "+33380123456" and r["S4"][idx["confiance_contact"]] == "B"
+    assert r["S4"][idx["source_telephone"]].startswith("Vérification manuelle – site de l'organisme gestionnaire")
+    assert "https://www.mutuelle.example/centres" in r["S4"][idx["source_telephone"]]
+    assert r["S1"][idx["telephone"]] == "+33380000001"
+    assert r["S2B"][idx["telephone"]] is None                                  # invalidé
+    assert "S2" not in r                                                       # opposition appliquée
+    rejets = {m for _, sid, m in pr.con.execute("SELECT * FROM manuel_rejets").fetchall()}
+    assert any("6 mois" in m for m in rejets) and any("exclue" in m for m in rejets)
+    assert any("inconnue" in m for m in rejets)
+    conflits = pr.con.execute("SELECT id_structure, valeur_officielle FROM manuel_conflits").fetchall()
+    assert ("S1", "03 80 00 00 01") in conflits
+
+
+def test_a_completer(v4env):
+    path = completer.ecrire(fichier.parse_zone("21"), out_dir=v4env / "a-completer")
+    ws = load_workbook(path)["À compléter"]
+    hdr = [c.value for c in ws[1]]
+    ids = {row[0] for row in ws.iter_rows(min_row=2, values_only=True)}
+    assert hdr == completer.COLONNES
+    assert "S1" not in ids and "S1B" not in ids and "S2B" not in ids        # leur site a un numéro
+    assert "S4" in ids
+    assert manuel.FICHIER.exists()

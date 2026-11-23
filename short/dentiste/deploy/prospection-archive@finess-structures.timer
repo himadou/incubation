@@ -1,0 +1,10 @@
+[Unit]
+Description=FINESS – Structures (ANS, JSON quotidien) : archivage hebdomadaire
+
+[Timer]
+OnCalendar=Mon *-*-* 16:30
+Persistent=true
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target

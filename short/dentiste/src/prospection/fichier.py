@@ -41,6 +41,7 @@ COLUMNS = [
     # contacts
     "telephone", "source_telephone", "telephone_rpps", "email", "source_email", "email_rpps", "email_mx_ok",
     "date_verification_contact", "confiance_contact",
+    "gestionnaire", "telephone_gestionnaire",
     # statut et dates
     "statut", "apparu_le", "derniere_verification", "source_et_date",
     # indicateurs
@@ -50,7 +51,8 @@ COLUMNS = [
 WIDTHS = {"praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
           "source_email": 30, "source_siret": 30, "source_et_date": 34, "specialites": 30, "email": 30}
 METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "finess": "FINESS",
-            "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli"}
+            "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli",
+            "manuel": "Vérification manuelle"}
 
 DEFINITIONS = [
     ("Unité", "Une ligne = une structure RPPS (cabinet individuel, cabinet de groupe, société d'exercice, "
@@ -68,8 +70,12 @@ DEFINITIONS = [
                  "international (E.164), validés syntaxiquement (pas d'appel). E-mails : syntaxe et domaine "
                  "(enregistrement MX) contrôlés ; adresses MSSanté exclues. Téléphones de l'annuaire santé "
                  "Ameli : praticien retrouvé par nom, prénom et code postal, adresse concordante avec le RPPS."),
-    ("confiance_contact", "A : source officielle (RPPS, FINESS, annuaire santé Ameli) ; B : site du cabinet ; "
-                          "C : autre."),
+    ("gestionnaire, telephone_gestionnaire", "Centres de santé seulement : organisme gestionnaire (entité "
+                                             "juridique FINESS) et son standard. Ce n'est pas la ligne du centre ; "
+                                             "il n'est pas compté dans « telephone » ni dans « a_telephone »."),
+    ("confiance_contact", "A : source officielle (RPPS, FINESS, annuaire santé Ameli) ; B : vérification "
+                          "manuelle sourcée (site de l'organisme gestionnaire, fichier transmis avec autorisation, "
+                          "retour client) ; C : autre."),
     ("Colonnes *_rpps", "Valeurs d'origine du RPPS, non modifiées. Les colonnes sans suffixe sont les "
                         "valeurs livrées après correction."),
     ("distance_km", "À vol d'oiseau depuis le centre de la commune (ou du code postal si la commune est "
@@ -193,6 +199,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                s.praticiens_liste AS praticiens, s.nb_praticiens, s.nb_decideurs, s.nb_salaries, s.specialites,
                c.telephone, c.source_telephone, s.telephone_rpps, c.email, c.source_email, s.email_rpps,
                c.email_mx_ok, c.date_verification_contact, c.confiance_contact,
+               cg.gestionnaire, coalesce(tg.e164, cg.telephone_gestionnaire) AS telephone_gestionnaire,
                {statut} AS statut,
                CASE WHEN a.apparu_le > DATE '{pr.archive_start}' THEN strftime(a.apparu_le, '%Y-%m-%d')
                     ELSE 'stock' END AS apparu_le,
@@ -207,6 +214,8 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         JOIN groupes g USING (id_structure)
         JOIN contacts c USING (id_structure)
         LEFT JOIN apparitions a USING (id_structure)
+        LEFT JOIN centre_gestionnaire cg USING (id_structure)
+        LEFT JOIN tel_check tg ON tg.valeur = cg.telephone_gestionnaire AND tg.valide
         {diff_join}
         WHERE NOT {opp.excluded_sql()} {where_periode}
         ORDER BY s.departement, s.code_postal, s.commune, g.groupe_id, s.id_structure
@@ -244,6 +253,11 @@ def remplissage(rows: list[list]) -> list[list]:
         for fam, rs in sorted(par_source.items(), key=lambda kv: -len(kv[1])):
             s = {r[idx["groupe_id"]] for r in rs}
             out.append([champ, fam, len(rs), round(100 * len(rs) / n, 1), len(s), round(100 * len(s) / sites_total, 1)])
+    gest = [r for r in rows if r[idx["telephone_gestionnaire"]]]
+    if gest:
+        s = {r[idx["groupe_id"]] for r in gest}
+        out.append(["telephone_gestionnaire", "FINESS (entité juridique)", len(gest), round(100 * len(gest) / n, 1),
+                    len(s), round(100 * len(s) / sites_total, 1)])
     return out
 
 
@@ -252,7 +266,7 @@ def _famille(source: str | None) -> str:
         return "?"
     if source.startswith("RPPS – même site"):
         return "RPPS (même site)"
-    for prefix in ("RPPS", "FINESS", "API Recherche d'entreprises", "Annuaire santé Ameli"):
+    for prefix in ("RPPS", "FINESS", "API Recherche d'entreprises", "Annuaire santé Ameli", "Vérification manuelle"):
         if source.startswith(prefix):
             return prefix
     return source
@@ -297,7 +311,8 @@ def compute(zone: Zone, *, periode: tuple[date, date] | None = None, opposition:
 def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
     sources = [source_mention(pr.snapshot)]
     if "FINESS" in pr.sources:
-        sources.append(f"FINESS – extraction du {date_courte(pr.sources['FINESS'])} (centres de santé)")
+        libelle = pr.sources.get("FINESS_libelle") or f"FINESS – extraction du {date_courte(pr.sources['FINESS'])}"
+        sources.append(f"{libelle} (centres de santé et leur organisme gestionnaire)")
     if siret:
         sources.append("API Recherche d'entreprises (Sirene) : SIRET manquants")
     if "Ameli" in pr.sources:

@@ -5,7 +5,8 @@
 source, parmi les valeurs d'origine RPPS et les valeurs de ``enrichissement``.
 
 Priorité : valeur RPPS de la structure, puis propagée depuis le même site, puis FINESS, puis
-API Recherche d'entreprises, puis annuaire santé Ameli (téléphone). Avec ``validation``, un téléphone invalide, un e-mail mal formé,
+API Recherche d'entreprises, puis annuaire santé Ameli (téléphone), puis vérification manuelle
+(``enrich/manuel.py``, confiance B). Une invalidation manuelle retire la valeur visée à l'étape « manuel ». Avec ``validation``, un téléphone invalide, un e-mail mal formé,
 MSSanté ou sans MX, un SIRET qui n'a pas 14 chiffres ne sont pas livrés.
 """
 
@@ -21,13 +22,15 @@ from .enrich import ameli as ameli_enrich
 from .enrich import email as email_check
 from .enrich import ensure_table, phones, reset
 from .enrich import finess as finess_enrich
+from .enrich import manuel as manuel_enrich
 from .enrich import siret as siret_enrich
 from .export import date_courte
 from .perimetre import Perimetre
 
 log = logging.getLogger(__name__)
 
-PRIORITE = {"origine": 0, "propagation": 1, "finess": 2, siret_enrich.METHODE: 3, ameli_enrich.METHODE: 4}
+PRIORITE = {"origine": 0, "propagation": 1, "finess": 2, siret_enrich.METHODE: 3, ameli_enrich.METHODE: 4,
+            manuel_enrich.METHODE: 5}
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,9 @@ ETAPES = (
           frozenset({"origine", "propagation", siret_enrich.METHODE, "finess"}), True),
     Etape("ameli", "+ annuaire santé Ameli (téléphone)",
           frozenset({"origine", "propagation", siret_enrich.METHODE, "finess", ameli_enrich.METHODE}), True),
+    Etape("manuel", "+ vérification manuelle (confiance B)",
+          frozenset({"origine", "propagation", siret_enrich.METHODE, "finess", ameli_enrich.METHODE,
+                     manuel_enrich.METHODE}), True),
 )
 COMPLET = ETAPES[-1]
 
@@ -65,16 +71,20 @@ def run(pr: Perimetre, *, departements: list[str] | None = None, network: bool =
     else:
         con.execute("CREATE OR REPLACE TABLE siret_essais (id_structure VARCHAR, motif VARCHAR, siret VARCHAR, "
                     "requetes INTEGER)")
+    finess_enrich.reset_gestionnaires(con)
+    manuel_enrich.reset(con)
     try:
-        stats["finess"], pr.sources["FINESS"] = finess_enrich.enrich(con)
+        stats["finess"], pr.sources["FINESS"], pr.sources["FINESS_libelle"] = finess_enrich.enrich(con)
     except FileNotFoundError as exc:
         log.warning("%s", exc)
     try:
         stats["ameli"], pr.sources["Ameli"] = ameli_enrich.enrich(con)
     except FileNotFoundError as exc:
         log.warning("%s", exc)
+    stats["manuel"] = manuel_enrich.enrich(con)
     phones.check_table(con, """
         SELECT telephone_rpps FROM structures UNION SELECT valeur FROM enrichissement WHERE champ = 'telephone'
+        UNION SELECT telephone_gestionnaire FROM centre_gestionnaire
     """)
     email_check.check_table(con, """
         SELECT email_rpps FROM structures UNION SELECT valeur FROM enrichissement WHERE champ = 'email'
@@ -93,6 +103,13 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
     tel_ok = "coalesce(t.valide, false)" if etape.validation else "true"
     mail_ok = "coalesce(e.valide, false)" if etape.validation else "true"
     siret_ok = "regexp_matches(c.valeur, '^[0-9]{14}$')" if etape.validation else "true"
+    invalide = "false"
+    if manuel_enrich.METHODE in etape.methodes:
+        con.execute("CREATE TABLE IF NOT EXISTS manuel_invalides (id_structure VARCHAR, champ VARCHAR, cle VARCHAR)")
+        invalide = """EXISTS (SELECT 1 FROM manuel_invalides i WHERE i.id_structure = c.id_structure
+                    AND i.champ = c.champ AND (i.cle = '' OR i.cle = CASE c.champ
+                        WHEN 'telephone' THEN right(regexp_replace(c.valeur, '[^0-9]', '', 'g'), 9)
+                        ELSE lower(trim(c.valeur)) END))"""
     con.execute(f"""
         CREATE OR REPLACE TABLE {table} AS
         WITH cand AS (
@@ -118,7 +135,7 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
             FROM cand c
             LEFT JOIN tel_check t ON c.champ = 'telephone' AND t.valeur = c.valeur
             LEFT JOIN email_check e ON c.champ = 'email' AND e.valeur = c.valeur
-            WHERE c.methode IN ({methodes})
+            WHERE c.methode IN ({methodes}) AND NOT {invalide}
               AND CASE c.champ WHEN 'telephone' THEN {tel_ok} WHEN 'email' THEN {mail_ok} ELSE {siret_ok} END
         ), best AS (
             SELECT * FROM ok

@@ -1,6 +1,6 @@
 # Phase A — Mesures de la correction gratuite (plan A3 et A3 bis)
 
-Généré le 23/11/2026 par `uv run prospection mesure --depts 21,23,69`. Extraction RPPS du 22/11/2026, comparée à celle du 20/11/2026. Archive depuis le 19/11/2026. FINESS du 12/05/2026. Annuaire santé Ameli du 09/11/2026.
+Généré le 23/11/2026 par `uv run prospection mesure --depts 21,23,69`. Extraction RPPS du 22/11/2026, comparée à celle du 20/11/2026. Archive depuis le 19/11/2026. FINESS – structures du 22/11/2026. Annuaire santé Ameli du 09/11/2026.
 Échantillons à vérifier à la main : `data/out/mesure/2026-11-22/` (git-ignoré, données nominatives). Ce fichier ne contient que des comptages.
 
 ## Contrôle de cohérence avec la mesure du 22/11/2026 (lignes d'activité, France)
@@ -30,6 +30,7 @@ Unités : **structures** RPPS et **sites distincts** (même SIRET, ou même adre
 | + SIRET par l'API Recherche d'entreprises | 10,6 % | 13,4 % | 5,5 % | 84,7 % | 89,0 % |
 | + FINESS (centres de santé) | 10,6 % | 13,4 % | 5,5 % | 84,7 % | 89,0 % |
 | + annuaire santé Ameli (téléphone) | 60,2 % | 66,5 % | 5,5 % | 84,7 % | 89,0 % |
+| + vérification manuelle (confiance B) | 60,2 % | 66,5 % | 5,5 % | 84,7 % | 89,0 % |
 
 Téléphone après correction : 66,5 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
 
@@ -43,6 +44,7 @@ Téléphone après correction : 66,5 % des sites, au-dessus du seuil hypothétiq
 | + SIRET par l'API Recherche d'entreprises | 16,7 % | 17,9 % | 7,1 % | 66,7 % | 67,9 % |
 | + FINESS (centres de santé) | 16,7 % | 17,9 % | 7,1 % | 66,7 % | 67,9 % |
 | + annuaire santé Ameli (téléphone) | 86,7 % | 85,7 % | 7,1 % | 66,7 % | 67,9 % |
+| + vérification manuelle (confiance B) | 86,7 % | 85,7 % | 7,1 % | 66,7 % | 67,9 % |
 
 Téléphone après correction : 85,7 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
 
@@ -56,6 +58,7 @@ Téléphone après correction : 85,7 % des sites, au-dessus du seuil hypothétiq
 | + SIRET par l'API Recherche d'entreprises | 37,0 % | 42,4 % | 3,5 % | 84,4 % | 92,0 % |
 | + FINESS (centres de santé) | 37,0 % | 42,4 % | 3,5 % | 84,4 % | 92,0 % |
 | + annuaire santé Ameli (téléphone) | 83,9 % | 88,4 % | 3,5 % | 84,4 % | 92,0 % |
+| + vérification manuelle (confiance B) | 83,9 % | 88,4 % | 3,5 % | 84,4 % | 92,0 % |
 
 Téléphone après correction : 88,4 % des sites, au-dessus du seuil hypothétique de 40 % (§6 : recadrage si en dessous).
 
@@ -69,11 +72,13 @@ Téléphone après correction : 88,4 % des sites, au-dessus du seuil hypothétiq
 | + SIRET par l'API Recherche d'entreprises | 17,7 % | 19,8 % | 4,9 % | 44,6 % | 49,7 % |
 | + FINESS (centres de santé) | 17,7 % | 19,8 % | 4,9 % | 44,6 % | 49,7 % |
 | + annuaire santé Ameli (téléphone) | 74,1 % | 77,4 % | 4,9 % | 44,6 % | 49,7 % |
+| + vérification manuelle (confiance B) | 74,1 % | 77,4 % | 4,9 % | 44,6 % | 49,7 % |
 
 ### Détail des étapes
 
 - Propagation dans un même site (lien strict : même SIRET, ou même adresse et un praticien commun) : 122 téléphones, 41 e-mails ajoutés (France).
-- FINESS, centres de santé sans valeur RPPS : 0 téléphones, 0 SIRET ajoutés (France).
+- FINESS, centres de santé sans valeur RPPS : 1 téléphones, 0 SIRET ajoutés (France).
+- Standard de l'organisme gestionnaire (FINESS, entité juridique) : 1101 centres (France), livré dans « telephone_gestionnaire », **non compté** dans le téléphone.
 - Annuaire santé Ameli (structures sans téléphone RPPS ; nom, premier prénom et code postal, puis adresse concordante) : 16941 téléphones, 129 propagés dans le même site (France).
 
 | Département | accepté | praticien absent d'Ameli | sans téléphone dans Ameli | adresse discordante | plusieurs numéros |
