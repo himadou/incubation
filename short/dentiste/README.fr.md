@@ -1,0 +1,173 @@
+# Fichier de cabinets dentaires configurable — production
+
+*English version: [README.md](README.md).*
+
+Ces outils produisent ce que vend l'activité décrite dans le dossier **v4.5** (`projet.md`, 23/11/2026 ; produit défini en v4.1) : un **fichier de cabinets dentaires** pour une zone choisie (départements, région ou rayon autour d'un code postal ; national seulement sous licence), livré sur **tout le périmètre** avec des colonnes indicatrices, des contacts accompagnés de leur **source**, un **tableau de remplissage**, et des contenus d'accompagnement (3 courriers modèles, un tableau de suivi, un kit d'information et d'opposition). Les données viennent de sources publiques : RPPS (Annuaire Santé), FINESS, base Sirene (API Recherche d'entreprises), annuaire santé Ameli de la CNAM (téléphones) et BODACC.
+
+**Où en est le projet.** La phase A (test de demande) est construite et mesurée (`plans/phaseA-mesures.md`). Selon `plans/plan-v5-local.md`, le backend complet (API, worker, base SQLite) et une interface web (Nuxt 4 + Nuxt UI 4) tournent désormais **en local uniquement** (étapes L1 à L4 faites ; reste L5). Le GO dépend toujours de vraies préventes : au moins 3 sur 30 conversations. Avant le GO et l'avis de l'avocat : pas de déploiement public, Stripe en mode test seulement, pas de comptes clients en ligne.
+
+## Démarrage rapide
+
+```bash
+cp templates/vendeur.example.toml data/vendeur.toml   # une fois : renseigner vos coordonnées et vos prix
+docker compose up -d --build                          # worker + API + interface
+```
+
+- Interface : **http://localhost:3000**
+- API et sa documentation : http://localhost:8000/docs
+
+Tout écoute sur 127.0.0.1 seulement. Le premier téléchargement de l'archive prend environ 10 minutes (data.gouv.fr est lent) ; le worker le lance de lui-même.
+
+## Installation sans Docker
+
+```bash
+uv sync                                      # Python 3.12 + dépendances
+uv run prospection archive                   # premier téléchargement des données (~10 min)
+cp templates/vendeur.example.toml data/vendeur.toml
+```
+
+Prérequis : [uv](https://docs.astral.sh/uv/) ; pour l'interface, Node 24 et pnpm via corepack. Les PDF demandent Pango (préinstallé sur la plupart des bureaux Linux). Les courriers `.docx` modifiables demandent LibreOffice ; sans lui, seuls les PDF sont produits. La recherche de SIRET et la vérification MX des courriels demandent un accès réseau ; leurs réponses sont mises en cache dans `data/cache/`.
+
+Puis, dans trois terminaux :
+
+```bash
+uv run prospection api                # http://127.0.0.1:8000/docs
+uv run prospection worker             # file de tâches + archivage toutes les 8 h (--sans-archive, --une-fois)
+cd frontend && corepack pnpm install && corepack pnpm dev      # http://127.0.0.1:3000
+```
+
+Un seul worker à la fois : le `worker` Docker ou `uv run prospection worker`, pas les deux (ni les timers systemd en plus).
+
+**Faire tourner l'archive tous les jours.** Le RPPS n'a pas de date d'installation : un cabinet n'est « nouveau » que par comparaison avec les extractions précédentes, et data.gouv.fr ne garde que la dernière. La colonne `apparu_le`, le filtre de période et l'historique dépendent de cette archive (dossier §3.5). Au choix :
+
+- le worker Docker (`docker compose up -d worker`), qui archive toutes les `WORKER_INTERVAL_HOURS` heures (8 par défaut) ;
+- les timers systemd de `deploy/` (voir `deploy/README.md`) : RPPS vérifié à 8 h et 16 h, lignes des dentistes seulement sauf la première extraction de chaque mois, gardée en entier.
+
+**Données personnelles.** Tout ce qui est produit va dans `data/` (archive, `app.sqlite`, fichiers). Ce dossier est ignoré par git car il contient des noms et adresses de praticiens. Ne pas le committer ni le partager en dehors d'une livraison client.
+
+## Le travail au quotidien dans l'interface
+
+| Page | À quoi elle sert |
+|---|---|
+| **Tableau de bord** | Décision GO / AJUSTER / STOP, préventes et conversations par rapport aux objectifs, tableau par segment, objections, état de l'archive et du worker, apparitions récentes |
+| **Prospects** | La liste des prospects. Pour chacun : les messages LinkedIn avec boutons de copie ; l'extrait de 20 lignes, seulement après avoir coché que le prospect a répondu « extrait » ; une nouvelle conversation ; le refus d'être recontacté |
+| **Conversations** | La fiche de notes de `docs/script-conversations.md`, groupée par partie (B à E), valeurs autorisées en listes ; export XLSX |
+| **Configurateur** | Remplace le formulaire Tally : zone, période, filtres, colonnes, format, mode, aperçu et prix en direct, engagements du client, création de la commande |
+| **Commandes** | Devis PDF, statut (`brouillon → devis_envoye → payee → livree`), production du fichier (commandes payées seulement), journal des livraisons avec téléchargements |
+| **Clients** | Coordonnées des clients, reprises sur les devis |
+| **Historique** | Événements (apparitions, nouveaux praticiens, déménagements, contacts modifiés, disparitions) avec filtres, jours bloqués, alertes |
+| **Oppositions** | Praticiens, structures ou SIRET qui refusent tout contact |
+
+**La base locale est la seule source** des prospects, conversations, clients et commandes (`data/app.sqlite`). Le tableur de suivi XLSX est un export ; les modifications faites dedans ne sont pas relues.
+
+**Rien n'est envoyé depuis l'interface.** Les messages sont copiés à la main dans LinkedIn ou la messagerie ; les fichiers sont téléchargés puis envoyés par l'opérateur. Ni pixel de suivi ni lien traqué.
+
+Une vente type : Prospects → messages → (réponse « extrait ») → extrait → conversation, saisie dans Conversations → Clients → Configurateur → commande → devis → paiement par lien Stripe → marquer payée → produire et livrer.
+
+## Ligne de commande
+
+La CLI appelle les mêmes fonctions que l'API et reste disponible pour toutes les sorties.
+
+| Quoi | Commande | Sortie |
+|---|---|---|
+| Fichier d'une zone | `uv run prospection fichier --depts 21` ou `--rayon 21000:40` | `data/out/fichiers/<commande ou zone>/<date d'extraction>/` : CSV + XLSX (feuilles Lisez-moi, Cabinets, Remplissage) |
+| Extrait gratuit de 20 lignes | `uv run prospection gratuit --dept 21` (ou `--rayon`) | `data/out/gratuit/<zone>/<date>/` : extrait, courrier C1 « nouvel installé », tableau de suivi vide |
+| Contenus C1–C3 | `uv run prospection contenus` | `data/out/contenus/<date>/` : 3 courriers (PDF + DOCX), tableau de suivi, kit |
+| Devis | `uv run prospection devis-fichier <client.toml> --numero D2026-001 --depts 21 [--abonnement]` | `<dossier du client>/devis/` |
+| Tableur de suivi des conversations (export) | `uv run prospection suivi-conversations` (`--vierge` pour un tableur vide de 30 lignes) | `data/out/conversations/suivi-conversations-<date>.xlsx` |
+| Messages LinkedIn | `uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]` (modèle dans `templates/prospects-linkedin.example.csv` ; `zone` = départements ou `CP:km`) | `data/out/linkedin/<date>/` : CSV + Markdown (invitation ≤ 300 caractères ; message après acceptation = chiffres de la zone du prospect, sans donnée personnelle, puis « répondez « extrait » » ; une relance) |
+| Relances par courriel | `uv run prospection relances-courriel` (lit la base ; `--suivi fichier.xlsx` pour lire un tableur) | `data/out/relances/<date>/` : un brouillon `.eml` par courriel + récapitulatif CSV/Markdown |
+| Relances téléphoniques | `uv run prospection relances-telephone` | `data/out/relances/<date>/relances-telephone.md` + CSV : phrase d'ouverture, réponses, messagerie, ce qu'il faut noter |
+| Relances SMS (après une conversation seulement, mobiles seulement) | `uv run prospection relances-sms` | `data/out/relances/<date>/relances-sms.md` + CSV (longueur, encodage, segments) |
+| Fiche d'offre (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
+| Mesure de la phase A | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (comptages seulement) + `data/out/mesure/<date>/` (échantillons à vérifier à la main) |
+| Import des prospects | `uv run prospection import` (`--suivi X.xlsx` : import ponctuel d'un tableur) | lignes dans `data/app.sqlite` |
+
+Options de `fichier` :
+- `--periode 2026-11-20:2026-12-31` garde les cabinets **apparus dans notre archive** entre deux dates.
+- `--commande ID` nomme le dossier de sortie et imprime l'identifiant sur la feuille de garde.
+- `--opposition fichier.csv` ajoute une liste d'opposition propre au client à la liste commune.
+- `--sans-reseau` n'utilise que les caches, sans appel d'API ni DNS.
+- `--sans-siret` saute la recherche de SIRET.
+
+La commande affiche le nombre de sites distincts et le palier de prix correspondant (§3.8, hypothèse).
+
+Le TOML client de `devis-fichier` a une section `[client]` (ou `[labo]`) avec `nom`, `adresse`, `code_postal`, `commune` et en option `siret` (voir `templates/labo.example.toml`).
+
+Les mêmes commandes tournent dans le conteneur : `docker compose run --rm worker fichier --depts 21`. L'image ne contient aucune donnée : `./data` est monté sur `/data`, et `./plans` sur `/app/plans` pour `mesure`. Ajouter `--build-arg WITH_LIBREOFFICE=1` à `docker compose build` pour les courriers DOCX. Copier `.env.example` vers `.env` pour régler l'intervalle, l'identifiant utilisateur ou `CORS_ORIGINS`.
+
+**Autres documents.** Guide d'entretien des 30 conversations : `docs/script-conversations.md`. Liens de paiement, un par montant : `docs/liens-paiement-stripe.md` et `scripts/stripe-liens.sh` (mode test par défaut). Questions pour l'avocat avant la première vente : `docs/questions-avocat.md`. Le formulaire Tally (`docs/formulaire-commande-tally.md`) est gardé en secours ; le configurateur le remplace.
+
+## L'API locale
+
+FastAPI sous `/v1` ; le contrat est `api/openapi.json` (le réexporter avec `uv run prospection openapi` après tout changement de l'API : un test le compare au code).
+
+- **Erreurs** au format `application/problem+json`. CORS n'autorise que `CORS_ORIGINS` (par défaut `http://localhost:3000,http://127.0.0.1:3000`). Usage local seulement avant le GO.
+- **Travaux longs** (l'extrait de 20 lignes : jusqu'à 5 minutes la première fois à cause des recherches de SIRET ; la production d'un fichier) : ce sont des tâches du worker. `POST /v1/taches`, puis `GET /v1/taches/{id}` pour le statut ; les fichiers produits se téléchargent par `GET /v1/sorties/<chemin>` (sous `data/out/` seulement).
+- **État et référentiels :** `GET /v1/etat` (dernière extraction, début de l'archive, signal de vie du worker, tâches), `GET /v1/referentiels` (champs des conversations et valeurs autorisées, objectifs, colonnes, prix), utilisé par l'interface.
+- **Prospects :** `GET/POST /v1/prospects`, `GET/PATCH/DELETE /v1/prospects/{id}` ; `POST /v1/prospects/{id}/messages` renvoie l'invitation LinkedIn, le message après acceptation (résumé de la zone) et la relance, à copier à la main ; `POST /v1/prospects/{id}/extrait` met en file l'extrait de 20 lignes de la zone du prospect, **seulement quand il a répondu « extrait »**. Un prospect marqué `opposition` n'a droit ni à l'un ni à l'autre, et le refus est recopié dans ses conversations.
+- **Conversations :** `GET/POST /v1/conversations`, `PATCH /v1/conversations/{id}` (champs de la fiche de notes, valeurs autorisées contrôlées), `GET /v1/conversations/export` (XLSX), `GET /v1/synthese` : les chiffres de synthèse et la décision (GO ≥ 3 préventes, c'est-à-dire devis signé ou payé ; AJUSTER 1–2 ; STOP 0 après 30 conversations).
+- **Clients et commandes :** `GET/POST/PATCH /v1/clients` ; `POST /v1/commandes` (client + spécification de segment ; prix tiré de l'aperçu, ou imposé pour une licence nationale ; numéros `C<année>-NNN`), `PATCH` (statut `brouillon → devis_envoye → payee → livree`, ou `annulee`), `POST /v1/commandes/{id}/devis` (PDF `D<année>-NNN`), `POST /v1/commandes/{id}/produire` (tâche du worker ; commandes payées seulement, ou `essai=true` pour un fichier de contrôle non journalisé). Chaque production est inscrite dans `livraison` (date d'extraction, fichier, sha256, structures livrées).
+- **Oppositions :** `GET/POST /v1/oppositions`, `DELETE` uniquement pour corriger une faute de saisie. Elles s'appliquent à chaque aperçu et à chaque fichier, en plus de `data/opposition.csv`.
+- **Spécification de segment** (`segment.py`, dossier §3.6) : zone (`departements`, `region`, `rayon`, `national` = licence), période « apparus entre » facultative, filtres (types de structure, taille minimale, statut, avec téléphone / courriel / SIRET, spécialités exclues), colonnes (`standard`, `essentielles` ou une liste), format, mode (ponctuel, abonnement, alerte + fréquence). Sa version est écrite dans chaque fichier livré. `POST /v1/segments/valider` normalise une spécification.
+- **Aperçu :** `POST /v1/apercu` renvoie les sites distincts, le remplissage par source, le prix (un palier sur le total des sites ; national = licence sur devis) et les lignes retirées par opposition ou par les filtres, sur l'extraction courante, sans appel réseau (≈ 1,5 s, 4 s la première fois).
+- **Historique** (`historique.py`, écrit par le worker après chaque archivage) : chaque extraction RPPS devient un instantané journalier dans `data/historique/snapshots/` après les contrôles de sécurité (un fichier vide ou une baisse de plus de 10 % des structures bloque le jour, qui ne compte alors pas comme une absence ; `historique.debloquer(jour)` après vérification à la main). Les tables `structure`, `praticien_structure`, `evenement`, `ids_vus`, `snapshot` sont ensuite reconstruites à partir de tous les jours acceptés et publiées en basculant `data/historique/COURANT` (3 versions gardées). Événements : `apparu`, `praticien_nouveau`, `demenage`, `contact_modifie`, `disparu` (absent de 3 extractions consécutives), `reapparu`. `GET /v1/historique` (jours, jours bloqués, alertes comme l'absence de nouvelle extraction depuis 3 jours) et `GET /v1/evenements` (filtres par type, dates, départements).
+- **Base métier :** `data/app.sqlite` (prospects, conversations, clients, commandes, livraisons, abonnements, oppositions, tâches). Les changements de schéma passent par des migrations numérotées dans `store.py`. `import` est idempotent : il met les lignes à jour et n'efface jamais une valeur remplie par une cellule vide ; les contacts pas encore trouvés (`[Prénom]`) sont importés avec un prénom vide. L'ancien tableur `data/conversations/suivi-conversations.xlsx` a été importé une fois le 22/11/2026 ; il n'est relu qu'avec `import --suivi`, et un champ rempli dedans remplace alors la valeur de la base.
+- **Reporté** (décidé le 22/11/2026) : Stripe en mode test (un lien de paiement tout prêt suffit pour une prévente), abonnements et alertes planifiés (à la main tant qu'il n'y a pas d'abonné ; L5), liens de téléchargement signés, brouillons de relance dans l'API (la CLI les produit à partir de la base).
+
+## Vérifications
+
+```bash
+uv run pytest                               # tests du backend
+cd frontend && corepack pnpm typecheck      # types de l'interface
+cd frontend && corepack pnpm test:e2e       # parcours Playwright
+```
+
+Le parcours Playwright (prospect → messages → client → configurateur → commande → devis → payée → production → livraison) tourne contre sa propre API sur le port 8001 et une base neuve dans `frontend/.e2e-data` ; la vraie `data/app.sqlite` n'est jamais touchée. Il utilise le Google Chrome installé (`PW_CHANNEL` pour en changer). L'interface ne contient aucune règle métier : après un changement de l'API, lancer `uv run prospection openapi` puis `corepack pnpm types` dans `frontend/`.
+
+## Le fichier
+
+**Unité.** Une ligne = une structure RPPS : cabinet individuel, cabinet de groupe, société d'exercice ou centre de santé. Hôpitaux, universités et autres secteurs sont hors périmètre. `groupe_id` regroupe les structures d'un même **site physique** : même SIRET, ou même adresse normalisée avec un numéro de rue. Les prix et les comptages se font en **sites distincts**.
+
+**Contacts.** Ils sont fournis quand ils existent, chacun avec sa source, et ne sont jamais devinés. Une cellule vide signifie qu'aucune valeur n'a été trouvée dans les sources officielles. Les valeurs sont choisies dans cet ordre :
+
+1. la valeur RPPS de la structure elle-même ;
+2. une valeur **propagée** depuis une autre structure du même site, seulement si les deux structures partagent un praticien ou un SIRET et que le site n'a qu'une valeur ;
+3. FINESS (centres de santé) ;
+4. l'API Recherche d'entreprises (SIRET seulement) ;
+5. l'**annuaire santé Ameli** de la CNAM (téléphone seulement ; données ouvertes, Licence Ouverte 2.0, hebdomadaire).
+
+Les téléphones sont normalisés en E.164. Les téléphones invalides, les courriels mal formés, les adresses MSSanté et les domaines sans enregistrement MX ne sont pas livrés. Les colonnes `*_rpps` gardent intactes les valeurs RPPS d'origine.
+
+**Recherche de téléphone dans Ameli.** Le fichier Ameli n'a pas de numéro RPPS. Pour une structure sans téléphone RPPS, un praticien est retrouvé par nom + prénom + code postal, et la ligne Ameli n'est gardée que si son adresse correspond à celle de la structure (même règle que pour le SIRET). Une structure qui reçoit plusieurs numéros différents n'en reçoit aucun. Les centres de santé sont rapprochés par leur numéro FINESS. Le motif de chaque tentative est dans la table `ameli_essais` et dans `plans/phaseA-mesures.md`. Un numéro accepté est aussi propagé dans le même lien strict quand c'est le seul numéro du site. Mesuré le 23/11/2026 : là où le RPPS a déjà un téléphone, le rapprochement Ameli donne le même numéro dans 88 % des cas. Ameli peut fournir des numéros de mobile ; la réutilisation de ces données est un point pour l'avocat.
+
+**Recherche de SIRET.** Un SIRET n'est accepté que si toutes ces conditions sont réunies :
+- un seul établissement actif au code postal RPPS ;
+- son adresse correspond (même numéro, nom de voie proche ; le seuil est une hypothèse) ;
+- l'entreprise ne s'est **pas** opposée à la réutilisation commerciale de ses données Sirene (RGPD art. 21 §2).
+
+**Statut et dates.**
+- `statut` est relatif à l'extraction archivée précédente : `nouveau`, `déménagé` ou `existant`. Les disparitions sont suivies dans l'historique (après 3 absences consécutives) ; elles ne sont pas livrées dans le fichier.
+- `apparu_le` est la première extraction archivée qui contient la structure ; `stock` signifie qu'elle était présente au début de l'archive.
+
+**Opposition.** Elle s'applique à chaque aperçu et à chaque export. Deux listes sont combinées : les oppositions de la base (page Oppositions, `/v1/oppositions`) et `data/opposition.csv`, séparé par `;`, avec les colonnes `rpps`, `id_structure` et `siret` (une colonne remplie par ligne suffit). Un praticien opposé retire toutes les structures où il exerce.
+
+```
+rpps;id_structure;siret
+10101234567;;
+;R10100000785250;
+```
+
+Le **BODACC** est archivé et mesuré dans `mesure` (plan v4, A3 bis) mais **jamais livré** au lancement.
+
+## Ancien code (v2)
+
+`pack`, `phase1` et `devis` (le devis v2) mettent en œuvre l'offre v2 : le pack de lancement par labo P1–P5 avec courriers par cabinet, la notation BODACC (`WEIGHTS` dans `src/prospection/score.py`) et le script d'appel. Le test des données v2 est dans `plans/phase1-results.md`. Avec la v4.1 :
+
+- le pack est remplacé par le fichier configurable ;
+- le score est reporté ;
+- le BODACC est seulement mesuré ;
+- les courriers deviennent les 3 modèles C1 ;
+- le script d'appel est reporté.
+
+Ce code est gardé jusqu'à ce que le flux v4.1 ait servi à une vente, puis retiré (plan v5, L5). Ne pas l'étendre.

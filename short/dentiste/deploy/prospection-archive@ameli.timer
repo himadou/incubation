@@ -1,0 +1,10 @@
+[Unit]
+Description=Vérification hebdomadaire de l'annuaire santé Ameli (télécharge seulement si nouvelle publication)
+
+[Timer]
+OnCalendar=Mon *-*-* 17:00
+Persistent=true
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target

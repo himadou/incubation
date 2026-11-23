@@ -50,7 +50,7 @@ COLUMNS = [
 WIDTHS = {"praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
           "source_email": 30, "source_siret": 30, "source_et_date": 34, "specialites": 30, "email": 30}
 METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "finess": "FINESS",
-            "api_recherche_entreprises": "API Recherche d'entreprises"}
+            "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli"}
 
 DEFINITIONS = [
     ("Unité", "Une ligne = une structure RPPS (cabinet individuel, cabinet de groupe, société d'exercice, "
@@ -66,8 +66,10 @@ DEFINITIONS = [
     ("Contacts", "Fournis quand ils existent, avec leur source. Une case vide signifie : aucune valeur "
                  "trouvée dans les sources officielles ; aucune valeur n'est devinée. Téléphones au format "
                  "international (E.164), validés syntaxiquement (pas d'appel). E-mails : syntaxe et domaine "
-                 "(enregistrement MX) contrôlés ; adresses MSSanté exclues."),
-    ("confiance_contact", "A : source officielle (RPPS, FINESS) ; B : site du cabinet ; C : autre."),
+                 "(enregistrement MX) contrôlés ; adresses MSSanté exclues. Téléphones de l'annuaire santé "
+                 "Ameli : praticien retrouvé par nom, prénom et code postal, adresse concordante avec le RPPS."),
+    ("confiance_contact", "A : source officielle (RPPS, FINESS, annuaire santé Ameli) ; B : site du cabinet ; "
+                          "C : autre."),
     ("Colonnes *_rpps", "Valeurs d'origine du RPPS, non modifiées. Les colonnes sans suffixe sont les "
                         "valeurs livrées après correction."),
     ("distance_km", "À vol d'oiseau depuis le centre de la commune (ou du code postal si la commune est "
@@ -250,7 +252,7 @@ def _famille(source: str | None) -> str:
         return "?"
     if source.startswith("RPPS – même site"):
         return "RPPS (même site)"
-    for prefix in ("RPPS", "FINESS", "API Recherche d'entreprises"):
+    for prefix in ("RPPS", "FINESS", "API Recherche d'entreprises", "Annuaire santé Ameli"):
         if source.startswith(prefix):
             return prefix
     return source
@@ -298,6 +300,9 @@ def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
         sources.append(f"FINESS – extraction du {date_courte(pr.sources['FINESS'])} (centres de santé)")
     if siret:
         sources.append("API Recherche d'entreprises (Sirene) : SIRET manquants")
+    if "Ameli" in pr.sources:
+        sources.append(f"Annuaire santé Ameli (CNAM) – extraction du {date_courte(pr.sources['Ameli'])} "
+                       "(téléphones manquants)")
     return sources
 
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import PROJECT_ROOT, RAW_DIR
 from .archive import disk_free_gb
-from .ingest import bodacc, finess, rpps
+from .ingest import ameli, bodacc, finess, rpps
 
 log = logging.getLogger("prospection")
 MIN_FREE_GB = 5.0
@@ -28,6 +28,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
             force=args.force, subset=args.subset,
         ),
         "finess": lambda: finess.archive(force=args.force),
+        "ameli": lambda: ameli.archive(force=args.force),
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
         + bodacc.archive_months(args.bodacc_months, force=args.force),
     }
@@ -229,8 +230,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prospection")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("archive", help="Archiver les extractions RPPS, FINESS et BODACC")
-    p.add_argument("--source", choices=["all", "rpps", "finess", "bodacc"], default="all")
+    p = sub.add_parser("archive", help="Archiver les extractions RPPS, FINESS, BODACC et Ameli")
+    p.add_argument("--source", choices=["all", "rpps", "finess", "bodacc", "ameli"], default="all")
     p.add_argument("--bodacc-days", type=int, default=7, help="jours de parution BODACC à couvrir")
     p.add_argument("--bodacc-months", type=int, default=24, help="mois d'historique BODACC à couvrir")
     p.add_argument("--with-diplomes", action="store_true", help="archiver aussi le fichier diplômes (280 Mo)")

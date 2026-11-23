@@ -5,7 +5,7 @@
 source, parmi les valeurs d'origine RPPS et les valeurs de ``enrichissement``.
 
 Priorité : valeur RPPS de la structure, puis propagée depuis le même site, puis FINESS, puis
-API Recherche d'entreprises. Avec ``validation``, un téléphone invalide, un e-mail mal formé,
+API Recherche d'entreprises, puis annuaire santé Ameli (téléphone). Avec ``validation``, un téléphone invalide, un e-mail mal formé,
 MSSanté ou sans MX, un SIRET qui n'a pas 14 chiffres ne sont pas livrés.
 """
 
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import duckdb
 
 from .dedup import group_sites, propagate_contacts
+from .enrich import ameli as ameli_enrich
 from .enrich import email as email_check
 from .enrich import ensure_table, phones, reset
 from .enrich import finess as finess_enrich
@@ -26,7 +27,7 @@ from .perimetre import Perimetre
 
 log = logging.getLogger(__name__)
 
-PRIORITE = {"origine": 0, "propagation": 1, "finess": 2, siret_enrich.METHODE: 3}
+PRIORITE = {"origine": 0, "propagation": 1, "finess": 2, siret_enrich.METHODE: 3, ameli_enrich.METHODE: 4}
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,8 @@ ETAPES = (
           frozenset({"origine", "propagation", siret_enrich.METHODE}), True),
     Etape("finess", "+ FINESS (centres de santé)",
           frozenset({"origine", "propagation", siret_enrich.METHODE, "finess"}), True),
+    Etape("ameli", "+ annuaire santé Ameli (téléphone)",
+          frozenset({"origine", "propagation", siret_enrich.METHODE, "finess", ameli_enrich.METHODE}), True),
 )
 COMPLET = ETAPES[-1]
 
@@ -64,6 +67,10 @@ def run(pr: Perimetre, *, departements: list[str] | None = None, network: bool =
                     "requetes INTEGER)")
     try:
         stats["finess"], pr.sources["FINESS"] = finess_enrich.enrich(con)
+    except FileNotFoundError as exc:
+        log.warning("%s", exc)
+    try:
+        stats["ameli"], pr.sources["Ameli"] = ameli_enrich.enrich(con)
     except FileNotFoundError as exc:
         log.warning("%s", exc)
     phones.check_table(con, """

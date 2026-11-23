@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Prospection — fichier des cabinets dentaires",
-    "description": "API locale (plan v5). Données : RPPS – Annuaire Santé, FINESS, Sirene. Usage local seulement avant le GO.",
+    "description": "API locale (plan v5). Données : RPPS – Annuaire Santé, FINESS, Sirene, annuaire santé Ameli. Usage local seulement avant le GO.",
     "version": "1.0.0"
   },
   "paths": {
@@ -2286,6 +2286,9 @@
           "finess": {
             "$ref": "#/components/schemas/Source"
           },
+          "ameli": {
+            "$ref": "#/components/schemas/Source"
+          },
           "base": {
             "$ref": "#/components/schemas/Base"
           },
@@ -2306,6 +2309,7 @@
           "rpps",
           "bodacc",
           "finess",
+          "ameli",
           "base",
           "taches",
           "worker"

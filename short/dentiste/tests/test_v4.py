@@ -13,8 +13,9 @@ from test_pipeline import COMMUNES, act, write_snapshot
 
 from prospection import contenus, correction, fichier, geo, mesure, opposition, perimetre, vente
 from prospection.dedup import group_sites, propagate_contacts
+from prospection.enrich import ameli as ameli_enrich
 from prospection.enrich import email, phones, siret
-from prospection.ingest import bodacc, finess, rpps
+from prospection.ingest import ameli, bodacc, finess, rpps
 
 
 # ---------------------------------------------------------------- archive filtrée (A1)
@@ -174,6 +175,28 @@ NEW = [
 ]
 
 
+AMELI_HEADER = list(ameli.PS_COLUMNS) + ["option_tarifaire_code"]          # colonne inconnue : ignorée
+AMELI_PS = [
+    # (nom, prénom, téléphone, voie, code postal)
+    ("DUPONT", "JEAN", "0380999000", "5 RUE MONGE", "21000"),        # S1 : le téléphone RPPS reste prioritaire
+    ("MARTIN", "JEAN", "0380111111", "5 rue Monge", "21000"),        # S2B : accepté
+    ("DUPONT", "JEAN", "0380222222", "RUE S2", "21000"),             # S2 : accepté (homonyme de S1 écarté)
+    ("DUPONT", "JEAN", "0380333333", "9 AVENUE FOCH", "21300"),      # S4 : adresse discordante
+    ("DUPONT", "JEAN", "0380444444", "RUE S4", "75001"),             # homonyme dans un autre code postal
+]
+
+
+def write_ameli(folder: Path, rows, header=AMELI_HEADER) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = [";".join(header)]
+    for nom, prenom, tel, voie, cp in rows:
+        values = {"ps_activite_nom": nom, "ps_activite_prenom": prenom, "type_ps_code": "5",
+                  "coordonnees_num_tel": tel, "coordonnees_voie": voie, "coordonnees_code_postal": cp}
+        lines.append(";".join(f'"{values.get(h, "")}"' for h in header))
+    with gzip.open(folder / f"{ameli.PS}.gz", "wt", encoding="utf-8") as f:
+        f.write("\ufeff" + "\n".join(lines) + "\n")
+
+
 @pytest.fixture
 def v4env(tmp_path, monkeypatch):
     raw = tmp_path / "raw"
@@ -207,7 +230,8 @@ def v4env(tmp_path, monkeypatch):
              "listepersonnes": "chirurgien-dentiste"},
         ]:
             f.write(json.dumps(n) + "\n")
-    for mod in (rpps, finess, bodacc):
+    write_ameli(raw / "ameli" / "2026-11-09", AMELI_PS)
+    for mod in (rpps, finess, bodacc, ameli):
         monkeypatch.setattr(mod, "RAW_DIR", raw)
     monkeypatch.setattr(geo, "REF_PATH", ref)
     monkeypatch.setattr(perimetre, "DATA_DIR", tmp_path)
@@ -273,6 +297,11 @@ def test_fichier_end_to_end(v4env):
     assert rows["S1B"]["telephone_rpps"] is None                          # colonne d'origine intacte
     assert rows["S5"]["telephone"] == "+33380999999" and rows["S5"]["source_telephone"].startswith("FINESS")
     assert rows["S5"]["siret"] == "12345678900099"
+    assert rows["S1"]["telephone"] == "+33380000001"                      # RPPS avant Ameli
+    assert rows["S2B"]["telephone"] == "+33380111111"
+    assert rows["S2B"]["source_telephone"].startswith("Annuaire santé Ameli (CNAM) – extraction du 09/11/2026")
+    assert rows["S2B"]["confiance_contact"] == "A"
+    assert rows["S4"]["telephone"] is None                                # adresse discordante
     assert rows["S2B"]["statut"] == "nouveau" and rows["S2B"]["apparu_le"] == "2026-12-01"
     assert rows["S1"]["apparu_le"] == "stock"
     assert rows["S1"]["est_groupe"] == "oui"                              # plusieurs structures sur le site
@@ -281,6 +310,8 @@ def test_fichier_end_to_end(v4env):
     assert ("telephone", "toutes sources") in {(r[0], r[1]) for r in rem}
     cover = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
     assert cover["Archive disponible depuis"] == "01/11/2026"
+    assert "Annuaire santé Ameli (CNAM) – extraction du 09/11/2026" in cover["Données"]
+    assert ("telephone", "Annuaire santé Ameli") in {(r[0], r[1]) for r in rem}
 
 
 def test_fichier_rayon_et_periode(v4env):
@@ -542,3 +573,74 @@ def test_portrait_zone_sans_donnee_personnelle():
     assert "3 cabinets apparus dans les données officielles depuis le 19/11/2026" in t
     assert t.endswith("Mâcon (13).") and "17,6" not in t                       # le téléphone n'est pas annoncé
     assert _commune("Paris 16e  Arrondissement") == "Paris 16e"
+
+
+# ---------------------------------------------------------------- annuaire santé Ameli (téléphones)
+
+def test_ameli_filtered_lines_keeps_dentists(tmp_path):
+    raw = tmp_path / "ps.download"
+    raw.write_bytes('\ufeff"ps_activite_nom";"type_ps_code";"ville"\n"A";"5";"DIJON"\n"B";"1";"5"\n'
+                    '"C";"5";"X; Y"\n"D";"55";"Z"\n'.encode())
+    out = b"".join(ameli.filtered_lines(raw, "type_ps_code", "5")).decode()
+    assert out == '\ufeff"ps_activite_nom";"type_ps_code";"ville"\n"A";"5";"DIJON"\n"C";"5";"X; Y"\n'
+
+
+def test_ameli_colonne_absente(tmp_path):
+    con = duckdb.connect()
+    write_ameli(tmp_path / "2026-11-09", AMELI_PS, header=[h for h in AMELI_HEADER if h != "coordonnees_num_tel"])
+    with pytest.raises(KeyError):
+        ameli.load_ps(con, tmp_path / "2026-11-09")
+
+
+def test_ameli_choose_rules():
+    index = {
+        ("DUPONT", "21000"): [("Jean", "03 80 00 00 01", "5 RUE MONGE"), ("JEAN", "0380000001", "5 R MONGE"),
+                              ("PAUL", "0380000009", "5 RUE MONGE")],
+        ("MARTIN", "21000"): [("Claire-Marie", "0380000002", "5 RUE MONGE")],
+        ("DURAND", "21000"): [("ANNE", "", "5 RUE MONGE")],
+        ("PETIT", "21000"): [("LEA", "0380000003", "12 RUE MONGE")],
+    }
+    choose = ameli_enrich.choose
+    # deux lignes, même numéro (formats différents) : accepté ; homonyme d'un autre prénom ignoré
+    assert choose([("JEAN", "DUPONT")], "5 RUE MONGE", "21000", index) == ("03 80 00 00 01", "accepté")
+    assert choose([("Claire Marie", "Martin")], "5 RUE MONGE", "21000", index)[1] == "accepté"
+    assert choose([("JEAN", "DUPONT"), ("CLAIRE-MARIE", "MARTIN")], "5 RUE MONGE", "21000",
+                  index) == (None, "plusieurs numéros")
+    assert choose([("JEAN", "DUPONT")], "5 RUE MONGE", "21300", index) == (None, "praticien absent d'Ameli")
+    assert choose([("ANNE", "DURAND")], "5 RUE MONGE", "21000", index) == (None, "sans téléphone dans Ameli")
+    assert choose([("LEA", "PETIT")], "5 RUE MONGE", "21000", index) == (None, "adresse discordante")
+
+
+def test_ameli_enrich_motifs_et_propagation(v4env):
+    pr = perimetre.prepare()
+    correction.run(pr, network=False, siret=False)
+    motifs = dict(pr.con.execute("SELECT id_structure, motif FROM ameli_essais").fetchall())
+    assert motifs["S2B"] == "accepté" and motifs["S2"] == "accepté"
+    assert motifs["S4"] == "adresse discordante"
+    assert "S1" not in motifs and "S1B" not in motifs                     # déjà un téléphone RPPS
+    assert pr.sources["Ameli"] == "2026-11-09"
+    vals = pr.con.execute("SELECT valeur FROM enrichissement WHERE methode = 'ameli' AND id_structure = 'S2'"
+                          ).fetchall()
+    assert vals == [("0380222222",)]
+
+
+def test_split_address_indice_colle():
+    assert siret.split_address("1T COURS GENERAL DE GAULLE") == ("1", "COURS GENERAL DE GAULLE")
+    assert siret.address_match("1 T COURS GENERAL DE GAULLE", "1T COURS GENERAL DE GAULLE", "21000")
+
+
+def test_ameli_propagation_meme_lien():
+    from prospection.enrich import add_rows
+
+    con = duckdb.connect()
+    con.execute("CREATE TABLE structures AS SELECT * FROM (VALUES ('X1', NULL), ('X2', NULL), ('Y1', NULL), "
+                "('Y2', NULL), ('Y3', NULL)) t(id_structure, telephone_rpps)")
+    con.execute("CREATE TABLE groupes AS SELECT * FROM (VALUES ('X1', 'LX'), ('X2', 'LX'), ('Y1', 'LY'), "
+                "('Y2', 'LY'), ('Y3', 'LY')) t(id_structure, lien_id)")
+    add_rows(con, [("X1", "telephone", "0380000001", "s", "ameli", date(2026, 11, 9), "A"),
+                   ("Y1", "telephone", "0380000002", "s", "ameli", date(2026, 11, 9), "A"),
+                   ("Y2", "telephone", "03 80 00 00 03", "s", "ameli", date(2026, 11, 9), "A")])
+    assert ameli_enrich._propagate(con, "structures", "groupes", "Ameli", "2026-11-09") == 1
+    rows = con.execute("SELECT id_structure, valeur, source FROM enrichissement WHERE source LIKE '%même site%'"
+                       ).fetchall()
+    assert rows == [("X2", "0380000001", "Ameli – même site (X1)")]      # LY : deux numéros, rien

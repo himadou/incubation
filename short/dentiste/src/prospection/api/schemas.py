@@ -31,6 +31,7 @@ class Etat(BaseModel):
     rpps: Source
     bodacc: Source
     finess: Source
+    ameli: Source
     base: Base
     taches: dict[str, int]
     worker: Worker

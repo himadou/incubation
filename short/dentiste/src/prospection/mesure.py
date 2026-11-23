@@ -16,6 +16,7 @@ import duckdb
 
 from . import DATA_DIR, PROJECT_ROOT
 from .correction import ETAPES, resolve, run
+from .enrich import ameli as ameli_enrich
 from .export import date_courte, write_csv
 from .ingest import bodacc, rpps
 from .perimetre import Perimetre, prepare
@@ -173,7 +174,8 @@ def bodacc_indicators(pr: Perimetre, depts: list[str], out_dir: Path) -> dict:
 
 
 def write_note(pr: Perimetre, depts: list[str], lines: dict, rates: list[dict], siret_motifs: dict,
-               diffs: dict, bod: dict, stats: dict, out_dir: Path, network: bool, path: Path = NOTE) -> Path:
+               diffs: dict, bod: dict, stats: dict, out_dir: Path, network: bool, path: Path = NOTE,
+               ameli_motifs: dict | None = None) -> Path:
     L: list[str] = []
     add = L.append
     add("# Phase A — Mesures de la correction gratuite (plan A3 et A3 bis)")
@@ -182,7 +184,8 @@ def write_note(pr: Perimetre, depts: list[str], lines: dict, rates: list[dict], 
         f"Extraction RPPS du {date_courte(pr.snapshot)}"
         + (f", comparée à celle du {date_courte(pr.previous)}" if pr.previous else " (une seule extraction)")
         + f". Archive depuis le {date_courte(pr.archive_start)}."
-        + (f" FINESS du {date_courte(pr.sources['FINESS'])}." if "FINESS" in pr.sources else ""))
+        + (f" FINESS du {date_courte(pr.sources['FINESS'])}." if "FINESS" in pr.sources else "")
+        + (f" Annuaire santé Ameli du {date_courte(pr.sources['Ameli'])}." if "Ameli" in pr.sources else ""))
     add(f"Échantillons à vérifier à la main : `{out_dir.relative_to(DATA_DIR.parent) if out_dir.is_relative_to(DATA_DIR.parent) else out_dir}/` "
         "(git-ignoré, données nominatives). Ce fichier ne contient que des comptages.")
     if not network:
@@ -237,6 +240,19 @@ def write_note(pr: Perimetre, depts: list[str], lines: dict, rates: list[dict], 
     if "finess" in stats:
         add(f"- FINESS, centres de santé sans valeur RPPS : {stats['finess']['telephone']} téléphones, "
             f"{stats['finess']['siret']} SIRET ajoutés (France).")
+    if "ameli" in stats:
+        a = stats["ameli"]
+        add(f"- Annuaire santé Ameli (structures sans téléphone RPPS ; nom, premier prénom et code postal, puis "
+            f"adresse concordante) : {a['telephone']} téléphones, {a['propagation']} propagés dans le même site "
+            f"(France).")
+        if ameli_motifs:
+            motifs_a = [m for m in ameli_enrich.MOTIFS if any(m in d for d in ameli_motifs.values())]
+            add("")
+            add("| Département | " + " | ".join(motifs_a) + " |")
+            add("|---|" + "---|" * len(motifs_a))
+            for dep, d in ameli_motifs.items():
+                add(f"| {dep} | " + " | ".join(str(d.get(m, 0)) for m in motifs_a) + " |")
+            add("")
     add("- Contrôle : un téléphone invalide, un e-mail mal formé, MSSanté ou sans enregistrement MX ne sont pas livrés.")
     if siret_motifs:
         add("- API Recherche d'entreprises (structures sans SIRET, hors centres) :")
@@ -318,10 +334,19 @@ def run_mesure(depts: list[str], *, network: bool = True, siret: bool = True, no
         GROUP BY ALL ORDER BY 1, 2
     """).fetchall():
         motifs.setdefault(dep, {})[motif] = n
+    ameli_motifs: dict = {}
+    if "ameli" in stats:
+        codes = ", ".join(f"'{d}'" for d in depts)
+        for dep, motif, n in pr.con.execute(f"""
+            SELECT s.departement, e.motif, count(*) FROM ameli_essais e JOIN structures s USING (id_structure)
+            WHERE s.departement IN ({codes}) GROUP BY ALL ORDER BY 1, 2
+        """).fetchall():
+            ameli_motifs.setdefault(dep, {})[motif] = n
     diffs = diff_counts(pr, depts)
     try:
         bod = bodacc_indicators(pr, depts, out_dir)
     except FileNotFoundError as exc:
         log.warning("%s", exc)
         bod = {d: {} for d in depts}
-    return write_note(pr, depts, lines, rates, motifs, diffs, bod, stats, out_dir, network, note or NOTE)
+    return write_note(pr, depts, lines, rates, motifs, diffs, bod, stats, out_dir, network, note or NOTE,
+                      ameli_motifs)

@@ -60,9 +60,10 @@ def extrait(params: dict, progres: Progres) -> dict:
 
 
 def archive(params: dict, progres: Progres) -> dict:
-    """Archivage RPPS (sous-ensemble dentistes), BODACC et FINESS, comme ``deploy/worker.sh``."""
+    """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS et Ameli, comme ``deploy/worker.sh``."""
     codes = {}
-    for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []), ("finess", [])):
+    for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []), ("finess", []),
+                          ("ameli", [])):
         progres(f"Archivage {source}")
         r = subprocess.run([sys.executable, "-c", "import sys; from prospection.cli import main; sys.exit(main())",
                             "archive", "--source", source, *extra], capture_output=True, text=True)

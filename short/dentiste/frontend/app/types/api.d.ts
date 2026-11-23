@@ -852,6 +852,7 @@ export interface components {
             rpps: components["schemas"]["Source"];
             bodacc: components["schemas"]["Source"];
             finess: components["schemas"]["Source"];
+            ameli: components["schemas"]["Source"];
             base: components["schemas"]["Base"];
             /** Taches */
             taches: {

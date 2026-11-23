@@ -7,12 +7,13 @@ Le dossier v4.1 (§3.5) demande un traitement **quotidien** : on archive plus so
 | `prospection-archive@rpps.timer` | 8 h et 16 h | Ne télécharge que si l'ANS a publié une nouvelle extraction (≈ 830 Mo brut). Avec `--subset dentistes`, seules les lignes des chirurgiens-dentistes sont gardées (quelques Mo), sauf la **première extraction de chaque mois**, archivée complète. |
 | `prospection-archive@bodacc.timer` | 7 h | Annonces des 7 derniers jours (les 3 derniers sont toujours relus). |
 | `prospection-archive@finess.timer` | lundi 16 h | Publication environ semestrielle. |
+| `prospection-archive@ameli.timer` | lundi 17 h | Annuaire santé Ameli (CNAM), publication hebdomadaire : seuls les dentistes du fichier PS (≈ 150 Mo brut) sont gardés ; fichier des centres de santé complet. |
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/prospection-archive@* ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now prospection-archive@bodacc.timer prospection-archive@rpps.timer prospection-archive@finess.timer
+systemctl --user enable --now prospection-archive@bodacc.timer prospection-archive@rpps.timer prospection-archive@finess.timer prospection-archive@ameli.timer
 systemctl --user list-timers 'prospection-*'
 journalctl --user -u 'prospection-archive@*' -n 50
 ```

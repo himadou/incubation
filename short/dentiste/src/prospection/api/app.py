@@ -43,7 +43,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     app = FastAPI(
         title="Prospection — fichier des cabinets dentaires",
         version=VERSION,
-        description="API locale (plan v5). Données : RPPS – Annuaire Santé, FINESS, Sirene. "
+        description="API locale (plan v5). Données : RPPS – Annuaire Santé, FINESS, Sirene, annuaire santé Ameli. "
                     "Usage local seulement avant le GO.",
         openapi_url="/openapi.json",
     )
@@ -91,6 +91,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                           derniere=rpps[-1] if rpps else None),
             bodacc=source("bodacc"),
             finess=source("finess"),
+            ameli=source("ameli"),
             base=s.Base(prospects=compte("prospect"), conversations=compte("conversation"),
                         clients=compte("client"), commandes=compte("commande")),
             taches=par_statut,

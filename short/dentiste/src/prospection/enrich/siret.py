@@ -63,6 +63,9 @@ def split_address(text: str | None, code_postal: str | None = None) -> tuple[str
         t = t[: t.index(code_postal)].strip()
     tokens = t.split()
     num = None
+    colle = re.fullmatch(r"(\d+)(B|BIS|T|TER|Q|QUATER)", tokens[0]) if tokens else None
+    if colle:                                   # « 1T COURS ... » : indice colle au numéro
+        tokens[0:1] = [colle.group(1), colle.group(2)]
     if tokens and tokens[0].isdigit():
         num = tokens.pop(0)
         if tokens and tokens[0] in INDICES:

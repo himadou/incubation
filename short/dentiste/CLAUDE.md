@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this directory is
 
-A business-validation dossier, written in French, plus the Python tooling that serves it. The business idea (dossier v4.4; the product was defined in v4.1): a **configurable file of dental practices** plus supporting content, sold to dental prosthesis labs, sales agents, freelancers and appointment-setting providers (ROME J1410 / RNCP42629). The client picks a zone (départements, région, radius around a postal code; national only under licence), a period ("apparu dans nos données entre deux dates") and a mode: **achat ponctuel**, **abonnement** or **alerte**. The full perimeter is delivered with indicator columns; contacts are supplied when they exist, with their source and a fill-rate table. The author curates data and content only: no calls, no mailings on behalf of the lab.
+A business-validation dossier, written in French, plus the Python tooling that serves it. The business idea (dossier v4.5; the product was defined in v4.1): a **configurable file of dental practices** plus supporting content, sold to dental prosthesis labs, sales agents, freelancers and appointment-setting providers (ROME J1410 / RNCP42629). The client picks a zone (départements, région, radius around a postal code; national only under licence), a period ("apparu dans nos données entre deux dates") and a mode: **achat ponctuel**, **abonnement** or **alerte**. The full perimeter is delivered with indicator columns; contacts are supplied when they exist, with their source and a fill-rate table. The author curates data and content only: no calls, no mailings on behalf of the lab.
 
 The decision recorded in the dossier is **"ADAPTER ; GO sous conditions"**: Phase A (demand test, CLI only) now; the full backend (Phase B) only after at least 3 pre-sales out of 30 conversations; Phase C (scheduled modes, client space) only if sales justify it.
 
-- `projet.md` is the source of truth: the verified, versioned dossier (currently v4.4, 22/11/2026: local build of backend + frontend before the GO; v4.3 added the value-first first contact and the Sirene lab list; v4.2 added the Phase A measurements and the resulting recadrage). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
+- `projet.md` is the source of truth: the verified, versioned dossier (currently v4.5, 23/11/2026: Annuaire santé Ameli added as a phone source, reuse to be validated by the lawyer; v4.4 decided the local build of backend + frontend before the GO; v4.3 added the value-first first contact and the Sirene lab list; v4.2 added the Phase A measurements and the resulting recadrage). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
 - `projet.html` is a pandoc render of `projet.md`. It goes stale whenever `projet.md` is edited.
 - `plans/plan-v5-local.md` is the current implementation plan (local backend + Nuxt frontend, steps L0–L5). `plans/plan-v4.md` is the v4.1 plan; its Phase A is done and its Phases B/C are superseded by plan v5. `plans/implementation-plan.md` is the superseded v2 plan.
 
@@ -30,7 +30,7 @@ pandoc projet.md -s -o projet.html
 - Section structure: 0 executive summary, 1 occupation/certification, 2 candidate ideas, 3 the "format GO" sections (3.1–3.15: problème, clients, offre et configurateur, données, cadence, architecture, contenus, prix, ROI, concurrence, revue adversariale, périmètre, première vente, risques juridiques, hypothèses), 4 ideas visited, 5 revenue scenarios, 6 14-day validation plan, 7 unverified, 8 sources. Keep the numbering consistent and update cross-references when sections move.
 - Prices are € HT. Payment-fee calculations use the conservative Stripe rate (2.8% + €0.25, business/premium cards).
 - Legal points (anti-cadeaux law L1453-x, RGPD/CNIL, RPPS charter, reading practice websites, resale of paid-API data) are flagged "à faire valider par un avocat". Do not turn them into definitive legal advice.
-- Contact-coverage figures exist in two units; always say which one a figure uses. **Activity lines** (22/11/2026: telephone 31 %, e-mail 4.4 %, SIRET 62 % of lines with a structure) and **distinct sites** after free correction (Phase A: telephone 13.4 % / 17.9 % / 42.3 % in 21 / 23 / 69, 19.8 % France; SIRET 89 % / 68 % / 92 %). The 40 % telephone threshold triggers a **recadrage**, not a stop; the new price is not decided.
+- Contact-coverage figures exist in two units; always say which one a figure uses. **Activity lines** (22/11/2026: telephone 31 %, e-mail 4.4 %, SIRET 62 % of lines with a structure) and **distinct sites** after free correction (Phase A: telephone 13.4 % / 17.9 % / 42.3 % in 21 / 23 / 69, 19.8 % France; SIRET 89 % / 68 % / 92 %). With the Ameli step (v4.5, 23/11/2026) telephone reaches 66.5 % / 85.7 % / 88.4 % of distinct sites, 77.4 % France. The 40 % telephone threshold triggers a **recadrage**, not a stop; the new price is not decided.
 
 ## Code (`src/prospection/`, Python 3.12, uv)
 
@@ -42,6 +42,7 @@ uv run pytest                                # all tests
 uv run pytest tests/test_v4.py::test_fichier_end_to_end   # one test
 uv run prospection archive                   # archive RPPS + FINESS + BODACC (idempotent)
 uv run prospection archive --source rpps --subset dentistes   # daily form (full copy kept once a month)
+uv run prospection archive --source ameli    # CNAM Annuaire santé Ameli (weekly; dentists only from the PS file)
 uv run prospection fichier --depts 21 | --rayon 21000:40 [--periode A:B] [--commande ID] [--sans-reseau]
 uv run prospection mesure --depts 21,23,69   # Phase A measurement -> plans/phaseA-mesures.md
 uv run prospection gratuit --dept 21 | contenus | devis-fichier <client.toml> --numero X --depts 21 | fiche-offre | suivi-conversations | messages-linkedin <prospects.csv> | relances-courriel | relances-telephone | relances-sms
@@ -51,9 +52,9 @@ docker compose up -d --build                 # worker + API on 127.0.0.1:8000 + 
 cd frontend && corepack pnpm dev | typecheck | types | test:e2e   # interface (pnpm through corepack)
 ```
 
-Legacy v2 commands (`pack`, `phase1`, `devis`) and modules (`pack.py`, `score.py` scoring, `phase1.py`, templates P2/P3) are kept until the v4.1 flow is used for a sale, then removed (plan Phase B, step 12). Don't extend them.
+Legacy v2 commands (`pack`, `phase1`, `devis`) and modules (`pack.py`, `score.py` scoring, `phase1.py`, templates P2/P3) are kept until the v4.1 flow is used for a sale, then removed (plan v5, L5). Don't extend them.
 
-`README.md` is the operator guide: outputs, definitions, opposition list, Docker.
+`README.md` is the operator guide (interface, CLI outputs, API, file definitions, opposition list, Docker); `README.fr.md` is its French translation: keep both in sync.
 
 Archiving: systemd user timers in `deploy/` (RPPS daily, `--subset dentistes`) or the Docker `worker` (`deploy/worker.sh`, `docker-compose.yml`); one or the other. `data/` is git-ignored and `PROSPECTION_DATA_DIR` overrides it (`/data` in the image).
 
@@ -62,12 +63,13 @@ Architecture:
 - `datagouv.py`: data.gouv.fr resource URLs change with every publication, so always resolve them through the dataset API and never hard-code `static.data.gouv.fr` URLs.
 - `ingest/rpps.py`: since 02/11/2026 the ANS publishes 3 unzipped TXT files (the ZIP dataset stops at the end of 2026). `relation()` reads them with DuckDB as all-varchar and selects columns **by header name** through `PERSONNE_ACTIVITE_COLUMNS`. Unknown new columns are ignored, and a missing expected column raises. Chirurgien-dentiste is `Code profession = 40`. `archive(subset="dentistes")` keeps only those lines (same file name), except for the first extract of each month.
 - `ingest/bodacc.py`: the Opendatasoft v2.1 API. Notices have no NAF field, so the join to RPPS goes through SIREN (`registre`). The daily archive keeps dentiste/dentaire notices, excluding `dpc`; `load_notices` drops `annulation` notices. In v4.1, BODACC is measured (`mesure`, plan A3 bis) but never delivered: no BODACC column in client files, no raw redistribution.
+- `ingest/ameli.py`: CNAM "Annuaire santé Ameli" (data.gouv.fr dataset `68e51e04c4258097a201a3cc`, Licence Ouverte 2.0, weekly). Two quoted `;` CSVs: PS (archived filtered to `type_ps_code = 5`, dentists) and CDS (health centres, full). Each file sits in the folder of its own upstream date; columns selected by header name (`PS_COLUMNS`, `CDS_COLUMNS`). No RPPS number in the file.
 - `ingest/finess.py`: archives and parses the geolocated establishments CSV (`;`, no header, `structureet` lines, columns in `STRUCTUREET_COLUMNS`).
 - v4.1 pipeline:
   - `qualify.build_perimetre` → `structures`: one row per structure in sectors SA05/07/08/09, original RPPS values suffixed `_rpps`, `decideurs_liste`, `a_decideur_liberal`.
   - `perimetre.prepare()` → `structures`, `diff` (vs previous extract), `apparitions` (first archived extract per structure, cached in `data/cache/ids/`), commune rebuilt from a postal code that maps to one commune, centroid (`geocode_niveau`).
   - `dedup.py` → `groupes`: `groupe_id` = site (same SIRET or same numbered address) for distinct-site counts; `lien_id` = strict link (same SIRET, or same address and a shared practitioner), the only one that allows contact propagation.
-  - `enrich/`: every added value is a row of `enrichissement` (field, value, source, method, date, confidence A/B/C); never overwrite `*_rpps` columns. `phones.py` (E.164, libphonenumber, DROM regions), `email.py` (syntax, MSSanté excluded, MX via dnspython, cache `data/cache/mx.json`), `siret.py` (API Recherche d'entreprises, ≤ 7 req/s, cache `data/cache/recherche-entreprises/`, acceptance rules in the module docstring, refuses units with `opposition_diffusion_commerciale`), `finess.py` (health centres).
+  - `enrich/`: every added value is a row of `enrichissement` (field, value, source, method, date, confidence A/B/C); never overwrite `*_rpps` columns. `phones.py` (E.164, libphonenumber, DROM regions), `email.py` (syntax, MSSanté excluded, MX via dnspython, cache `data/cache/mx.json`), `siret.py` (API Recherche d'entreprises, ≤ 7 req/s, cache `data/cache/recherche-entreprises/`, acceptance rules in the module docstring, refuses units with `opposition_diffusion_commerciale`), `finess.py` (health centres), `ameli.py` (phones for structures without an RPPS phone: surname + first name + postal code, then the address must match via `siret.address_match`; several distinct numbers = none; centres by FINESS; reasons in `ameli_essais`; propagation within `lien_id`; lowest priority in `correction.PRIORITE`).
   - `correction.py`: `run()` executes the steps; `resolve(etape)` builds `contacts` (delivered value + source per field) for a cumulative step of `ETAPES`, used by `mesure` to measure each step.
   - `fichier.py`: zone (`--depts` / `--rayon`), period, opposition (`opposition.py`, common list `data/opposition.csv`), CSV + XLSX with cover sheet and fill-rate table; `COLUMNS` follows dossier §3.4. Future Phase B executor of the segment spec.
   - `mesure.py` → `plans/phaseA-mesures.md` (counts only, it is committed) + samples in `data/out/mesure/`.
@@ -84,5 +86,6 @@ Data facts:
 - RPPS has **no activity start/end dates**, and "Code Département (structure)" is not filled. Derive the département from the postal code or commune code. When the commune is empty, the commune code is empty too; the postal code is always filled.
 - "Code mode exercice" is filled on every line of the downloaded extract (L/S/B); the "empty" observation in the dossier came from the data.gouv.fr tabular API.
 - Within one structure the phone has at most one value; propagation is useful only across structures of the same site. Health centres without an RPPS phone have no FINESS phone either (measured 22/11/2026).
+- Ameli (measured 23/11/2026): 45,454 dentist entries in France, 69 % with a phone, about 1,000 mobiles. Where RPPS already has a phone, the Ameli match gives the same number in 88.4 % of 3,016 structures (differences: other line of the same practice, mobile vs landline).
 - The CPS card start date is a poor signal for "new practitioner". New practitioners are found **only by diffing archived snapshots**.
 - Output carries "Source : RPPS – <date>". No patient data, no MSSanté addresses, no tracking pixels.

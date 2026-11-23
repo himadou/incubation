@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.4-22112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.5-23112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.4 (22/11/2026)</h1>
+dentaire — Version v4.5 (23/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,7 +241,14 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.4</strong> remplace la v4.3 (22/11/2026) : décision de construire
+v4.5</strong> remplace la v4.4 (22/11/2026) : une <strong>nouvelle
+source de téléphones</strong>, l’annuaire santé Ameli de la CNAM
+(données ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en
+<strong>sites distincts</strong>, le téléphone passe de 13,4 % à 66,5 %
+en Côte-d’Or, de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans
+le Rhône (section 0, « Ce qui change par rapport à la v4.4 »). Sa
+réutilisation est <strong>à faire valider par un avocat</strong>. La
+v4.4 remplaçait la v4.3 (22/11/2026) : décision de construire
 <strong>dès maintenant, en local</strong>, le backend complet et une
 interface web (Nuxt 4 + Nuxt UI 4) qui remplace le formulaire Tally,
 sans attendre le GO (section 0, « Ce qui change par rapport à la v4.3 »
@@ -316,14 +323,17 @@ traitement, promesse prudente : <strong>jusqu’à 24–48 h après la
 publication de l’ANS</strong> (hypothèse)</td>
 </tr>
 <tr class="odd">
-<td>Qualité des contacts (<strong>mesurée le 22/11/2026</strong>)</td>
-<td>En <strong>sites distincts</strong>, après correction gratuite :
-téléphone <strong>13,4 %</strong> (Côte-d’Or), <strong>17,9 %</strong>
-(Creuse), <strong>42,3 %</strong> (Rhône) ; e-mail 3,5–7,1 % ; SIRET
-<strong>89 % / 68 % / 92 %</strong>. France, RPPS seul : téléphone 19,8
-%, e-mail 4,9 % des sites. La correction gratuite améliore le SIRET,
-<strong>pas le téléphone</strong> (section 3.4). En lignes d’activité :
-téléphone 31 %, e-mail 4,4 %, SIRET 62 %</td>
+<td>Qualité des contacts (<strong>mesurée les 22 et
+23/11/2026</strong>)</td>
+<td>En <strong>sites distincts</strong>, après correction gratuite
+(RPPS, propagation, Sirene, FINESS) : téléphone <strong>13,4 %</strong>
+(Côte-d’Or), <strong>17,9 %</strong> (Creuse), <strong>42,3 %</strong>
+(Rhône) ; e-mail 3,5–7,1 % ; SIRET <strong>89 % / 68 % / 92 %</strong>.
+<strong>Avec l’annuaire santé Ameli (v4.5)</strong> : téléphone
+<strong>66,5 % / 85,7 % / 88,4 %</strong>, France 77,4 % des sites
+(réutilisation <strong>à faire valider par un avocat</strong>). France,
+RPPS seul : téléphone 19,8 %, e-mail 4,9 % des sites (section 3.4). En
+lignes d’activité : téléphone 31 %, e-mail 4,4 %, SIRET 62 %</td>
 </tr>
 <tr class="even">
 <td>Clients visés</td>
@@ -363,10 +373,61 @@ atteint dans le scénario prudent</strong> (section 5)</td>
 métropoles · 0 prévente sur 30 conversations. Téléphone &lt; 40 % des
 sites après correction (seuil <strong>hypothétique</strong>) =
 <strong>recadrage</strong>, pas arrêt (section 6) :
-<strong>déclenché</strong> en Côte-d’Or et en Creuse</td>
+<strong>déclenché</strong> en Côte-d’Or et en Creuse sans Ameli ; avec
+Ameli, les 3 départements mesurés sont au-dessus du seuil. Maintien ou
+levée du recadrage : <strong>non tranché</strong> (v4.5)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.4">Ce qui change par rapport à
+la v4.4</h3>
+<ol type="1">
+<li><strong>Nouvelle source de téléphones : l’annuaire santé
+Ameli</strong> (<a
+href="https://www.data.gouv.fr/datasets/68e51e04c4258097a201a3cc">data.gouv.fr,
+CNAM</a>). Jeu de données ouvert, Licence Ouverte 2.0, publication
+hebdomadaire, publié en application de l’article L1461-2 du code de la
+santé publique ; il « contient des informations à caractère personnel
+relatives aux professionnels de santé » et sa réutilisation « est
+soumise au respect de la réglementation relative à la protection de la
+vie privée » (page du jeu de données). Fichier des professionnels : 45
+454 lignes « Dentistes » en France, dont 31 243 avec un téléphone (69 %)
+et environ 1 000 mobiles (06/07) ; fichier séparé des centres de santé,
+avec numéro FINESS (mesuré le 23/11/2026, publication du 09/11/2026). La
+v4.1 classait le téléphone parmi les champs que seules des sources
+payantes ou la lecture des sites pouvaient compléter : ce n’est plus le
+cas.</li>
+<li><strong>Pas de numéro RPPS dans le fichier Ameli.</strong> Le
+rapprochement se fait par nom, premier prénom et code postal, puis
+l’adresse doit concorder avec celle du RPPS (même numéro de voie, nom de
+voie proche : règle déjà utilisée pour le SIRET, seuil
+<strong>hypothèse</strong>). Une structure qui reçoit plusieurs numéros
+différents n’en reçoit aucun. Priorité la plus basse : la valeur RPPS,
+la propagation et FINESS passent avant. Confiance A (source
+officielle).</li>
+<li><strong>Mesures du 23/11/2026, en sites distincts</strong>
+(<code>plans/phaseA-mesures.md</code>) : téléphone <strong>13,4 → 66,5
+%</strong> (21), <strong>17,9 → 85,7 %</strong> (23), <strong>42,3 →
+88,4 %</strong> (69), <strong>19,8 → 77,4 %</strong> (France). Justesse
+: sur 3 016 structures qui ont déjà un téléphone RPPS et un
+rapprochement Ameli accepté, le numéro est le même dans <strong>88,4
+%</strong> des cas ; les écarts relevés sont surtout une autre ligne du
+même cabinet ou un mobile au lieu du fixe. Aucun appel de vérification
+n’a été fait.</li>
+<li><strong>Effet sur le recadrage, non tranché.</strong> La v4.2
+déclenchait un recadrage en Côte-d’Or et en Creuse (téléphone &lt; 40 %
+des sites). Avec Ameli, les 3 départements mesurés dépassent le seuil.
+La levée du recadrage et le prix restent <strong>à décider par
+l’auteur</strong>, et dépendent de l’avis de l’avocat sur la
+réutilisation d’Ameli (section 3.14). En attendant, le taux de téléphone
+n’est toujours pas annoncé aux prospects.</li>
+<li><strong>Point juridique ajouté</strong> (section 3.14, section 7) :
+revente à des tiers, pour la prospection, de numéros issus de l’annuaire
+Ameli (dont des mobiles de praticiens en nom propre) ; mention de la
+source ; information de l’article 14. <strong>À faire valider par un
+avocat.</strong></li>
+</ol>
+<p>Le reste de la v4.4 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.3">Ce qui change par rapport à
 la v4.3</h3>
 <ol type="1">
@@ -753,22 +814,26 @@ les établissements ; API gratuite limitée à 7 requêtes/s par IP.
 <strong>Mesuré le 22/11/2026</strong> (21, 23, 69) : 313 SIRET retrouvés
 ; FINESS n’ajoute ni téléphone ni SIRET aux centres déjà dans le RPPS ;
 55 structures écartées pour opposition à la diffusion commerciale
-(section 3.4)</td>
+(section 3.4). <strong>Ajouté le 23/11/2026</strong> : annuaire santé
+Ameli (CNAM, Licence Ouverte 2.0), téléphone de 69 % des lignes «
+Dentistes »</td>
 </tr>
 <tr class="odd">
 <td>11</td>
 <td>Taux de couverture après correction</td>
 <td><strong>Mesuré le 22/11/2026</strong> en sites distincts : SIRET 89
 % / 68 % / 92 % (21 / 23 / 69 ; hypothèse 85–90 %) ; téléphone 13,4 % /
-17,9 % / 42,3 % (aucun gain des sources gratuites) ; e-mail 3,5–7,1 %.
-<strong>Reste une hypothèse</strong> : e-mail 15–25 % avec la lecture
-des sites de cabinets (après avis juridique) ; téléphone 55–70 % avec
-une API payante (non retenue)</td>
+17,9 % / 42,3 % sans Ameli ; e-mail 3,5–7,1 %. <strong>Mesuré le
+23/11/2026</strong> avec l’annuaire santé Ameli : téléphone <strong>66,5
+% / 85,7 % / 88,4 %</strong>, France 77,4 % des sites ; numéro identique
+au RPPS dans 88,4 % des cas comparables. <strong>Reste une
+hypothèse</strong> : e-mail 15–25 % avec la lecture des sites de
+cabinets (après avis juridique)</td>
 </tr>
 <tr class="even">
 <td>12</td>
-<td>Revente de données d’API payantes ; lecture des sites de
-cabinets</td>
+<td>Revente de données d’API payantes ; lecture des sites de cabinets ;
+revente des téléphones de l’annuaire Ameli (v4.5)</td>
 <td><strong>Non vérifié</strong> : avocat</td>
 </tr>
 </tbody>
@@ -1340,6 +1405,15 @@ libéraux</td>
 <td>2</td>
 </tr>
 <tr class="even">
+<td>Téléphone manquant (v4.5)</td>
+<td>Annuaire santé Ameli (CNAM, Licence Ouverte 2.0, hebdomadaire) :
+praticien retrouvé par nom, premier prénom et code postal, adresse
+concordante avec le RPPS ; plusieurs numéros différents = aucun ;
+centres de santé par numéro FINESS ; <strong>réutilisation à faire
+valider par un avocat</strong></td>
+<td>1</td>
+</tr>
+<tr class="odd">
 <td>E-mail et site web des cabinets</td>
 <td>Lecture des pages « contact » et « mentions légales » des sites ;
 <strong>seulement après avis juridique</strong> ; test sur un
@@ -1412,6 +1486,13 @@ affichent 16–18 %</td>
 non retenue au lancement</td>
 <td>13,4 % / 17,9 % / 42,3 % : <strong>aucun gain</strong> ; sous le
 seuil de recadrage en 21 et 23</td>
+</tr>
+<tr class="odd">
+<td>Annuaire santé Ameli (v4.5, mesuré le 23/11/2026)</td>
+<td>Non prévu en v4.1</td>
+<td><strong>66,5 % / 85,7 % / 88,4 %</strong> ; France 19,8 → 77,4 % ;
+numéro identique au RPPS dans 88,4 % des 3 016 cas comparables ; avis
+juridique avant toute vente</td>
 </tr>
 </tbody>
 </table>
@@ -2355,6 +2436,19 @@ d’entreprises)</td>
 <strong>Avocat</strong></td>
 </tr>
 <tr class="odd">
+<td>Annuaire santé Ameli (v4.5)</td>
+<td>Licence Ouverte 2.0 ; publié en application de l’article L1461-2 du
+code de la santé publique ; la page du jeu de données signale des
+données personnelles de professionnels de santé et soumet la
+réutilisation à la réglementation sur la vie privée ; l’annuaire a pour
+finalité l’information des assurés (art. L162-1-11 CSS, d’après la
+page). Environ 1 000 numéros de dentistes sont des mobiles</td>
+<td>Source et date dans chaque fichier ; colonne
+<code>source_telephone</code> ; revente pour la prospection, mobiles et
+information article 14 : <strong>à faire valider par un avocat</strong>
+avant toute vente</td>
+</tr>
+<tr class="even">
 <td>Réutilisation du RPPS</td>
 <td>Licence Ouverte 2.0 ; mention de la source « RPPS » et de la date de
 mise à jour obligatoire ; données des militaires non réutilisables</td>
@@ -2671,6 +2765,14 @@ apparitions par mois et par zone (archive depuis le 19/11/2026) ; taux
 de réponse au premier message « valeur d’abord » et part des prospects
 qui demandent l’extrait ; envoi de l’extrait avant commande
 (avocat).</li>
+<li><strong>Annuaire santé Ameli (v4.5) :</strong> compatibilité de la
+revente pour la prospection avec la finalité de l’annuaire (information
+des assurés) et avec la réglementation sur la vie privée (avocat) ;
+justesse des numéros au-delà de la comparaison avec le RPPS (aucun appel
+de vérification) ; seuil de concordance d’adresse
+(<strong>hypothèse</strong>) ; mise à jour réelle (dernière publication
+du fichier des professionnels : 09/11/2026, alors que le jeu est annoncé
+hebdomadaire).</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>
@@ -2791,7 +2893,12 @@ href="https://www.easyfichiers.com/fr/achat-fichier-dentistes">easyfichiers
 href="https://www.easyfichiers.com/fr/fichiers-sante-medecine">easyfichiers
 – fichiers santé et médecine</a> · mesure du RPPS du 22/11/2026 : API
 tabulaire de data.gouv.fr (ressource « ps-libreacces-personne-activite
-»)</li>
+») · <a
+href="https://www.data.gouv.fr/datasets/68e51e04c4258097a201a3cc">data.gouv.fr
+– Annuaire santé Ameli (CNAM)</a> · <a
+href="https://annuairesante.ameli.fr/">annuairesante.ameli.fr</a> · <a
+href="https://www.legifrance.gouv.fr/affichCodeArticle.do?cidTexte=LEGITEXT000006072665&amp;idArticle=LEGIARTI000031923894">Légifrance
+– article L1461-2 du code de la santé publique</a></li>
 </ul>
 </body>
 </html>
