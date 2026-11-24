@@ -842,7 +842,7 @@
           "prospects"
         ],
         "summary": "Extrait Prospect",
-        "description": "Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse\n« extrait ») : jamais à froid (dossier v4.3).",
+        "description": "Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse\n« extrait ») : jamais à froid (dossier v4.3). ``apercu=true`` : même contenu pour le vérifier avant\ntout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER ».",
         "operationId": "extrait_prospect_v1_prospects__id___extrait_post",
         "parameters": [
           {
@@ -852,6 +852,16 @@
             "schema": {
               "type": "integer",
               "title": "Id "
+            }
+          },
+          {
+            "name": "apercu",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Apercu"
             }
           }
         ],

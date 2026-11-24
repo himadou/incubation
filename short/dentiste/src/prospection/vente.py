@@ -45,14 +45,22 @@ def vendeur() -> dict:
     return load_toml(path)
 
 
+APERCU = ("Aperçu interne pour vérification : NE PAS ENVOYER. Le prospect n'a pas demandé l'extrait ; pour "
+          "l'envoi, régénérer l'extrait après sa réponse « extrait » (même contenu, sans cette mention).")
+
+
 def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | None = None,
-            docx: bool = True) -> Path:
+            docx: bool = True, apercu: bool = False, sous_dossier: str | None = None) -> Path:
     """Extrait gratuit : 20 lignes de la zone, mention de la source, 1 courrier modèle, suivi vide.
 
     Lignes choisies pour montrer le produit : nouveaux et déménagés d'abord, puis cabinets de groupe,
     puis ceux qui ont un téléphone. Elles ne sont donc pas représentatives : le tableau de remplissage
     est calculé sur **toute la zone** (ce que le client recevra), et la page de garde le dit.
     Colonnes : ``EXTRAIT_COLONNES`` (``distance_km`` seulement pour un rayon).
+
+    ``apercu`` : même contenu, pour vérifier avant tout envoi, mais à part (``data/out/apercu-extrait/``),
+    fichiers préfixés ``APERCU-`` et mention « NE PAS ENVOYER » en tête de la page de garde et du CSV,
+    pour qu'un aperçu ne parte jamais par erreur. ``sous_dossier`` remplace le nom de zone dans le chemin.
     """
     from . import contenus, fichier
 
@@ -61,7 +69,9 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
     rows = sorted(tout, key=lambda r: (STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
                                        r[idx["a_telephone"]] != "oui", r[idx["a_email"]] != "oui",
                                        r[idx["id_structure"]]))[:EXTRAIT_LIGNES]
-    out = out_dir or DATA_DIR / "out" / "gratuit" / zone.slug / pr.snapshot
+    racine = "apercu-extrait" if apercu else "gratuit"
+    out = out_dir or DATA_DIR / "out" / racine / (sous_dossier or zone.slug) / pr.snapshot
+    prefixe = "APERCU-" if apercu else ""
     titre = (f"Extrait gratuit – {len(rows)} lignes sur {stats['structures']} structures "
              f"({stats['sites']} sites distincts) – {zone.libelle}")
     colonnes = [c for c in EXTRAIT_COLONNES if c != "distance_km" or getattr(zone, "est_rayon", False)]
@@ -69,14 +79,16 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
             f"c'est-à-dire sur le fichier que vous recevriez. Les {len(rows)} lignes de cet extrait ont été choisies "
             "pour montrer le produit (nouveaux cabinets, cabinets de groupe et lignes avec contacts d'abord) : "
             "elles ne sont pas représentatives du remplissage.")
-    fichier.write(out, f"extrait-gratuit-{zone.slug}", rows, pr=pr, zone=zone,
+    fichier.write(out, f"{prefixe}extrait-gratuit-{zone.slug}", rows, pr=pr, zone=zone,
                   stats={**stats, "structures": len(rows), "sites": len({r[idx["groupe_id"]] for r in rows})},
-                  siret=siret, titre=titre, colonnes=colonnes, remplissage_de=tout, note_remplissage=note,
+                  siret=siret, titre=f"[APERÇU – NE PAS ENVOYER] {titre}" if apercu else titre, colonnes=colonnes,
+                  avertissement=APERCU if apercu else None, remplissage_de=tout, note_remplissage=note,
                   lisez_moi=[("Colonnes", f"{len(colonnes)} colonnes dans cet extrait ; le fichier complet en a "
                               f"{len(fichier.COLUMNS)} (valeurs RPPS d'origine, identifiants, indicateurs, "
                               "organisme gestionnaire des centres de santé, source de chaque champ).")])
-    contenus.write_courriers(out, modeles=["nouvel_installe"], docx=docx)
-    contenus.write_suivi(out / "C2-tableau-de-suivi.xlsx")
+    if not apercu:                      # l'aperçu sert à vérifier l'extrait ; courrier et suivi ne changent pas
+        contenus.write_courriers(out, modeles=["nouvel_installe"], docx=docx)
+        contenus.write_suivi(out / "C2-tableau-de-suivi.xlsx")
     return out
 
 

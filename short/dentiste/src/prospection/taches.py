@@ -46,20 +46,34 @@ def _zone(params: dict):
         raise ParametreInvalide(str(exc)) from exc
 
 
+def zone_prospect(p: dict) -> dict:
+    """Paramètres de zone d'un prospect : ``zone`` (départements ou CP:km), sinon rayon autour de son code postal."""
+    z = (p["zone"] or "").strip()
+    if ":" in z:
+        return {"rayon": z}
+    if z:
+        return {"depts": z}
+    return {"rayon": f"{p['code_postal']}:{p['rayon_km'] or 40:g}"}
+
+
 def ping(params: dict, progres: Progres) -> dict:
     progres("pong")
     return {"pong": params.get("message", "")}
 
 
 def extrait(params: dict, progres: Progres) -> dict:
-    """Extrait gratuit de 20 lignes (``prospection gratuit``)."""
+    """Extrait gratuit de 20 lignes (``prospection gratuit``) ; ``apercu`` : version de vérification,
+    à part et marquée « NE PAS ENVOYER » (``vente.gratuit``)."""
     from .vente import gratuit
 
     zone = _zone(params)
+    apercu = bool(params.get("apercu"))
     progres(f"Calcul de la zone {zone.libelle} et recherche des SIRET (quelques minutes la première fois)")
+    pid = params.get("prospect_id")
     out = gratuit(zone, network=params.get("reseau", True), siret=params.get("siret", True),
-                  docx=params.get("docx", False))
-    return {"dossier": _relatif(out), "fichiers": _fichiers(out)}
+                  docx=params.get("docx", False), apercu=apercu,
+                  sous_dossier=f"prospect-{pid}-{zone.slug}" if apercu and pid else None)
+    return {"dossier": _relatif(out), "fichiers": _fichiers(out), "apercu": apercu}
 
 
 def archive(params: dict, progres: Progres) -> dict:

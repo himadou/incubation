@@ -365,12 +365,13 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
           titre: str | None = None, colonnes: list[str] | None = None, spec_version: str | None = None,
           zone_libelle: str | None = None, filtres: str | None = None,
           remplissage_de: list[list] | None = None, note_remplissage: str | None = None,
-          lisez_moi: list[tuple[str, str]] | None = None) -> Path:
+          lisez_moi: list[tuple[str, str]] | None = None, avertissement: str | None = None) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
     les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
     ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
     sélection (extrait) ; ``note_remplissage`` le dit sur la page de garde. Les définitions de colonnes
-    absentes du fichier livré sont omises ; ``lisez_moi`` ajoute des lignes à la page de garde."""
+    absentes du fichier livré sont omises ; ``lisez_moi`` ajoute des lignes à la page de garde ;
+    ``avertissement`` est écrit en première ligne de la page de garde et du CSV."""
     sources = sources_lines(pr, siret=siret)
     spec_version = spec_version or SPEC_VERSION
     zone_txt = zone_libelle or zone.libelle
@@ -380,11 +381,13 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     periode_txt = (f"structures apparues dans nos données entre le {date_courte(periode[0].isoformat())} et le "
                    f"{date_courte(periode[1].isoformat())}" if periode else "tout le périmètre (stock et nouveaux)")
     write_csv(out / f"{name}.csv", cols, livrees, preamble=[
+        *([avertissement] if avertissement else []),
         *sources, f"Zone : {zone_txt} ; période : {periode_txt}",
         f"Commande : {commande or '—'} ; spécification : {spec_version}",
     ])
     wb = Workbook()
     add_cover_sheet(wb, "Lisez-moi", [
+        *([("ATTENTION", avertissement)] if avertissement else []),
         ("Fichier", titre or f"Cabinets dentaires – {zone_txt}"),
         ("Commande", commande or "—"),
         ("Données", " ; ".join(sources)),

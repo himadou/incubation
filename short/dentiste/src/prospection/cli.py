@@ -66,6 +66,32 @@ def cmd_pack(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_apercu_extraits(args: argparse.Namespace) -> int:
+    """Aperçu de l'extrait de chaque prospect (base SQLite), pour vérifier avant tout envoi."""
+    from . import store, taches
+
+    con = store.connect()
+    lignes = [dict(r) for r in con.execute("SELECT * FROM prospect ORDER BY id")]
+    if args.prospect:
+        lignes = [p for p in lignes if p["id"] in args.prospect]
+    erreurs = 0
+    for p in lignes:
+        nom = p["entreprise"] or f"{p['prenom'] or ''} {p['nom'] or ''}".strip() or f"prospect {p['id']}"
+        if p["opposition"]:
+            log.info("Prospect %s (%s) : refus d'être recontacté, ignoré", p["id"], nom)
+            continue
+        params = {**taches.zone_prospect(p), "apercu": True, "prospect_id": p["id"], "docx": False,
+                  "reseau": not args.sans_reseau, "siret": not args.sans_siret}
+        try:
+            r = taches.extrait(params, lambda _t: None)
+        except (taches.ParametreInvalide, ValueError) as exc:
+            erreurs += 1
+            log.error("Prospect %s (%s) : zone invalide (%s)", p["id"], nom, exc)
+            continue
+        log.info("Prospect %s (%s) : %s", p["id"], nom, r["dossier"])
+    return 1 if erreurs else 0
+
+
 def cmd_gratuit(args: argparse.Namespace) -> int:
     from . import fichier, vente
 
@@ -279,6 +305,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
     p.add_argument("--no-docx", action="store_true", help="ne pas générer la version DOCX du courrier")
     p.set_defaults(func=cmd_gratuit)
+
+    p = sub.add_parser("apercu-extraits",
+                       help="Aperçu de l'extrait de chaque prospect, pour vérification (NE PAS ENVOYER)")
+    p.add_argument("--prospect", type=int, action="append", help="identifiant de prospect (répétable) ; défaut : tous")
+    p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
+    p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
+    p.set_defaults(func=cmd_apercu_extraits)
 
     p = sub.add_parser("devis-fichier", help="Devis v4.1 : fichier d'une zone (+ abonnement en option)")
     p.add_argument("client", help="fiche client TOML (section [client] ou [labo])")

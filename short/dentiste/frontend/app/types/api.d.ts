@@ -305,7 +305,8 @@ export interface paths {
         /**
          * Extrait Prospect
          * @description Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse
-         *     « extrait ») : jamais à froid (dossier v4.3).
+         *     « extrait ») : jamais à froid (dossier v4.3). ``apercu=true`` : même contenu pour le vérifier avant
+         *     tout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER ».
          */
         post: operations["extrait_prospect_v1_prospects__id___extrait_post"];
         delete?: never;
@@ -2129,7 +2130,9 @@ export interface operations {
     };
     extrait_prospect_v1_prospects__id___extrait_post: {
         parameters: {
-            query?: never;
+            query?: {
+                apercu?: boolean;
+            };
             header?: never;
             path: {
                 id_: number;

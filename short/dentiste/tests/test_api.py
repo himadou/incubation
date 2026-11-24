@@ -115,6 +115,44 @@ def test_tache_extrait_produit_les_fichiers(v4env, db, monkeypatch):  # noqa: F8
     assert any(f.endswith(".xlsx") and "extrait-gratuit" in f for f in r["resultat"]["fichiers"])
 
 
+def test_apercu_extrait_a_part_et_marque(v4env, db, monkeypatch):  # noqa: F811
+    """L'aperçu (vérification avant tout envoi) a le même contenu que l'extrait, mais à part,
+    préfixé APERCU- et marqué « NE PAS ENVOYER » ; l'extrait à envoyer reste sans mention."""
+    from openpyxl import load_workbook
+
+    from prospection import cli
+
+    monkeypatch.setattr(vente, "DATA_DIR", v4env)
+    monkeypatch.setattr(taches, "DATA_DIR", v4env)
+    monkeypatch.setattr(store, "CHEMIN", db)
+    base = {"depts": "21", "reseau": False, "siret": False}
+    a = taches.extrait({**base, "apercu": True, "prospect_id": 7}, lambda _: None)
+    e = taches.extrait(base, lambda _: None)
+    assert a["apercu"] and a["dossier"] == "out/apercu-extrait/prospect-7-dept-21/2026-12-01"
+    assert [f.split("/")[-1] for f in a["fichiers"]] == ["APERCU-extrait-gratuit-dept-21.csv",
+                                                         "APERCU-extrait-gratuit-dept-21.xlsx"]
+    assert not e["apercu"] and e["dossier"] == "out/gratuit/dept-21/2026-12-01"
+    wa = load_workbook(v4env / a["dossier"] / "APERCU-extrait-gratuit-dept-21.xlsx")
+    we = load_workbook(v4env / e["dossier"] / "extrait-gratuit-dept-21.xlsx")
+    garde_a, garde_e = dict(wa["Lisez-moi"].iter_rows(values_only=True)), dict(we["Lisez-moi"].iter_rows(values_only=True))
+    assert "NE PAS ENVOYER" in garde_a["ATTENTION"] and "ATTENTION" not in garde_e
+    assert "NE PAS ENVOYER" in garde_a["Fichier"] and "NE PAS ENVOYER" not in garde_e["Fichier"]
+    lignes = lambda wb, f: [list(r) for r in wb[f].iter_rows(values_only=True)]  # noqa: E731
+    assert lignes(wa, "Cabinets") == lignes(we, "Cabinets") and lignes(wa, "Remplissage") == lignes(we, "Remplissage")
+    csv_a = (v4env / a["dossier"] / "APERCU-extrait-gratuit-dept-21.csv").read_text(encoding="utf-8-sig")
+    assert csv_a.startswith("# Aperçu interne pour vérification : NE PAS ENVOYER")
+    # CLI : un aperçu par prospect de la base, les refus d'être recontacté sont ignorés
+    con = store.connect(db)
+    for i, (zone, opp) in enumerate((("21", 0), ("21000:30", 0), ("21", 1)), start=1):
+        con.execute("INSERT INTO prospect (cle, segment, prenom, zone, opposition, cree_le, maj_le) "
+                    "VALUES (?, 'labo', 'X', ?, ?, '2026-12-01', '2026-12-01')", (f"k{i}", zone, opp))
+    ids = [r[0] for r in con.execute("SELECT id FROM prospect ORDER BY id")]
+    assert cli.main(["apercu-extraits", "--sans-reseau", "--sans-siret"]) == 0
+    dossiers = sorted(p.name for p in (v4env / "out" / "apercu-extrait").iterdir())
+    assert f"prospect-{ids[0]}-dept-21" in dossiers and f"prospect-{ids[1]}-rayon-21000-30km" in dossiers
+    assert not any(d.startswith(f"prospect-{ids[2]}-") for d in dossiers)
+
+
 def test_api_etat_zones_taches(client, db):
     e = client.get("/v1/etat").json()
     assert e["rpps"] == {"extractions": 2, "premiere": "2026-11-19", "derniere": "2026-11-20"}
@@ -422,7 +460,9 @@ def test_prospect_messages_et_extrait(v4env, client, db):  # noqa: F811
                                                      "code_postal": "21000"}).json()["id"]
     assert "[Prénom]" in client.post(f"/v1/prospects/{sans_prenom}/messages").json()["invitation"]
     t = client.post(f"/v1/prospects/{pid}/extrait").json()
-    assert t["type"] == "extrait" and t["params"]["depts"] == "21"
+    assert t["type"] == "extrait" and t["params"]["depts"] == "21" and "apercu" not in t["params"]
+    a = client.post(f"/v1/prospects/{pid}/extrait", params={"apercu": "true"}).json()
+    assert a["params"] == {"depts": "21", "docx": False, "apercu": True, "prospect_id": pid}
 
 
 def test_commande_devis_production_livraison_opposition(v4env, client, db, monkeypatch):  # noqa: F811

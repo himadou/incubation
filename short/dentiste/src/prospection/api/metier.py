@@ -135,25 +135,19 @@ def messages(id_: int, c: sqlite3.Connection = Depends(con)):
     return {**r, "prospect_id": id_}
 
 
-def _zone_params(p: dict) -> dict:
-    z = (p["zone"] or "").strip()
-    if ":" in z:
-        return {"rayon": z}
-    if z:
-        return {"depts": z}
-    return {"rayon": f"{p['code_postal']}:{p['rayon_km'] or 40:g}"}
-
-
 @router.post("/prospects/{id_}/extrait", response_model=s.Tache, status_code=202, tags=["prospects"])
-def extrait_prospect(id_: int, c: sqlite3.Connection = Depends(con)):
+def extrait_prospect(id_: int, apercu: bool = False, c: sqlite3.Connection = Depends(con)):
     """Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse
-    « extrait ») : jamais à froid (dossier v4.3)."""
+    « extrait ») : jamais à froid (dossier v4.3). ``apercu=true`` : même contenu pour le vérifier avant
+    tout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER »."""
+    from .. import taches
+
     p = _ligne(c, "prospect", id_)
     if p["opposition"]:
         raise HTTPException(409, "Ce prospect a refusé d'être recontacté")
-    params = {**_zone_params(p), "docx": False}
-    from .. import taches
-
+    params = {**taches.zone_prospect(p), "docx": False}
+    if apercu:
+        params |= {"apercu": True, "prospect_id": id_}
     try:
         taches._zone(params)
     except taches.ParametreInvalide as exc:
