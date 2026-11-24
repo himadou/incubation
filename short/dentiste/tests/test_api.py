@@ -457,3 +457,25 @@ def test_referentiels_pour_l_interface(client):
     assert r["seuil_go"] == 3 and r["objectifs_segment"]["labo"] == 15
     assert {t["valeur"] for t in r["types_structure"]} == {"individuel", "groupe", "societe", "centre"}
     assert r["prix"]["fichier_petit"] == 39 and "id_structure" in r["colonnes"]
+
+
+def test_archive_echec_garde_la_cause(monkeypatch):
+    """La tâche archive remonte la fin de stderr de la sous-commande en échec (avant : jetée)."""
+    import subprocess
+
+    from prospection import taches
+
+    def faux_run(cmd, **_):
+        source = cmd[cmd.index("--source") + 1]
+        if source == "bodacc":
+            trace = "Traceback (most recent call last):\n  ...\nhttpx.ConnectError: [Errno -3] name resolution\n"
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr=trace)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(taches.subprocess, "run", faux_run)
+    with pytest.raises(RuntimeError) as exc:
+        taches.archive({}, lambda _: None)
+    message = str(exc.value)
+    assert "'bodacc': 1" in message and "'rpps': 0" in message
+    assert "[bodacc] " in message and "ConnectError" in message
+    assert "[rpps]" not in message

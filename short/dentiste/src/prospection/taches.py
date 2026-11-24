@@ -7,12 +7,15 @@ fonctions appelées sont celles de la CLI : la CLI et l'interface donnent les m�
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable
 
 from . import DATA_DIR
+
+log = logging.getLogger(__name__)
 
 Progres = Callable[[str], None]
 
@@ -61,16 +64,26 @@ def extrait(params: dict, progres: Progres) -> dict:
 
 def archive(params: dict, progres: Progres) -> dict:
     """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS (deux publications) et Ameli, comme ``deploy/worker.sh``."""
-    codes = {}
+    codes, erreurs = {}, {}
     for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []), ("finess", []),
                           ("finess-structures", []), ("ameli", [])):
         progres(f"Archivage {source}")
         r = subprocess.run([sys.executable, "-c", "import sys; from prospection.cli import main; sys.exit(main())",
                             "archive", "--source", source, *extra], capture_output=True, text=True)
         codes[source] = r.returncode
-    if any(codes.values()):
-        raise RuntimeError(f"échec de l'archivage : {codes}")
+        if r.returncode:
+            erreurs[source] = _fin_sortie(r.stderr or r.stdout)
+            log.error("Archivage %s : code %s\n%s", source, r.returncode, erreurs[source])
+    if erreurs:
+        detail = "\n".join(f"[{s}] {e}" for s, e in erreurs.items())
+        raise RuntimeError(f"échec de l'archivage : {codes}\n{detail}")
     return {"codes": codes}
+
+
+def _fin_sortie(texte: str, lignes: int = 15, car: int = 2000) -> str:
+    """Fin de la sortie d'erreur d'une sous-commande (la trace Python finit par la cause)."""
+    fin = "\n".join((texte or "").strip().splitlines()[-lignes:])
+    return fin[-car:] or "(aucune sortie)"
 
 
 def historique(params: dict, progres: Progres) -> dict:

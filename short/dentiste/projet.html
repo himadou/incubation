@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.7-23112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.8-24112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.7 (23/11/2026)</h1>
+dentaire — Version v4.8 (24/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,29 +241,34 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.7</strong> remplace la v4.6 (23/11/2026) : deux <strong>règles de
-rapprochement Ameli</strong> en plus (un seul fixe parmi plusieurs
-numéros ; adresse RPPS vide), téléphone France <strong>77,4 → 78,4
-%</strong> des sites ; <strong>liste nationale à compléter</strong> avec
-propositions pré-remplies, confirmées à la main (section 0, « Ce qui
-change par rapport à la v4.6 »). La v4.6 remplaçait la v4.5 (23/11/2026)
-: FINESS lu dans le flux quotidien de l’ANS, <strong>standard de
-l’organisme gestionnaire</strong> des centres de santé livré dans une
-colonne séparée, <strong>vérification manuelle sourcée</strong>
-(confiance B) pour les contacts restants et les retours des clients ;
-ROR vérifié et écarté (section 0, « Ce qui change par rapport à la v4.5
-»). La v4.5 remplaçait la v4.4 (22/11/2026) : une <strong>nouvelle
-source de téléphones</strong>, l’annuaire santé Ameli de la CNAM
-(données ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en
-<strong>sites distincts</strong>, le téléphone passe de 13,4 % à 66,5 %
-en Côte-d’Or, de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans
-le Rhône (section 0, « Ce qui change par rapport à la v4.4 »). Sa
-réutilisation est <strong>à faire valider par un avocat</strong>. La
-v4.4 remplaçait la v4.3 (22/11/2026) : décision de construire
-<strong>dès maintenant, en local</strong>, le backend complet et une
-interface web (Nuxt 4 + Nuxt UI 4) qui remplace le formulaire Tally,
-sans attendre le GO (section 0, « Ce qui change par rapport à la v4.3 »
-; <code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
+v4.8</strong> remplace la v4.7 (23/11/2026) : la <strong>cadence réelle
+des extractions RPPS</strong> est mesurée sur data.gouv.fr : 66 jours de
+publication sur 80 (04/09 → 22/11/2026), jusqu’à 3 jours sans
+publication, et les fichiers antérieurs ne sont pas conservés (section
+0, « Ce qui change par rapport à la v4.7 »). La v4.7 remplaçait la v4.6
+(23/11/2026) : deux <strong>règles de rapprochement Ameli</strong> en
+plus (un seul fixe parmi plusieurs numéros ; adresse RPPS vide),
+téléphone France <strong>77,4 → 78,4 %</strong> des sites ;
+<strong>liste nationale à compléter</strong> avec propositions
+pré-remplies, confirmées à la main (section 0, « Ce qui change par
+rapport à la v4.6 »). La v4.6 remplaçait la v4.5 (23/11/2026) : FINESS
+lu dans le flux quotidien de l’ANS, <strong>standard de l’organisme
+gestionnaire</strong> des centres de santé livré dans une colonne
+séparée, <strong>vérification manuelle sourcée</strong> (confiance B)
+pour les contacts restants et les retours des clients ; ROR vérifié et
+écarté (section 0, « Ce qui change par rapport à la v4.5 »). La v4.5
+remplaçait la v4.4 (22/11/2026) : une <strong>nouvelle source de
+téléphones</strong>, l’annuaire santé Ameli de la CNAM (données
+ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en <strong>sites
+distincts</strong>, le téléphone passe de 13,4 % à 66,5 % en Côte-d’Or,
+de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans le Rhône
+(section 0, « Ce qui change par rapport à la v4.4 »). Sa réutilisation
+est <strong>à faire valider par un avocat</strong>. La v4.4 remplaçait
+la v4.3 (22/11/2026) : décision de construire <strong>dès maintenant, en
+local</strong>, le backend complet et une interface web (Nuxt 4 + Nuxt
+UI 4) qui remplace le formulaire Tally, sans attendre le GO (section 0,
+« Ce qui change par rapport à la v4.3 » ;
+<code>plans/plan-v5-local.md</code>). La v4.3 remplaçait la v4.2
 (22/11/2026) : le <strong>premier contact donne de la valeur avant de
 demander</strong> (portrait chiffré de la zone du prospect, sans donnée
 personnelle ; extrait de 20 lignes sur réponse seulement ; conversation
@@ -329,9 +334,10 @@ zone. Contenus d’accompagnement en plus</td>
 </tr>
 <tr class="even">
 <td>Fraîcheur</td>
-<td>Traitement <strong>quotidien</strong>, alertes le jour du
-traitement, promesse prudente : <strong>jusqu’à 24–48 h après la
-publication de l’ANS</strong> (hypothèse)</td>
+<td>Traitement <strong>quotidien</strong> (l’ANS publie les extractions
+environ 5 jours sur 6, mesuré en v4.8), alertes le jour du traitement,
+promesse prudente : <strong>jusqu’à 24–48 h après la publication de
+l’ANS</strong> (hypothèse)</td>
 </tr>
 <tr class="odd">
 <td>Qualité des contacts (<strong>mesurée les 22 et
@@ -391,6 +397,44 @@ levée du recadrage : <strong>non tranché</strong> (v4.5)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.7">Ce qui change par rapport à
+la v4.7</h3>
+<ol type="1">
+<li><strong>Cadence réelle des extractions RPPS (mesurée le
+24/11/2026).</strong> D’après l’<a
+href="https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365">historique
+d’activité du jeu sur data.gouv.fr</a>, l’ANS a publié <strong>66 jours
+sur 80</strong> entre le 04/09 et le 22/11/2026 (≈ 82 %), et non tous
+les jours. Jours sans publication : 21/09 ; 07, 13, 16, 20, 21, 23, 24,
+25/10 ; 10, 11, 12, 16, 21, 23/11. Écart le plus long : <strong>3
+jours</strong> (23–25/10 et 10–12/11). Ces jours ne suivent pas le
+calendrier (des jours ouvrés manquent, des dimanches sont publiés).
+Heure de publication : le plus souvent entre 11 h 30 et 13 h 50 UTC,
+parfois le soir (13/11 vers 20 h, 17/11 vers 22 h 45, 02/11 vers 23 h 25
+UTC). L’affirmation « mise à jour quotidienne » de l’ANS (v4) reste
+vraie pour l’Annuaire Santé en ligne, mais pas pour les extractions
+publiées.</li>
+<li><strong>Pas de versions antérieures sur data.gouv.fr.</strong>
+Chaque publication remplace la ressource ; l’adresse du fichier du
+19/11/2026 renvoie une erreur 404 le 24/11/2026. Une publication que
+l’on n’a pas archivée est <strong>perdue</strong> : seule notre archive
+permet le différentiel (point déjà supposé en section 6, J1 ; il est
+maintenant vérifié).</li>
+<li><strong>Conséquences.</strong> Le traitement reste lancé plusieurs
+fois par jour et ne fait rien quand il n’y a pas de nouvelle
+publication. Le délai avant « disparu » compte des
+<strong>extractions</strong>, pas des jours : 3 extractions représentent
+3 à 6 jours calendaires environ (section 3.6). La surveillance « fichier
+inchangé » ne doit alerter qu’au-delà de 3 jours sans publication (seuil
+<strong>hypothèse</strong>). La promesse « jusqu’à 24 à 48 h après la
+publication de l’ANS » ne change pas, mais les dates d’apparition ont
+une précision de 1 à 4 jours selon les trous.</li>
+<li><strong>Code</strong> : quand l’archivage d’une source échoue, la
+tâche du worker garde désormais la fin du message d’erreur (avant, la
+cause était perdue ; échec constaté le 23/11/2026 à 02 h 12 UTC, cause
+inconnue, rattrapé au passage suivant).</li>
+</ol>
+<p>Le reste de la v4.7 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.6">Ce qui change par rapport à
 la v4.6</h3>
 <ol type="1">
@@ -854,8 +898,11 @@ téléphone 19,8 %, e-mail 4,9 %, SIRET 48,7 % (section 3.4)</td>
 <td><strong>Confirmé</strong> : l’ANS indique une mise à jour
 quotidienne de l’Annuaire Santé ; la fréquence dépend de la source des
 données. Extractions « stock » (pas de fichier de différences).
-<strong>Non vérifié</strong> : heure de publication, historique des
-versions sur data.gouv.fr</td>
+<strong>Mesuré le 24/11/2026</strong> (<a
+href="https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365">historique
+data.gouv.fr</a>) : extractions publiées 66 jours sur 80, jusqu’à 3
+jours sans publication, le plus souvent entre 11 h 30 et 13 h 50 UTC ;
+pas de versions antérieures conservées (v4.8)</td>
 </tr>
 <tr class="even">
 <td>4</td>
@@ -1654,9 +1701,15 @@ lignes.</p>
 <ul>
 <li>L’ANS indique que les données de l’Annuaire Santé sont mises à jour
 quotidiennement, mais précise que la fréquence dépend de la source des
-données. Aller plus vite qu’une fois par jour n’apporte rien ; aller
-plus lentement fait perdre de la fraîcheur et de la précision sur la
-date d’apparition.</li>
+données. <strong>Mesuré le 24/11/2026 :</strong> les extractions sont
+publiées sur data.gouv.fr <strong>66 jours sur 80</strong> (04/09 →
+22/11/2026), sans calendrier régulier, avec jusqu’à 3 jours d’écart, le
+plus souvent entre 11 h 30 et 13 h 50 UTC, parfois le soir ; chaque
+publication remplace la précédente, sans versions conservées (<a
+href="https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365">historique
+d’activité</a>). Aller plus vite qu’une fois par jour n’apporte rien ;
+aller plus lentement fait perdre de la fraîcheur et de la précision sur
+la date d’apparition.</li>
 <li>Les extractions sont des extractions « stock » : elles contiennent
 toutes les données, sans fichier de différences. Le calcul des
 changements est à votre charge.</li>
@@ -1836,8 +1889,10 @@ export</td>
 <li><strong>Contrôles avant publication :</strong> nombre de lignes
 cohérent, chute anormale bloquante, schéma de colonnes toléré (l’ANS
 peut en ajouter).</li>
-<li><strong>Délai avant « disparu » :</strong> 2 à 3 jours consécutifs
-d’absence.</li>
+<li><strong>Délai avant « disparu » :</strong> 3 extractions
+consécutives d’absence (<strong>hypothèse</strong>). Comme l’ANS ne
+publie pas tous les jours (v4.8), cela représente 3 à 6 jours
+calendaires environ.</li>
 <li><strong>Table des identifiants vus :</strong> un professionnel qui
 se réinscrit à son ordre réapparaît dans le RPPS ; il ne doit pas être
 traité comme nouveau.</li>
@@ -1845,8 +1900,9 @@ traité comme nouveau.</li>
 renvoie jamais le même cabinet ; un traitement relancé après une panne
 ne crée pas de doublons.</li>
 <li><strong>Surveillance :</strong> alerte pour l’auteur si le fichier
-reste inchangé plusieurs jours ou si une étape échoue ; état visible («
-dernière extraction le … »).</li>
+reste inchangé plus de 3 jours (écart le plus long observé : 3 jours,
+v4.8 ; seuil <strong>hypothèse</strong>) ou si une étape échoue ; état
+visible (« dernière extraction le … »).</li>
 <li><strong>Reproductibilité :</strong> chaque fichier livré porte
 l’identifiant de commande, la date de l’extraction et la version de la
 spécification.</li>
@@ -2790,8 +2846,8 @@ développement et de contrôle.</p>
 <tr class="odd">
 <td>J1</td>
 <td><strong>Démarrer l’archivage quotidien</strong> (extraction du
-19/11/2026 déjà disponible pour la Côte-d’Or). Vérifier si data.gouv.fr
-conserve des versions antérieures (non vérifié)</td>
+19/11/2026 déjà disponible pour la Côte-d’Or). data.gouv.fr ne conserve
+pas les versions antérieures (vérifié le 24/11/2026, v4.8)</td>
 <td>Sans archive antérieure, le <strong>premier différentiel exige une
 2e extraction</strong> ; utiliser des indices en attendant (identifiants
 récents, BODACC, date de création Sirene des sociétés :
@@ -2882,10 +2938,9 @@ hebdomadaire » (métadonnées).</li>
 libéraux</strong> (mesuré le 22/11/2026 par structure et par site, sans
 séparer les modes d’exercice) ; charte de réutilisation (texte intégral)
 ; position de l’ANS ou de la CNIL sur la prospection à partir du RPPS ;
-heure de publication quotidienne ; historique des versions sur
-data.gouv.fr ; taille des fichiers ; nombre d’installations de dentistes
-par département ; délai entre l’inscription à l’Ordre et l’apparition
-dans le RPPS.</li>
+taille des fichiers ; nombre d’installations de dentistes par
+département ; délai entre l’inscription à l’Ordre et l’apparition dans
+le RPPS.</li>
 <li><strong>CNIL :</strong> texte intégral des recommandations du
 12/06/2024 (lu via le rapport de recherche) ; Digital Omnibus / ePrivacy
 2026.</li>
@@ -2947,6 +3002,8 @@ href="https://esante.gouv.fr/sites/default/files/media/document/Annuaire_DSFT_Ex
 – DSFT extractions libre accès v3.1</a> · <a
 href="https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps">data.gouv.fr
 – extractions RPPS</a> · <a
+href="https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365">data.gouv.fr
+– historique d’activité du jeu RPPS (dates des publications)</a> · <a
 href="https://esante.gouv.fr/annuaire-sante">ANS – Annuaire Santé (mise
 à jour quotidienne)</a> · <a
 href="https://esante.gouv.fr/securite/annuaire-sante">ANS – Annuaire
