@@ -344,12 +344,33 @@ def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
     return sources
 
 
+def definitions(cols: list[str]) -> list[tuple[str, str]]:
+    """Définitions utiles au fichier livré : celles qui ne nomment que des colonnes absentes sont omises."""
+    garder = []
+    for libelle, texte in DEFINITIONS:
+        noms = [n.strip() for n in libelle.split(",")]
+        if libelle == "Colonnes *_rpps":
+            present = any(c.endswith("_rpps") for c in cols)
+        elif all(n in COLUMNS for n in noms):
+            present = any(n in cols for n in noms)
+        else:                                       # notion générale (Unité, Décideur, Contacts…)
+            present = True
+        if present:
+            garder.append((libelle, texte))
+    return garder
+
+
 def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, stats: dict,
           periode: tuple[date, date] | None = None, commande: str | None = None, siret: bool = True,
           titre: str | None = None, colonnes: list[str] | None = None, spec_version: str | None = None,
-          zone_libelle: str | None = None, filtres: str | None = None) -> Path:
+          zone_libelle: str | None = None, filtres: str | None = None,
+          remplissage_de: list[list] | None = None, note_remplissage: str | None = None,
+          lisez_moi: list[tuple[str, str]] | None = None) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
-    les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes)."""
+    les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
+    ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
+    sélection (extrait) ; ``note_remplissage`` le dit sur la page de garde. Les définitions de colonnes
+    absentes du fichier livré sont omises ; ``lisez_moi`` ajoute des lignes à la page de garde."""
     sources = sources_lines(pr, siret=siret)
     spec_version = spec_version or SPEC_VERSION
     zone_txt = zone_libelle or zone.libelle
@@ -376,12 +397,13 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         ("Sites distincts", str(stats["sites"])),
         ("Opposition", f"{stats['retirees_opposition']} structure(s) retirée(s) (liste d'opposition appliquée)"),
         ("Spécification", spec_version),
-        ("Remplissage", "voir l'onglet « Remplissage » (par champ et par source)"),
-        *DEFINITIONS,
+        ("Remplissage", note_remplissage or "voir l'onglet « Remplissage » (par champ et par source)"),
+        *(lisez_moi or []),
+        *definitions(cols),
         *CONFORMITE,
     ])
     add_table_sheet(wb, "Cabinets", cols, livrees, widths=WIDTHS)
-    add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows))
+    add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")
     return out / f"{name}.xlsx"

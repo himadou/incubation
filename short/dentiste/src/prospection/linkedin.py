@@ -159,7 +159,8 @@ def invitation(seg: str, p: dict, z: ChiffresZone, court: str) -> str:
 
 MIN_PART_DEPARTEMENT = 0.10     # un département n'est cité que s'il pèse au moins 10 % des sites
 EXTRAIT = ("Si la liste vous intéresse, répondez simplement « extrait » : je vous envoie 20 lignes de votre "
-           "zone (adresse, type de cabinet, SIRET), sans engagement.")
+           "zone (adresse, type de cabinet, praticiens, SIRET, téléphone et e-mail quand ils existent, avec leur "
+           "source), sans engagement.")
 
 
 def _commune(nom: str) -> str:

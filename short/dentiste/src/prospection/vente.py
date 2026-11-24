@@ -12,6 +12,13 @@ from . import DATA_DIR, PROJECT_ROOT
 from .documents import euros, load_toml, render_html, write_pdf
 
 EXTRAIT_LIGNES = 20
+# Colonnes de l'extrait : ce qu'un labo lit pour juger le fichier. Le fichier payant a toutes les
+# colonnes (valeurs RPPS d'origine, identifiants, indicateurs, gestionnaire des centres…).
+EXTRAIT_COLONNES = [
+    "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse", "code_postal", "commune",
+    "departement", "siret", "praticiens", "nb_praticiens", "telephone", "source_telephone", "email",
+    "source_email", "statut", "apparu_le", "distance_km",
+]
 STATUT_ORDRE = {"nouveau": 0, "déménagé": 1}
 
 
@@ -43,21 +50,31 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
     """Extrait gratuit : 20 lignes de la zone, mention de la source, 1 courrier modèle, suivi vide.
 
     Lignes choisies pour montrer le produit : nouveaux et déménagés d'abord, puis cabinets de groupe,
-    puis ceux qui ont un téléphone. Les colonnes sont celles du fichier payant.
+    puis ceux qui ont un téléphone. Elles ne sont donc pas représentatives : le tableau de remplissage
+    est calculé sur **toute la zone** (ce que le client recevra), et la page de garde le dit.
+    Colonnes : ``EXTRAIT_COLONNES`` (``distance_km`` seulement pour un rayon).
     """
     from . import contenus, fichier
 
-    pr, rows, stats = fichier.compute(zone, network=network, siret=siret)
+    pr, tout, stats = fichier.compute(zone, network=network, siret=siret)
     idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
-    rows = sorted(rows, key=lambda r: (STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
+    rows = sorted(tout, key=lambda r: (STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
                                        r[idx["a_telephone"]] != "oui", r[idx["a_email"]] != "oui",
                                        r[idx["id_structure"]]))[:EXTRAIT_LIGNES]
     out = out_dir or DATA_DIR / "out" / "gratuit" / zone.slug / pr.snapshot
     titre = (f"Extrait gratuit – {len(rows)} lignes sur {stats['structures']} structures "
              f"({stats['sites']} sites distincts) – {zone.libelle}")
+    colonnes = [c for c in EXTRAIT_COLONNES if c != "distance_km" or getattr(zone, "est_rayon", False)]
+    note = (f"Calculé sur toute la zone ({stats['structures']} structures, {stats['sites']} sites distincts), "
+            f"c'est-à-dire sur le fichier que vous recevriez. Les {len(rows)} lignes de cet extrait ont été choisies "
+            "pour montrer le produit (nouveaux cabinets, cabinets de groupe et lignes avec contacts d'abord) : "
+            "elles ne sont pas représentatives du remplissage.")
     fichier.write(out, f"extrait-gratuit-{zone.slug}", rows, pr=pr, zone=zone,
                   stats={**stats, "structures": len(rows), "sites": len({r[idx["groupe_id"]] for r in rows})},
-                  siret=siret, titre=titre)
+                  siret=siret, titre=titre, colonnes=colonnes, remplissage_de=tout, note_remplissage=note,
+                  lisez_moi=[("Colonnes", f"{len(colonnes)} colonnes dans cet extrait ; le fichier complet en a "
+                              f"{len(fichier.COLUMNS)} (valeurs RPPS d'origine, identifiants, indicateurs, "
+                              "organisme gestionnaire des centres de santé, source de chaque champ).")])
     contenus.write_courriers(out, modeles=["nouvel_installe"], docx=docx)
     contenus.write_suivi(out / "C2-tableau-de-suivi.xlsx")
     return out

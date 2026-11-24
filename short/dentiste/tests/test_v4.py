@@ -365,9 +365,18 @@ def test_parse_zone_and_periode_errors():
 def test_gratuit_extrait(v4env, monkeypatch):
     out = vente.gratuit(fichier.parse_zone("21"), network=False, siret=False, out_dir=v4env / "gratuit", docx=False)
     wb = load_workbook(out / "extrait-gratuit-dept-21.xlsx")
-    rows = list(wb["Cabinets"].iter_rows(min_row=2, values_only=True))
+    entete, *rows = list(wb["Cabinets"].iter_rows(values_only=True))
     assert 0 < len(rows) <= vente.EXTRAIT_LIGNES
-    assert rows[0][fichier.COLUMNS.index("statut")] in ("nouveau", "déménagé")
+    assert rows[0][entete.index("statut")] in ("nouveau", "déménagé")
+    # colonnes de l'extrait seulement ; pas de distance pour une zone en départements
+    assert list(entete) == [c for c in vente.EXTRAIT_COLONNES if c != "distance_km"]
+    # remplissage calculé sur toute la zone, pas sur les lignes choisies, et dit sur la page de garde
+    _, tout, stats = fichier.compute(fichier.parse_zone("21"), network=False, siret=False)
+    rem = {(r[0], r[1]): r for r in wb["Remplissage"].iter_rows(min_row=2, values_only=True)}
+    assert rem[("siret", "toutes sources")][2] == sum(1 for r in tout if r[fichier.COLUMNS.index("siret")])
+    garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
+    assert "toute la zone" in garde["Remplissage"] and "pas représentatives" in garde["Remplissage"]
+    assert "Colonnes *_rpps" not in garde and "confiance_contact" not in garde and "statut" in garde
     assert (out / "C1-courrier-nouvel-installe.pdf").exists() and (out / "C2-tableau-de-suivi.xlsx").exists()
 
 

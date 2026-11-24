@@ -38,7 +38,7 @@ Principe (v4.3) : **donner avant de demander**. Le premier message apporte au pr
 
 1. **Invitation LinkedIn** (300 caractères au plus) : un chiffre concret de sa zone et une question.
 2. **Après acceptation : le portrait de sa zone**, calculé sur l'extraction RPPS du jour. Uniquement des comptes et des noms de communes, **aucune donnée personnelle** : cabinets distincts et chirurgiens-dentistes, répartition par département (pour un rayon qui déborde), cabinets à plusieurs praticiens et centres de santé, cabinets apparus depuis le début de l'archive, communes les plus denses. Le taux de téléphone n'est pas annoncé.
-3. **« Répondez « extrait » »** : sur cette réponse, et seulement alors, envoyer l'extrait de 20 lignes (`uv run prospection gratuit` sur sa zone) et noter `prochaine_action` = envoyer extrait. L'extrait contient des noms de praticiens : il n'est **jamais envoyé à froid** ni joint au premier message (prudence ; question posée à l'avocat).
+3. **« Répondez « extrait » »** : sur cette réponse, et seulement alors, envoyer l'extrait de 20 lignes (`uv run prospection gratuit` sur sa zone) et noter `prochaine_action` = envoyer extrait. L'extrait contient des noms de praticiens et des coordonnées de cabinets : il n'est **jamais envoyé à froid** ni joint au premier message (prudence ; question posée à l'avocat).
 4. **Ensuite seulement**, proposer les 20 minutes d'échange (section 4).
 
 **Exemple (laboratoire, rayon de 40 km) :**
@@ -48,7 +48,7 @@ Principe (v4.3) : **donner avant de demander**. Le premier message apporte au pr
 > - [M] cabinets réunissent 2 praticiens ou plus, dont [C] centres de santé ;
 > - les communes les plus denses : [A] ([n] cabinets), [B] ([n]), [C] ([n]).
 >
-> Si la liste vous intéresse, répondez simplement « extrait » : je vous envoie 20 lignes de votre zone (adresse, type de cabinet, SIRET), sans engagement.
+> Si la liste vous intéresse, répondez simplement « extrait » : je vous envoie 20 lignes de votre zone (adresse, type de cabinet, praticiens, SIRET, téléphone et e-mail quand ils existent, avec leur source), sans engagement.
 > Et si, après l'avoir regardée, 20 minutes d'échange vous semblent utiles, j'aimerais comprendre comment vous trouvez vos nouveaux cabinets.
 > J'ai trouvé votre profil professionnel sur LinkedIn. Si vous ne souhaitez pas être recontacté(e), dites-le-moi simplement : je n'insisterai pas.
 

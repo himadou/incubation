@@ -73,7 +73,7 @@ The CLI calls the same functions as the API and remains available for every outp
 | What | Command | Output |
 |---|---|---|
 | File for a zone | `uv run prospection fichier --depts 21` or `--rayon 21000:40` | `data/out/fichiers/<commande or zone>/<extract date>/`: CSV + XLSX (sheets Lisez-moi, Cabinets, Remplissage) |
-| Free 20-line extract | `uv run prospection gratuit --dept 21` (or `--rayon`) | `data/out/gratuit/<zone>/<date>/`: extract, letter C1 "nouvel installé", empty follow-up sheet |
+| Free 20-line extract | `uv run prospection gratuit --dept 21` (or `--rayon`) | `data/out/gratuit/<zone>/<date>/`: extract (18 columns, `vente.EXTRAIT_COLONNES`; rows picked to show the product, fill-rate table computed on the **whole zone**), letter C1 "nouvel installé", empty follow-up sheet |
 | Content C1–C3 | `uv run prospection contenus` | `data/out/contenus/<date>/`: 3 letters (PDF + DOCX), follow-up sheet, kit |
 | Quote | `uv run prospection devis-fichier <client.toml> --numero D2026-001 --depts 21 [--abonnement]` | `<client dir>/devis/` |
 | Conversation tracking sheet (export) | `uv run prospection suivi-conversations` (`--vierge` for an empty 30-row sheet) | `data/out/conversations/suivi-conversations-<date>.xlsx` |
