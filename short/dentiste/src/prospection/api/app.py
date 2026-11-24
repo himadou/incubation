@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import DATA_DIR, RAW_DIR, segment, store, taches
+from ..worker import alertes as alertes_donnees
 from . import cache, metier
 from . import schemas as s
 
@@ -96,6 +97,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                         clients=compte("client"), commandes=compte("commande")),
             taches=par_statut,
             worker=s.Worker(actif=actif, dernier_signe=w[1] if w else None),
+            alertes=alertes_donnees(c),
         )
 
     # --- zones -----------------------------------------------------------------------------------

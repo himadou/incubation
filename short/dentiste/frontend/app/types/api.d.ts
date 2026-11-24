@@ -859,6 +859,11 @@ export interface components {
                 [key: string]: number;
             };
             worker: components["schemas"]["Worker"];
+            /**
+             * Alertes
+             * @description Jours bloqués, extraction RPPS trop ancienne, dernier archivage en échec
+             */
+            alertes: string[];
         };
         /** EtatHistorique */
         EtatHistorique: {

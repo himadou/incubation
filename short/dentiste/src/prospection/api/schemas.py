@@ -35,6 +35,7 @@ class Etat(BaseModel):
     base: Base
     taches: dict[str, int]
     worker: Worker
+    alertes: list[str] = Field(description="Jours bloqués, extraction RPPS trop ancienne, dernier archivage en échec")
 
 
 class Departement(BaseModel):

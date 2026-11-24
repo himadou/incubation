@@ -295,10 +295,14 @@ def test_historique_garde_fous():
 
 def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(historique, "DATA_DIR", v4env)
-    etat = historique.publier(aujourd_hui=_date(2026, 12, 2))
+    etat = historique.publier()
     assert etat["extractions"] == ["2026-11-01", "2026-12-01"] and etat["evenements"].get("apparu")
     assert (v4env / "historique" / "COURANT").read_text() == etat["version"]
-    assert historique.publier(aujourd_hui=_date(2026, 12, 20))["alertes"]                 # silence de 19 jours
+    historique.publier()
+    # silence calculé à la lecture (un worker arrêté ne republie rien) ; trou de 3 jours de l'ANS = pas d'alerte
+    assert historique.etat_courant(_date(2026, 12, 5))["alertes"] == []
+    alerte = historique.etat_courant(_date(2026, 12, 6))["alertes"]
+    assert len(alerte) == 1 and "depuis 5 jours (dernière : 2026-12-01)" in alerte[0]
     assert len(list((v4env / "historique" / "versions").iterdir())) == 2
     r = client.get("/v1/historique").json()
     assert r["derniere"] == "2026-12-01"
@@ -479,3 +483,20 @@ def test_archive_echec_garde_la_cause(monkeypatch):
     assert "'bodacc': 1" in message and "'rpps': 0" in message
     assert "[bodacc] " in message and "ConnectError" in message
     assert "[rpps]" not in message
+
+
+def test_alertes_etat_archivage_en_echec(v4env, client, db, monkeypatch):  # noqa: F811
+    """/v1/etat signale un dernier archivage en échec (avec la cause) et le silence du RPPS archivé."""
+    from prospection import store, worker
+
+    monkeypatch.setattr(historique, "DATA_DIR", v4env)
+    con = store.connect(db)
+    t = store.ajouter_tache(con, "archive")
+    store.finir_tache(con, t, erreur="RuntimeError : échec de l'archivage : {'bodacc': 1}\n[bodacc] httpx.ConnectError: dns")
+    alertes = client.get("/v1/etat").json()["alertes"]
+    assert any(a.startswith(f"dernier archivage en échec (tâche {t},") and a.endswith("httpx.ConnectError: dns")
+               for a in alertes)
+    store.finir_tache(con, store.ajouter_tache(con, "archive"), resultat={"codes": {}})
+    assert worker.alertes(con, aujourd_hui=_date(2026, 12, 5)) == []               # rattrapé ; trou de 3 jours
+    silence = worker.alertes(con, aujourd_hui=_date(2026, 12, 6))                   # fixture : dernière le 01/12
+    assert len(silence) == 1 and "archivée depuis 5 jours" in silence[0]           # sans historique publié

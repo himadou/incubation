@@ -425,14 +425,17 @@ fois par jour et ne fait rien quand il n’y a pas de nouvelle
 publication. Le délai avant « disparu » compte des
 <strong>extractions</strong>, pas des jours : 3 extractions représentent
 3 à 6 jours calendaires environ (section 3.6). La surveillance « fichier
-inchangé » ne doit alerter qu’au-delà de 3 jours sans publication (seuil
-<strong>hypothèse</strong>). La promesse « jusqu’à 24 à 48 h après la
-publication de l’ANS » ne change pas, mais les dates d’apparition ont
-une précision de 1 à 4 jours selon les trous.</li>
+inchangé » n’alerte que lorsque la dernière extraction archivée a
+<strong>5 jours ou plus</strong>, soit plus de 3 jours sans publication
+(seuil <strong>hypothèse</strong>) ; elle est calculée à chaque lecture
+de l’état, pour qu’un worker arrêté soit vu. La promesse « jusqu’à 24 à
+48 h après la publication de l’ANS » ne change pas, mais les dates
+d’apparition ont une précision de 1 à 4 jours selon les trous.</li>
 <li><strong>Code</strong> : quand l’archivage d’une source échoue, la
 tâche du worker garde désormais la fin du message d’erreur (avant, la
 cause était perdue ; échec constaté le 23/11/2026 à 02 h 12 UTC, cause
-inconnue, rattrapé au passage suivant).</li>
+inconnue, rattrapé au passage suivant). Le tableau de bord affiche les
+alertes de silence et d’échec d’archivage.</li>
 </ol>
 <p>Le reste de la v4.7 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.6">Ce qui change par rapport à
@@ -1899,10 +1902,11 @@ traité comme nouveau.</li>
 <li><strong>Journal de livraison et idempotence :</strong> une alerte ne
 renvoie jamais le même cabinet ; un traitement relancé après une panne
 ne crée pas de doublons.</li>
-<li><strong>Surveillance :</strong> alerte pour l’auteur si le fichier
-reste inchangé plus de 3 jours (écart le plus long observé : 3 jours,
-v4.8 ; seuil <strong>hypothèse</strong>) ou si une étape échoue ; état
-visible (« dernière extraction le … »).</li>
+<li><strong>Surveillance :</strong> alerte pour l’auteur si la dernière
+extraction archivée a 5 jours ou plus (écart le plus long observé : 3
+jours sans publication, v4.8 ; seuil <strong>hypothèse</strong>) ou si
+le dernier archivage a échoué ; état visible (« dernière extraction le …
+»).</li>
 <li><strong>Reproductibilité :</strong> chaque fichier livré porte
 l’identifiant de commande, la date de l’extraction et la version de la
 spécification.</li>

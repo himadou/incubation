@@ -34,6 +34,24 @@ def executer(con, t: dict) -> None:
         store.ajouter_tache(con, suite)
 
 
+def alertes(con, *, aujourd_hui=None) -> list[str]:
+    """Alertes de l'état des données pour l'auteur : jours bloqués, silence du RPPS archivé, dernier
+    archivage en échec (la cause est dans l'erreur de la tâche)."""
+    from . import historique
+
+    etat = historique.etat_courant(aujourd_hui)
+    if etat is not None:
+        res = list(etat["alertes"])
+    else:
+        res = [a] if (a := historique.alerte_silence(aujourd_hui)) else []
+    t = con.execute("SELECT id, statut, erreur, fin FROM tache WHERE type = 'archive' AND statut IN ('termine', 'echec') "
+                    "ORDER BY id DESC LIMIT 1").fetchone()
+    if t and t["statut"] == "echec":
+        cause = (t["erreur"] or "").splitlines()
+        res.append(f"dernier archivage en échec (tâche {t['id']}, {t['fin']}) : {cause[-1] if cause else 'cause inconnue'}")
+    return res
+
+
 def _archive_due(con, intervalle_h: float) -> bool:
     e = store.get_etat(con, "derniere_archive")
     if not e:

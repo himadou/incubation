@@ -43,7 +43,10 @@ log = logging.getLogger(__name__)
 
 DELAI_DISPARU = 3            # extractions consécutives d'absence (dossier : 2 à 3 jours ; hypothèse)
 SEUIL_CHUTE = 0.10           # chute du nombre de structures qui bloque un jour (hypothèse)
-SEUIL_SILENCE_JOURS = 3      # alerte si aucune nouvelle extraction depuis ce nombre de jours
+# Alerte quand la dernière extraction RPPS archivée a au moins ce nombre de jours. L'ANS ne publie pas
+# tous les jours (dossier v4.8 : 66 jours sur 80, jusqu'à 3 jours sans publication) : le matin qui suit
+# un tel trou, la dernière extraction a 4 jours. 5 jours = un trou jamais observé (hypothèse).
+SEUIL_SILENCE_JOURS = 5
 VERSIONS_GARDEES = 3
 COLONNES = ["id_structure", "departement", "type_structure", "raison_sociale", "enseigne", "adresse",
             "complement_adresse", "code_postal", "code_commune", "commune", "siret_rpps", "telephone_rpps",
@@ -241,7 +244,7 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
     """)
 
 
-def publier(progres=lambda _: None, *, aujourd_hui: date | None = None) -> dict:
+def publier(progres=lambda _: None) -> dict:
     """Snapshots manquants, garde-fous, nouvelle version d'historique et pointeur ``COURANT``."""
     journal = mettre_a_jour_snapshots(progres)
     jours = {j: _snap_path(j) for j in sorted(journal["acceptes"]) if _snap_path(j).exists()}
@@ -256,10 +259,7 @@ def publier(progres=lambda _: None, *, aujourd_hui: date | None = None) -> dict:
     for t in TABLES:
         con.execute(f"COPY {t} TO '{dest / (t + '.parquet')}' (FORMAT parquet)")
     derniere = max(jours)
-    silence = ((aujourd_hui or date.today()) - date.fromisoformat(derniere)).days
-    alertes = [f"{j} bloquée : {m}" for j, m in sorted(journal["bloques"].items())]
-    if silence >= SEUIL_SILENCE_JOURS:
-        alertes.append(f"aucune nouvelle extraction RPPS acceptée depuis {silence} jours (dernière : {derniere})")
+    alertes = [f"{j} bloquée : {m}" for j, m in sorted(journal["bloques"].items())]   # silence : etat_courant
     etat = {
         "version": nom,
         "publiee_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -290,9 +290,31 @@ def courant() -> Path | None:
     return d if d.exists() else None
 
 
-def etat_courant() -> dict | None:
+def alerte_silence(aujourd_hui: date | None = None) -> str | None:
+    """Alerte si la dernière extraction RPPS **archivée** est trop ancienne (worker arrêté, échecs répétés
+    ou ANS silencieuse). Calculée à la lecture : une alerte figée à la publication ne verrait jamais un
+    worker arrêté. Une publication non archivée est perdue (data.gouv.fr ne garde pas les versions)."""
+    snaps = rpps.snapshots()
+    if not snaps:
+        return None
+    derniere = snaps[-1].name
+    age = ((aujourd_hui or date.today()) - date.fromisoformat(derniere)).days
+    if age < SEUIL_SILENCE_JOURS:
+        return None
+    return (f"aucune nouvelle extraction RPPS archivée depuis {age} jours (dernière : {derniere}) : "
+            "vérifier que le worker tourne et la page data.gouv.fr du RPPS")
+
+
+def etat_courant(aujourd_hui: date | None = None) -> dict | None:
     d = courant()
-    return _lire_json(d / "etat.json", None) if d else None
+    etat = _lire_json(d / "etat.json", None) if d else None
+    if etat is None:
+        return None
+    # les versions publiées avant le calcul à la lecture ont pu figer une alerte de silence
+    etat["alertes"] = [a for a in etat.get("alertes", []) if not a.startswith("aucune nouvelle extraction")]
+    if a := alerte_silence(aujourd_hui):
+        etat["alertes"].append(a)
+    return etat
 
 
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,

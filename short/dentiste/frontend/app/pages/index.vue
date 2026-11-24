@@ -124,7 +124,7 @@ const couleurDecision = computed(() => ({
             </dd>
           </dl>
           <UAlert
-            v-for="a in historique?.alertes ?? []" :key="a" class="mt-3" color="warning" variant="subtle"
+            v-for="a in etat?.alertes ?? []" :key="a" class="mt-3" color="warning" variant="subtle"
             icon="i-lucide-triangle-alert" :title="a"
           />
         </UCard>
