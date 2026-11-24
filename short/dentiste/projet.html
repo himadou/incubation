@@ -436,6 +436,25 @@ tâche du worker garde désormais la fin du message d’erreur (avant, la
 cause était perdue ; échec constaté le 23/11/2026 à 02 h 12 UTC, cause
 inconnue, rattrapé au passage suivant). Le tableau de bord affiche les
 alertes de silence et d’échec d’archivage.</li>
+<li><strong>Reprise automatique sur une machine locale (décision de
+l’auteur, 24/11/2026).</strong> L’archivage reste sur la machine de
+l’auteur, qui peut être éteinte des heures ou des jours, ou s’arrêter au
+milieu d’un téléchargement. Au démarrage, le worker archive aussitôt la
+publication du moment et l’historique <strong>continue à partir de la
+dernière extraction valide</strong>, quel que soit l’écart : les
+événements sont calculés entre deux extractions acceptées consécutives
+et affichés « entre le X et le Y ». Ce qui est perdu pendant un arrêt :
+la date exacte et les événements brefs (un contact changé puis rétabli,
+un cabinet apparu puis disparu dans l’intervalle) ; aucun cabinet,
+praticien ni déménagement n’est perdu. Vérification toutes les <strong>2
+h</strong> (téléchargement seulement si nouvelle publication), nouvel
+essai après 15, 30 puis 60 min en cas d’échec. Chaque fichier est
+<strong>contrôlé contre la taille et la somme sha1 publiées par
+data.gouv.fr</strong> ; un téléchargement partiel n’est repris que s’il
+vient de la même publication. La <strong>couverture</strong>
+(publications archivées sur publications réelles) est mesurée et
+affichée ; si elle reste basse, l’archivage passera sur une machine
+toujours allumée (seuil ≈ 90 %, <strong>hypothèse</strong>).</li>
 </ol>
 <p>Le reste de la v4.7 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.6">Ce qui change par rapport à
@@ -1736,9 +1755,10 @@ d’environ 833 Mo.</li>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Téléchargement et détection de changement (empreinte du
-fichier)</td>
-<td>1 à 2 fois par jour</td>
+<td>Téléchargement et détection de changement (date amont, puis taille
+et sha1 publiés par data.gouv.fr)</td>
+<td>Vérification toutes les 2 h ; téléchargement seulement si nouvelle
+publication (v4.8)</td>
 </tr>
 <tr class="even">
 <td>Normalisation, différentiel, événements</td>
@@ -1779,7 +1799,14 @@ de BODACC, FINESS et Sirene : non vérifiées.</p>
 des chirurgiens-dentistes (volume réduit, <strong>hypothèse</strong>) et
 le fichier brut complet une fois par mois. Archiver <strong>plus souvent
 que l’on ne livre</strong> permet de dater l’apparition (« apparu entre
-le 3 et le 10 décembre »).</p>
+le 3 et le 10 décembre »). <strong>Machine éteinte ou arrêt en cours de
+téléchargement (v4.8) :</strong> au redémarrage, la publication du
+moment est archivée et l’historique reprend à partir de la dernière
+extraction valide ; les publications parues pendant l’arrêt sont perdues
+(data.gouv.fr ne les garde pas), ce qui ne coûte que la précision des
+dates et les événements brefs. La couverture des publications est
+mesurée à chaque archivage à partir de l’historique d’activité de
+data.gouv.fr.</p>
 <h3 id="architecture-technique-et-robustesse">3.6 Architecture technique
 et robustesse</h3>
 <h4 id="couches">Couches</h4>
@@ -1889,9 +1916,12 @@ export</td>
 </table>
 <h4 id="garde-fous-de-robustesse">Garde-fous de robustesse</h4>
 <ol type="1">
-<li><strong>Contrôles avant publication :</strong> nombre de lignes
-cohérent, chute anormale bloquante, schéma de colonnes toléré (l’ANS
-peut en ajouter).</li>
+<li><strong>Contrôles avant publication :</strong> fichier conforme à la
+taille et à la somme sha1 publiées par data.gouv.fr (v4.8 ; un écart
+bloque l’archivage, sauf si deux téléchargements complets donnent le
+même fichier : il est alors archivé avec la mention « discordant »),
+nombre de lignes cohérent, chute anormale bloquante, schéma de colonnes
+toléré (l’ANS peut en ajouter).</li>
 <li><strong>Délai avant « disparu » :</strong> 3 extractions
 consécutives d’absence (<strong>hypothèse</strong>). Comme l’ANS ne
 publie pas tous les jours (v4.8), cela représente 3 à 6 jours

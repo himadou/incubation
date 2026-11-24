@@ -36,6 +36,7 @@
 2. **Pas de versions antérieures sur data.gouv.fr.** Chaque publication remplace la ressource ; l'adresse du fichier du 19/11/2026 renvoie une erreur 404 le 24/11/2026. Une publication que l'on n'a pas archivée est **perdue** : seule notre archive permet le différentiel (point déjà supposé en section 6, J1 ; il est maintenant vérifié).
 3. **Conséquences.** Le traitement reste lancé plusieurs fois par jour et ne fait rien quand il n'y a pas de nouvelle publication. Le délai avant « disparu » compte des **extractions**, pas des jours : 3 extractions représentent 3 à 6 jours calendaires environ (section 3.6). La surveillance « fichier inchangé » n'alerte que lorsque la dernière extraction archivée a **5 jours ou plus**, soit plus de 3 jours sans publication (seuil **hypothèse**) ; elle est calculée à chaque lecture de l'état, pour qu'un worker arrêté soit vu. La promesse « jusqu'à 24 à 48 h après la publication de l'ANS » ne change pas, mais les dates d'apparition ont une précision de 1 à 4 jours selon les trous.
 4. **Code** : quand l'archivage d'une source échoue, la tâche du worker garde désormais la fin du message d'erreur (avant, la cause était perdue ; échec constaté le 23/11/2026 à 02 h 12 UTC, cause inconnue, rattrapé au passage suivant). Le tableau de bord affiche les alertes de silence et d'échec d'archivage.
+5. **Reprise automatique sur une machine locale (décision de l'auteur, 24/11/2026).** L'archivage reste sur la machine de l'auteur, qui peut être éteinte des heures ou des jours, ou s'arrêter au milieu d'un téléchargement. Au démarrage, le worker archive aussitôt la publication du moment et l'historique **continue à partir de la dernière extraction valide**, quel que soit l'écart : les événements sont calculés entre deux extractions acceptées consécutives et affichés « entre le X et le Y ». Ce qui est perdu pendant un arrêt : la date exacte et les événements brefs (un contact changé puis rétabli, un cabinet apparu puis disparu dans l'intervalle) ; aucun cabinet, praticien ni déménagement n'est perdu. Vérification toutes les **2 h** (téléchargement seulement si nouvelle publication), nouvel essai après 15, 30 puis 60 min en cas d'échec. Chaque fichier est **contrôlé contre la taille et la somme sha1 publiées par data.gouv.fr** ; un téléchargement partiel n'est repris que s'il vient de la même publication. La **couverture** (publications archivées sur publications réelles) est mesurée et affichée ; si elle reste basse, l'archivage passera sur une machine toujours allumée (seuil ≈ 90 %, **hypothèse**).
 
 Le reste de la v4.7 est conservé.
 
@@ -349,7 +350,7 @@ Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km
 
 | Tâche | Fréquence |
 |---|---|
-| Téléchargement et détection de changement (empreinte du fichier) | 1 à 2 fois par jour |
+| Téléchargement et détection de changement (date amont, puis taille et sha1 publiés par data.gouv.fr) | Vérification toutes les 2 h ; téléchargement seulement si nouvelle publication (v4.8) |
 | Normalisation, différentiel, événements | Quotidienne, sur les lignes modifiées |
 | Géocodage et validation des contacts | Immédiate pour les lignes nouvelles ou modifiées ; contrôle complet mensuel |
 | Correction gratuite (SIRET, FINESS, MX) | Sur les lignes nouvelles ou modifiées, dans la limite des débits des API (7 requêtes/s pour l'API Recherche d'entreprises) ; passe complète mensuelle |
@@ -359,7 +360,7 @@ Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km
 
 **Promesse commerciale (hypothèse à tester) :** « jusqu'à 24 à 48 heures après la publication de l'ANS ». Le délai d'inscription à l'Ordre n'est pas connu. Heure de publication et cadence de BODACC, FINESS et Sirene : non vérifiées.
 
-**Archivage :** conserver chaque jour le sous-ensemble des chirurgiens-dentistes (volume réduit, **hypothèse**) et le fichier brut complet une fois par mois. Archiver **plus souvent que l'on ne livre** permet de dater l'apparition (« apparu entre le 3 et le 10 décembre »).
+**Archivage :** conserver chaque jour le sous-ensemble des chirurgiens-dentistes (volume réduit, **hypothèse**) et le fichier brut complet une fois par mois. Archiver **plus souvent que l'on ne livre** permet de dater l'apparition (« apparu entre le 3 et le 10 décembre »). **Machine éteinte ou arrêt en cours de téléchargement (v4.8) :** au redémarrage, la publication du moment est archivée et l'historique reprend à partir de la dernière extraction valide ; les publications parues pendant l'arrêt sont perdues (data.gouv.fr ne les garde pas), ce qui ne coûte que la précision des dates et les événements brefs. La couverture des publications est mesurée à chaque archivage à partir de l'historique d'activité de data.gouv.fr.
 
 ### 3.6 Architecture technique et robustesse
 
@@ -421,7 +422,7 @@ Les autres types de zone sont `departements` (liste de codes), `region` et `nati
 
 #### Garde-fous de robustesse
 
-1. **Contrôles avant publication :** nombre de lignes cohérent, chute anormale bloquante, schéma de colonnes toléré (l'ANS peut en ajouter).
+1. **Contrôles avant publication :** fichier conforme à la taille et à la somme sha1 publiées par data.gouv.fr (v4.8 ; un écart bloque l'archivage, sauf si deux téléchargements complets donnent le même fichier : il est alors archivé avec la mention « discordant »), nombre de lignes cohérent, chute anormale bloquante, schéma de colonnes toléré (l'ANS peut en ajouter).
 2. **Délai avant « disparu » :** 3 extractions consécutives d'absence (**hypothèse**). Comme l'ANS ne publie pas tous les jours (v4.8), cela représente 3 à 6 jours calendaires environ.
 3. **Table des identifiants vus :** un professionnel qui se réinscrit à son ordre réapparaît dans le RPPS ; il ne doit pas être traité comme nouveau.
 4. **Journal de livraison et idempotence :** une alerte ne renvoie jamais le même cabinet ; un traitement relancé après une panne ne crée pas de doublons.

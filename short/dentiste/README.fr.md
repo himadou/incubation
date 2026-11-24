@@ -40,8 +40,10 @@ Un seul worker à la fois : le `worker` Docker ou `uv run prospection worker`, p
 
 **Faire tourner l'archive tous les jours.** Le RPPS n'a pas de date d'installation : un cabinet n'est « nouveau » que par comparaison avec les extractions précédentes, et data.gouv.fr ne garde que la dernière. La colonne `apparu_le`, le filtre de période et l'historique dépendent de cette archive (dossier §3.5). Au choix :
 
-- le worker Docker (`docker compose up -d worker`), qui archive toutes les `WORKER_INTERVAL_HOURS` heures (8 par défaut) ;
+- le worker Docker (`docker compose up -d worker`), qui vérifie toutes les `WORKER_INTERVAL_HOURS` heures (2 par défaut) et ne télécharge qu'une nouvelle publication ;
 - les timers systemd de `deploy/` (voir `deploy/README.md`) : RPPS vérifié à 8 h et 16 h, lignes des dentistes seulement sauf la première extraction de chaque mois, gardée en entier.
+
+**Machine éteinte ou arrêtée en plein téléchargement.** Docker relance le worker au démarrage ; il archive aussitôt la publication du moment et l'historique continue à partir de la dernière extraction valide, quel que soit l'écart (les événements s'affichent alors « entre le X et le Y »). Les publications parues pendant l'arrêt sont perdues (data.gouv.fr ne garde que la dernière) : on ne perd que la précision des dates et les événements brefs, aucun cabinet ni praticien. Un téléchargement partiel n'est repris que s'il vient de la même publication ; chaque fichier est contrôlé contre la taille et le sha1 publiés par data.gouv.fr (un écart bloque l'archivage, sauf si deux téléchargements complets donnent le même fichier : il est alors archivé avec `controle_amont = "discordant"`). Après un échec, nouvel essai après 15, 30 puis 60 min. `GET /v1/etat` → `couverture` (publications archivées / publiées, jours manqués) est affiché sur le tableau de bord.
 
 **Données personnelles.** Tout ce qui est produit va dans `data/` (archive, `app.sqlite`, fichiers). Ce dossier est ignoré par git car il contient des noms et adresses de praticiens. Ne pas le committer ni le partager en dehors d'une livraison client.
 

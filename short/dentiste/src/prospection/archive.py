@@ -38,6 +38,8 @@ class ArchivedFile:
     bytes: int
     downloaded_at: str
     subset: str | None = None  # filtre appliqué avant archivage (None = fichier amont complet)
+    upstream_checksum: str | None = None  # « sha1:… » publié par data.gouv.fr pour le fichier brut
+    controle_amont: str | None = None     # ok · discordant (2 téléchargements identiques) · absent
 
 
 def manifest_path(folder: Path) -> Path:
@@ -90,6 +92,8 @@ def archive_stream(
     upstream_id: str,
     upstream_modified: str,
     subset: str | None = None,
+    upstream_checksum: str | None = None,
+    controle_amont: str | None = None,
 ) -> ArchivedFile:
     folder.mkdir(parents=True, exist_ok=True)
     sha, size = _store_chunks(chunks, folder / f"{name}.gz")
@@ -102,6 +106,8 @@ def archive_stream(
         bytes=size,
         downloaded_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         subset=subset,
+        upstream_checksum=upstream_checksum,
+        controle_amont=controle_amont,
     )
     manifest = read_manifest(folder)
     manifest[name] = asdict(record)
@@ -167,11 +173,16 @@ def archive_url(
     folder: Path, name: str, url: str, *, upstream_id: str, upstream_modified: str,
     params: dict | None = None, force: bool = False, resumable: bool = False,
     transform: Callable[[Path], Iterator[bytes]] | None = None, subset: str | None = None,
+    expected_size: int | None = None, expected_checksum: dict | None = None,
+    client: httpx.Client | None = None,
 ) -> ArchivedFile | None:
     """Télécharge ``url`` dans l'archive, sauf si cette version amont y est déjà.
 
-    ``resumable`` : téléchargement brut dans un ``.download`` repris en cas de coupure,
-    puis compression (gros fichiers statiques) ; sinon flux direct (réponses d'API).
+    ``resumable`` : téléchargement brut dans un ``.download`` repris en cas de coupure (ou d'arrêt de
+    la machine), puis compression (gros fichiers statiques) ; sinon flux direct (réponses d'API).
+    Le ``.download`` est lié à sa source par ``.download.json`` : si l'amont a publié entre-temps,
+    on repart de zéro au lieu de mélanger deux fichiers. Le fichier brut est comparé à la taille et à
+    la somme publiées par data.gouv.fr (``expected_size``, ``expected_checksum``), voir ``_controler``.
     ``transform`` (avec ``resumable``) : lit le fichier téléchargé et renvoie les octets à archiver
     (sous-ensemble décrit par ``subset`` dans le manifeste) ; la somme sha256 porte sur ces octets.
     """
@@ -184,14 +195,93 @@ def archive_url(
         )
     folder.mkdir(parents=True, exist_ok=True)
     raw = folder / f"{name}.download"
-    download_resumable(url, raw)
+    lien = folder / f"{name}.download.json"
+    source = {"url": url, "upstream_modified": upstream_modified}
+    etat = _lire_lien(lien)
+    if etat.get("source") != source:
+        if raw.exists():
+            log.warning("%s : téléchargement partiel d'une autre publication (%s), on repart de zéro",
+                        raw, etat.get("source", {}).get("upstream_modified", "?"))
+        raw.unlink(missing_ok=True)
+        etat = {"source": source}
+        _ecrire_lien(lien, etat)
+    download_resumable(url, raw, client=client)
+    controle, somme = _controler(raw, lien, etat, expected_size, expected_checksum)
     rec = archive_stream(
         folder, name, (transform or _file_chunks)(raw),
         source_url=url, upstream_id=upstream_id, upstream_modified=upstream_modified,
         subset=subset if transform else None,
+        upstream_checksum=somme, controle_amont=controle,
     )
     raw.unlink()
+    lien.unlink(missing_ok=True)
     return rec
+
+
+class TelechargementInvalide(ValueError):
+    """Le fichier téléchargé ne correspond pas à ce que publie data.gouv.fr ; rien n'est archivé."""
+
+
+def _lire_lien(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _ecrire_lien(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _controler(raw: Path, lien: Path, etat: dict, expected_size: int | None,
+               expected_checksum: dict | None) -> tuple[str, str | None]:
+    """Compare le fichier brut à la taille et à la somme publiées. Renvoie (contrôle, somme amont).
+
+    Écart : le fichier est supprimé et l'erreur levée (la tâche échoue avec sa cause, nouvel essai
+    plus tard). Si deux téléchargements complets donnent exactement le même fichier, c'est bien ce que
+    sert data.gouv.fr et ce sont les métadonnées qui sont fausses : on l'archive avec
+    ``controle_amont = "discordant"`` plutôt que de perdre la publication.
+    """
+    algo = (expected_checksum or {}).get("type")
+    attendu = (expected_checksum or {}).get("value")
+    if algo not in hashlib.algorithms_available:
+        algo = attendu = None
+    if expected_size is None and attendu is None:
+        return "absent", None
+    h = hashlib.new(algo or "sha256")
+    with raw.open("rb") as f:
+        while chunk := f.read(CHUNK):
+            h.update(chunk)
+    obtenu = {"taille": raw.stat().st_size, "somme": h.hexdigest()}
+    somme_amont = f"{algo}:{attendu}" if attendu else None
+    ecarts = []
+    if expected_size is not None and obtenu["taille"] != expected_size:
+        ecarts.append(f"taille {obtenu['taille']} au lieu de {expected_size}")
+    if attendu and obtenu["somme"] != attendu.lower():
+        ecarts.append(f"{algo} {obtenu['somme']} au lieu de {attendu}")
+    if not ecarts:
+        return "ok", somme_amont
+    if etat.get("echec") == obtenu:
+        log.warning("%s : métadonnées data.gouv.fr discordantes (%s) mais deux téléchargements identiques : "
+                    "fichier archivé", raw.name, " ; ".join(ecarts))
+        return "discordant (2 téléchargements identiques)", somme_amont
+    _ecrire_lien(lien, {**etat, "echec": obtenu})
+    raw.unlink()
+    raise TelechargementInvalide(f"{raw.name} : téléchargement corrompu ({' ; '.join(ecarts)}), rien n'est archivé")
+
+
+def nettoyer_partiels(base: Path, garder: set[Path]) -> int:
+    """Supprime les téléchargements partiels des autres dossiers de ``base`` (publication remplacée
+    pendant un arrêt : ils ne seront jamais terminés). Renvoie les octets libérés."""
+    libere = 0
+    for p in base.glob("*/*.download*"):
+        if p.parent not in garder:
+            libere += p.stat().st_size
+            p.unlink(missing_ok=True)
+            log.info("Partiel abandonné supprimé : %s", p)
+    return libere
 
 
 def open_archived(path: Path):

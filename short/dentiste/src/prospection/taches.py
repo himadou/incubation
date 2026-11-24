@@ -77,7 +77,15 @@ def archive(params: dict, progres: Progres) -> dict:
     if erreurs:
         detail = "\n".join(f"[{s}] {e}" for s, e in erreurs.items())
         raise RuntimeError(f"échec de l'archivage : {codes}\n{detail}")
-    return {"codes": codes}
+    resultat: dict[str, Any] = {"codes": codes}
+    try:                                    # information seulement : n'échoue jamais l'archivage
+        from .ingest import rpps
+
+        progres("Couverture des publications RPPS")
+        resultat["couverture"] = rpps.couverture()
+    except Exception as exc:
+        log.warning("Couverture RPPS non mesurée : %s", exc)
+    return resultat
 
 
 def _fin_sortie(texte: str, lignes: int = 15, car: int = 2000) -> str:

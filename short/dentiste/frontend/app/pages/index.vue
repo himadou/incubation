@@ -117,6 +117,14 @@ const couleurDecision = computed(() => ({
           <dl v-if="etat" class="grid grid-cols-2 gap-y-2 text-sm">
             <dt class="text-muted">Dernière extraction RPPS</dt><dd>{{ dateFr(etat.rpps.derniere) }}</dd>
             <dt class="text-muted">Archive depuis le</dt><dd>{{ dateFr(etat.rpps.premiere) }} ({{ etat.rpps.extractions }} extractions)</dd>
+            <dt class="text-muted">Couverture</dt>
+            <dd v-if="etat.couverture">
+              {{ etat.couverture.archivees }}/{{ etat.couverture.publiees }} publications archivées
+              <span v-if="etat.couverture.manquees.length" class="text-muted block text-xs">
+                manquées (perdues, l'historique continue) : {{ etat.couverture.manquees.map(dateFr).join(', ') }}
+              </span>
+            </dd>
+            <dd v-else class="text-muted">pas encore mesurée</dd>
             <dt class="text-muted">Structures présentes</dt><dd>{{ historique?.structures_presentes?.toLocaleString('fr-FR') ?? '—' }}</dd>
             <dt class="text-muted">Tâches</dt>
             <dd>
@@ -140,7 +148,7 @@ const couleurDecision = computed(() => ({
         <p v-if="!evenements.length" class="text-sm text-muted">Aucune apparition depuis le début de l'archive.</p>
         <ul class="divide-y divide-default text-sm">
           <li v-for="e in evenements" :key="`${e.jour}-${e.type}-${e.id_structure}-${e.rpps}`" class="py-2 flex flex-wrap gap-x-3">
-            <span class="text-muted w-24">{{ dateFr(e.jour) }}</span>
+            <span class="text-muted">{{ periodeFr(e.jour, e.jour_precedent) }}</span>
             <UBadge :color="e.type === 'apparu' ? 'primary' : 'info'" variant="subtle">{{ LIBELLES[e.type] ?? e.type }}</UBadge>
             <span class="font-medium">{{ e.enseigne || e.raison_sociale || e.id_structure }}</span>
             <span class="text-muted">{{ e.code_postal }} {{ e.commune }}</span>

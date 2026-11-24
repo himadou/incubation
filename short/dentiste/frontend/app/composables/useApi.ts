@@ -83,3 +83,11 @@ export const dateFr = (v: string | null | undefined) => {
   const d = new Date(v.length === 10 ? v + 'T12:00:00' : v)
   return isNaN(d.getTime()) ? v : d.toLocaleDateString('fr-FR')
 }
+
+/** Date d'un événement : « entre le X et le Y » quand l'extraction précédente date de plus d'un jour
+ *  (l'ANS n'a pas publié, ou la machine était éteinte : l'événement a eu lieu dans l'intervalle). */
+export const periodeFr = (jour: string, precedent: string | null | undefined) => {
+  if (!precedent) return dateFr(jour)
+  const ecart = (Date.parse(jour) - Date.parse(precedent)) / 86_400_000
+  return ecart > 1 ? `entre le ${dateFr(precedent)} et le ${dateFr(jour)}` : dateFr(jour)
+}

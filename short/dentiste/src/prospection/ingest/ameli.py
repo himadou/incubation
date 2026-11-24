@@ -98,6 +98,7 @@ def archive(*, force: bool = False) -> list[ArchivedFile]:
         rec = archive_url(
             RAW_DIR / "ameli" / res.date, name, res.url,
             upstream_id=res.id, upstream_modified=res.last_modified, force=force, resumable=True,
+            expected_size=res.filesize, expected_checksum=res.checksum,
             transform=transform, subset=label,
         )
         if rec:

@@ -5,6 +5,7 @@ déposer des tâches. Un battement (« worker ») est écrit dans la table ``eta
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -34,6 +35,17 @@ def executer(con, t: dict) -> None:
         store.ajouter_tache(con, suite)
 
 
+def couverture(con) -> dict | None:
+    """Dernière couverture RPPS mesurée (résultat du dernier archivage réussi qui l'a calculée)."""
+    for (res, fin) in con.execute("SELECT resultat, fin FROM tache WHERE type = 'archive' AND statut = 'termine' "
+                                  "ORDER BY id DESC LIMIT 20").fetchall():
+        c = (json.loads(res or "null") or {}).get("couverture")
+        if c:
+            return {"depuis": c["depuis"], "publiees": len(c["publiees"]), "archivees": len(c["archivees"]),
+                    "manquees": c["manquees"], "mesuree_le": fin}
+    return None
+
+
 def alertes(con, *, aujourd_hui=None) -> list[str]:
     """Alertes de l'état des données pour l'auteur : jours bloqués, silence du RPPS archivé, dernier
     archivage en échec (la cause est dans l'erreur de la tâche)."""
@@ -52,14 +64,38 @@ def alertes(con, *, aujourd_hui=None) -> list[str]:
     return res
 
 
-def _archive_due(con, intervalle_h: float) -> bool:
+REESSAIS_MIN = (15, 30, 60)   # après 1, 2, 3 archivages en échec d'affilée ; ensuite l'intervalle normal
+
+
+def echecs_archive(con) -> list[dict]:
+    """Archivages terminés en échec depuis le dernier succès, du plus récent au plus ancien."""
+    res = []
+    for t in con.execute("SELECT statut, fin FROM tache WHERE type = 'archive' AND statut IN ('termine', 'echec') "
+                         "ORDER BY id DESC LIMIT 20"):
+        if t["statut"] != "echec":
+            break
+        res.append(dict(t))
+    return res
+
+
+def _archive_due(con, intervalle_h: float, maintenant: datetime | None = None) -> bool:
+    """Un archivage est dû au démarrage après un arrêt (quelle qu'en soit la durée), puis toutes les
+    ``intervalle_h`` heures ; après un échec (réseau pas encore prêt au démarrage…), nouvel essai
+    après 15, 30 puis 60 min. Jamais deux archivages en file."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    if con.execute("SELECT 1 FROM tache WHERE type = 'archive' AND statut IN ('en_attente', 'en_cours')").fetchone():
+        return False
     e = store.get_etat(con, "derniere_archive")
     if not e:
         return True
-    return datetime.now(timezone.utc) - datetime.fromisoformat(e[1]) >= timedelta(hours=intervalle_h)
+    echecs = echecs_archive(con)
+    if echecs and len(echecs) <= len(REESSAIS_MIN) and echecs[0]["fin"]:
+        delai = timedelta(minutes=REESSAIS_MIN[len(echecs) - 1])
+        return maintenant - datetime.fromisoformat(echecs[0]["fin"]) >= delai
+    return maintenant - datetime.fromisoformat(e[1]) >= timedelta(hours=intervalle_h)
 
 
-def run(*, intervalle_h: float = 8.0, attente_s: float = 5.0, une_fois: bool = False, archiver: bool = True) -> None:
+def run(*, intervalle_h: float = 2.0, attente_s: float = 5.0, une_fois: bool = False, archiver: bool = True) -> None:
     con = store.connect()
     n = store.reprendre_taches_interrompues(con)
     if n:

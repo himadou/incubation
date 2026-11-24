@@ -833,6 +833,25 @@ export interface components {
                 [key: string]: string | null;
             };
         };
+        /**
+         * Couverture
+         * @description Publications RPPS archivées sur publications réelles (historique d'activité data.gouv.fr).
+         */
+        Couverture: {
+            /** Depuis */
+            depuis: string;
+            /** Publiees */
+            publiees: number;
+            /** Archivees */
+            archivees: number;
+            /**
+             * Manquees
+             * @description Jours publiés par l'ANS mais non archivés (machine éteinte) : perdus
+             */
+            manquees: string[];
+            /** Mesuree Le */
+            mesuree_le?: string | null;
+        };
         /** Departement */
         Departement: {
             /** Code */
@@ -859,6 +878,7 @@ export interface components {
                 [key: string]: number;
             };
             worker: components["schemas"]["Worker"];
+            couverture?: components["schemas"]["Couverture"] | null;
             /**
              * Alertes
              * @description Jours bloqués, extraction RPPS trop ancienne, dernier archivage en échec

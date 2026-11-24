@@ -72,7 +72,7 @@ const colonnes: TableColumn<Evenement>[] = [
       <span class="text-sm text-muted self-center">{{ evenements.length }} événement(s)</span>
     </div>
     <UTable :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement.">
-      <template #jour-cell="{ row }">{{ dateFr(row.original.jour) }}</template>
+      <template #jour-cell="{ row }">{{ periodeFr(row.original.jour, row.original.jour_precedent) }}</template>
       <template #type-cell="{ row }"><UBadge variant="subtle">{{ LIBELLES[row.original.type] ?? row.original.type }}</UBadge></template>
       <template #structure-cell="{ row }">
         {{ row.original.enseigne || row.original.raison_sociale || row.original.id_structure }}

@@ -26,6 +26,15 @@ class Worker(BaseModel):
     dernier_signe: str | None = None
 
 
+class Couverture(BaseModel):
+    """Publications RPPS archivées sur publications réelles (historique d'activité data.gouv.fr)."""
+    depuis: str
+    publiees: int
+    archivees: int
+    manquees: list[str] = Field(description="Jours publiés par l'ANS mais non archivés (machine éteinte) : perdus")
+    mesuree_le: str | None = None
+
+
 class Etat(BaseModel):
     version_api: str
     rpps: Source
@@ -35,6 +44,7 @@ class Etat(BaseModel):
     base: Base
     taches: dict[str, int]
     worker: Worker
+    couverture: Couverture | None = None
     alertes: list[str] = Field(description="Jours bloqués, extraction RPPS trop ancienne, dernier archivage en échec")
 
 

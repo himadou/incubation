@@ -365,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_api)
 
     p = sub.add_parser("worker", help="Worker local : file de tâches + archivage périodique")
-    p.add_argument("--intervalle-h", type=float, default=float(os.environ.get("WORKER_INTERVAL_HOURS", 8)),
+    p.add_argument("--intervalle-h", type=float, default=float(os.environ.get("WORKER_INTERVAL_HOURS", 2)),
                    help="heures entre deux archivages")
     p.add_argument("--une-fois", action="store_true", help="traiter les tâches en attente puis s'arrêter")
     p.add_argument("--sans-archive", action="store_true", help="ne pas lancer l'archivage périodique")

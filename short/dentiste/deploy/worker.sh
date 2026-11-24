@@ -6,4 +6,4 @@ set -u
 if [ "$#" -gt 0 ]; then
   exec prospection "$@"
 fi
-exec prospection worker --intervalle-h "${WORKER_INTERVAL_HOURS:-8}"
+exec prospection worker --intervalle-h "${WORKER_INTERVAL_HOURS:-2}"

@@ -7,14 +7,17 @@ L'ANS peut ajouter des colonnes : on sélectionne toujours par nom d'en-tête.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Iterator
 
 import duckdb
 
 from .. import RAW_DIR
-from ..archive import ArchivedFile, archive_url, read_manifest
+from ..archive import ArchivedFile, archive_url, nettoyer_partiels, read_manifest
 from ..datagouv import find_resource, list_resources
+
+log = logging.getLogger(__name__)
 
 DATASET = (
     "annuaire-sante-extractions-des-donnees-en-libre-acces-"
@@ -116,6 +119,9 @@ def archive(
         raise ValueError(f"Sous-ensemble inconnu : {subset} (connus : {', '.join(SUBSETS)})")
     resources = list_resources(DATASET)
     done = []
+    courants = {RAW_DIR / "rpps" / find_resource(resources, FILES[n]).date for n in files}
+    if libere := nettoyer_partiels(RAW_DIR / "rpps", courants):     # publication remplacée pendant un arrêt
+        log.info("RPPS : %.0f Mo de téléchargements partiels abandonnés supprimés", libere / 1e6)
     for name in files:
         res = find_resource(resources, FILES[name])
         folder = RAW_DIR / "rpps" / res.date
@@ -127,11 +133,26 @@ def archive(
         rec = archive_url(
             folder, name, res.url,
             upstream_id=res.id, upstream_modified=res.last_modified, force=force, resumable=True,
+            expected_size=res.filesize, expected_checksum=res.checksum,
             transform=transform, subset=label,
         )
         if rec:
             done.append(rec)
     return done
+
+
+def couverture(*, client=None) -> dict | None:
+    """Publications de ``personne-activite`` depuis notre première archive, comparées aux archivées.
+    Une publication manquée (machine éteinte) est perdue : l'historique continue à partir de la
+    dernière extraction valide, avec des dates d'événements moins précises."""
+    from ..datagouv import publications
+
+    archivees = [p.name for p in snapshots()]
+    if not archivees:
+        return None
+    publiees = publications(DATASET, FILES[MAIN_FILE], archivees[0], client=client)
+    return {"depuis": archivees[0], "publiees": publiees, "archivees": archivees,
+            "manquees": sorted(set(publiees) - set(archivees))}
 
 
 def snapshots(root: Path | None = None) -> list[Path]:

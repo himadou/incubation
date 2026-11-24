@@ -288,6 +288,25 @@ def test_historique_evenements(tmp_path):
     assert con.execute("SELECT count(*) FROM ids_vus WHERE type = 'praticien' AND id = 'r9'").fetchone()[0] == 1
 
 
+def test_historique_continue_apres_un_long_arret(tmp_path):
+    """Machine éteinte du 02 au 14/11 : l'historique reprend à partir de la dernière extraction valide.
+    Rien n'est perdu (dates moins précises : jour_precedent = 01/11) et l'absence ne crée pas de
+    « disparu » : le délai compte des extractions, pas des jours."""
+    A = ("A", "1 rue x", "21000", "0380", ["r1"], ["r1"])
+    B = ("B", "2 rue y", "21000", "0381", ["r2"], ["r2"])
+    B2 = ("B", "9 rue neuve", "21000", "0381", ["r2"], ["r2"])
+    E = ("E", "5 rue v", "21000", None, ["r5"], ["r5"])
+    con = duckdb.connect()
+    historique.construire(con, _snapshots(tmp_path, {"2026-11-01": [A, B], "2026-11-15": [B2, E]}))
+    ev = {(str(j), t, i, str(p)) for j, t, i, p in con.execute(
+        "SELECT jour, type, id_structure, jour_precedent FROM evenement WHERE rpps IS NULL").fetchall()}
+    assert ("2026-11-15", "apparu", "E", "2026-11-01") in ev
+    assert ("2026-11-15", "demenage", "B", "2026-11-01") in ev
+    assert not any(t == "disparu" for _, t, _, _ in ev)               # A absente d'une seule extraction
+    statut = dict(con.execute("SELECT id_structure, statut FROM structure").fetchall())
+    assert statut["A"] == "absente"                                   # pas encore « disparue »
+
+
 def test_historique_garde_fous():
     assert historique.controler(1000, None) is None and historique.controler(950, 1000) is None
     assert "chute anormale" in historique.controler(800, 1000) and historique.controler(0, None)
@@ -500,3 +519,81 @@ def test_alertes_etat_archivage_en_echec(v4env, client, db, monkeypatch):  # noq
     assert worker.alertes(con, aujourd_hui=_date(2026, 12, 5)) == []               # rattrapé ; trou de 3 jours
     silence = worker.alertes(con, aujourd_hui=_date(2026, 12, 6))                   # fixture : dernière le 01/12
     assert len(silence) == 1 and "archivée depuis 5 jours" in silence[0]           # sans historique publié
+
+
+def test_worker_archive_au_demarrage_et_reessai_apres_echec(db):
+    """Après un arrêt de plusieurs jours, l'archivage part tout de suite ; après un échec (réseau pas
+    prêt au démarrage), nouvel essai après 15, 30 puis 60 min ; jamais deux archivages en file."""
+    from datetime import datetime, timedelta, timezone
+
+    from prospection import store, worker
+
+    con = store.connect(db)
+    t0 = datetime(2026, 11, 24, 8, 0, tzinfo=timezone.utc)
+    assert worker._archive_due(con, 2, t0)                                   # jamais archivé
+    con.execute("INSERT INTO etat (cle, valeur, maj_le) VALUES ('derniere_archive', '{}', ?)",
+                ((t0 - timedelta(days=6)).isoformat(),))
+    assert worker._archive_due(con, 2, t0)                                   # machine éteinte 6 jours
+    t = store.ajouter_tache(con, "archive")
+    assert not worker._archive_due(con, 2, t0)                               # déjà en file
+    con.execute("UPDATE tache SET statut = 'echec', fin = ? WHERE id = ?", (t0.isoformat(), t))
+    con.execute("UPDATE etat SET maj_le = ? WHERE cle = 'derniere_archive'", (t0.isoformat(),))
+    assert not worker._archive_due(con, 2, t0 + timedelta(minutes=14))
+    assert worker._archive_due(con, 2, t0 + timedelta(minutes=15))
+    for n, attente in ((2, 30), (3, 60)):
+        t = store.ajouter_tache(con, "archive")
+        con.execute("UPDATE tache SET statut = 'echec', fin = ? WHERE id = ?", (t0.isoformat(), t))
+        assert len(worker.echecs_archive(con)) == n
+        assert not worker._archive_due(con, 2, t0 + timedelta(minutes=attente - 1))
+        assert worker._archive_due(con, 2, t0 + timedelta(minutes=attente))
+    t = store.ajouter_tache(con, "archive")                                  # 4e échec : intervalle normal
+    con.execute("UPDATE tache SET statut = 'echec', fin = ? WHERE id = ?", (t0.isoformat(), t))
+    assert not worker._archive_due(con, 2, t0 + timedelta(minutes=90))
+    assert worker._archive_due(con, 2, t0 + timedelta(hours=2))
+    t = store.ajouter_tache(con, "archive")
+    store.finir_tache(con, t, resultat={})
+    assert worker.echecs_archive(con) == []
+
+
+def test_couverture_publications_rpps(v4env, client, db, monkeypatch):  # noqa: F811
+    """Couverture : publications de l'ANS (historique d'activité) contre extractions archivées ;
+    une publication manquée est signalée dans /v1/etat, sans alerte (le système continue)."""
+    import httpx
+
+    from prospection import datagouv, store
+    from prospection.ingest import rpps
+
+    def activite(jour, titre, changes=("url", "checksum", "filesize")):
+        return {"created_at": f"{jour}T13:02:09+00:00", "key": "dataset:resource:updated",
+                "extras": {"resource_title": titre}, "changes": list(changes)}
+
+    pages = {
+        1: {"data": [activite("2026-12-03", "ps-libreacces-personne-activite.txt"),
+                     activite("2026-12-02", "ps-libreacces-savoirfaire.txt"),          # autre fichier
+                     activite("2026-12-01", "ps-libreacces-personne-activite.txt")],
+            "next_page": "https://www.data.gouv.fr/api/1/activity/?page=2"},
+        2: {"data": [activite("2026-11-15", "ps-libreacces-personne-activite.txt"),
+                     activite("2026-11-02", "ps-libreacces-personne-activite.txt", ["description"]),
+                     activite("2026-11-01", "ps-libreacces-personne-activite.txt"),
+                     activite("2026-10-30", "ps-libreacces-personne-activite.txt")],   # avant l'archive
+            "next_page": "https://www.data.gouv.fr/api/1/activity/?page=3"},
+    }
+
+    def handler(request):
+        if "/datasets/" in request.url.path:
+            return httpx.Response(200, json={"id": "abc"})
+        return httpx.Response(200, json=pages[int(request.url.params.get("page", 1))])
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    assert datagouv.publications(rpps.DATASET, "ps-libreacces-personne-activite", "2026-11-01", client=http) == [
+        "2026-11-01", "2026-11-15", "2026-12-01", "2026-12-03"]
+    c = rpps.couverture(client=http)                         # fixture : archivées 01/11 et 01/12
+    assert c["manquees"] == ["2026-11-15", "2026-12-03"]
+
+    con = store.connect(db)
+    t = store.ajouter_tache(con, "archive")
+    store.finir_tache(con, t, resultat={"codes": {}, "couverture": c})
+    e = client.get("/v1/etat").json()
+    assert e["couverture"]["publiees"] == 4 and e["couverture"]["archivees"] == 2
+    assert e["couverture"]["manquees"] == ["2026-11-15", "2026-12-03"]
+    assert not any("2026-11-15" in a for a in e["alertes"])

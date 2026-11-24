@@ -2247,6 +2247,50 @@
         ],
         "title": "ConversationMaj"
       },
+      "Couverture": {
+        "properties": {
+          "depuis": {
+            "type": "string",
+            "title": "Depuis"
+          },
+          "publiees": {
+            "type": "integer",
+            "title": "Publiees"
+          },
+          "archivees": {
+            "type": "integer",
+            "title": "Archivees"
+          },
+          "manquees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Manquees",
+            "description": "Jours publiés par l'ANS mais non archivés (machine éteinte) : perdus"
+          },
+          "mesuree_le": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mesuree Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "depuis",
+          "publiees",
+          "archivees",
+          "manquees"
+        ],
+        "title": "Couverture",
+        "description": "Publications RPPS archivées sur publications réelles (historique d'activité data.gouv.fr)."
+      },
       "Departement": {
         "properties": {
           "code": {
@@ -2301,6 +2345,16 @@
           },
           "worker": {
             "$ref": "#/components/schemas/Worker"
+          },
+          "couverture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Couverture"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "alertes": {
             "items": {

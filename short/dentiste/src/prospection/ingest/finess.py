@@ -31,6 +31,7 @@ def archive(*, force: bool = False) -> list[ArchivedFile]:
     rec = archive_url(
         RAW_DIR / "finess" / res.date, NAME, res.url,
         upstream_id=res.id, upstream_modified=res.last_modified, force=force, resumable=True,
+        expected_size=res.filesize, expected_checksum=res.checksum,
     )
     return [rec] if rec else []
 
@@ -102,6 +103,7 @@ def archive_structures(*, force: bool = False) -> list[ArchivedFile]:
     rec = archive_url(
         RAW_DIR / SOURCE_STRUCTURES / res.date, NAME_STRUCTURES, res.url,
         upstream_id=res.id, upstream_modified=res.last_modified, force=force, resumable=True,
+        expected_size=res.filesize, expected_checksum=res.checksum,
         transform=_gunzip if res.url.endswith(".gz") else None,
     )
     return [rec] if rec else []

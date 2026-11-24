@@ -40,8 +40,10 @@ Run one worker only: the Docker `worker` or `uv run prospection worker`, not bot
 
 **Keep the archive running, every day.** RPPS has no installation dates: a practice is "new" only by comparison with earlier extracts, and data.gouv.fr keeps only the latest one. The `apparu_le` column, the period filter and the history depend on this archive (dossier §3.5). Use one of:
 
-- the Docker worker (`docker compose up -d worker`), which archives every `WORKER_INTERVAL_HOURS` (default 8);
+- the Docker worker (`docker compose up -d worker`), which checks every `WORKER_INTERVAL_HOURS` (default 2) and downloads only a new publication;
 - the systemd timers in `deploy/` (see `deploy/README.md`): RPPS checked at 8:00 and 16:00, dentist lines only except for the first extract of each month, kept in full.
+
+**Machine switched off or stopped mid-download.** Docker restarts the worker at boot; it archives the current publication right away and the history continues from the last valid extraction, however long the gap (events then read "entre le X et le Y"). Publications that came out while the machine was off are lost (data.gouv.fr keeps only the latest): only date precision and short-lived events are lost, no practice or practitioner. A partial download resumes only if it belongs to the same publication; every file is checked against the size and sha1 published by data.gouv.fr (a mismatch blocks archiving, unless two full downloads give the same file: it is then archived with `controle_amont = "discordant"`). After a failure, retries come after 15, 30 then 60 min. `GET /v1/etat` → `couverture` (publications archived / published, missed days) is shown on the dashboard.
 
 **Personal data.** Everything generated goes under `data/` (archive, `app.sqlite`, files). It is git-ignored because it holds practitioners' names and addresses. Don't commit it or share it outside a client's delivery.
 
