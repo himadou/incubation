@@ -394,7 +394,8 @@ def etat_courant(aujourd_hui: date | None = None) -> dict | None:
 
 
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
-               departements: list[str] | None = None, limite: int = 500) -> list[dict]:
+               departements: list[str] | None = None, limite: int | None = 500) -> list[dict]:
+    """Événements de la version courante, les plus récents d'abord (``limite`` None : tous)."""
     d = courant()
     if not d:
         return []
@@ -411,11 +412,12 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     if departements:
         where.append(f"departement IN ({', '.join('?' * len(departements))})")
         params += departements
-    sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.type_structure "
+    sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.type_structure, s.adresse, "
+           f"s.telephone_rpps, s.statut AS statut_structure "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
            + ("WHERE " + " AND ".join(f"e.{w}" for w in where) if where else "")
-           + f" ORDER BY jour DESC, type, id_structure LIMIT {int(limite)}")
+           + " ORDER BY jour DESC, type, id_structure" + (f" LIMIT {int(limite)}" if limite else ""))
     con = duckdb.connect()
     try:
         cur = con.execute(sql, params)
@@ -423,3 +425,65 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
         return [dict(zip(cols, r)) for r in cur.fetchall()]
     finally:
         con.close()
+
+
+# --- export XLSX (vérification à la main) -----------------------------------------------------------
+
+LIBELLES = {"apparu": "Nouveau cabinet", "succession": "Succession", "praticien_nouveau": "Nouveau praticien",
+            "demenage": "Déménagement", "contact_modifie": "Contact modifié", "disparu": "Disparu",
+            "reapparu": "Réapparu"}
+COLONNES_EXPORT = [
+    ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
+    ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
+    ("type_structure", "type_structure"), ("adresse", "adresse"), ("code_postal", "code_postal"),
+    ("commune", "commune"), ("departement", "departement"), ("telephone_rpps", "telephone_rpps"),
+    ("statut_structure", "statut_structure"), ("rpps", "rpps"), ("id_precedent", "id_precedent"),
+    ("detail", "detail"),
+]
+
+
+def exporter(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
+             departements: list[str] | None = None, path: Path | None = None) -> Path:
+    """Classeur XLSX des événements filtrés (tous, sans limite) avec une feuille « Lisez-moi ».
+    Adresse, téléphone RPPS et statut sont ceux de la dernière présence de la structure."""
+    from openpyxl import Workbook
+
+    from .export import add_cover_sheet, add_table_sheet, date_courte
+
+    lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None)
+    etat = etat_courant() or {}
+    path = path or DATA_DIR / "out" / "historique" / f"historique-evenements-{date.today().isoformat()}.xlsx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    filtres = "; ".join(x for x in (
+        "événements : " + ", ".join(LIBELLES.get(t, t) for t in types) if types else "",
+        "départements : " + ", ".join(departements) if departements else "",
+        f"du {date_courte(du.isoformat())}" if du else "", f"au {date_courte(au.isoformat())}" if au else "",
+    ) if x) or "aucun (tous les événements)"
+    wb = Workbook()
+    add_cover_sheet(wb, "Lisez-moi", [
+        ("Historique RPPS", "Événements détectés en comparant les extractions RPPS archivées ; usage interne."),
+        ("Version", etat.get("version", "aucune version publiée")),
+        ("Extractions", f"{len(etat.get('extractions', []))}, du {date_courte(etat['premiere'])} au "
+                        f"{date_courte(etat['derniere'])}" if etat.get("premiere") else "aucune"),
+        ("Filtres", filtres),
+        ("Lignes", str(len(lignes))),
+        ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
+                             "tous les jours)."),
+        ("Disparu", f"Absente de {etat.get('delai_disparu', DELAI_DISPARU)} extractions consécutives, sans "
+                    "structure qui la reprenne."),
+        ("Succession", "La structure reprend « id_precedent » (même praticien) : changement d'identifiant "
+                       "RPPS, scission ou rattachement à la même adresse. Un déménagement s'y ajoute si "
+                       "l'adresse change."),
+        ("adresse, telephone_rpps, statut_structure", "Dernière présence connue de la structure dans "
+                                                      "l'archive (présente, absente, disparue, remplacée)."),
+        ("Source", "RPPS – Annuaire Santé (ANS), extractions archivées."),
+    ])
+    rows = []
+    for e in lignes:
+        r = [e.get(cle) for _, cle in COLONNES_EXPORT]
+        r[2] = LIBELLES.get(r[2], r[2])
+        rows.append([v.isoformat() if isinstance(v, date) else v for v in r])
+    add_table_sheet(wb, "Événements", [c for c, _ in COLONNES_EXPORT], rows,
+                    widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 18})
+    wb.save(path)
+    return path

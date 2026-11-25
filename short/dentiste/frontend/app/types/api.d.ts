@@ -194,6 +194,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/evenements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Evenements
+         * @description Classeur XLSX de tous les événements filtrés (mêmes filtres que la liste, sans limite).
+         */
+        get: operations["export_evenements_v1_evenements_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/segments/valider": {
         parameters: {
             query?: never;
@@ -1907,6 +1927,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Evenement"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_evenements_v1_evenements_export_get: {
+        parameters: {
+            query?: {
+                type?: string[] | null;
+                du?: string | null;
+                au?: string | null;
+                departement?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

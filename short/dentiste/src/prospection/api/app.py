@@ -201,6 +201,19 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             raise HTTPException(422, f"Type d'événement inconnu : {', '.join(inconnus)}")
         return historique.evenements(types=type, du=du, au=au, departements=departement, limite=limite)
 
+    @app.get("/v1/evenements/export", tags=["historique"], response_class=FileResponse)
+    def export_evenements(type: list[str] | None = Query(None), du: date | None = None, au: date | None = None,
+                          departement: list[str] | None = Query(None)):
+        """Classeur XLSX de tous les événements filtrés (mêmes filtres que la liste, sans limite)."""
+        from .. import historique
+
+        inconnus = [t for t in type or [] if t not in historique.TYPES_EVENEMENT]
+        if inconnus:
+            raise HTTPException(422, f"Type d'événement inconnu : {', '.join(inconnus)}")
+        path = historique.exporter(types=type, du=du, au=au, departements=departement)
+        return FileResponse(path, filename=path.name,
+                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
     # --- segments : validation et aperçu (L2) ------------------------------------------------------
 
     @app.post("/v1/segments/valider", response_model=segment.SpecV1, tags=["segments"])

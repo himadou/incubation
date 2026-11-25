@@ -366,6 +366,19 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     ev = client.get("/v1/evenements", params={"type": "apparu"}).json()
     assert ev and all(e["type"] == "apparu" for e in ev)
     assert client.get("/v1/evenements", params={"type": "inconnu"}).status_code == 422
+    r = client.get("/v1/evenements/export", params={"type": "apparu", "departement": "21"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+    wb = load_workbook(BytesIO(r.content), read_only=True)
+    lignes = list(wb["Événements"].iter_rows(values_only=True))
+    assert lignes[0] == tuple(c for c, _ in historique.COLONNES_EXPORT)
+    attendus = [e for e in ev if e["departement"] == "21"]
+    assert len(lignes) - 1 == len(attendus) > 0 and all(l[2] == "Nouveau cabinet" for l in lignes[1:])
+    garde = {k: v for k, v in wb["Lisez-moi"].iter_rows(values_only=True)}
+    assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes"] == str(len(attendus))
+    assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
 
 
 def test_api_apercu_et_validation(v4env, client):  # noqa: F811

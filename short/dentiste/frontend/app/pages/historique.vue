@@ -35,6 +35,17 @@ onMounted(async () => {
 })
 watch([types, departements, du, au], charger, { deep: true })
 
+// export XLSX : mêmes filtres que la liste, sans limite
+const lienExport = computed(() => {
+  const q = new URLSearchParams()
+  types.value.forEach(t => q.append('type', t))
+  departements.value.forEach(d => q.append('departement', d))
+  if (du.value) q.set('du', du.value)
+  if (au.value) q.set('au', au.value)
+  const s = q.toString()
+  return `${useApiBase()}/v1/evenements/export${s ? `?${s}` : ''}`
+})
+
 const colonnes: TableColumn<Evenement>[] = [
   { accessorKey: 'jour', header: 'Jour' },
   { accessorKey: 'type', header: 'Événement' },
@@ -70,6 +81,7 @@ const colonnes: TableColumn<Evenement>[] = [
       <UInput v-model="du" type="date" />
       <UInput v-model="au" type="date" />
       <span class="text-sm text-muted self-center">{{ evenements.length }} événement(s)</span>
+      <UButton :href="lienExport" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export XLSX" class="ml-auto" />
     </div>
     <UTable :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement.">
       <template #jour-cell="{ row }">{{ periodeFr(row.original.jour, row.original.jour_precedent) }}</template>
