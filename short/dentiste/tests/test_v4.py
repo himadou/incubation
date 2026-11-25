@@ -270,7 +270,7 @@ def test_perimetre_statut_apparition_localisation(v4env):
     ids = {r[0] for r in con.execute("SELECT id_structure FROM structures").fetchall()}
     assert ids == {"S1", "S1B", "S2B", "S2", "S4", "S5", "S8"}            # S6 hôpital exclu
     statut = dict(con.execute("SELECT id_structure, statut FROM diff").fetchall())
-    assert statut["S4"] == "déménagé" and statut["S2B"] == "nouveau" and statut["S3"] == "disparu"
+    assert statut["S4"] == "déménagé" and statut["S2B"] == "nouveau" and statut["S3"] == "remplacé"
     app = dict(con.execute("SELECT id_structure, apparu_le FROM apparitions").fetchall())
     assert app["S1"] == date(2026, 11, 1) and app["S2B"] == date(2026, 12, 1)
     # 21300 désigne deux communes : pas de commune reconstituée, centroïde du code postal

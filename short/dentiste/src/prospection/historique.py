@@ -19,8 +19,19 @@ Deux étages, écrits par le worker seulement :
   le meilleur signal d'une primo-installation ;
 - ``demenage`` : adresse ou code postal modifiés ;
 - ``contact_modifie`` : téléphone ou e-mail RPPS modifiés ;
+- ``succession`` : une structure en **reprend** une autre absente depuis peu, qui ne revient pas
+  entre-temps (l'ANS change parfois l'identifiant d'un cabinet, scinde un groupe en une structure par
+  praticien ou rattache un praticien à la structure d'un confrère à la même adresse, sans que rien ne
+  change sur place). Les deux partagent un praticien, décideur d'un côté ou de l'autre (ou n'importe
+  lequel si l'ancienne n'a aucun décideur). La structure qui reprend est soit **nouvelle** (première
+  présence au plus ``DELAI_DISPARU`` extractions après la dernière présence de l'ancienne ; remplace le
+  couple ``apparu`` + ``disparu``), soit **existante à la même adresse** et présente à l'extraction
+  suivante (fusion ; remplace ``disparu``). L'événement est porté par la structure qui reprend,
+  ``id_precedent`` = l'ancienne, qui prend le statut ``remplacée``. Si l'adresse change (numéro de voie
+  ou code postal différents ; une réécriture du nom de voie ne compte pas), un ``demenage`` lié à la
+  même ancienne structure s'y ajoute ;
 - ``disparu`` : absente de ``DELAI_DISPARU`` extractions consécutives (une absence plus courte est
-  traitée comme un aléa de publication) ;
+  traitée comme un aléa de publication) et sans succession ;
 - ``reapparu`` : présente à nouveau après avoir été déclarée disparue (``ids_vus`` : un retour n'est
   jamais présenté comme une apparition).
 """
@@ -37,6 +48,7 @@ from pathlib import Path
 import duckdb
 
 from . import DATA_DIR
+from .diff import meme_adresse_sql, partage_sql
 from .ingest import rpps
 
 log = logging.getLogger(__name__)
@@ -51,8 +63,8 @@ VERSIONS_GARDEES = 3
 COLONNES = ["id_structure", "departement", "type_structure", "raison_sociale", "enseigne", "adresse",
             "complement_adresse", "code_postal", "code_commune", "commune", "siret_rpps", "telephone_rpps",
             "email_rpps", "nb_praticiens", "rpps_decideurs", "rpps_praticiens"]
-TYPES_EVENEMENT = ("apparu", "praticien_nouveau", "demenage", "contact_modifie", "disparu", "reapparu")
-TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus")
+TYPES_EVENEMENT = ("apparu", "succession", "praticien_nouveau", "demenage", "contact_modifie", "disparu", "reapparu")
+TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus", "succession")
 
 
 def racine() -> Path:
@@ -175,33 +187,76 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                departement, code_postal
         FROM pres WINDOW w AS (PARTITION BY id_structure ORDER BY rang)
     """)
-    # absence de « delai » extractions ou plus après une présence : disparu au delai-ième jour d'absence
+    # succession : (ancienne structure, dernière présence) -> structure qui la reprend. Deux cas :
+    # « nouvelle » (paraît dans les ``delai`` extractions qui suivent) ou « fusion » (déjà présente, à la
+    # même adresse, et présente à l'extraction qui suit la dernière présence de l'ancienne).
+    meme = meme_adresse_sql('x', 'y')
+    con.execute(f"""
+        CREATE OR REPLACE TABLE succession AS
+        WITH fin AS (
+            SELECT id_structure, rang FROM presences
+            WHERE rang < {max_rang} AND (rang_suivant IS NULL OR rang_suivant - rang - 1 >= {delai})
+        ), x AS (
+            SELECT p.*, unnest(p.rpps_praticiens) AS rpps FROM pres p JOIN fin USING (id_structure, rang)
+        ), y AS (
+            SELECT p.*, q.rang_avant, unnest(p.rpps_praticiens) AS rpps
+            FROM pres p JOIN presences q USING (id_structure, rang)
+        ), paires AS (
+            SELECT x.id_structure AS id_ancien, x.rang AS rang_ancien, x.jour AS jour_ancien, y.jour AS jour_nouveau,
+                   x.cle_adresse AS adresse_ancienne, y.id_structure AS id_nouveau, y.rang AS rang_nouveau,
+                   CASE WHEN y.rang_avant IS NULL THEN 'nouvelle' ELSE 'fusion' END AS nature,
+                   {meme} AS meme_adresse
+            FROM x JOIN y ON x.rpps = y.rpps AND x.id_structure <> y.id_structure
+            WHERE {partage_sql('x', 'y', 'x.rpps')}
+              AND ((y.rang_avant IS NULL AND y.rang > 1 AND y.rang > x.rang AND y.rang <= x.rang + {delai})
+                   OR (y.rang_avant = x.rang AND y.rang = x.rang + 1 AND {meme}))
+        )
+        SELECT DISTINCT * FROM paires
+    """)
+    # absence de « delai » extractions ou plus après une présence : disparu au delai-ième jour d'absence,
+    # sauf si une structure nouvelle lui succède
     con.execute(f"""
         CREATE OR REPLACE TABLE evenement AS
         WITH ev AS (
             SELECT p.jour, 'apparu' AS type, p.id_structure, NULL::VARCHAR AS rpps, j.precedent AS jour_precedent,
-                   p.departement, p.code_postal, '' AS detail
+                   p.departement, p.code_postal, '' AS detail, NULL::VARCHAR AS id_precedent
             FROM presences p JOIN jours j USING (rang)
             WHERE p.rang_avant IS NULL AND p.rang > 1
+              AND NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_nouveau = p.id_structure AND s.rang_nouveau = p.rang)
+            UNION ALL
+            SELECT p.jour, 'succession', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
+                   'reprend ' || s.id_ancien || ' (dernière présence le ' || strftime(s.jour_ancien, '%d/%m/%Y')
+                   || ', ' || CASE WHEN s.nature = 'fusion' THEN 'fusion avec une structure existante, même adresse'
+                                   WHEN s.meme_adresse THEN 'même adresse' ELSE 'autre adresse' END || ')',
+                   s.id_ancien
+            FROM succession s JOIN presences p ON p.id_structure = s.id_nouveau AND p.rang = s.rang_nouveau
+            JOIN jours j ON j.rang = p.rang
+            UNION ALL
+            SELECT p.jour, 'demenage', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
+                   'adresse précédente : ' || s.adresse_ancienne || ' (' || s.id_ancien || ')', s.id_ancien
+            FROM succession s JOIN presences p ON p.id_structure = s.id_nouveau AND p.rang = s.rang_nouveau
+            JOIN jours j ON j.rang = p.rang
+            WHERE NOT s.meme_adresse
             UNION ALL
             SELECT p.jour, 'reapparu', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
-                   'absente de ' || (p.rang - p.rang_avant - 1) || ' extraction(s)'
+                   'absente de ' || (p.rang - p.rang_avant - 1) || ' extraction(s)', NULL
             FROM presences p JOIN jours j USING (rang)
             WHERE p.rang_avant IS NOT NULL AND p.rang - p.rang_avant - 1 >= {delai}
             UNION ALL
             SELECT p.jour, 'demenage', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
-                   'adresse précédente : ' || p.adresse_avant
+                   'adresse précédente : ' || p.adresse_avant, NULL
             FROM presences p JOIN jours j USING (rang)
             WHERE p.rang_avant = p.rang - 1 AND p.cle_adresse <> p.adresse_avant
             UNION ALL
-            SELECT p.jour, 'contact_modifie', p.id_structure, NULL, j.precedent, p.departement, p.code_postal, ''
+            SELECT p.jour, 'contact_modifie', p.id_structure, NULL, j.precedent, p.departement, p.code_postal, '', NULL
             FROM presences p JOIN jours j USING (rang)
             WHERE p.rang_avant = p.rang - 1 AND p.cle_contact <> p.contact_avant
             UNION ALL
             SELECT d.jour, 'disparu', p.id_structure, NULL, p.jour, p.departement, p.code_postal,
-                   'dernière présence le ' || strftime(p.jour, '%d/%m/%Y')
+                   'dernière présence le ' || strftime(p.jour, '%d/%m/%Y'), NULL
             FROM presences p JOIN jours d ON d.rang = p.rang + {delai}
             WHERE coalesce(p.rang_suivant, {max_rang} + 1) - p.rang - 1 >= {delai}
+              AND NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_ancien = p.id_structure AND s.rang_ancien = p.rang)
         ), dec AS (
             SELECT jour, rang, precedent, id_structure, departement, code_postal, unnest(rpps_decideurs) AS rpps FROM pres
         ), premier AS (
@@ -211,7 +266,7 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         )
         SELECT * FROM ev
         UNION ALL
-        SELECT d.jour, 'praticien_nouveau', d.id_structure, d.rpps, d.precedent, d.departement, d.code_postal, ''
+        SELECT d.jour, 'praticien_nouveau', d.id_structure, d.rpps, d.precedent, d.departement, d.code_postal, '', NULL
         FROM dec d JOIN premier f ON f.rpps = d.rpps AND f.rang = d.rang
         WHERE d.rang > 1
         ORDER BY 1, 2, 3
@@ -221,11 +276,16 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         SELECT d.* EXCLUDE (rang, precedent, cle_adresse, cle_contact, jour),
                f.first_seen, f.last_seen, f.nb_extractions,
                CASE WHEN f.dernier_rang = {max_rang} THEN 'présente'
+                    WHEN r.remplacee_par IS NOT NULL THEN 'remplacée'
                     WHEN {max_rang} - f.dernier_rang >= {delai} THEN 'disparue'
-                    ELSE 'absente' END AS statut
+                    ELSE 'absente' END AS statut,
+               CASE WHEN f.dernier_rang < {max_rang} THEN r.remplacee_par END AS remplacee_par
         FROM (SELECT id_structure, min(jour) AS first_seen, max(jour) AS last_seen, count(*) AS nb_extractions,
                      max(rang) AS dernier_rang FROM pres GROUP BY 1) f
         JOIN pres d ON d.id_structure = f.id_structure AND d.rang = f.dernier_rang
+        LEFT JOIN (SELECT id_ancien, rang_ancien, list(DISTINCT id_nouveau ORDER BY id_nouveau) AS remplacee_par
+                   FROM succession GROUP BY 1, 2) r
+               ON r.id_ancien = f.id_structure AND r.rang_ancien = f.dernier_rang
     """)
     con.execute("""
         CREATE OR REPLACE TABLE praticien_structure AS
@@ -288,6 +348,22 @@ def courant() -> Path | None:
         return None
     d = racine() / "versions" / p.read_text(encoding="utf-8").strip()
     return d if d.exists() else None
+
+
+def successions(jusqu_au: str | None = None) -> list[tuple[str, str]] | None:
+    """Paires (id_ancien, id_nouveau) **à la même adresse** de la version courante, reprises au plus tard le
+    ``jusqu_au`` (AAAA-MM-JJ) ; None sans version publiée (ou publiée avant la v4.9). Une reprise à une
+    autre adresse est un déménagement : la structure d'arrivée est un site nouveau."""
+    d = courant()
+    if not d or not (d / "succession.parquet").exists():
+        return None
+    con = duckdb.connect()
+    try:
+        filtre = f"AND jour_nouveau <= DATE '{jusqu_au}'" if jusqu_au else ""
+        return con.execute(f"SELECT DISTINCT id_ancien, id_nouveau FROM read_parquet('{d / 'succession.parquet'}') "
+                           f"WHERE meme_adresse {filtre}").fetchall()
+    finally:
+        con.close()
 
 
 def alerte_silence(aujourd_hui: date | None = None) -> str | None:

@@ -937,6 +937,11 @@ export interface components {
              * @default
              */
             detail: string;
+            /**
+             * Id Precedent
+             * @description succession ou déménagement lié : structure reprise
+             */
+            id_precedent?: string | null;
             /** Raison Sociale */
             raison_sociale?: string | null;
             /** Enseigne */
@@ -1881,7 +1886,7 @@ export interface operations {
     liste_evenements_v1_evenements_get: {
         parameters: {
             query?: {
-                /** @description apparu, praticien_nouveau, demenage, contact_modifie, disparu, reapparu */
+                /** @description apparu, succession, praticien_nouveau, demenage, contact_modifie, disparu, reapparu */
                 type?: string[] | null;
                 du?: string | null;
                 au?: string | null;

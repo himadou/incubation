@@ -190,7 +190,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return historique.etat_courant()
 
     @app.get("/v1/evenements", response_model=list[s.Evenement], tags=["historique"])
-    def liste_evenements(type: list[str] | None = Query(None, description="apparu, praticien_nouveau, demenage, "
+    def liste_evenements(type: list[str] | None = Query(None, description="apparu, succession, praticien_nouveau, demenage, "
                                                                             "contact_modifie, disparu, reapparu"),
                          du: date | None = None, au: date | None = None,
                          departement: list[str] | None = Query(None), limite: int = Query(200, ge=1, le=5000)):

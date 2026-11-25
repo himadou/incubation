@@ -637,3 +637,41 @@ def test_couverture_publications_rpps(v4env, client, db, monkeypatch):  # noqa: 
     assert e["couverture"]["publiees"] == 4 and e["couverture"]["archivees"] == 2
     assert e["couverture"]["manquees"] == ["2026-11-15", "2026-12-03"]
     assert not any("2026-11-15" in a for a in e["alertes"])
+
+
+def test_historique_succession(tmp_path):
+    """L'ANS change l'identifiant d'un cabinet ou le scinde (cas réel : CABINET DU DR MAGNAN, Chamonix,
+    19 -> 20/11/2026), ou rattache un praticien à la structure d'un confrère à la même adresse : ce n'est
+    ni une disparition ni une apparition, mais une succession (avec déménagement si l'adresse change)."""
+    X = ("X", "225 RUE PACCARD", "74400", None, ["r1"], ["r1", "r2"])
+    Y1 = ("Y1", "225 Rue du Docteur Paccard", "74400", None, ["r1"], ["r1"])      # nom de voie réécrit
+    Y2 = ("Y2", "225 Rue du Docteur Paccard", "74400", None, ["r2"], ["r2"])
+    M = ("M", "4 rue des reservoirs", "94410", None, ["r3"], ["r3"])
+    N = ("N", "24 avenue des canadiens", "94410", None, ["r3"], ["r3"])           # vrai déménagement
+    F = ("F", "27 RUE LECLERC", "76410", None, [], ["r4"])                         # sans décideur
+    G = ("G", "27 rue du Maréchal Leclerc", "76410", None, ["r5"], ["r5"])
+    G2 = ("G", "27 rue du Maréchal Leclerc", "76410", None, ["r5"], ["r5", "r4"])  # fusion à la même adresse
+    S = ("S", "1 rue a", "21000", None, ["r6"], ["r6", "r7"])                      # vraie fermeture
+    T = ("T", "9 rue b", "21000", None, ["r8"], ["r8", "r7"])                      # salarié parti ailleurs
+    U = ("U", "3 rue c", "21000", None, ["r9"], ["r9"])
+    jours = {
+        "2026-11-19": [X, M, F, G, S, U],
+        "2026-11-20": [Y1, Y2, N, G2, U],
+        "2026-11-22": [Y1, Y2, N, G2, U, T],
+        "2026-11-24": [Y1, Y2, N, G2, U, T],
+    }
+    con = duckdb.connect()
+    historique.construire(con, _snapshots(tmp_path, jours))
+    ev = {(str(j), t, i, p) for j, t, i, p in con.execute(
+        "SELECT jour, type, id_structure, id_precedent FROM evenement WHERE rpps IS NULL").fetchall()}
+    assert ("2026-11-20", "succession", "Y1", "X") in ev and ("2026-11-20", "succession", "Y2", "X") in ev
+    assert ("2026-11-20", "succession", "N", "M") in ev and ("2026-11-20", "demenage", "N", "M") in ev
+    assert ("2026-11-20", "succession", "G", "F") in ev
+    assert not any(t == "demenage" and i in ("Y1", "Y2", "G") for _, t, i, _ in ev)
+    assert not any(t == "apparu" and i in ("Y1", "Y2", "N") for _, t, i, _ in ev)
+    assert {i for _, t, i, _ in ev if t == "disparu"} == {"S"}
+    assert ("2026-11-22", "apparu", "T", None) in ev                  # r7 n'est décideur ni dans S ni dans T
+    statut = {i: (s, r) for i, s, r in con.execute(
+        "SELECT id_structure, statut, remplacee_par FROM structure").fetchall()}
+    assert statut["X"] == ("remplacée", ["Y1", "Y2"]) and statut["F"] == ("remplacée", ["G"])
+    assert statut["S"] == ("disparue", None)

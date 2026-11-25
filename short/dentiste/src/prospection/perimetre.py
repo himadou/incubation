@@ -5,7 +5,10 @@
 - ``structures`` : une ligne par structure du périmètre (individuels, groupes, sociétés, centres),
   valeurs RPPS d'origine (``*_rpps``), commune reconstituée et centroïde ;
 - ``diff`` : statut par rapport à l'extraction précédente (``nouveau``, ``déménagé``, ``existant``) ;
-- ``apparitions`` : date de la première extraction archivée qui contient chaque structure.
+- ``apparitions`` : date de la première extraction archivée qui contient chaque structure, ou la
+  structure qu'elle reprend **à la même adresse** (succession : changement d'identifiant RPPS, voir
+  ``diff`` ; une reprise ailleurs est un déménagement, donc un site nouveau). Les reprises viennent de
+  l'historique publié par le worker (toute l'archive) et du différentiel courant.
 
 Le RPPS n'a aucune date d'installation : la période porte sur « apparu dans nos données »,
 depuis le début de l'archive. Avant cette date, les lignes sont du « stock ».
@@ -63,8 +66,10 @@ def structure_ids(snapshot: Path) -> Path:
     return out
 
 
-def load_apparitions(con: duckdb.DuckDBPyConnection, snapshots: list[Path], table: str = "apparitions") -> str:
-    """``apparu_le`` = date de la première extraction archivée qui contient la structure."""
+def load_apparitions(con: duckdb.DuckDBPyConnection, snapshots: list[Path], table: str = "apparitions",
+                     successions: list[tuple[str, str]] | None = None) -> str:
+    """``apparu_le`` = date de la première extraction archivée qui contient la structure ou l'une des
+    structures qu'elle reprend, de proche en proche (``successions`` : paires id_ancien, id_nouveau)."""
     parts = []
     for snap in snapshots:
         p = str(structure_ids(snap)).replace("'", "''")
@@ -73,6 +78,22 @@ def load_apparitions(con: duckdb.DuckDBPyConnection, snapshots: list[Path], tabl
         CREATE OR REPLACE TABLE {table} AS
         SELECT id_structure, min(jour) AS apparu_le FROM ({' UNION ALL '.join(parts)}) GROUP BY id_structure
     """)
+    if successions:
+        con.execute("CREATE OR REPLACE TEMP TABLE _succ (id_ancien VARCHAR, id_nouveau VARCHAR)")
+        con.executemany("INSERT INTO _succ VALUES (?, ?)", successions)
+        con.execute(f"""
+            CREATE OR REPLACE TABLE {table} AS
+            WITH RECURSIVE anc(id, ancetre) AS (
+                SELECT id_nouveau, id_ancien FROM _succ
+                UNION
+                SELECT a.id, s.id_ancien FROM anc a JOIN _succ s ON s.id_nouveau = a.ancetre
+            )
+            SELECT t.id_structure, least(t.apparu_le, min(p.apparu_le)) AS apparu_le
+            FROM {table} t LEFT JOIN anc ON anc.id = t.id_structure
+            LEFT JOIN {table} p ON p.id_structure = anc.ancetre
+            GROUP BY t.id_structure, t.apparu_le
+        """)
+        con.execute("DROP TABLE _succ")
     return table
 
 
@@ -126,7 +147,12 @@ def prepare(con: duckdb.DuckDBPyConnection | None = None, *, snapshot: str | Non
         load_activites(con, previous, "old_activites")
         build_perimetre(con, "old_activites", "old_structures")
         compare(con, "old_structures", "structures")
-    load_apparitions(con, snaps)
+    from . import historique
+
+    reprises = historique.successions(current.name) or []
+    if previous:
+        reprises += con.execute("SELECT id_ancien, id_nouveau FROM diff_succession WHERE meme_adresse").fetchall()
+    load_apparitions(con, snaps, successions=reprises)
     geo.load_communes(con)
     localise(con)
     log.info("Périmètre : extraction %s, %s structures", current.name,

@@ -1,8 +1,9 @@
-# Fichier de prospection configurable + contenus pour laboratoires de prothèse dentaire — Version v4.8 (24/11/2026)
+# Fichier de prospection configurable + contenus pour laboratoires de prothèse dentaire — Version v4.9 (25/11/2026)
 
 > **Décision : ADAPTER, pas rejeter. GO sous conditions** (test de la demande d'abord ; GO commercial seulement après ≥ 3 préventes sur 30 conversations. Depuis la v4.4, le backend complet et l'interface sont construits **en local** avant le GO ; mise en ligne, paiement réel et accès clients restent après le GO).
 > **Entrée :** ROME J1410 – Prothèses dentaires · RNCP42629 – Prothésiste dentaire numérique (niveau 6).
-> **Cette version v4.8** remplace la v4.7 (23/11/2026) : la **cadence réelle des extractions RPPS** est mesurée sur data.gouv.fr : 66 jours de publication sur 80 (04/09 → 22/11/2026), jusqu'à 3 jours sans publication, et les fichiers antérieurs ne sont pas conservés (section 0, « Ce qui change par rapport à la v4.7 »).
+> **Cette version v4.9** remplace la v4.8 (24/11/2026) : l'ANS **change parfois l'identifiant d'un cabinet** sans que rien ne change sur place ; l'historique rattache désormais la nouvelle structure à l'ancienne (« succession ») au lieu de compter une disparition et une apparition. Sur les extractions du 19 au 24/11/2026 : « disparu » 26 → 15, « apparu » 55 → 39 (section 0, « Ce qui change par rapport à la v4.8 »).
+> La v4.8 remplaçait la v4.7 (23/11/2026) : la **cadence réelle des extractions RPPS** est mesurée sur data.gouv.fr : 66 jours de publication sur 80 (04/09 → 22/11/2026), jusqu'à 3 jours sans publication, et les fichiers antérieurs ne sont pas conservés (section 0, « Ce qui change par rapport à la v4.7 »).
 > La v4.7 remplaçait la v4.6 (23/11/2026) : deux **règles de rapprochement Ameli** en plus (un seul fixe parmi plusieurs numéros ; adresse RPPS vide), téléphone France **77,4 → 78,4 %** des sites ; **liste nationale à compléter** avec propositions pré-remplies, confirmées à la main (section 0, « Ce qui change par rapport à la v4.6 »).
 > La v4.6 remplaçait la v4.5 (23/11/2026) : FINESS lu dans le flux quotidien de l'ANS, **standard de l'organisme gestionnaire** des centres de santé livré dans une colonne séparée, **vérification manuelle sourcée** (confiance B) pour les contacts restants et les retours des clients ; ROR vérifié et écarté (section 0, « Ce qui change par rapport à la v4.5 »).
 > La v4.5 remplaçait la v4.4 (22/11/2026) : une **nouvelle source de téléphones**, l'annuaire santé Ameli de la CNAM (données ouvertes, Licence Ouverte 2.0), mesurée le 23/11/2026 : en **sites distincts**, le téléphone passe de 13,4 % à 66,5 % en Côte-d'Or, de 17,9 % à 85,7 % dans la Creuse, de 42,3 % à 88,4 % dans le Rhône (section 0, « Ce qui change par rapport à la v4.4 »). Sa réutilisation est **à faire valider par un avocat**.
@@ -29,6 +30,16 @@
 | Backend | **Noyau complet, fonctions limitées** : moteur de segments, archivage, différentiel, géographie, prix, journal de livraison, opposition. Les droits de chaque formule décident de ce qui est exposé |
 | Objectif de revenu | **500 €/mois** : ≈ 11 ventes ponctuelles de 49 €, ou 5–6 ventes par mois avec abonnés cumulés après 12 mois. **Non atteint dans le scénario prudent** (section 5) |
 | Conditions d'arrêt | < 1 nouvel installé indépendant par mois et par département hors métropoles · 0 prévente sur 30 conversations. Téléphone < 40 % des sites après correction (seuil **hypothétique**) = **recadrage**, pas arrêt (section 6) : **déclenché** en Côte-d'Or et en Creuse sans Ameli ; avec Ameli, les 3 départements mesurés sont au-dessus du seuil. Maintien ou levée du recadrage : **non tranché** (v4.5) |
+
+### Ce qui change par rapport à la v4.8
+
+1. **Faux « disparus » constatés (25/11/2026).** Le CABINET DU DR MAGNAN (Chamonix, 74400) était signalé « disparu, dernière présence le 19/11/2026 » ; l'auteur a appelé le cabinet le 25/11/2026, qui a confirmé son adresse (225 rue du Docteur Paccard). Dans les extractions RPPS archivées, la structure du 19/11 (deux praticiens) est remplacée le 20/11 par **deux nouvelles structures, une par praticien**, à la même adresse réécrite. L'historique, qui ne suivait que l'identifiant de structure, comptait donc une disparition et deux apparitions.
+2. **Ampleur** (extractions du 19, 20, 22 et 24/11/2026, France) : sur 26 « disparu », 11 avaient leurs praticiens à la même adresse sous un autre identifiant, 5 sous une nouvelle structure à une autre adresse (vrais déménagements) et 10 n'étaient retrouvés nulle part. Les « apparu » étaient gonflés du même effet. Ces changements d'identifiant touchaient aussi la date « apparu dans nos données » des fichiers livrés et le statut « nouveau » (section 3.4) : corrigé, voir le point 5.
+3. **Nouvelle règle « succession »** (section 3.6, garde-fou 2) : une structure en reprend une autre absente depuis peu quand elles partagent un praticien décideur d'un côté ou de l'autre (n'importe quel praticien si l'ancienne n'a pas de décideur), et que la structure qui reprend est **nouvelle** dans les 3 extractions suivantes ou **existe déjà à la même adresse** (fusion). Un déménagement s'ajoute si le numéro de voie ou le code postal change. Résultat sur les mêmes extractions : **15 « disparu »** (au lieu de 26), **39 « apparu »** (au lieu de 55), 19 successions. Le critère « décideur » vise à ne pas prendre pour une reprise le départ d'un salarié vers une autre structure (**hypothèse** ; faux rattachements à surveiller).
+4. **Conséquence pour l'offre** : un « disparu » n'est plus vendu comme une fermeture certaine ; c'est une structure absente de 3 extractions sans successeur trouvée dans le RPPS. Vérification par appel sur un échantillon à faire (**hypothèse** : la plupart des 15 restants sont de vraies cessations).
+5. **Fichiers livrés (même jour).** La même règle s'applique au statut et à la date d'apparition (section 3.4). Une structure qui en reprend une autre est « existant » à la même adresse, « déménagé » ailleurs, jamais « nouveau ». Sa date `apparu_le` est celle de la structure reprise **à la même adresse**, de proche en proche ; une reprise à une autre adresse reste un site nouveau à cette adresse, avec sa propre date. Sur l'archive du 19 au 25/11/2026 (France) : **54** structures apparues depuis le début de l'archive au lieu de **66** ; les deux structures du cabinet Magnan sont « existant » et « stock ».
+
+Le reste de la v4.8 est conservé.
 
 ### Ce qui change par rapport à la v4.7
 
@@ -296,7 +307,7 @@ Les taux par site sont nettement plus bas que les taux par ligne d'activité (t�
 Identité et lieu : `id_structure`, `type_structure`, `raison_sociale`, `enseigne`, `adresse`, `code_postal`, `commune`, `siret`, `source_siret`, `finess_site`, `groupe_id` (dédoublonnage).
 Personnes : `praticiens`, `nb_praticiens`, `nb_decideurs`, `specialites`.
 Contacts : `telephone`, `email`, `site_web`, `source_telephone`, `source_email`, `date_verification_contact`, `confiance_contact` (A : source officielle ; B : site du cabinet ou vérification manuelle sourcée, v4.6 ; C : autre), `gestionnaire` et `telephone_gestionnaire` (centres de santé, v4.6), `email_mx_ok`. `telephone_2` est retiré du jeu standard (vide dans le RPPS).
-Statut et dates : `statut` (nouveau, existant, déménagé, disparu), `apparu_le`, `derniere_verification`, `source_et_date`.
+Statut et dates : `statut` (nouveau, existant, déménagé, disparu), `apparu_le`, `derniere_verification`, `source_et_date`. Depuis la v4.9, un changement d'identifiant RPPS (même praticien, même adresse) ne rend pas une structure « nouvelle » et ne change pas sa date `apparu_le`.
 Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km` (si rayon), `geocode_ok`.
 
 #### Compléments à produire
@@ -411,7 +422,7 @@ Les autres types de zone sont `departements` (liste de codes), `region` et `nati
 |---|---|
 | `snapshot` | Extraction datée : source, empreinte, nombre de lignes |
 | `structure`, `praticien`, `praticien_structure` | État courant normalisé, avec `first_seen`, `last_seen`, statut |
-| `evenement` | Changement détecté : apparu, déménagé, disparu, contact modifié, avec les deux extractions qui l'encadrent |
+| `evenement` | Changement détecté : apparu, succession (v4.9), déménagé, disparu, contact modifié, avec les deux extractions qui l'encadrent |
 | `ids_vus` | Tous les identifiants déjà observés (évite de présenter un retour comme un nouvel installé) |
 | `geo_commune` | Commune, département, région, coordonnées (zones et rayon) |
 | `enrichissement` | Valeur ajoutée à une structure : champ, valeur, **source**, méthode, date, confiance (A/B/C). Sépare la donnée d'origine RPPS de la donnée enrichie |
@@ -423,7 +434,7 @@ Les autres types de zone sont `departements` (liste de codes), `region` et `nati
 #### Garde-fous de robustesse
 
 1. **Contrôles avant publication :** fichier conforme à la taille et à la somme sha1 publiées par data.gouv.fr (v4.8 ; un écart bloque l'archivage, sauf si deux téléchargements complets donnent le même fichier : il est alors archivé avec la mention « discordant »), nombre de lignes cohérent, chute anormale bloquante, schéma de colonnes toléré (l'ANS peut en ajouter).
-2. **Délai avant « disparu » :** 3 extractions consécutives d'absence (**hypothèse**). Comme l'ANS ne publie pas tous les jours (v4.8), cela représente 3 à 6 jours calendaires environ.
+2. **Délai avant « disparu » :** 3 extractions consécutives d'absence (**hypothèse**). Comme l'ANS ne publie pas tous les jours (v4.8), cela représente 3 à 6 jours calendaires environ. Depuis la v4.9, une structure n'est « disparue » que si **aucune autre ne la reprend** : l'ANS change parfois l'identifiant d'un cabinet ou le scinde en une structure par praticien ; la reprise (même praticien décideur, nouvelle structure dans les 3 extractions ou structure existante à la même adresse) est un événement « succession », pas une disparition suivie d'une apparition.
 3. **Table des identifiants vus :** un professionnel qui se réinscrit à son ordre réapparaît dans le RPPS ; il ne doit pas être traité comme nouveau.
 4. **Journal de livraison et idempotence :** une alerte ne renvoie jamais le même cabinet ; un traitement relancé après une panne ne crée pas de doublons.
 5. **Surveillance :** alerte pour l'auteur si la dernière extraction archivée a 5 jours ou plus (écart le plus long observé : 3 jours sans publication, v4.8 ; seuil **hypothèse**) ou si le dernier archivage a échoué ; état visible (« dernière extraction le … »).

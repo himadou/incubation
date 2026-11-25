@@ -150,6 +150,7 @@ class Evenement(BaseModel):
     departement: str | None = None
     code_postal: str | None = None
     detail: str = ""
+    id_precedent: str | None = Field(None, description="succession ou déménagement lié : structure reprise")
     raison_sociale: str | None = None
     enseigne: str | None = None
     commune: str | None = None

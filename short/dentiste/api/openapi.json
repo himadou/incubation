@@ -462,10 +462,10 @@
                   "type": "null"
                 }
               ],
-              "description": "apparu, praticien_nouveau, demenage, contact_modifie, disparu, reapparu",
+              "description": "apparu, succession, praticien_nouveau, demenage, contact_modifie, disparu, reapparu",
               "title": "Type"
             },
-            "description": "apparu, praticien_nouveau, demenage, contact_modifie, disparu, reapparu"
+            "description": "apparu, succession, praticien_nouveau, demenage, contact_modifie, disparu, reapparu"
           },
           {
             "name": "du",
@@ -2523,6 +2523,18 @@
             "type": "string",
             "title": "Detail",
             "default": ""
+          },
+          "id_precedent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Precedent",
+            "description": "succession ou déménagement lié : structure reprise"
           },
           "raison_sociale": {
             "anyOf": [

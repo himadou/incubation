@@ -13,7 +13,7 @@ const au = ref('')
 const chargement = ref(false)
 
 const LIBELLES: Record<string, string> = {
-  apparu: 'Nouveau cabinet', praticien_nouveau: 'Nouveau praticien', demenage: 'Déménagement',
+  apparu: 'Nouveau cabinet', succession: 'Succession', praticien_nouveau: 'Nouveau praticien', demenage: 'Déménagement',
   contact_modifie: 'Contact modifié', disparu: 'Disparu', reapparu: 'Réapparu'
 }
 
@@ -50,7 +50,7 @@ const colonnes: TableColumn<Evenement>[] = [
       <Stat label="Extractions acceptées" :valeur="etat.extractions.length" :detail="`du ${dateFr(etat.premiere)} au ${dateFr(etat.derniere)}`" />
       <Stat label="Structures présentes" :valeur="etat.structures_presentes.toLocaleString('fr-FR')" />
       <Stat label="Nouveaux cabinets" :valeur="etat.evenements.apparu ?? 0" :detail="`${etat.evenements.praticien_nouveau ?? 0} nouveaux praticiens`" />
-      <Stat label="Disparus" :valeur="etat.evenements.disparu ?? 0" :detail="`après ${etat.delai_disparu} extractions d'absence`" />
+      <Stat label="Disparus" :valeur="etat.evenements.disparu ?? 0" :detail="`après ${etat.delai_disparu} extractions d'absence ; ${etat.evenements.succession ?? 0} successions`" />
     </div>
     <UAlert v-for="a in etat?.alertes ?? []" :key="a" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="a" class="mb-3" />
     <UAlert

@@ -59,9 +59,11 @@ DEFINITIONS = [
               "centre de santé). « groupe_id » regroupe les structures d'un même site physique (même SIRET, "
               "ou même adresse avec numéro de voie) ; le prix et les comptages portent sur les sites distincts."),
     ("statut", "Par rapport à l'extraction RPPS précédente de notre archive : nouveau (structure inconnue ou "
-               "décideur absent auparavant), déménagé (décideur venu d'un autre site), existant."),
-    ("apparu_le", "Date de la première extraction de notre archive qui contient la structure. « stock » : "
-                  "présente dès le début de l'archive (le RPPS ne donne aucune date d'installation)."),
+               "décideur absent auparavant), déménagé (décideur venu d'un autre site), existant. Quand le RPPS "
+               "donne un nouvel identifiant à un cabinet (mêmes praticiens), il n'est pas compté comme nouveau."),
+    ("apparu_le", "Date de la première extraction de notre archive qui contient la structure, ou la structure "
+                  "qu'elle reprend à la même adresse quand le RPPS a changé son identifiant. « stock » : présente dès le début "
+                  "de l'archive (le RPPS ne donne aucune date d'installation)."),
     ("Décideur", "Chirurgien-dentiste libéral, titulaire de cabinet ou associé, en activité de soin "
                  "(remplaçants exclus)."),
     ("est_groupe", "Cabinet de groupe, ou au moins 2 praticiens, ou plusieurs structures sur le même site."),

@@ -110,7 +110,7 @@ def test_compare_statuses(env):
     assert statut["S1"] == "existant"
     assert statut["S2"] == "nouveau"      # décideur D arrivé
     assert statut["S4"] == "déménagé"     # C venait de S3
-    assert statut["S3"] == "disparu"
+    assert statut["S3"] == "remplacé"     # C est parti en S4 (succession à une autre adresse)
     assert statut["S5"] == "nouveau"      # centre inconnu
 
 
@@ -146,3 +146,52 @@ def test_pack_build_end_to_end(env, monkeypatch):
     assert wb["Suivi"]["I2"].value == '=IF(H2="","",H2+7)'
     assert {"Suivi", "Opposition", "Indicateurs"} <= set(wb.sheetnames)
     assert "Source : RPPS" in (out / "P1-liste-qualifiee.csv").read_text(encoding="utf-8-sig")
+
+
+def _sites(con, nom, lignes):
+    con.execute(f"CREATE TABLE {nom} (id_structure VARCHAR, adresse VARCHAR, code_postal VARCHAR, "
+                "rpps_decideurs VARCHAR[], rpps_praticiens VARCHAR[])")
+    for ligne in lignes:
+        con.execute(f"INSERT INTO {nom} VALUES (?, ?, ?, ?, ?)", list(ligne))
+
+
+def test_compare_succession():
+    """Cas réel (CABINET DU DR MAGNAN, 19 -> 20/11/2026) : le RPPS scinde un cabinet en une structure par
+    praticien, à la même adresse réécrite. Ni nouveau, ni déménagé, ni disparu."""
+    con = duckdb.connect()
+    _sites(con, "old_s", [("X", "225 RUE PACCARD", "74400", ["r1"], ["r1", "r2"]),
+                          ("M", "4 rue des reservoirs", "94410", ["r3"], ["r3"]),
+                          ("F", "27 RUE LECLERC", "76410", [], ["r4"]),
+                          ("G", "27 rue du Maréchal Leclerc", "76410", ["r5"], ["r5"]),
+                          ("S", "1 rue a", "21000", ["r6"], ["r6", "r7"])])
+    _sites(con, "new_s", [("Y1", "225 Rue du Docteur Paccard", "74400", ["r1"], ["r1"]),
+                          ("Y2", "225 Rue du Docteur Paccard", "74400", ["r2"], ["r2"]),
+                          ("N", "24 avenue des canadiens", "94410", ["r3"], ["r3"]),
+                          ("G", "27 rue du Maréchal Leclerc", "76410", ["r5"], ["r5", "r4"]),
+                          ("T", "9 rue b", "21000", ["r8"], ["r8", "r7"])])
+    compare(con, "old_s", "new_s")
+    statut = dict(con.sql("SELECT id_structure, statut FROM diff").fetchall())
+    assert statut["Y1"] == statut["Y2"] == "existant" and statut["X"] == "remplacé"
+    assert statut["N"] == "déménagé" and statut["M"] == "remplacé"
+    assert statut["G"] == "existant" and statut["F"] == "remplacé"           # fusion à la même adresse
+    assert statut["T"] == "nouveau" and statut["S"] == "disparu"              # salarié r7 parti : pas une reprise
+    meme = {(a, n): m for a, n, m in con.sql("SELECT * FROM diff_succession").fetchall()}
+    assert meme[("X", "Y1")] and meme[("X", "Y2")] and not meme[("M", "N")]
+
+
+def test_apparitions_heritent_des_reprises(tmp_path, monkeypatch):
+    """apparu_le d'une structure qui en reprend une autre (de proche en proche) = celui de la plus ancienne."""
+    from prospection import perimetre
+
+    ids = {"2026-11-01": ["A", "B"], "2026-11-02": ["A1", "B"], "2026-11-03": ["A2", "B", "C"]}
+    chemins = {}
+    for jour, liste in ids.items():
+        (tmp_path / jour).mkdir()
+        p = tmp_path / f"{jour}.parquet"
+        duckdb.sql("SELECT unnest(?::VARCHAR[]) AS id_structure", params=[liste]).write_parquet(str(p))
+        chemins[jour] = p
+    monkeypatch.setattr(perimetre, "structure_ids", lambda snap: chemins[snap.name])
+    con = duckdb.connect()
+    perimetre.load_apparitions(con, [tmp_path / j for j in ids], successions=[("A", "A1"), ("A1", "A2")])
+    apparu = {i: str(d) for i, d in con.sql("SELECT * FROM apparitions").fetchall()}
+    assert apparu["A2"] == apparu["A1"] == apparu["A"] == "2026-11-01" and apparu["C"] == "2026-11-03"
