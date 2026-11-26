@@ -9,7 +9,7 @@ const evenements = ref<Evenement[]>([])
 const nbOppositions = ref(0)
 
 const LIBELLES: Record<string, string> = {
-  apparu: 'Nouveau cabinet', succession: 'Succession', praticien_nouveau: 'Nouveau praticien', demenage: 'Déménagement',
+  apparu: 'Nouveau cabinet', rattachee: 'Rattachée', administratif: 'Changement administratif', succession: 'Succession', praticien_nouveau: 'Nouveau praticien', demenage: 'Déménagement',
   contact_modifie: 'Contact modifié', detachee: 'Détachée', disparu: 'Disparu', reapparu: 'Réapparu'
 }
 

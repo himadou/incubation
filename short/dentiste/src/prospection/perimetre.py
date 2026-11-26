@@ -13,6 +13,12 @@
   structure qu'elle reprend **à la même adresse** (succession : changement d'identifiant RPPS, voir
   ``diff`` ; une reprise ailleurs est un déménagement, donc un site nouveau). Les reprises viennent de
   l'historique publié par le worker (toute l'archive) et du différentiel courant.
+- **cabinets nouveaux** (dossier v4.11) : une structure que l'historique classe « rattachée » (un
+  décideur était libéral sans structure la veille) ou « changement administratif » (même décideur, même
+  adresse qu'une autre structure) n'est pas « nouveau » mais « existant » ; sa date d'apparition est
+  « stock » (rattachée) ou celle de la structure d'origine (changement administratif). Une structure
+  déjà présente dans l'extraction précédente où arrive un décideur reste « existant » (``diff.compare``
+  la dit « nouveau » ; règle gardée pour le code v2).
 
 Le RPPS n'a aucune date d'installation : la période porte sur « apparu dans nos données »,
 depuis le début de l'archive. Avant cette date, les lignes sont du « stock ».
@@ -71,9 +77,11 @@ def structure_ids(snapshot: Path) -> Path:
 
 
 def load_apparitions(con: duckdb.DuckDBPyConnection, snapshots: list[Path], table: str = "apparitions",
-                     successions: list[tuple[str, str]] | None = None) -> str:
+                     successions: list[tuple[str, str]] | None = None, stock: list[str] | None = None) -> str:
     """``apparu_le`` = date de la première extraction archivée qui contient la structure ou l'une des
-    structures qu'elle reprend, de proche en proche (``successions`` : paires id_ancien, id_nouveau)."""
+    structures qu'elle reprend, de proche en proche (``successions`` : paires id_ancien, id_nouveau).
+    ``stock`` : structures rattachées (v4.11), qui existaient avant d'entrer dans l'archive : date de la
+    première extraction (« stock »)."""
     parts = []
     for snap in snapshots:
         p = str(structure_ids(snap)).replace("'", "''")
@@ -98,6 +106,12 @@ def load_apparitions(con: duckdb.DuckDBPyConnection, snapshots: list[Path], tabl
             GROUP BY t.id_structure, t.apparu_le
         """)
         con.execute("DROP TABLE _succ")
+    if stock and snapshots:
+        con.execute("CREATE OR REPLACE TEMP TABLE _stock (id_structure VARCHAR)")
+        con.executemany("INSERT INTO _stock VALUES (?)", [(i,) for i in stock])
+        con.execute(f"UPDATE {table} SET apparu_le = DATE '{snapshots[0].name}' "
+                    "WHERE id_structure IN (SELECT id_structure FROM _stock)")
+        con.execute("DROP TABLE _stock")
     return table
 
 
@@ -199,12 +213,23 @@ def prepare(con: duckdb.DuckDBPyConnection | None = None, *, snapshot: str | Non
         load_activites(con, previous, "old_activites")
         build_perimetre(con, "old_activites", "old_structures")
         compare(con, "old_structures", "structures", **hist)
+    requal = historique.requalifiees(current.name)
+    du_jour = [i for j, _, i, _ in requal if j == current.name]
+    if previous:                 # structure connue où arrive un décideur : pas un cabinet nouveau (v4.11)
+        con.execute("UPDATE diff SET statut = 'existant' WHERE statut = 'nouveau' "
+                    "AND id_structure IN (SELECT id_structure FROM old_structures)")
+    if previous and du_jour:     # rattachement ou changement administratif : pas un cabinet nouveau (v4.11)
+        con.execute("CREATE OR REPLACE TEMP TABLE _requal (id_structure VARCHAR)")
+        con.executemany("INSERT INTO _requal VALUES (?)", [(i,) for i in du_jour])
+        con.execute("UPDATE diff SET statut = 'existant' WHERE statut IN ('nouveau', 'déménagé') "
+                    "AND id_structure IN (SELECT id_structure FROM _requal)")
     ajouter_detachees(con, version, current.name)
 
     reprises = historique.successions(current.name) or []
+    reprises += [(p, i) for _, t, i, p in requal if t == "administratif" and p]
     if previous:
         reprises += con.execute("SELECT id_ancien, id_nouveau FROM diff_succession WHERE meme_adresse").fetchall()
-    load_apparitions(con, snaps, successions=reprises)
+    load_apparitions(con, snaps, successions=reprises, stock=[i for _, t, i, _ in requal if t == "rattachee"])
     geo.load_communes(con)
     localise(con)
     log.info("Périmètre : extraction %s, %s structures", current.name,

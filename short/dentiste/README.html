@@ -367,8 +367,8 @@ the file (paid orders only), delivery log with downloads</td>
 <tr class="odd">
 <td><strong>Historique</strong></td>
 <td>Events (appearances, new practitioners, moves, contact changes,
-successions, detachments, disappearances) with filters, blocked days,
-alerts, XLSX export; meanings in <a
+successions, attachments, detachments, disappearances) with filters,
+blocked days, alerts, XLSX export; meanings in <a
 href="#what-a-history-event-means">What a history event means</a></td>
 </tr>
 <tr class="even">
@@ -618,33 +618,35 @@ The tables <code>structure</code>, <code>praticien_structure</code>,
 <code>evenement</code>, <code>ids_vus</code>, <code>snapshot</code> are
 then rebuilt from all accepted days and published by swapping
 <code>data/historique/COURANT</code> (3 versions kept). Events:
-<code>apparu</code>, <code>succession</code>,
-<code>praticien_nouveau</code>, <code>demenage</code>,
-<code>contact_modifie</code>, <code>detachee</code>,
-<code>disparu</code> (absent from 3 consecutive extractions, with no
-successor and no detachment in progress), <code>reapparu</code>. A
-structure is <code>détachée</code> (dossier v4.10) when it left the RPPS
-but one of its decision-makers has, at every extraction since, more
-activity lines without a structure (liberal or empty) than at its last
-presence: the ANS removed the structure, the practice probably still
-operates. Status from the first absence, event after 3 extractions; if
-the decision-maker is later attached to a new structure it is a
-<code>succession</code> whatever the delay, and it becomes
-<code>disparu</code> only when the line without a structure ends with no
-attachment. A <code>succession</code> links a structure that takes over
-another one (<code>id_precedent</code>) when the ANS gives a practice a
-new identifier, splits a group into one structure per practitioner, or
-attaches a practitioner to a colleague’s structure at the same address:
-they share a practitioner who is a decision-maker on either side (any
-practitioner if the old one has none), and the taking-over structure is
-new within 3 extractions or already exists at the same address. It
-replaces <code>apparu</code> + <code>disparu</code>; the old structure
-gets the status <code>remplacée</code>, and a <code>demenage</code> is
-added when the street number or postal code changes.
-<code>GET /v1/historique</code> (days, blocked days, alerts: blocked
-days, no new archived extraction for 5 days, computed on every read; the
-ANS does not publish every day, gaps of up to 3 days observed) and
-<code>GET /v1/evenements</code> (filters by type, dates, départements);
+<code>apparu</code> (a new practice only, dossier v4.11),
+<code>rattachee</code>, <code>administratif</code>,
+<code>succession</code>, <code>praticien_nouveau</code>,
+<code>demenage</code>, <code>contact_modifie</code>,
+<code>detachee</code>, <code>disparu</code> (absent from 3 consecutive
+extractions, with no successor and no detachment in progress),
+<code>reapparu</code>. A structure is <code>détachée</code> (dossier
+v4.10) when it left the RPPS but one of its decision-makers has, at
+every extraction since, more activity lines without a structure (liberal
+or empty) than at its last presence: the ANS removed the structure, the
+practice probably still operates. Status from the first absence, event
+after 3 extractions; if the decision-maker is later attached to a new
+structure it is a <code>succession</code> whatever the delay, and it
+becomes <code>disparu</code> only when the line without a structure ends
+with no attachment. A <code>succession</code> links a structure that
+takes over another one (<code>id_precedent</code>) when the ANS gives a
+practice a new identifier, splits a group into one structure per
+practitioner, or attaches a practitioner to a colleague’s structure at
+the same address: they share a practitioner who is a decision-maker on
+either side (any practitioner if the old one has none), and the
+taking-over structure is new within 3 extractions or already exists at
+the same address. It replaces <code>apparu</code> +
+<code>disparu</code>; the old structure gets the status
+<code>remplacée</code>, and a <code>demenage</code> is added when the
+street number or postal code changes. <code>GET /v1/historique</code>
+(days, blocked days, alerts: blocked days, no new archived extraction
+for 5 days, computed on every read; the ANS does not publish every day,
+gaps of up to 3 days observed) and <code>GET /v1/evenements</code>
+(filters by type, dates, départements);
 <code>GET /v1/evenements/export</code> returns the same filtered events,
 without limit, as an XLSX workbook (cover sheet + one row per event with
 the structure’s address, RPPS phone and status), also the « Export XLSX
@@ -689,26 +691,57 @@ export (<code>historique.SIGNIFICATION</code>).</p>
 <tr class="odd">
 <td><code>apparu</code> (Nouveau cabinet)</td>
 <td>A structure never seen in the archive (the first archived extraction
-is the stock and produces no event)</td>
-<td>Practice or health centre opening; a practitioner already in
-practice creating a company (SELARL, SELAS…); takeover by a dentist who
-did not work there (the old structure is then <code>disparu</code>,
-often at the same address); new ANS identifier with no practitioner in
-common; late registration</td>
+is the stock) where a decision-maker becomes a liberal decision-maker at
+an address where they were not one (v4.11). <code>detail</code>: first
+installation, collaborator or salaried dentist becoming decision-maker,
+new site of a decision-maker already elsewhere</td>
+<td>Practice or health centre opening; young dentist settling;
+collaborator becoming owner; second site; move while the old site stays
+open; takeover by a dentist who did not work there (the old structure is
+then <code>disparu</code>)</td>
 <td>The RPPS has no opening date: the date is our first extraction
-containing it. A <code>praticien_nouveau</code> on the same structure
-makes an installation likely. Annuaire des entreprises: SIREN creation
-date</td>
+containing it. The RPPS registers a company 2 weeks to several months
+after its Insee creation (measured 26/11/2026). Annuaire des
+entreprises: SIREN date (for a practice in the practitioner’s own name,
+it is their first installation, not the practice’s)</td>
+</tr>
+<tr class="even">
+<td><code>rattachee</code> (Rattachée)</td>
+<td>A structure never seen in the archive whose decision-maker
+(<code>rpps</code>) was registered as liberal <strong>without a
+structure</strong> at the previous extraction; that line is gone</td>
+<td>The ANS attaches a practitioner who was already working to a
+structure: an old structure (often a company created years ago) or a
+structure record created for an existing practice. The reverse of
+<code>detachee</code>. About 3,890 liberal dentists have no
+structure</td>
+<td>Not a new practice: delivered with <code>statut</code> = existant
+and <code>apparu_le</code> = stock</td>
+</tr>
+<tr class="odd">
+<td><code>administratif</code> (Changement administratif)</td>
+<td>A structure never seen in the archive whose decision-maker was
+already the decision-maker of another structure at the same address
+(<code>id_precedent</code>), which may stay registered</td>
+<td>Individual practice turned into a company (SELARL, SELAS), new
+company for the same practice, new RPPS identifier. Nothing changes on
+site</td>
+<td>Not a new practice: <code>statut</code> = existant,
+<code>apparu_le</code> of <code>id_precedent</code>. Becomes a
+<code>succession</code> if the old structure later disappears</td>
 </tr>
 <tr class="even">
 <td><code>praticien_nouveau</code> (Nouveau praticien)</td>
-<td>A decision-maker whose RPPS number was in no perimeter structure
-before</td>
-<td>First installation (after studies, locum work or salaried work);
-arrival from abroad; return to liberal practice after a break. A
-collaborator who becomes a partner is not « new »</td>
-<td>Best signal of a first installation, not a certainty: the archive
-only starts at its first extraction</td>
+<td>A decision-maker whose RPPS number was in no RPPS line before
+(v4.11: not salaried, not without a structure, not outside the
+perimeter)</td>
+<td>First RPPS registration (young graduate settling directly), arrival
+from abroad, return after being struck off. A salaried dentist or
+collaborator who becomes a decision-maker is not « new »: see
+<code>apparu</code></td>
+<td>Strong but rare signal (5 between 19 and 25/11/2026). The archive
+starts at its first extraction: a practitioner registered before is
+never « new »</td>
 </tr>
 <tr class="odd">
 <td><code>demenage</code> (Déménagement)</td>
@@ -903,9 +936,16 @@ the threshold is a hypothesis); - the company has <strong>not</strong>
 opposed commercial reuse of its Sirene data (RGPD art. 21 §2).</p>
 <p><strong>Status and dates.</strong> - <code>statut</code> is relative
 to the previous archived extract: <code>nouveau</code>,
-<code>déménagé</code> or <code>existant</code>. A structure that takes
-over one of the previous extract (same succession rule as the history)
-is <code>existant</code> at the same address, <code>déménagé</code>
+<code>déménagé</code> or <code>existant</code>. Since dossier v4.11,
+<code>nouveau</code> is a new practice only: a structure already in the
+previous extract where a decision-maker arrives stays
+<code>existant</code>, and so does a structure the history calls
+<code>rattachee</code> (<code>apparu_le</code> = stock) or
+<code>administratif</code> (<code>apparu_le</code> of the original
+structure) (<code>perimetre.prepare</code>,
+<code>historique.requalifiees</code>). A structure that takes over one
+of the previous extract (same succession rule as the history) is
+<code>existant</code> at the same address, <code>déménagé</code>
 elsewhere, never <code>nouveau</code>; in <code>diff</code>, the old one
 is <code>remplacé</code>, not <code>disparu</code>. Disappearances are
 tracked in the history (after 3 consecutive absences); they are not

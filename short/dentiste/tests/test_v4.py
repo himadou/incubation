@@ -167,6 +167,7 @@ NEW = [
     # S2b : même adresse que S1, autre praticien -> même site, mais pas de propagation
     act("D", "S2B", role="FON-02", secteur="SA09", nom="MARTIN") | {"voie": "RUE MONGE", "num_voie": "5"},
     act("B", "S2", role="FON-02", secteur="SA09") | {"email": "contact@cab.fr"},
+    act("F", "S2", role="FON-02", secteur="SA09"),            # associé arrivé dans un cabinet existant
     act("C", "S4", commune="", cp="21300") | {"commune": ""},                   # déménagé, commune vide
     act("E", "S5", mode="S", role="FON-33", secteur="SA05", commune="21171", cp="21300")
     | {"finess_site": "210000001"},                                            # centre de santé
@@ -271,6 +272,7 @@ def test_perimetre_statut_apparition_localisation(v4env):
     assert ids == {"S1", "S1B", "S2B", "S2", "S4", "S5", "S8"}            # S6 hôpital exclu
     statut = dict(con.execute("SELECT id_structure, statut FROM diff").fetchall())
     assert statut["S4"] == "déménagé" and statut["S2B"] == "nouveau" and statut["S3"] == "remplacé"
+    assert statut["S2"] == "existant"             # v4.11 : un décideur arrivé ne rend pas la structure nouvelle
     app = dict(con.execute("SELECT id_structure, apparu_le FROM apparitions").fetchall())
     assert app["S1"] == date(2026, 11, 1) and app["S2B"] == date(2026, 12, 1)
     # 21300 désigne deux communes : pas de commune reconstituée, centroïde du code postal

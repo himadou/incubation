@@ -376,8 +376,9 @@ téléchargements</td>
 <tr class="odd">
 <td><strong>Historique</strong></td>
 <td>Événements (apparitions, nouveaux praticiens, déménagements,
-contacts modifiés, successions, détachements, disparitions) avec
-filtres, jours bloqués, alertes, export XLSX ; signification dans <a
+contacts modifiés, successions, rattachements, détachements,
+disparitions) avec filtres, jours bloqués, alertes, export XLSX ;
+signification dans <a
 href="#ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire un
 événement</a></td>
 </tr>
@@ -643,39 +644,40 @@ Les tables <code>structure</code>, <code>praticien_structure</code>,
 <code>evenement</code>, <code>ids_vus</code>, <code>snapshot</code> sont
 ensuite reconstruites à partir de tous les jours acceptés et publiées en
 basculant <code>data/historique/COURANT</code> (3 versions gardées).
-Événements : <code>apparu</code>, <code>succession</code>,
-<code>praticien_nouveau</code>, <code>demenage</code>,
-<code>contact_modifie</code>, <code>detachee</code>,
-<code>disparu</code> (absent de 3 extractions consécutives, sans
-successeur ni détachement en cours), <code>reapparu</code>. Une
-structure est <code>détachée</code> (dossier v4.10) quand elle a quitté
-le RPPS mais qu’un de ses décideurs a, à chaque extraction depuis, plus
-de lignes d’activité sans structure (libérales ou vides) qu’à sa
-dernière présence : l’ANS a retiré la structure, le cabinet exerce
-probablement toujours. Statut dès la première absence, événement après 3
-extractions ; si le décideur est rattaché plus tard à une nouvelle
-structure, c’est une <code>succession</code> quel que soit le délai, et
-elle ne devient <code>disparu</code> que quand la ligne sans structure
-prend fin sans rattachement. Une <code>succession</code> relie une
-structure qui en reprend une autre (<code>id_precedent</code>) quand
-l’ANS donne un nouvel identifiant à un cabinet, scinde un groupe en une
-structure par praticien ou rattache un praticien à la structure d’un
-confrère à la même adresse : les deux partagent un praticien décideur
-d’un côté ou de l’autre (n’importe lequel si l’ancienne n’a pas de
-décideur), et la structure qui reprend est nouvelle dans les 3
-extractions ou existe déjà à la même adresse. Elle remplace
-<code>apparu</code> + <code>disparu</code> ; l’ancienne structure prend
-le statut <code>remplacée</code>, et un <code>demenage</code> s’ajoute
-quand le numéro de voie ou le code postal change.
-<code>GET /v1/historique</code> (jours, jours bloqués, alertes : jours
-bloqués, absence de nouvelle extraction archivée depuis 5 jours,
-calculée à chaque lecture ; l’ANS ne publie pas tous les jours, jusqu’à
-3 jours de trou observés) et <code>GET /v1/evenements</code> (filtres
-par type, dates, départements) ; <code>GET /v1/evenements/export</code>
-renvoie les mêmes événements filtrés, sans limite, en classeur XLSX
-(feuille Lisez-moi + une ligne par événement avec adresse, téléphone
-RPPS et statut de la structure), aussi par le bouton « Export XLSX » de
-la page Historique.</li>
+Événements : <code>apparu</code> (cabinet nouveau seulement, dossier
+v4.11), <code>rattachee</code>, <code>administratif</code>,
+<code>succession</code>, <code>praticien_nouveau</code>,
+<code>demenage</code>, <code>contact_modifie</code>,
+<code>detachee</code>, <code>disparu</code> (absent de 3 extractions
+consécutives, sans successeur ni détachement en cours),
+<code>reapparu</code>. Une structure est <code>détachée</code> (dossier
+v4.10) quand elle a quitté le RPPS mais qu’un de ses décideurs a, à
+chaque extraction depuis, plus de lignes d’activité sans structure
+(libérales ou vides) qu’à sa dernière présence : l’ANS a retiré la
+structure, le cabinet exerce probablement toujours. Statut dès la
+première absence, événement après 3 extractions ; si le décideur est
+rattaché plus tard à une nouvelle structure, c’est une
+<code>succession</code> quel que soit le délai, et elle ne devient
+<code>disparu</code> que quand la ligne sans structure prend fin sans
+rattachement. Une <code>succession</code> relie une structure qui en
+reprend une autre (<code>id_precedent</code>) quand l’ANS donne un
+nouvel identifiant à un cabinet, scinde un groupe en une structure par
+praticien ou rattache un praticien à la structure d’un confrère à la
+même adresse : les deux partagent un praticien décideur d’un côté ou de
+l’autre (n’importe lequel si l’ancienne n’a pas de décideur), et la
+structure qui reprend est nouvelle dans les 3 extractions ou existe déjà
+à la même adresse. Elle remplace <code>apparu</code> +
+<code>disparu</code> ; l’ancienne structure prend le statut
+<code>remplacée</code>, et un <code>demenage</code> s’ajoute quand le
+numéro de voie ou le code postal change. <code>GET /v1/historique</code>
+(jours, jours bloqués, alertes : jours bloqués, absence de nouvelle
+extraction archivée depuis 5 jours, calculée à chaque lecture ; l’ANS ne
+publie pas tous les jours, jusqu’à 3 jours de trou observés) et
+<code>GET /v1/evenements</code> (filtres par type, dates, départements)
+; <code>GET /v1/evenements/export</code> renvoie les mêmes événements
+filtrés, sans limite, en classeur XLSX (feuille Lisez-moi + une ligne
+par événement avec adresse, téléphone RPPS et statut de la structure),
+aussi par le bouton « Export XLSX » de la page Historique.</li>
 <li><strong>Base métier :</strong> <code>data/app.sqlite</code>
 (prospects, conversations, clients, commandes, livraisons, abonnements,
 oppositions, tâches). Les changements de schéma passent par des
@@ -719,27 +721,60 @@ Signification » de l’export XLSX
 <tr class="odd">
 <td><code>apparu</code> (Nouveau cabinet)</td>
 <td>Une structure jamais vue dans l’archive (la première extraction
-archivée est le stock et ne produit aucun événement)</td>
-<td>Ouverture d’un cabinet ou d’un centre de santé ; création d’une
-société d’exercice (SELARL, SELAS…) par un praticien déjà installé ;
-reprise par un confrère qui n’y exerçait pas (l’ancienne structure est
-alors <code>disparu</code>, souvent à la même adresse) ; nouvel
-identifiant de l’ANS sans praticien commun ; inscription tardive</td>
+archivée est le stock) où un décideur devient décideur libéral à une
+adresse où il ne l’était pas (v4.11). <code>detail</code> : première
+installation, collaborateur ou salarié devenu décideur, nouveau site
+d’un décideur déjà installé ailleurs</td>
+<td>Ouverture d’un cabinet ou d’un centre de santé ; installation d’un
+jeune praticien ; collaborateur devenu titulaire ; second site ;
+déménagement dont l’ancien site reste ouvert ; reprise par un confrère
+qui n’y exerçait pas (l’ancienne structure est alors
+<code>disparu</code>)</td>
 <td>Le RPPS n’a aucune date d’ouverture : la date est celle de notre
-première extraction qui la contient. Un <code>praticien_nouveau</code>
-sur la même structure rend l’installation probable. Annuaire des
-entreprises : date de création du SIREN</td>
+première extraction qui la contient. Le RPPS enregistre une société 2
+semaines à plusieurs mois après sa création à l’Insee (mesuré le
+26/11/2026). Annuaire des entreprises : date du SIREN (pour un cabinet
+en nom propre, c’est la première installation du praticien, pas celle du
+cabinet)</td>
+</tr>
+<tr class="even">
+<td><code>rattachee</code> (Rattachée)</td>
+<td>Une structure jamais vue dans l’archive dont un décideur
+(<code>rpps</code>) était inscrit en libéral <strong>sans
+structure</strong> à l’extraction précédente ; cette ligne a
+disparu</td>
+<td>L’ANS rattache à une structure un praticien qui exerçait déjà :
+structure ancienne (souvent une société créée il y a des années) ou
+fiche de structure créée pour un cabinet existant. Inverse de
+<code>detachee</code>. Environ 3 890 chirurgiens-dentistes libéraux sont
+sans structure</td>
+<td>Pas un cabinet nouveau : livrée avec <code>statut</code> = existant
+et <code>apparu_le</code> = stock</td>
+</tr>
+<tr class="odd">
+<td><code>administratif</code> (Changement administratif)</td>
+<td>Une structure jamais vue dans l’archive dont un décideur était déjà
+décideur d’une autre structure à la même adresse
+(<code>id_precedent</code>), qui peut rester inscrite</td>
+<td>Cabinet individuel devenu société d’exercice (SELARL, SELAS),
+nouvelle société pour le même cabinet, nouvel identifiant RPPS. Rien ne
+change sur place</td>
+<td>Pas un cabinet nouveau : <code>statut</code> = existant,
+<code>apparu_le</code> de <code>id_precedent</code>. Devient une
+<code>succession</code> si l’ancienne structure disparaît ensuite</td>
 </tr>
 <tr class="even">
 <td><code>praticien_nouveau</code> (Nouveau praticien)</td>
-<td>Un décideur dont le numéro RPPS n’était dans aucune structure du
-périmètre auparavant</td>
-<td>Première installation (après les études, des remplacements ou un
-exercice salarié) ; arrivée de l’étranger ; reprise d’activité libérale
-après une interruption. Un collaborateur qui devient associé n’est pas «
+<td>Un décideur dont le numéro RPPS n’était dans aucune ligne du RPPS
+auparavant (v4.11 : ni salarié, ni sans structure, ni hors
+périmètre)</td>
+<td>Première inscription au RPPS (jeune diplômé installé directement),
+arrivée de l’étranger, retour après une radiation. Un salarié ou un
+collaborateur devenu décideur n’est pas « nouveau » : voir
+<code>apparu</code></td>
+<td>Signal fort mais rare (5 du 19 au 25/11/2026). L’archive ne remonte
+qu’à sa première extraction : un praticien inscrit avant n’est jamais «
 nouveau »</td>
-<td>Meilleur signal d’une primo-installation, pas une certitude :
-l’archive ne remonte qu’à sa première extraction</td>
 </tr>
 <tr class="odd">
 <td><code>demenage</code> (Déménagement)</td>
@@ -948,27 +983,34 @@ proche ; le seuil est une hypothèse) ; - l’entreprise ne s’est
 données Sirene (RGPD art. 21 §2).</p>
 <p><strong>Statut et dates.</strong> - <code>statut</code> est relatif à
 l’extraction archivée précédente : <code>nouveau</code>,
-<code>déménagé</code> ou <code>existant</code>. Une structure qui en
-reprend une de l’extraction précédente (même règle de succession que
-l’historique) est <code>existant</code> à la même adresse,
-<code>déménagé</code> ailleurs, jamais <code>nouveau</code> ; dans
-<code>diff</code>, l’ancienne est <code>remplacé</code>, pas
-<code>disparu</code>. Les disparitions sont suivies dans l’historique
-(après 3 absences consécutives) ; elles ne sont pas livrées dans le
-fichier. Les structures détachées sont livrées, telles qu’à leur
-dernière présence (adresse, valeurs <code>*_rpps</code>), avec
-<code>statut</code> = <code>détachée</code> et
-<code>derniere_presence_rpps</code> = la date de cette extraction
-(reprise dans <code>source_et_date</code> et dans la source des contacts
-RPPS) ; elles viennent de la version d’historique publiée pour la même
-extraction (<code>perimetre.ajouter_detachees</code>), aucune sinon
-(avertissement dans le journal). Une structure qui reprend une structure
-détachée (vue par l’historique, <code>diff.compare(hist_succ=…)</code>)
-est <code>existant</code> à la même adresse. - <code>apparu_le</code>
-est la première extraction archivée qui contient la structure, ou la
-structure qu’elle reprend à la même adresse (de proche en proche ; les
-successions viennent de l’historique publié et du différentiel courant)
-; <code>stock</code> signifie qu’elle était présente au début de
+<code>déménagé</code> ou <code>existant</code>. Depuis le dossier v4.11,
+<code>nouveau</code> désigne un cabinet nouveau seulement : une
+structure déjà présente dans l’extraction précédente où arrive un
+décideur reste <code>existant</code>, de même qu’une structure que
+l’historique dit <code>rattachee</code> (<code>apparu_le</code> = stock)
+ou <code>administratif</code> (<code>apparu_le</code> de la structure
+d’origine) (<code>perimetre.prepare</code>,
+<code>historique.requalifiees</code>). Une structure qui en reprend une
+de l’extraction précédente (même règle de succession que l’historique)
+est <code>existant</code> à la même adresse, <code>déménagé</code>
+ailleurs, jamais <code>nouveau</code> ; dans <code>diff</code>,
+l’ancienne est <code>remplacé</code>, pas <code>disparu</code>. Les
+disparitions sont suivies dans l’historique (après 3 absences
+consécutives) ; elles ne sont pas livrées dans le fichier. Les
+structures détachées sont livrées, telles qu’à leur dernière présence
+(adresse, valeurs <code>*_rpps</code>), avec <code>statut</code> =
+<code>détachée</code> et <code>derniere_presence_rpps</code> = la date
+de cette extraction (reprise dans <code>source_et_date</code> et dans la
+source des contacts RPPS) ; elles viennent de la version d’historique
+publiée pour la même extraction
+(<code>perimetre.ajouter_detachees</code>), aucune sinon (avertissement
+dans le journal). Une structure qui reprend une structure détachée (vue
+par l’historique, <code>diff.compare(hist_succ=…)</code>) est
+<code>existant</code> à la même adresse. - <code>apparu_le</code> est la
+première extraction archivée qui contient la structure, ou la structure
+qu’elle reprend à la même adresse (de proche en proche ; les successions
+viennent de l’historique publié et du différentiel courant) ;
+<code>stock</code> signifie qu’elle était présente au début de
 l’archive. Une reprise à une autre adresse est un déménagement : le
 nouveau site garde sa propre date.</p>
 <p><strong>Opposition.</strong> Elle s’applique à chaque aperçu et à

@@ -18,8 +18,18 @@ Deux étages, écrits par le worker seulement :
 
 Événements (encadrés par deux extractions : ``jour_precedent`` → ``jour``) :
 
-- ``apparu`` : structure jamais vue dans l'archive (hors première extraction, qui est le stock) ;
-- ``praticien_nouveau`` : décideur (titulaire ou associé libéral) jamais vu nulle part auparavant :
+- ``apparu`` (« Nouveau cabinet ») : structure jamais vue dans l'archive (hors première extraction, qui
+  est le stock) où un décideur devient décideur libéral à une adresse où il ne l'était pas (dossier
+  v4.11 ; ``detail`` : première installation, collaborateur ou salarié devenu décideur, nouveau site) ;
+- ``rattachee`` (v4.11) : structure jamais vue dont un décideur était inscrit en libéral **sans
+  structure** à l'extraction précédente (cette ligne a disparu) : activité existante rattachée par
+  l'ANS, inverse de ``detachee`` (cas réels du 20 au 25/11/2026 : SELAS DRS COMPAGNONE ET DURET, société
+  de 2009 ; 29 des 45 « apparu » d'alors) ;
+- ``administratif`` (v4.11) : structure jamais vue dont un décideur était déjà décideur d'une autre
+  structure à la même adresse (``id_precedent``) : société créée ou nouvel identifiant (SELARL DU
+  DOCTEUR MIKE MARANGONE). Ordre : rattachement, puis administratif, puis cabinet nouveau ;
+- ``praticien_nouveau`` : décideur (titulaire ou associé libéral) jamais vu dans aucune ligne du RPPS
+  auparavant (v4.11 : ni salarié, ni sans structure ; 84 -> 5 sur les extractions du 19 au 25/11/2026) :
   le meilleur signal d'une primo-installation ;
 - ``demenage`` : adresse ou code postal modifiés ;
 - ``contact_modifie`` : téléphone ou e-mail RPPS modifiés ;
@@ -79,7 +89,8 @@ SEUIL_CHUTE = 0.10           # chute du nombre de structures qui bloque un jour 
 # un tel trou, la dernière extraction a 4 jours. 5 jours = un trou jamais observé (hypothèse).
 SEUIL_SILENCE_JOURS = 5
 VERSIONS_GARDEES = 3
-TYPES_EVENEMENT = ("apparu", "succession", "praticien_nouveau", "demenage", "contact_modifie", "detachee",
+TYPES_EVENEMENT = ("apparu", "rattachee", "administratif", "succession", "praticien_nouveau", "demenage",
+                   "contact_modifie", "detachee",
                    "disparu", "reapparu")
 TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus", "succession")
 SANS_STRUCTURE = "sans-structure.parquet"   # absent : snapshot d'avant la v4.10, à refaire
@@ -353,16 +364,75 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         )
         SELECT DISTINCT * FROM paires
     """)
+    # apparition (v4.11) : nature de chaque structure jamais vue (hors stock et successions), d'après ses
+    # décideurs (ses praticiens si elle n'en a pas) à l'extraction précédente, dans cet ordre :
+    # « rattachement » si une ligne libérale sans structure d'un décideur a disparu (structure existante
+    # rattachée, inverse du détachement) ; « administratif » si un décideur l'était déjà d'une autre
+    # structure à la même adresse (société créée, nouvel identifiant) ; sinon « nouveau » (cabinet
+    # nouveau : première installation, collaborateur devenu titulaire, nouveau site)
+    meme_d = meme_adresse_sql('o', 'd')
+    con.execute(f"""
+        CREATE OR REPLACE TABLE apparition AS
+        WITH n AS (
+            SELECT p.id_structure, p.rang, p.adresse, p.code_postal,
+                   CASE WHEN len(coalesce(p.rpps_decideurs, [])) > 0 THEN p.rpps_decideurs ELSE p.rpps_praticiens END AS qui
+            FROM pres p JOIN presences q USING (id_structure, rang)
+            WHERE q.rang_avant IS NULL AND p.rang > 1
+              AND NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_nouveau = p.id_structure AND s.rang_nouveau = p.rang)
+        ), d AS (
+            SELECT n.* EXCLUDE (qui), unnest(n.qui) AS rpps FROM n
+        ), o AS (
+            SELECT rang, id_structure, adresse, code_postal, rpps_decideurs, rpps_praticiens,
+                   concat_ws(', ', coalesce(raison_sociale, id_structure), adresse, code_postal) AS libelle
+            FROM pres
+        ), r AS (
+            SELECT d.id_structure, d.rang, d.rpps,
+                   coalesce(s0.n, 0) > coalesce(s1.n, 0) AS rattache,
+                   (SELECT min(o.id_structure) FROM o WHERE o.rang = d.rang - 1 AND o.id_structure <> d.id_structure
+                      AND list_contains(o.rpps_decideurs, d.rpps) AND {meme_d}) AS meme_site,
+                   (SELECT min(o.libelle) FROM o WHERE o.rang = d.rang - 1 AND o.id_structure <> d.id_structure
+                      AND list_contains(o.rpps_decideurs, d.rpps)) AS decideur_ailleurs,
+                   (SELECT min(o.libelle) FROM o WHERE o.rang = d.rang - 1 AND list_contains(o.rpps_praticiens, d.rpps)
+                      AND NOT list_contains(coalesce(o.rpps_decideurs, []), d.rpps)) AS collaborateur,
+                   EXISTS (SELECT 1 FROM act a WHERE a.rang = d.rang - 1) AS act_connue,
+                   EXISTS (SELECT 1 FROM act a WHERE a.rang = d.rang - 1 AND a.rpps = d.rpps) AS au_rpps
+            FROM d LEFT JOIN sans s0 ON s0.rpps = d.rpps AND s0.rang = d.rang - 1
+            LEFT JOIN sans s1 ON s1.rpps = d.rpps AND s1.rang = d.rang
+        ), parcours AS (
+            SELECT *, CASE
+                WHEN decideur_ailleurs IS NOT NULL THEN 'nouveau site : ' || rpps || ' déjà décideur de ' || decideur_ailleurs
+                WHEN collaborateur IS NOT NULL THEN 'collaborateur ou salarié devenu décideur : ' || rpps
+                     || ' exerçait à ' || collaborateur
+                WHEN act_connue AND NOT au_rpps THEN 'première installation : ' || rpps || ' absent du RPPS à l''extraction précédente'
+                WHEN act_connue THEN 'première structure libérale : ' || rpps
+                     || ' n''était décideur ni collaborateur d''aucune structure du périmètre'
+                ELSE '' END AS texte
+            FROM r
+        )
+        SELECT id_structure, rang,
+               CASE WHEN bool_or(rattache) THEN 'rattachement'
+                    WHEN bool_or(meme_site IS NOT NULL) THEN 'administratif' ELSE 'nouveau' END AS nature,
+               CASE WHEN bool_or(rattache) THEN min(rpps) FILTER (WHERE rattache) END AS rpps,
+               CASE WHEN NOT bool_or(rattache) THEN min(meme_site) END AS id_precedent,
+               CASE WHEN bool_or(rattache)
+                      THEN 'le décideur ' || min(rpps) FILTER (WHERE rattache) || ' était inscrit en libéral sans structure '
+                           || 'à l''extraction précédente : activité existante rattachée à une structure par l''ANS'
+                    WHEN bool_or(meme_site IS NOT NULL)
+                      THEN 'même décideur et même adresse que ' || min(meme_site)
+                           || ' : changement administratif (société créée, nouvel identifiant)'
+                    ELSE string_agg(nullif(texte, ''), ' ; ' ORDER BY rpps) END AS detail
+        FROM parcours GROUP BY id_structure, rang
+    """)
     # absence de « delai » extractions ou plus après une présence : disparu au delai-ième jour d'absence,
     # sauf si une structure nouvelle lui succède
     con.execute(f"""
         CREATE OR REPLACE TABLE evenement AS
         WITH ev AS (
-            SELECT p.jour, 'apparu' AS type, p.id_structure, NULL::VARCHAR AS rpps, j.precedent AS jour_precedent,
-                   p.departement, p.code_postal, '' AS detail, NULL::VARCHAR AS id_precedent
-            FROM presences p JOIN jours j USING (rang)
-            WHERE p.rang_avant IS NULL AND p.rang > 1
-              AND NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_nouveau = p.id_structure AND s.rang_nouveau = p.rang)
+            SELECT p.jour, CASE a.nature WHEN 'nouveau' THEN 'apparu' WHEN 'rattachement' THEN 'rattachee'
+                                ELSE 'administratif' END AS type,
+                   p.id_structure, a.rpps::VARCHAR AS rpps, j.precedent AS jour_precedent,
+                   p.departement, p.code_postal, coalesce(a.detail, '') AS detail, a.id_precedent::VARCHAR AS id_precedent
+            FROM presences p JOIN jours j USING (rang) JOIN apparition a USING (id_structure, rang)
             UNION ALL
             SELECT p.jour, 'succession', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
                    'reprend ' || s.id_ancien || ' (dernière présence le ' || strftime(s.jour_ancien, '%d/%m/%Y')
@@ -417,7 +487,9 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         ), premier AS (
             SELECT rpps, min(rang) AS rang FROM (
                 SELECT rang, unnest(rpps_praticiens) AS rpps FROM pres
-                UNION ALL SELECT rang, rpps FROM dec) GROUP BY rpps
+                UNION ALL SELECT rang, rpps FROM dec
+                UNION ALL SELECT rang, rpps FROM act          -- toute ligne RPPS (v4.11) : salarié, sans structure…
+                UNION ALL SELECT rang, rpps FROM sans) GROUP BY rpps
         )
         SELECT * FROM ev
         UNION ALL
@@ -534,6 +606,23 @@ def successions(jusqu_au: str | None = None) -> list[tuple[str, str]] | None:
         con.close()
 
 
+def requalifiees(jusqu_au: str | None = None) -> list[tuple[str, str, str, str | None]]:
+    """Structures nouvelles qui ne sont pas des cabinets nouveaux (v4.11), de la version courante, au plus
+    tard le ``jusqu_au`` : (jour AAAA-MM-JJ, type « rattachee » ou « administratif », id_structure,
+    id_precedent). Liste vide sans version publiée."""
+    d = courant()
+    if not d or not (d / "evenement.parquet").exists():
+        return []
+    con = duckdb.connect()
+    try:
+        filtre = f"AND jour <= DATE '{jusqu_au}'" if jusqu_au else ""
+        return [(j.isoformat(), t, i, p) for j, t, i, p in con.execute(
+            f"SELECT jour, type, id_structure, id_precedent FROM read_parquet('{d / 'evenement.parquet'}') "
+            f"WHERE type IN ('rattachee', 'administratif') {filtre}").fetchall()]
+    finally:
+        con.close()
+
+
 def alerte_silence(aujourd_hui: date | None = None) -> str | None:
     """Alerte si la dernière extraction RPPS **archivée** est trop ancienne (worker arrêté, échecs répétés
     ou ANS silencieuse). Calculée à la lecture : une alerte figée à la publication ne verrait jamais un
@@ -597,7 +686,8 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
 
 # --- export XLSX (vérification à la main) -----------------------------------------------------------
 
-LIBELLES = {"apparu": "Nouveau cabinet", "succession": "Succession", "praticien_nouveau": "Nouveau praticien",
+LIBELLES = {"apparu": "Nouveau cabinet", "rattachee": "Rattachée", "administratif": "Changement administratif",
+            "succession": "Succession", "praticien_nouveau": "Nouveau praticien",
             "demenage": "Déménagement", "contact_modifie": "Contact modifié", "detachee": "Détachée",
             "disparu": "Disparu",
             "reapparu": "Réapparu"}
@@ -606,24 +696,43 @@ LIBELLES = {"apparu": "Nouveau cabinet", "succession": "Succession", "praticien_
 # l'export et dans le README (§ « Ce que veut dire un événement »).
 SIGNIFICATION = {
     "apparu": (
-        "Une structure jamais vue dans notre archive (la première extraction archivée est le stock et "
-        "ne produit aucun événement).",
-        "Ouverture d'un cabinet ou d'un centre de santé ; création d'une société d'exercice (SELARL, "
-        "SELAS…) par un praticien déjà installé ; reprise d'un cabinet par un confrère qui n'y exerçait "
-        "pas (l'ancienne structure est alors « Disparu », souvent à la même adresse) ; nouvel identifiant "
-        "donné par l'ANS sans praticien commun avec l'ancien ; inscription tardive d'un cabinet existant.",
+        "Un cabinet nouveau (v4.11) : une structure jamais vue dans notre archive dont un décideur devient "
+        "décideur libéral à une adresse où il ne l'était pas. « detail » dit lequel : première installation "
+        "(absent du RPPS ou seulement salarié avant), collaborateur ou salarié devenu décideur, nouveau site "
+        "d'un praticien déjà décideur ailleurs. Les rattachements et changements administratifs n'en sont pas.",
+        "Ouverture d'un cabinet ou d'un centre de santé ; installation d'un jeune praticien ; collaborateur "
+        "qui devient titulaire ; second site ; déménagement dont l'ancien site reste ouvert ; reprise par un "
+        "confrère qui n'y exerçait pas (l'ancienne structure est alors « Disparu », souvent à la même adresse).",
         "Le RPPS n'a aucune date d'ouverture : la date est celle de notre première extraction qui la "
-        "contient. Un « Nouveau praticien » sur la même structure rend l'installation probable. "
-        "Annuaire des entreprises : date de création du SIREN.",
+        "contient. Le RPPS enregistre une société 2 semaines à plusieurs mois après sa création à l'Insee "
+        "(mesuré le 26/11/2026). Annuaire des entreprises : date de création du SIREN (pour un cabinet en nom "
+        "propre, c'est la date de la première installation du praticien, pas celle du cabinet).",
+    ),
+    "rattachee": (
+        "Une structure jamais vue dans notre archive, dont un décideur était inscrit en libéral sans "
+        "structure à l'extraction précédente (« rpps ») : cette ligne sans structure a disparu à sa place.",
+        "L'ANS rattache à une structure un praticien qui exerçait déjà : structure ancienne (souvent une "
+        "société créée il y a des années) ou fiche de structure créée pour un cabinet existant. C'est "
+        "l'inverse de « Détachée ». Mesure du 26/11/2026 : environ 3 890 praticiens libéraux sont sans structure.",
+        "Pas un cabinet nouveau : la date d'apparition livrée est « stock » et le statut « existant ». "
+        "Annuaire des entreprises : la date du SIREN est souvent ancienne.",
+    ),
+    "administratif": (
+        "Une structure jamais vue dans notre archive dont un décideur était déjà décideur d'une autre "
+        "structure à la même adresse (« id_precedent »), qui peut rester inscrite.",
+        "Cabinet individuel transformé en société d'exercice (SELARL, SELAS), nouvelle société pour le même "
+        "cabinet, nouvel identifiant RPPS donné par l'ANS. Rien ne change sur place.",
+        "Pas un cabinet nouveau : statut « existant » et date d'apparition de « id_precedent ». Si "
+        "l'ancienne structure disparaît ensuite, cela devient une « Succession ».",
     ),
     "praticien_nouveau": (
-        "Un décideur (titulaire ou associé libéral) dont le numéro RPPS n'apparaissait dans aucune "
-        "structure du périmètre auparavant.",
-        "Première installation (après les études, des remplacements ou un exercice salarié) ; arrivée "
-        "de l'étranger ou d'une autre région hors de notre archive ; reprise d'activité libérale après "
-        "une interruption. Un collaborateur du périmètre qui devient associé n'est pas « nouveau ».",
-        "C'est le meilleur signal d'une primo-installation, mais pas une certitude : l'archive ne remonte "
-        "qu'à sa première extraction.",
+        "Un décideur (titulaire ou associé libéral) dont le numéro RPPS n'apparaissait dans aucune ligne "
+        "du RPPS auparavant (v4.11 : ni salarié, ni sans structure, ni hors périmètre).",
+        "Première inscription au RPPS (jeune diplômé installé directement), arrivée de l'étranger, retour "
+        "après une radiation. Un salarié ou un collaborateur qui devient décideur n'est pas « nouveau » : "
+        "voir « Nouveau cabinet ».",
+        "Signal fort mais rare. L'archive ne remonte qu'à sa première extraction : un praticien inscrit "
+        "avant n'est jamais « nouveau ».",
     ),
     "demenage": (
         "L'adresse (numéro, voie) ou le code postal de la structure a changé ; ou, avec une succession, "

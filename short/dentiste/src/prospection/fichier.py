@@ -61,6 +61,9 @@ DEFINITIONS = [
     ("statut", "Par rapport à l'extraction RPPS précédente de notre archive : nouveau (structure inconnue ou "
                "décideur absent auparavant), déménagé (décideur venu d'un autre site), existant. Quand le RPPS "
                "donne un nouvel identifiant à un cabinet (mêmes praticiens), il n'est pas compté comme nouveau. "
+               "Ne sont pas nouveaux non plus : un cabinet existant que le RPPS rattache à une structure (son "
+               "praticien y était inscrit sans structure) et une société créée par le même praticien à la même "
+               "adresse. "
                "détachée : la structure a été retirée du RPPS, mais un de ses décideurs y reste inscrit en "
                "libéral sans structure ; le cabinet exerce probablement toujours. Elle est livrée avec "
                "l'adresse et les valeurs RPPS de sa dernière présence (voir derniere_presence_rpps)."),

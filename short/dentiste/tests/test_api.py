@@ -366,6 +366,40 @@ def test_historique_devenir_des_praticiens_disparus(tmp_path):
     assert "ANNE W (RPPS r12) : plus aucune activité de chirurgien-dentiste au RPPS" in detail["W"]
 
 
+def test_historique_nature_des_apparitions(tmp_path):
+    """v4.11 (cas réels du 20 au 25/11/2026) : seule une structure où un praticien devient décideur à une
+    adresse nouvelle pour lui est un « Nouveau cabinet » ; un rattachement (SELAS DRS COMPAGNONE ET
+    DURET : décideurs sans structure la veille) et un changement administratif (SELARL DU DOCTEUR MIKE
+    MARANGONE : même décideur, même adresse) n'en sont pas."""
+    A = ("A", "1 rue a", "21000", None, ["ra"], ["ra"])
+    B = ("B", "2 rue b", "21000", None, ["rb"], ["rb", "rc"])
+    N1 = ("N1", "9 rue n", "21000", None, ["r1"], ["r1"])           # r1 était sans structure
+    N2 = ("N2", "1 rue a", "21000", None, ["ra"], ["ra"])           # même décideur, même adresse que A
+    N3 = ("N3", "2 rue b", "21000", None, ["rc"], ["rc"])           # collaborateur de B devenu titulaire
+    N4 = ("N4", "4 rue d", "21000", None, ["r4"], ["r4"])           # absent du RPPS la veille
+    N5 = ("N5", "5 rue e", "21000", None, ["r5"], ["r5"])           # salarié la veille, hors périmètre
+    out = _snapshots(tmp_path, {"2026-11-19": [A, B], "2026-11-20": [A, B, N1, N2, N3, N4, N5]},
+                     sans={"2026-11-19": {"r1": 1}, "2026-11-20": {}})
+    lignes = {"2026-11-19": ["ra", "rb", "rc", "r1", "r5"], "2026-11-20": ["ra", "rb", "rc", "r1", "r4", "r5"]}
+    for j, p in out.items():
+        con = duckdb.connect()
+        con.execute("CREATE TABLE a (rpps VARCHAR, nom VARCHAR, mode VARCHAR, secteur VARCHAR, id_structure VARCHAR, "
+                    "raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, commune VARCHAR)")
+        con.executemany("INSERT INTO a VALUES (?, ?, 'L', NULL, NULL, NULL, NULL, NULL, NULL)", [(r, r) for r in lignes[j]])
+        con.execute(f"COPY a TO '{p.parent / historique.ACTIVITES}' (FORMAT parquet)")
+    con = duckdb.connect()
+    historique.construire(con, out)
+    ev = {(i, t): (r, d, pr) for t, i, r, d, pr in con.execute(
+        "SELECT type, id_structure, rpps, detail, id_precedent FROM evenement").fetchall()}
+    assert ("N1", "rattachee") in ev and ev[("N1", "rattachee")][0] == "r1"
+    assert ("N2", "administratif") in ev and ev[("N2", "administratif")][2] == "A"
+    assert "collaborateur ou salarié devenu décideur" in ev[("N3", "apparu")][1]
+    assert "première installation" in ev[("N4", "apparu")][1]
+    assert "première structure libérale" in ev[("N5", "apparu")][1]
+    assert not any(t == "apparu" and i in ("N1", "N2") for i, t in ev)
+    assert {i for i, t in ev if t == "praticien_nouveau"} == {"N4"}     # r1, rc, r5 étaient déjà au RPPS
+
+
 def test_historique_continue_apres_un_long_arret(tmp_path):
     """Machine éteinte du 02 au 14/11 : l'historique reprend à partir de la dernière extraction valide.
     Rien n'est perdu (dates moins précises : jour_precedent = 01/11) et l'absence ne crée pas de

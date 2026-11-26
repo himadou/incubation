@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.10-25112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.11-26112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.10 (25/11/2026)</h1>
+dentaire — Version v4.11 (26/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,26 +241,34 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.10</strong> remplace la v4.9 (25/11/2026) : l’ANS <strong>retire
-parfois la structure d’un cabinet en gardant le praticien inscrit en
-libéral, sans structure</strong> ; ces structures ne sont plus comptées
-« disparues » mais « détachées », et restent livrées avec leur adresse
-de dernière présence. Sur les extractions du 19 au 25/11/2026 : «
-disparu » 20 → 5 (section 0, « Ce qui change par rapport à la v4.9 »).
-La v4.9 remplaçait la v4.8 (24/11/2026) : l’ANS <strong>change parfois
-l’identifiant d’un cabinet</strong> sans que rien ne change sur place ;
-l’historique rattache désormais la nouvelle structure à l’ancienne («
-succession ») au lieu de compter une disparition et une apparition. Sur
-les extractions du 19 au 24/11/2026 : « disparu » 26 → 15, « apparu » 55
-→ 39 (section 0, « Ce qui change par rapport à la v4.8 »). La v4.8
-remplaçait la v4.7 (23/11/2026) : la <strong>cadence réelle des
-extractions RPPS</strong> est mesurée sur data.gouv.fr : 66 jours de
-publication sur 80 (04/09 → 22/11/2026), jusqu’à 3 jours sans
-publication, et les fichiers antérieurs ne sont pas conservés (section
-0, « Ce qui change par rapport à la v4.7 »). La v4.7 remplaçait la v4.6
-(23/11/2026) : deux <strong>règles de rapprochement Ameli</strong> en
-plus (un seul fixe parmi plusieurs numéros ; adresse RPPS vide),
-téléphone France <strong>77,4 → 78,4 %</strong> des sites ;
+v4.11</strong> remplace la v4.10 (26/11/2026) : un <strong>« nouveau
+cabinet » n’est plus toute structure nouvelle du RPPS</strong>, mais
+seulement celle où un praticien devient décideur libéral à une adresse
+où il ne l’était pas. Les rattachements par l’ANS d’une activité
+existante et les changements administratifs (société créée au même
+cabinet) sont comptés à part et livrés « existant ». Sur les extractions
+du 19 au 25/11/2026 : « nouveau cabinet » 45 → <strong>13</strong>, «
+nouveau praticien » 84 → <strong>5</strong> (section 0, « Ce qui change
+par rapport à la v4.10 »). La v4.10 remplaçait la v4.9 (25/11/2026) :
+l’ANS <strong>retire parfois la structure d’un cabinet en gardant le
+praticien inscrit en libéral, sans structure</strong> ; ces structures
+ne sont plus comptées « disparues » mais « détachées », et restent
+livrées avec leur adresse de dernière présence. Sur les extractions du
+19 au 25/11/2026 : « disparu » 20 → 5 (section 0, « Ce qui change par
+rapport à la v4.9 »). La v4.9 remplaçait la v4.8 (24/11/2026) : l’ANS
+<strong>change parfois l’identifiant d’un cabinet</strong> sans que rien
+ne change sur place ; l’historique rattache désormais la nouvelle
+structure à l’ancienne (« succession ») au lieu de compter une
+disparition et une apparition. Sur les extractions du 19 au 24/11/2026 :
+« disparu » 26 → 15, « apparu » 55 → 39 (section 0, « Ce qui change par
+rapport à la v4.8 »). La v4.8 remplaçait la v4.7 (23/11/2026) : la
+<strong>cadence réelle des extractions RPPS</strong> est mesurée sur
+data.gouv.fr : 66 jours de publication sur 80 (04/09 → 22/11/2026),
+jusqu’à 3 jours sans publication, et les fichiers antérieurs ne sont pas
+conservés (section 0, « Ce qui change par rapport à la v4.7 »). La v4.7
+remplaçait la v4.6 (23/11/2026) : deux <strong>règles de rapprochement
+Ameli</strong> en plus (un seul fixe parmi plusieurs numéros ; adresse
+RPPS vide), téléphone France <strong>77,4 → 78,4 %</strong> des sites ;
 <strong>liste nationale à compléter</strong> avec propositions
 pré-remplies, confirmées à la main (section 0, « Ce qui change par
 rapport à la v4.6 »). La v4.6 remplaçait la v4.5 (23/11/2026) : FINESS
@@ -400,15 +408,92 @@ atteint dans le scénario prudent</strong> (section 5)</td>
 <tr class="odd">
 <td>Conditions d’arrêt</td>
 <td>&lt; 1 nouvel installé indépendant par mois et par département hors
-métropoles · 0 prévente sur 30 conversations. Téléphone &lt; 40 % des
-sites après correction (seuil <strong>hypothétique</strong>) =
-<strong>recadrage</strong>, pas arrêt (section 6) :
-<strong>déclenché</strong> en Côte-d’Or et en Creuse sans Ameli ; avec
-Ameli, les 3 départements mesurés sont au-dessus du seuil. Maintien ou
-levée du recadrage : <strong>non tranché</strong> (v4.5)</td>
+métropoles (au sens « nouveau cabinet » de la v4.11) · 0 prévente sur 30
+conversations. Téléphone &lt; 40 % des sites après correction (seuil
+<strong>hypothétique</strong>) = <strong>recadrage</strong>, pas arrêt
+(section 6) : <strong>déclenché</strong> en Côte-d’Or et en Creuse sans
+Ameli ; avec Ameli, les 3 départements mesurés sont au-dessus du seuil.
+Maintien ou levée du recadrage : <strong>non tranché</strong>
+(v4.5)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.10">Ce qui change par rapport
+à la v4.10</h3>
+<ol type="1">
+<li><strong>Constat (26/11/2026).</strong> L’auteur a cherché à l’Insee
+(Annuaire des entreprises) les 45 « nouveau cabinet » de l’historique
+(extractions du 19 au 25/11/2026) pour mesurer le délai entre
+l’inscription et l’apparition dans l’archive. Les dates vont du
+10/11/2026 (SELARL PLACE ANATOLE FRANCE, 69600) à 1990 (Cabinet du Dr
+VENDEVILLE, 59300) ; 10 structures sont introuvables.</li>
+<li><strong>Ce que mesure la date Insee.</strong> C’est la création de
+l’unité légale (SIREN). Pour une société d’exercice, c’est bien sa
+création : le RPPS enregistre une société nouvelle <strong>2 semaines à
+5 mois</strong> après l’Insee (PLACE ANATOLE FRANCE 10/11 → 24/11 ; LES
+ARCADES DENTAIRES 09/11 → 24/11 ; SELARL DOCTEUR VICTOR RIGHEZZA 16/09 →
+20/11 ; SELARL DRS ZEHLER ET PETIOT 26/06 → 20/11/2026 ; 7 cas, pas une
+mesure). Pour un cabinet en nom propre (« Cabinet du Dr … »), le RPPS ne
+donne pas de SIRET ; le SIREN retrouvé est celui du praticien, créé à sa
+première installation. Pour VENDEVILLE, le cabinet est celui d’une
+collaboratrice devenue titulaire le 22/11/2026 à la même adresse : le
+SIREN de 1990 n’est probablement pas le sien (non vérifié).</li>
+<li><strong>Ce qu’étaient les 45, lu dans les extractions
+archivées</strong> (toutes les lignes RPPS des praticiens à l’extraction
+précédente) : aucun praticien n’était absent du RPPS.
+<strong>29</strong> avaient un décideur inscrit en libéral <strong>sans
+structure</strong> la veille, ligne qui disparaît : rattachement d’une
+activité existante, l’inverse du détachement de la v4.10 (ex. SELAS DRS
+COMPAGNONE ET DURET, société créée en 2009). <strong>3</strong> avaient
+un décideur déjà décideur d’une autre structure <strong>à la même
+adresse</strong> : changement administratif (SELARL DU DOCTEUR MIKE
+MARANGONE, LES ARCADES DENTAIRES, SELAS CABINET SANTE DENTAIRE
+VERNEUIL). <strong>13</strong> sont des cabinets nouveaux : 9
+collaborateurs ou salariés devenus décideurs (dont 2 venus d’un centre
+de santé, SENEL et GESTIN), 3 nouveaux sites de praticiens déjà
+décideurs ailleurs, 1 première structure libérale. De même, sur 82 «
+nouveaux praticiens », 76 étaient déjà au RPPS la veille avec une ligne
+sans structure : la règle ne regardait que les structures du
+périmètre.</li>
+<li><strong>Nouvelle définition</strong> (décision de l’auteur,
+26/11/2026 ; section 3.6, garde-fou 2) : un <strong>« nouveau cabinet
+»</strong> est une structure jamais vue où un praticien devient
+<strong>décideur libéral à une adresse où il ne l’était pas</strong>
+(première installation, collaborateur ou salarié devenu titulaire,
+nouveau site). Ordre de classement : « rattachée » si un décideur était
+libéral sans structure la veille, sinon « changement administratif »
+s’il était décideur à la même adresse, sinon nouveau cabinet. Un
+<strong>« nouveau praticien »</strong> n’apparaît dans aucune ligne du
+RPPS auparavant. Dans les fichiers livrés, <code>statut</code> = nouveau
+seulement pour un cabinet nouveau : une structure rattachée ou changée
+administrativement est « existant », avec la date d’apparition « stock »
+(rattachée) ou celle de la structure d’origine ; une structure déjà
+présente où arrive un décideur reste « existant ». Résultat :
+<strong>13</strong> « nouveau cabinet » (au lieu de 45), 29 « rattachée
+», 3 « changement administratif », <strong>5</strong> « nouveau
+praticien » (au lieu de 84) ; sur l’extraction du 24/11/2026, 4
+structures « nouveau » au lieu de 20.</li>
+<li><strong>Conséquences pour l’offre.</strong> Les nouveaux installés
+sont beaucoup moins nombreux que les structures nouvelles du RPPS : 13
+cabinets nouveaux en France en 6 jours. Extrapolé
+(<strong>hypothèse</strong>, une semaine seulement), cela ferait environ
+65 par mois, soit <strong>moins d’un par département et par
+mois</strong> en moyenne, sous la condition d’arrêt de la section 0. À
+mesurer sur au moins un mois avec la nouvelle définition avant de
+conclure (section 6). Le RPPS arrive après l’Insee pour les sociétés :
+un concurrent qui suit les créations Sirene (NAF 86.23Z) verrait les
+sociétés nouvelles plus tôt (<strong>hypothèse</strong>, section
+7).</li>
+<li><strong>Non tranché.</strong> Le classement par priorité laisse une
+zone grise : SELARL DOCTEUR VICTOR RIGHEZZA (société créée le
+16/09/2026, praticien déjà décideur d’une autre société à Marseille 8e,
+nouvelle adresse dans le 13790) et SELARL DRS ZEHLER ET PETIOT (société
+créée le 26/06/2026) sont classées « rattachée » parce qu’un décideur
+était sans structure la veille ; ce pourraient être de vrais cabinets
+nouveaux. L’archive ne dit pas depuis quand un praticien est sans
+structure avant le 19/11/2026. À vérifier à la main ou par appel.</li>
+</ol>
+<p>Le reste de la v4.10 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.9">Ce qui change par rapport à
 la v4.9</h3>
 <ol type="1">
@@ -1649,7 +1734,8 @@ sourcée, v4.6 ; C : autre), <code>gestionnaire</code> et
 <code>telephone_gestionnaire</code> (centres de santé, v4.6),
 <code>email_mx_ok</code>. <code>telephone_2</code> est retiré du jeu
 standard (vide dans le RPPS). Statut et dates : <code>statut</code>
-(nouveau, existant, déménagé, détachée depuis la v4.10),
+(nouveau, existant, déménagé, détachée depuis la v4.10 ; depuis la
+v4.11, « nouveau » = cabinet nouveau seulement, voir section 0),
 <code>apparu_le</code>, <code>derniere_presence_rpps</code> (v4.10),
 <code>derniere_verification</code>, <code>source_et_date</code>. Depuis
 la v4.9, un changement d’identifiant RPPS (même praticien, même adresse)
@@ -2032,9 +2118,10 @@ principales)</h4>
 </tr>
 <tr class="odd">
 <td><code>evenement</code></td>
-<td>Changement détecté : apparu, succession (v4.9), déménagé, détachée
-(v4.10), disparu, contact modifié, avec les deux extractions qui
-l’encadrent</td>
+<td>Changement détecté : nouveau cabinet, rattachée et changement
+administratif (v4.11), nouveau praticien, succession (v4.9), déménagé,
+détachée (v4.10), disparu, contact modifié, avec les deux extractions
+qui l’encadrent</td>
 </tr>
 <tr class="even">
 <td><code>ids_vus</code></td>
@@ -2099,8 +2186,13 @@ structure, c’est une succession, quel que soit le délai. Elle ne devient
 rattachement. Depuis le 26/11/2026, le détail d’un « disparu » dit ce
 que deviennent ses décideurs (ses praticiens s’il n’en a pas) : toujours
 libéral ailleurs, salarié seulement, ou plus aucune activité au RPPS ;
-le RPPS ne donne pas la cause (retraite, vente, changement de
-lieu).</li>
+le RPPS ne donne pas la cause (retraite, vente, changement de lieu).
+Depuis la v4.11, une structure jamais vue n’est un « nouveau cabinet »
+que si un praticien y devient décideur libéral à une adresse où il ne
+l’était pas ; sinon elle est « rattachée » (un décideur était libéral
+sans structure la veille) ou « changement administratif » (décideur déjà
+décideur à la même adresse), et livrée « existant ». « Nouveau praticien
+» : absent de toute ligne du RPPS auparavant.</li>
 <li><strong>Table des identifiants vus :</strong> un professionnel qui
 se réinscrit à son ordre réapparaît dans le RPPS ; il ne doit pas être
 traité comme nouveau.</li>
@@ -3198,6 +3290,15 @@ sans structure » côté ANS et durée habituelle avant rattachement ;
 nombre de praticiens libéraux qui n’ont jamais de structure (≈ 3 890
 lignes libérales sans structure par extraction) et part qu’Ameli
 permettrait de livrer.</li>
+<li><strong>Cabinets nouveaux (v4.11) :</strong> nombre réel de cabinets
+nouveaux par département et par mois avec la nouvelle définition (6
+jours d’archive seulement : 13 en France) ; cas de la zone grise
+(décideur sans structure la veille mais société récente, ex. SELARL
+DOCTEUR VICTOR RIGHEZZA, SELARL DRS ZEHLER ET PETIOT) ; délai Insee →
+RPPS mesuré sur 7 sociétés seulement. <strong>Hypothèse</strong> : les
+créations Sirene (NAF 86.23Z, données ouvertes) donneraient les sociétés
+nouvelles plus tôt que le RPPS ; non mesuré, réutilisation à
+vérifier.</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>
