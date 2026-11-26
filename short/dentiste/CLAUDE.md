@@ -21,7 +21,7 @@ pandoc projet.md -s -o projet.html
 pandoc README.md -s -o README.html && pandoc README.fr.md -s -o README.fr.html
 ```
 
-Regenerate `README.html` and `README.fr.html` whenever `README.md` or `README.fr.md` is edited (they are not tracked by git).
+Regenerate `README.html` and `README.fr.html` whenever `README.md` or `README.fr.md` is edited (both are committed).
 
 ## Editing conventions for `projet.md`
 
