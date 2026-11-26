@@ -43,7 +43,7 @@ COLUMNS = [
     "date_verification_contact", "confiance_contact",
     "gestionnaire", "telephone_gestionnaire",
     # statut et dates
-    "statut", "apparu_le", "derniere_verification", "source_et_date",
+    "statut", "apparu_le", "derniere_presence_rpps", "derniere_verification", "source_et_date",
     # indicateurs
     "est_groupe", "est_centre", "a_decideur_liberal", "a_telephone", "a_email", "nb_structures_site",
     "distance_km", "geocode_ok", "geocode_niveau",
@@ -60,7 +60,13 @@ DEFINITIONS = [
               "ou même adresse avec numéro de voie) ; le prix et les comptages portent sur les sites distincts."),
     ("statut", "Par rapport à l'extraction RPPS précédente de notre archive : nouveau (structure inconnue ou "
                "décideur absent auparavant), déménagé (décideur venu d'un autre site), existant. Quand le RPPS "
-               "donne un nouvel identifiant à un cabinet (mêmes praticiens), il n'est pas compté comme nouveau."),
+               "donne un nouvel identifiant à un cabinet (mêmes praticiens), il n'est pas compté comme nouveau. "
+               "détachée : la structure a été retirée du RPPS, mais un de ses décideurs y reste inscrit en "
+               "libéral sans structure ; le cabinet exerce probablement toujours. Elle est livrée avec "
+               "l'adresse et les valeurs RPPS de sa dernière présence (voir derniere_presence_rpps)."),
+    ("derniere_presence_rpps", "Date de l'extraction RPPS d'où viennent l'identité, l'adresse et les colonnes "
+                               "*_rpps : celle de la dernière extraction pour une structure présente, plus "
+                               "ancienne pour une structure détachée."),
     ("apparu_le", "Date de la première extraction de notre archive qui contient la structure, ou la structure "
                   "qu'elle reprend à la même adresse quand le RPPS a changé son identifiant. « stock » : présente dès le début "
                   "de l'archive (le RPPS ne donne aucune date d'installation)."),
@@ -188,12 +194,16 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
     """Lignes du fichier (zone déjà choisie, contacts résolus, opposition chargée) et statistiques."""
     con = pr.con
     statut = "coalesce(d.statut, 'nouveau')" if pr.previous else "'non comparé'"
+    statut = f"CASE WHEN s.detachee THEN 'détachée' ELSE {statut} END"
     diff_join = "LEFT JOIN diff d ON d.id_structure = s.id_structure" if pr.previous else ""
     where_periode = ""
     if periode:
         where_periode = (f"AND a.apparu_le > DATE '{pr.archive_start}' "
                          f"AND a.apparu_le BETWEEN DATE '{periode[0]}' AND DATE '{periode[1]}'")
     source = source_mention(pr.snapshot).removeprefix("Source : ").replace("'", "''")
+    source_detachee = (source_mention("2000-01-01").removeprefix("Source : ").replace("'", "''")
+                       .replace("01/01/2000", "' || strftime(s.derniere_presence_rpps, '%d/%m/%Y') || '"))
+    source_detachee += " (structure retirée depuis, décideur toujours inscrit en libéral)"
     rel = con.sql(f"""
         SELECT s.id_structure, g.groupe_id, s.type_structure, s.raison_sociale, s.enseigne, s.adresse,
                s.complement_adresse, s.code_postal, s.commune, s.code_commune, s.departement,
@@ -205,8 +215,8 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                {statut} AS statut,
                CASE WHEN a.apparu_le > DATE '{pr.archive_start}' THEN strftime(a.apparu_le, '%Y-%m-%d')
                     ELSE 'stock' END AS apparu_le,
-               DATE '{pr.snapshot}' AS derniere_verification,
-               '{source}' AS source_et_date,
+               s.derniere_presence_rpps, DATE '{pr.snapshot}' AS derniere_verification,
+               CASE WHEN s.detachee THEN '{source_detachee}' ELSE '{source}' END AS source_et_date,
                (s.code_secteur = 'SA08' OR s.nb_praticiens >= 2 OR g.nb_structures_site >= 2) AS est_groupe,
                s.est_centre, s.a_decideur_liberal,
                c.telephone IS NOT NULL AS a_telephone, c.email IS NOT NULL AS a_email,

@@ -137,6 +137,7 @@ class EtatHistorique(BaseModel):
     bloquees: dict[str, str]
     alertes: list[str]
     structures_presentes: int
+    structures_detachees: int = 0     # versions publiées avant la v4.10 : absent
     evenements: dict[str, int]
     delai_disparu: int
 

@@ -2531,6 +2531,11 @@
             "type": "integer",
             "title": "Structures Presentes"
           },
+          "structures_detachees": {
+            "type": "integer",
+            "title": "Structures Detachees",
+            "default": 0
+          },
           "evenements": {
             "additionalProperties": {
               "type": "integer"
@@ -2744,7 +2749,8 @@
                   "enum": [
                     "nouveau",
                     "demenage",
-                    "existant"
+                    "existant",
+                    "detachee"
                   ]
                 },
                 "type": "array"

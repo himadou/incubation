@@ -3,7 +3,11 @@
 Deux étages, écrits par le worker seulement :
 
 1. **Snapshots quotidiens** : chaque extraction RPPS archivée est réduite au périmètre (une ligne par
-   structure) dans ``data/historique/snapshots/<jour>/structures.parquet``. C'est la partie coûteuse
+   structure) dans ``data/historique/snapshots/<jour>/structures.parquet``, plus les praticiens qui ont
+   une ligne d'activité **sans structure**, libérale ou vide (``sans-structure.parquet`` : rpps, nombre
+   de lignes ; l'ANS vide parfois toute la ligne, mode d'exercice compris, avant de la rendre libérale
+   sans structure : cas réels CABINET DU DR MANO, Rennes, et SELARL CABINET BENODENTAIRE, 20 -> 22/11).
+   Les snapshots d'un format antérieur sont refaits depuis le brut archivé. C'est la partie coûteuse
    (lecture du brut) : elle n'est faite qu'une fois par extraction. Avant d'accepter un jour, les
    **garde-fous** le contrôlent ; un jour bloqué est écarté (il ne compte pas comme une absence).
 2. **Version d'historique** : à partir de tous les snapshots acceptés, les tables ``structure``,
@@ -30,8 +34,19 @@ Deux étages, écrits par le worker seulement :
   ``id_precedent`` = l'ancienne, qui prend le statut ``remplacée``. Si l'adresse change (numéro de voie
   ou code postal différents ; une réécriture du nom de voie ne compte pas), un ``demenage`` lié à la
   même ancienne structure s'y ajoute ;
+- ``detachee`` (dossier v4.10) : la structure n'est plus dans le RPPS, mais un de ses décideurs y garde
+  une ligne d'activité libérale **sans structure** (identifiant, adresse et SIRET vides ; ou ligne
+  entièrement vide, étape intermédiaire), apparue à sa place : l'ANS a retiré la structure, le cabinet exerce toujours (cas réels : SELARL MAUD COTRET, Reims ;
+  SELARL DOCTEUR AMELIE REIBEL DOMERGUE, Paris 16e ; présents sur l'annuaire santé Ameli). « Sans
+  structure » se compare à la dernière présence : le praticien a, à chaque extraction depuis, plus de
+  lignes libérales sans structure qu'il n'en avait alors. Événement émis quand ``DELAI_DISPARU``
+  extractions sont passées (à la place de ``disparu``), statut ``détachée`` dès la première absence ;
+  la structure reste livrée avec son adresse de dernière présence (``perimetre.prepare``). Si le
+  décideur est rattaché à une nouvelle structure, c'est une ``succession`` quelle que soit la durée
+  (cas réel : Cabinet du Dr CHABBERT -> SELAS DR CHABBERT, Saint-Bauzille-de-Putois, 19 -> 25/11/2026) ;
 - ``disparu`` : absente de ``DELAI_DISPARU`` extractions consécutives (une absence plus courte est
-  traitée comme un aléa de publication) et sans succession ;
+  traitée comme un aléa de publication), sans succession ni détachement en cours ; après un
+  détachement sans rattachement, à la première extraction où le décideur n'est plus sans structure ;
 - ``reapparu`` : présente à nouveau après avoir été déclarée disparue (``ids_vus`` : un retour n'est
   jamais présenté comme une apparition).
 """
@@ -60,11 +75,10 @@ SEUIL_CHUTE = 0.10           # chute du nombre de structures qui bloque un jour 
 # un tel trou, la dernière extraction a 4 jours. 5 jours = un trou jamais observé (hypothèse).
 SEUIL_SILENCE_JOURS = 5
 VERSIONS_GARDEES = 3
-COLONNES = ["id_structure", "departement", "type_structure", "raison_sociale", "enseigne", "adresse",
-            "complement_adresse", "code_postal", "code_commune", "commune", "siret_rpps", "telephone_rpps",
-            "email_rpps", "nb_praticiens", "rpps_decideurs", "rpps_praticiens"]
-TYPES_EVENEMENT = ("apparu", "succession", "praticien_nouveau", "demenage", "contact_modifie", "disparu", "reapparu")
+TYPES_EVENEMENT = ("apparu", "succession", "praticien_nouveau", "demenage", "contact_modifie", "detachee",
+                   "disparu", "reapparu")
 TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus", "succession")
+SANS_STRUCTURE = "sans-structure.parquet"   # absent : snapshot d'avant la v4.10, à refaire
 
 
 def racine() -> Path:
@@ -88,20 +102,35 @@ def _lire_json(path: Path, defaut):
 
 # --- étage 1 : snapshots et garde-fous -------------------------------------------------------------
 
-def extraire_jour(snapshot_dir: Path) -> tuple[Path, int]:
-    """Périmètre d'une extraction brute -> parquet temporaire (non publié) ; (chemin, nb structures)."""
-    from .qualify import build_perimetre, load_activites
+def extraire_jour(snapshot_dir: Path) -> tuple[Path, Path, int]:
+    """Périmètre d'une extraction brute -> parquets temporaires (non publiés) ;
+    (structures, praticiens libéraux sans structure, nb structures). Toutes les colonnes du périmètre
+    sont gardées : une structure détachée est livrée telle qu'à sa dernière présence."""
+    from .qualify import MODE_LIBERAL, build_perimetre, load_activites
 
     con = duckdb.connect()
     load_activites(con, snapshot_dir)          # lève une erreur si une colonne attendue manque
     build_perimetre(con)
-    cols = [c for c in COLONNES if c in {r[0] for r in con.execute("DESCRIBE structures").fetchall()}]
+    con.register("_d", rpps.dentistes(con, snapshot_dir / "personne-activite.txt.gz"))
     tmp = racine() / "snapshots" / f".{snapshot_dir.name}.tmp.parquet"
+    tmp_sans = tmp.with_suffix(".sans.parquet")
     tmp.parent.mkdir(parents=True, exist_ok=True)
-    con.execute(f"COPY (SELECT {', '.join(cols)} FROM structures ORDER BY id_structure) TO '{tmp}' (FORMAT parquet)")
+    con.execute(f"COPY (SELECT * FROM structures ORDER BY id_structure) TO '{tmp}' (FORMAT parquet)")
+    con.execute(f"""
+        COPY (SELECT rpps, count(*) AS n FROM _d
+              WHERE coalesce(code_mode_exercice, '') IN ('{MODE_LIBERAL}', '') AND coalesce(id_structure, '') = ''
+              GROUP BY rpps ORDER BY rpps) TO '{tmp_sans}' (FORMAT parquet)
+    """)
     n = con.execute("SELECT count(*) FROM structures").fetchone()[0]
     con.close()
-    return tmp, n
+    return tmp, tmp_sans, n
+
+
+def _installer(jour: str, tmp: Path, tmp_sans: Path) -> None:
+    dest = _snap_path(jour)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(tmp, dest)
+    os.replace(tmp_sans, dest.parent / SANS_STRUCTURE)
 
 
 def controler(n: int, precedent: int | None) -> str | None:
@@ -121,13 +150,22 @@ def mettre_a_jour_snapshots(progres=lambda _: None) -> dict:
     nouveaux = []
     for snap in rpps.snapshots():
         jour = snap.name
+        if jour in journal["acceptes"] and not (_snap_path(jour).parent / SANS_STRUCTURE).exists():
+            progres(f"Extraction RPPS du {jour} (format v4.10)")      # jour déjà accepté : refait, pas recontrôlé
+            try:
+                tmp, tmp_sans, _ = extraire_jour(snap)
+            except Exception as exc:
+                log.error("Historique : %s non refait (%s : %s)", jour, type(exc).__name__, exc)
+                continue
+            _installer(jour, tmp, tmp_sans)
+            continue
         if jour in journal["acceptes"] or jour in journal["bloques"]:
             continue
         progres(f"Extraction RPPS du {jour}")
         precedents = [j for j in sorted(journal["acceptes"]) if j < jour]
         n_prec = journal["acceptes"][precedents[-1]] if precedents else None
         try:
-            tmp, n = extraire_jour(snap)
+            tmp, tmp_sans, n = extraire_jour(snap)
         except Exception as exc:
             journal["bloques"][jour] = f"lecture impossible : {type(exc).__name__} : {exc}"
             log.error("Historique : %s bloqué (%s)", jour, journal["bloques"][jour])
@@ -135,12 +173,11 @@ def mettre_a_jour_snapshots(progres=lambda _: None) -> dict:
         motif = controler(n, n_prec)
         if motif:
             tmp.unlink(missing_ok=True)
+            tmp_sans.unlink(missing_ok=True)
             journal["bloques"][jour] = motif
             log.error("Historique : %s bloqué (%s)", jour, motif)
             continue
-        dest = _snap_path(jour)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(tmp, dest)
+        _installer(jour, tmp, tmp_sans)
         journal["acceptes"][jour] = n
         nouveaux.append(jour)
     _ecrire_json(journal_path, journal)
@@ -158,10 +195,11 @@ def debloquer(jour: str) -> None:
 # --- étage 2 : tables d'historique -------------------------------------------------------------------
 
 def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai: int = DELAI_DISPARU) -> None:
-    """Crée les tables ``TABLES`` dans ``con`` à partir des snapshots {jour: parquet} acceptés."""
+    """Crée les tables ``TABLES`` dans ``con`` à partir des snapshots {jour: parquet} acceptés
+    (``sans-structure.parquet`` à côté de chacun ; absent : aucun praticien sans structure ce jour-là)."""
     if not jours:
         raise ValueError("aucun snapshot accepté")
-    union = " UNION ALL ".join(
+    union = " UNION ALL BY NAME ".join(
         f"SELECT DATE '{j}' AS jour, * FROM read_parquet('{p}')" for j, p in sorted(jours.items()))
     con.execute(f"CREATE OR REPLACE TEMP VIEW brut AS {union}")
     con.execute("""
@@ -177,6 +215,11 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         FROM brut b JOIN jours j USING (jour)
     """)
     max_rang = con.execute("SELECT max(rang) FROM jours").fetchone()[0]
+    sans = [f"SELECT DATE '{j}' AS jour, rpps, n FROM read_parquet('{p.parent / SANS_STRUCTURE}')"
+            for j, p in sorted(jours.items()) if (p.parent / SANS_STRUCTURE).exists()]
+    con.execute("CREATE OR REPLACE TABLE sans (rang BIGINT, rpps VARCHAR, n BIGINT)")
+    if sans:
+        con.execute(f"INSERT INTO sans SELECT j.rang, s.rpps, s.n FROM ({' UNION ALL '.join(sans)}) s JOIN jours j USING (jour)")
     con.execute(f"""
         CREATE OR REPLACE TABLE presences AS
         SELECT id_structure, rang, jour,
@@ -187,8 +230,32 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                departement, code_postal
         FROM pres WINDOW w AS (PARTITION BY id_structure ORDER BY rang)
     """)
+    # détachement : après une dernière présence (id_structure, rang), nombre d'extractions consécutives
+    # (jusqu'au retour éventuel de la structure) où un de ses décideurs a plus de lignes libérales sans
+    # structure qu'à la dernière présence ; ``rpps`` = ce décideur (le plus long détachement)
+    con.execute(f"""
+        CREATE OR REPLACE TABLE detachement AS
+        WITH fin AS (
+            SELECT id_structure, rang, coalesce(rang_suivant, {max_rang} + 1) AS retour FROM presences
+            WHERE rang < {max_rang} AND (rang_suivant IS NULL OR rang_suivant > rang + 1)
+        ), dec AS (
+            SELECT f.*, unnest(p.rpps_decideurs) AS rpps FROM fin f JOIN pres p USING (id_structure, rang)
+        ), base AS (
+            SELECT d.*, coalesce(s.n, 0) AS n0 FROM dec d LEFT JOIN sans s ON s.rpps = d.rpps AND s.rang = d.rang
+        ), suite AS (
+            SELECT b.id_structure, b.rang, b.rpps, j.rang AS k, coalesce(s.n, 0) > b.n0 AS detache
+            FROM base b JOIN jours j ON j.rang > b.rang AND j.rang < b.retour
+            LEFT JOIN sans s ON s.rpps = b.rpps AND s.rang = j.rang
+        ), par_decideur AS (
+            SELECT id_structure, rang, rpps, coalesce(min(k) FILTER (WHERE NOT detache), max(k) + 1) AS fin_k
+            FROM suite GROUP BY id_structure, rang, rpps
+        )
+        SELECT id_structure, rang, max(fin_k - rang - 1) AS duree, arg_max(rpps, fin_k) AS rpps
+        FROM par_decideur GROUP BY id_structure, rang HAVING max(fin_k - rang - 1) > 0
+    """)
     # succession : (ancienne structure, dernière présence) -> structure qui la reprend. Deux cas :
-    # « nouvelle » (paraît dans les ``delai`` extractions qui suivent) ou « fusion » (déjà présente, à la
+    # « nouvelle » (paraît dans les ``delai`` extractions qui suivent, ou à la fin d'un détachement : le
+    # décideur sans structure est rattaché à une nouvelle structure) ou « fusion » (déjà présente, à la
     # même adresse, et présente à l'extraction qui suit la dernière présence de l'ancienne).
     meme = meme_adresse_sql('x', 'y')
     con.execute(f"""
@@ -197,7 +264,9 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
             SELECT id_structure, rang FROM presences
             WHERE rang < {max_rang} AND (rang_suivant IS NULL OR rang_suivant - rang - 1 >= {delai})
         ), x AS (
-            SELECT p.*, unnest(p.rpps_praticiens) AS rpps FROM pres p JOIN fin USING (id_structure, rang)
+            SELECT p.*, greatest({delai}, coalesce(dt.duree, 0) + 1) AS fenetre, unnest(p.rpps_praticiens) AS rpps
+            FROM pres p JOIN fin USING (id_structure, rang)
+            LEFT JOIN detachement dt USING (id_structure, rang)
         ), y AS (
             SELECT p.*, q.rang_avant, unnest(p.rpps_praticiens) AS rpps
             FROM pres p JOIN presences q USING (id_structure, rang)
@@ -208,7 +277,7 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                    {meme} AS meme_adresse
             FROM x JOIN y ON x.rpps = y.rpps AND x.id_structure <> y.id_structure
             WHERE {partage_sql('x', 'y', 'x.rpps')}
-              AND ((y.rang_avant IS NULL AND y.rang > 1 AND y.rang > x.rang AND y.rang <= x.rang + {delai})
+              AND ((y.rang_avant IS NULL AND y.rang > 1 AND y.rang > x.rang AND y.rang <= x.rang + x.fenetre)
                    OR (y.rang_avant = x.rang AND y.rang = x.rang + 1 AND {meme}))
         )
         SELECT DISTINCT * FROM paires
@@ -241,7 +310,9 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
             SELECT p.jour, 'reapparu', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
                    'absente de ' || (p.rang - p.rang_avant - 1) || ' extraction(s)', NULL
             FROM presences p JOIN jours j USING (rang)
-            WHERE p.rang_avant IS NOT NULL AND p.rang - p.rang_avant - 1 >= {delai}
+            LEFT JOIN detachement dt ON dt.id_structure = p.id_structure AND dt.rang = p.rang_avant
+            WHERE p.rang_avant IS NOT NULL
+              AND p.rang - p.rang_avant - 1 >= greatest({delai}, coalesce(dt.duree, 0) + 1)
             UNION ALL
             SELECT p.jour, 'demenage', p.id_structure, NULL, j.precedent, p.departement, p.code_postal,
                    'adresse précédente : ' || p.adresse_avant, NULL
@@ -252,10 +323,22 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
             FROM presences p JOIN jours j USING (rang)
             WHERE p.rang_avant = p.rang - 1 AND p.cle_contact <> p.contact_avant
             UNION ALL
+            SELECT d.jour, 'detachee', p.id_structure, dt.rpps, p.jour, p.departement, p.code_postal,
+                   'dernière présence le ' || strftime(p.jour, '%d/%m/%Y') || ' ; le décideur ' || dt.rpps
+                   || ' garde une activité libérale sans structure dans le RPPS', NULL
+            FROM presences p JOIN detachement dt USING (id_structure, rang)
+            JOIN jours d ON d.rang = p.rang + {delai}
+            WHERE dt.duree >= {delai}
+              AND NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_ancien = p.id_structure AND s.rang_ancien = p.rang
+                              AND s.rang_nouveau <= p.rang + {delai})
+            UNION ALL
             SELECT d.jour, 'disparu', p.id_structure, NULL, p.jour, p.departement, p.code_postal,
-                   'dernière présence le ' || strftime(p.jour, '%d/%m/%Y'), NULL
-            FROM presences p JOIN jours d ON d.rang = p.rang + {delai}
-            WHERE coalesce(p.rang_suivant, {max_rang} + 1) - p.rang - 1 >= {delai}
+                   'dernière présence le ' || strftime(p.jour, '%d/%m/%Y')
+                   || CASE WHEN dt.duree > 0 THEN ' ; activité libérale sans structure du décideur ' || dt.rpps
+                           || ' terminée' ELSE '' END, NULL
+            FROM presences p LEFT JOIN detachement dt USING (id_structure, rang)
+            JOIN jours d ON d.rang = p.rang + greatest({delai}, coalesce(dt.duree, 0) + 1)
+            WHERE coalesce(p.rang_suivant, {max_rang} + 1) - p.rang - 1 >= greatest({delai}, coalesce(dt.duree, 0) + 1)
               AND NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_ancien = p.id_structure AND s.rang_ancien = p.rang)
         ), dec AS (
             SELECT jour, rang, precedent, id_structure, departement, code_postal, unnest(rpps_decideurs) AS rpps FROM pres
@@ -277,12 +360,16 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                f.first_seen, f.last_seen, f.nb_extractions,
                CASE WHEN f.dernier_rang = {max_rang} THEN 'présente'
                     WHEN r.remplacee_par IS NOT NULL THEN 'remplacée'
+                    WHEN f.dernier_rang + dt.duree = {max_rang} THEN 'détachée'
                     WHEN {max_rang} - f.dernier_rang >= {delai} THEN 'disparue'
                     ELSE 'absente' END AS statut,
-               CASE WHEN f.dernier_rang < {max_rang} THEN r.remplacee_par END AS remplacee_par
+               CASE WHEN f.dernier_rang < {max_rang} THEN r.remplacee_par END AS remplacee_par,
+               CASE WHEN f.dernier_rang < {max_rang} AND f.dernier_rang + dt.duree = {max_rang}
+                    THEN dt.rpps END AS rpps_detache
         FROM (SELECT id_structure, min(jour) AS first_seen, max(jour) AS last_seen, count(*) AS nb_extractions,
                      max(rang) AS dernier_rang FROM pres GROUP BY 1) f
         JOIN pres d ON d.id_structure = f.id_structure AND d.rang = f.dernier_rang
+        LEFT JOIN detachement dt ON dt.id_structure = f.id_structure AND dt.rang = f.dernier_rang
         LEFT JOIN (SELECT id_ancien, rang_ancien, list(DISTINCT id_nouveau ORDER BY id_nouveau) AS remplacee_par
                    FROM succession GROUP BY 1, 2) r
                ON r.id_ancien = f.id_structure AND r.rang_ancien = f.dernier_rang
@@ -326,6 +413,7 @@ def publier(progres=lambda _: None) -> dict:
         "extractions": list(jours), "premiere": min(jours), "derniere": derniere,
         "bloquees": journal["bloques"], "alertes": alertes,
         "structures_presentes": con.execute("SELECT count(*) FROM structure WHERE statut = 'présente'").fetchone()[0],
+        "structures_detachees": con.execute("SELECT count(*) FROM structure WHERE statut = 'détachée'").fetchone()[0],
         "evenements": dict(con.execute("SELECT type, count(*) FROM evenement GROUP BY 1 ORDER BY 1").fetchall()),
         "delai_disparu": DELAI_DISPARU,
     }
@@ -348,6 +436,14 @@ def courant() -> Path | None:
         return None
     d = racine() / "versions" / p.read_text(encoding="utf-8").strip()
     return d if d.exists() else None
+
+
+def version_pour(jour: str) -> Path | None:
+    """Dossier de la version courante si sa dernière extraction est ``jour`` (AAAA-MM-JJ), sinon None :
+    les structures détachées et les successions du jour ne valent que pour l'extraction qui les a vues."""
+    d = courant()
+    etat = _lire_json(d / "etat.json", None) if d else None
+    return d if etat and etat.get("derniere") == jour else None
 
 
 def successions(jusqu_au: str | None = None) -> list[tuple[str, str]] | None:
@@ -430,7 +526,8 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
 # --- export XLSX (vérification à la main) -----------------------------------------------------------
 
 LIBELLES = {"apparu": "Nouveau cabinet", "succession": "Succession", "praticien_nouveau": "Nouveau praticien",
-            "demenage": "Déménagement", "contact_modifie": "Contact modifié", "disparu": "Disparu",
+            "demenage": "Déménagement", "contact_modifie": "Contact modifié", "detachee": "Détachée",
+            "disparu": "Disparu",
             "reapparu": "Réapparu"}
 COLONNES_EXPORT = [
     ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
@@ -469,13 +566,19 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
         ("Lignes", str(len(lignes))),
         ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
                              "tous les jours)."),
+        ("Détachée", f"Absente de {etat.get('delai_disparu', DELAI_DISPARU)} extractions consécutives, mais "
+                     "un décideur (colonne rpps) garde une activité libérale sans structure dans le RPPS : la "
+                     "structure a été retirée, le cabinet exerce probablement toujours (à vérifier sur "
+                     "l'annuaire santé Ameli). Elle reste livrée avec son adresse de dernière présence."),
         ("Disparu", f"Absente de {etat.get('delai_disparu', DELAI_DISPARU)} extractions consécutives, sans "
-                    "structure qui la reprenne."),
+                    "structure qui la reprenne ni décideur resté sans structure (ou à la fin de ce "
+                    "détachement)."),
         ("Succession", "La structure reprend « id_precedent » (même praticien) : changement d'identifiant "
                        "RPPS, scission ou rattachement à la même adresse. Un déménagement s'y ajoute si "
                        "l'adresse change."),
         ("adresse, telephone_rpps, statut_structure", "Dernière présence connue de la structure dans "
-                                                      "l'archive (présente, absente, disparue, remplacée)."),
+                                                      "l'archive (présente, absente, détachée, disparue, "
+                                                      "remplacée)."),
         ("Source", "RPPS – Annuaire Santé (ANS), extractions archivées."),
     ])
     rows = []

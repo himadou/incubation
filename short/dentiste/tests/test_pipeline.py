@@ -179,6 +179,23 @@ def test_compare_succession():
     assert meme[("X", "Y1")] and meme[("X", "Y2")] and not meme[("M", "N")]
 
 
+def test_compare_rattachement_vu_par_l_historique():
+    """Cas réel (Cabinet du Dr CHABBERT -> SELAS DR CHABBERT, 25/11/2026) : la praticienne était sans
+    structure à l'extraction précédente ; l'historique voit la reprise : la SELAS n'est pas « nouveau »."""
+    con = duckdb.connect()
+    _sites(con, "old_s", [("U", "9 rue u", "21000", ["r9"], ["r9"])])
+    _sites(con, "new_s", [("U", "9 rue u", "21000", ["r9"], ["r9"]),
+                          ("L2", "884 Avenue du Chemin Neuf", "34190", ["r3"], ["r3"]),
+                          ("Z", "1 rue z", "21000", ["r7"], ["r7"])])
+    con.execute("CREATE TABLE hs AS SELECT 'L' AS id_ancien, 'L2' AS id_nouveau, true AS meme_adresse")
+    con.execute("CREATE TABLE hp AS SELECT 'L' AS id_structure, 'r3' AS rpps")
+    compare(con, "old_s", "new_s", hist_succ="hs", hist_prat="hp")
+    statut = dict(con.sql("SELECT id_structure, statut FROM diff").fetchall())
+    assert statut == {"U": "existant", "L2": "existant", "Z": "nouveau"}
+    compare(con, "old_s", "new_s")
+    assert dict(con.sql("SELECT id_structure, statut FROM diff").fetchall())["L2"] == "nouveau"
+
+
 def test_apparitions_heritent_des_reprises(tmp_path, monkeypatch):
     """apparu_le d'une structure qui en reprend une autre (de proche en proche) = celui de la plus ancienne."""
     from prospection import perimetre

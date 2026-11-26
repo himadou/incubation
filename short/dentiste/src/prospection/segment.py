@@ -30,11 +30,11 @@ TYPES_STRUCTURE = {
     "societe": "société d'exercice",
     "centre": "centre de santé",
 }
-STATUTS = {"nouveau": "nouveau", "demenage": "déménagé", "existant": "existant"}
+STATUTS = {"nouveau": "nouveau", "demenage": "déménagé", "existant": "existant", "detachee": "détachée"}
 COLONNES_ESSENTIELLES = [
     "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
     "code_postal", "commune", "departement", "siret", "praticiens", "nb_praticiens", "telephone", "email",
-    "statut", "apparu_le", "source_et_date", "distance_km",
+    "statut", "apparu_le", "derniere_presence_rpps", "source_et_date", "distance_km",
 ]
 FORMATS = ("xlsx", "csv")
 
@@ -100,7 +100,7 @@ class Periode(_Base):
 class Filtres(_Base):
     types_structure: list[Literal["individuel", "groupe", "societe", "centre"]] | None = None
     taille_min: int | None = Field(None, ge=1, description="nombre minimal de praticiens de la structure")
-    statuts: list[Literal["nouveau", "demenage", "existant"]] | None = None
+    statuts: list[Literal["nouveau", "demenage", "existant", "detachee"]] | None = None
     avec_telephone: bool | None = None
     avec_email: bool | None = None
     avec_siret: bool | None = None

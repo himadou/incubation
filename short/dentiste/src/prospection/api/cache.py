@@ -20,12 +20,16 @@ def perimetre():
     from ..ingest import rpps
     from ..perimetre import prepare
 
+    from .. import historique
+
     snaps = rpps.snapshots()
     if not snaps:
         raise HTTPException(503, "Aucune extraction RPPS archivée")
-    if _CACHE.get("jour") != snaps[-1].name:
+    # l'historique est publié après l'archivage : les structures détachées arrivent avec lui
+    cle = (snaps[-1].name, historique.version_pour(snaps[-1].name))
+    if _CACHE.get("cle") != cle:
         _CACHE.clear()
-        _CACHE["pr"], _CACHE["jour"] = prepare(), snaps[-1].name
+        _CACHE["pr"], _CACHE["cle"] = prepare(), cle
     return _CACHE["pr"]
 
 

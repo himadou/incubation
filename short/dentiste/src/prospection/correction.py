@@ -24,7 +24,6 @@ from .enrich import ensure_table, phones, reset
 from .enrich import finess as finess_enrich
 from .enrich import manuel as manuel_enrich
 from .enrich import siret as siret_enrich
-from .export import date_courte
 from .perimetre import Perimetre
 
 log = logging.getLogger(__name__)
@@ -98,7 +97,11 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
     ensure_table(con)
     methodes = ", ".join(f"'{m}'" for m in sorted(etape.methodes))
     prio = " ".join(f"WHEN '{m}' THEN {p}" for m, p in PRIORITE.items())
-    source_rpps = f"RPPS – extraction du {date_courte(pr.snapshot)}".replace("'", "''")
+    # structure détachée (perimetre.ajouter_detachees) : valeurs de sa dernière extraction, pas de la courante
+    colonnes = {r[0] for r in con.execute("DESCRIBE structures").fetchall()}
+    jour_rpps = (f"coalesce(derniere_presence_rpps, DATE '{pr.snapshot}')" if "derniere_presence_rpps" in colonnes
+                 else f"DATE '{pr.snapshot}'")
+    source_rpps = f"'RPPS – extraction du ' || strftime({jour_rpps}, '%d/%m/%Y')"
     tel_val = "t.e164" if etape.validation else "c.valeur"
     tel_ok = "coalesce(t.valide, false)" if etape.validation else "true"
     mail_ok = "coalesce(e.valide, false)" if etape.validation else "true"
@@ -113,15 +116,14 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
     con.execute(f"""
         CREATE OR REPLACE TABLE {table} AS
         WITH cand AS (
-            SELECT id_structure, 'telephone' AS champ, telephone_rpps AS valeur, '{source_rpps}' AS source,
-                   'origine' AS methode, DATE '{pr.snapshot}' AS date_verification, 'A' AS confiance
+            SELECT id_structure, 'telephone' AS champ, telephone_rpps AS valeur, {source_rpps} AS source,
+                   'origine' AS methode, {jour_rpps} AS date_verification, 'A' AS confiance
             FROM structures WHERE telephone_rpps IS NOT NULL
             UNION ALL
-            SELECT id_structure, 'email', trim(email_rpps), '{source_rpps}', 'origine', DATE '{pr.snapshot}', 'A'
+            SELECT id_structure, 'email', trim(email_rpps), {source_rpps}, 'origine', {jour_rpps}, 'A'
             FROM structures WHERE email_rpps IS NOT NULL
             UNION ALL
-            SELECT id_structure, 'siret', replace(siret_rpps, ' ', ''), '{source_rpps}', 'origine',
-                   DATE '{pr.snapshot}', 'A'
+            SELECT id_structure, 'siret', replace(siret_rpps, ' ', ''), {source_rpps}, 'origine', {jour_rpps}, 'A'
             FROM structures WHERE siret_rpps IS NOT NULL
             UNION ALL
             SELECT id_structure, champ, CASE champ WHEN 'email' THEN trim(valeur) ELSE valeur END, source,

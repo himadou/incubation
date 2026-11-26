@@ -274,12 +274,19 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
     assert "centre de santé" in garde["Filtres"]
 
 
-def _snapshots(tmp_path, jours: dict[str, list[tuple]]) -> dict[str, Path]:
-    """{jour: [(id, adresse, cp, tel, decideurs, praticiens)]} -> parquet au format historique."""
+def _snapshots(tmp_path, jours: dict[str, list[tuple]], sans: dict[str, dict[str, int]] | None = None) -> dict[str, Path]:
+    """{jour: [(id, adresse, cp, tel, decideurs, praticiens)]} -> parquet au format historique ;
+    ``sans`` : {jour: {rpps: nombre de lignes libérales sans structure}}."""
     out = {}
     for j, lignes in jours.items():
-        p = tmp_path / f"{j}.parquet"
+        (tmp_path / j).mkdir(parents=True, exist_ok=True)
+        p = tmp_path / j / "structures.parquet"
         con = duckdb.connect()
+        if sans is not None:
+            con.execute("CREATE TABLE s (rpps VARCHAR, n BIGINT)")
+            if sans.get(j):
+                con.executemany("INSERT INTO s VALUES (?, ?)", list(sans[j].items()))
+            con.execute(f"COPY s TO '{tmp_path / j / historique.SANS_STRUCTURE}' (FORMAT parquet)")
         con.execute("CREATE TABLE t (id_structure VARCHAR, departement VARCHAR, adresse VARCHAR, code_postal VARCHAR, "
                     "telephone_rpps VARCHAR, email_rpps VARCHAR, raison_sociale VARCHAR, "
                     "rpps_decideurs VARCHAR[], rpps_praticiens VARCHAR[])")
@@ -688,3 +695,70 @@ def test_historique_succession(tmp_path):
         "SELECT id_structure, statut, remplacee_par FROM structure").fetchall()}
     assert statut["X"] == ("remplacée", ["Y1", "Y2"]) and statut["F"] == ("remplacée", ["G"])
     assert statut["S"] == ("disparue", None)
+
+
+def test_historique_detachement(tmp_path):
+    """L'ANS retire la structure mais garde la ligne d'activité libérale du praticien, sans structure
+    (cas réels : SELARL MAUD COTRET, Reims ; SELARL DOCTEUR AMELIE REIBEL DOMERGUE, Paris 16e, 19 -> 20/11/2026) :
+    la structure est « détachée », pas disparue. Rattachée plus tard à une nouvelle structure (cas réel :
+    Cabinet du Dr CHABBERT -> SELAS DR CHABBERT, 4 extractions plus tard) : succession."""
+    K = ("K", "1 PLACE PAUL JAMOT", "51100", "0326", ["r1"], ["r1", "r2"])           # reste détachée
+    L = ("L", "884 Avenue du Chemin Neuf", "34190", None, ["r3"], ["r3"])
+    L2 = ("L2", "884 Avenue du Chemin Neuf", "34190", None, ["r3"], ["r3"])          # rattachement au 5e jour
+    P = ("P", "2 rue p", "21000", None, ["r4"], ["r4"])                              # ligne sans structure déjà là
+    Q = ("Q", "3 rue q", "21000", None, ["r5"], ["r5"])                              # détachée puis plus rien
+    U = ("U", "9 rue u", "21000", None, ["r9"], ["r9"])
+    jours = {"2026-11-19": [K, L, P, Q, U], "2026-11-20": [U], "2026-11-22": [U], "2026-11-24": [U],
+             "2026-11-25": [L2, U], "2026-11-26": [L2, U]}
+    sans = {"2026-11-19": {"r4": 1},
+            "2026-11-20": {"r1": 1, "r3": 1, "r4": 1, "r5": 1},
+            "2026-11-22": {"r1": 1, "r3": 1, "r4": 1, "r5": 1},
+            "2026-11-24": {"r1": 1, "r3": 1, "r4": 1, "r5": 1},
+            "2026-11-25": {"r1": 1, "r4": 1},
+            "2026-11-26": {"r1": 1, "r4": 1}}
+    con = duckdb.connect()
+    historique.construire(con, _snapshots(tmp_path, jours, sans))
+    ev = {(str(j), t, i) for j, t, i in con.execute(
+        "SELECT jour, type, id_structure FROM evenement WHERE type <> 'praticien_nouveau'").fetchall()}
+    assert ("2026-11-24", "detachee", "K") in ev and not any(i == "K" and t == "disparu" for _, t, i in ev)
+    assert ("2026-11-24", "detachee", "L") in ev and ("2026-11-25", "succession", "L2") in ev
+    assert not any(i in ("L", "L2") and t in ("disparu", "apparu") for _, t, i in ev)
+    assert ("2026-11-24", "disparu", "P") in ev and not any(i == "P" and t == "detachee" for _, t, i in ev)
+    assert ("2026-11-24", "detachee", "Q") in ev and ("2026-11-25", "disparu", "Q") in ev
+    statut = {i: (s, r) for i, s, r in con.execute(
+        "SELECT id_structure, statut, rpps_detache FROM structure").fetchall()}
+    assert statut["K"] == ("détachée", "r1") and statut["P"] == ("disparue", None)
+    assert statut["Q"] == ("disparue", None) and statut["L"][0] == "remplacée"
+
+
+def test_historique_detachee_des_la_premiere_absence(tmp_path):
+    """Statut « détachée » (structure livrée) dès la première extraction sans structure ; l'événement,
+    lui, attend DELAI_DISPARU extractions comme une disparition."""
+    K = ("K", "1 rue k", "21000", None, ["r1"], ["r1"])
+    U = ("U", "9 rue u", "21000", None, ["r9"], ["r9"])
+    con = duckdb.connect()
+    historique.construire(con, _snapshots(tmp_path, {"2026-11-19": [K, U], "2026-11-20": [U]},
+                                          {"2026-11-20": {"r1": 1}}))
+    assert con.execute("SELECT statut FROM structure WHERE id_structure = 'K'").fetchall() == [("détachée",)]
+    assert con.execute("SELECT count(*) FROM evenement WHERE type IN ('detachee', 'disparu')").fetchone()[0] == 0
+
+
+def test_perimetre_ajoute_les_detachees(tmp_path, monkeypatch):
+    """Les structures détachées de la version d'historique sont livrées telles qu'à leur dernière présence."""
+    from prospection import perimetre
+
+    version = tmp_path / "v"
+    version.mkdir()
+    duckdb.sql("SELECT * FROM (VALUES ('K', '1 PLACE PAUL JAMOT', '51100', 'détachée', DATE '2026-11-19'), "
+               "('D', '2 rue d', '21000', 'disparue', DATE '2026-11-19'), "
+               "('A', '3 rue a', '21000', 'présente', DATE '2026-11-25')) "
+               "t(id_structure, adresse, code_postal, statut, last_seen)").write_parquet(str(version / "structure.parquet"))
+    con = duckdb.connect()
+    con.execute("CREATE TABLE structures AS SELECT 'A' AS id_structure, '3 rue a' AS adresse, '21000' AS code_postal, "
+                "'0380' AS telephone_rpps")
+    assert perimetre.ajouter_detachees(con, version, "2026-11-25") == 1
+    lignes = con.execute("SELECT id_structure, adresse, detachee, derniere_presence_rpps FROM structures "
+                         "ORDER BY 1").fetchall()
+    assert lignes == [("A", "3 rue a", False, _date(2026, 11, 25)), ("K", "1 PLACE PAUL JAMOT", True, _date(2026, 11, 19))]
+    con.execute("CREATE TABLE s2 AS SELECT 'A' AS id_structure")
+    assert perimetre.ajouter_detachees(con, None, "2026-11-25", "s2") == 0      # pas d'historique pour ce jour

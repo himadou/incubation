@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.9-25112026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.10-25112026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.9 (25/11/2026)</h1>
+dentaire — Version v4.10 (25/11/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,14 +241,20 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.9</strong> remplace la v4.8 (24/11/2026) : l’ANS <strong>change
-parfois l’identifiant d’un cabinet</strong> sans que rien ne change sur
-place ; l’historique rattache désormais la nouvelle structure à
-l’ancienne (« succession ») au lieu de compter une disparition et une
-apparition. Sur les extractions du 19 au 24/11/2026 : « disparu » 26 →
-15, « apparu » 55 → 39 (section 0, « Ce qui change par rapport à la v4.8
-»). La v4.8 remplaçait la v4.7 (23/11/2026) : la <strong>cadence réelle
-des extractions RPPS</strong> est mesurée sur data.gouv.fr : 66 jours de
+v4.10</strong> remplace la v4.9 (25/11/2026) : l’ANS <strong>retire
+parfois la structure d’un cabinet en gardant le praticien inscrit en
+libéral, sans structure</strong> ; ces structures ne sont plus comptées
+« disparues » mais « détachées », et restent livrées avec leur adresse
+de dernière présence. Sur les extractions du 19 au 25/11/2026 : «
+disparu » 20 → 5 (section 0, « Ce qui change par rapport à la v4.9 »).
+La v4.9 remplaçait la v4.8 (24/11/2026) : l’ANS <strong>change parfois
+l’identifiant d’un cabinet</strong> sans que rien ne change sur place ;
+l’historique rattache désormais la nouvelle structure à l’ancienne («
+succession ») au lieu de compter une disparition et une apparition. Sur
+les extractions du 19 au 24/11/2026 : « disparu » 26 → 15, « apparu » 55
+→ 39 (section 0, « Ce qui change par rapport à la v4.8 »). La v4.8
+remplaçait la v4.7 (23/11/2026) : la <strong>cadence réelle des
+extractions RPPS</strong> est mesurée sur data.gouv.fr : 66 jours de
 publication sur 80 (04/09 → 22/11/2026), jusqu’à 3 jours sans
 publication, et les fichiers antérieurs ne sont pas conservés (section
 0, « Ce qui change par rapport à la v4.7 »). La v4.7 remplaçait la v4.6
@@ -403,6 +409,79 @@ levée du recadrage : <strong>non tranché</strong> (v4.5)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.9">Ce qui change par rapport à
+la v4.9</h3>
+<ol type="1">
+<li><strong>Faux « disparus » constatés (25/11/2026).</strong> En
+relisant l’export des disparus, l’auteur a trouvé sur l’<a
+href="https://annuairesante.ameli.fr/">annuaire santé Ameli</a> des
+cabinets signalés « disparus » : SELARL MAUD COTRET (1 place Paul Jamot,
+51100 Reims) et SELARL DOCTEUR AMELIE REIBEL DOMERGUE (147 rue de la
+Pompe, 75116 Paris). Un troisième cas figurait à la fois dans les
+disparus et les nouveaux, sous une raison sociale différente : « Cabinet
+du Dr CHABBERT » puis « SELAS DR CHABBERT » (884 avenue du Chemin Neuf,
+34190).</li>
+<li><strong>Cause, lue dans les extractions RPPS archivées.</strong> À
+partir du 20/11/2026, ces praticiens gardent leur ligne d’activité
+<strong>libérale</strong> (mode L, rôle « associé » ou « titulaire »),
+mais <strong>sans structure</strong> : identifiant, raison sociale,
+adresse et SIRET vides. Parfois la ligne est d’abord entièrement vide,
+mode d’exercice compris, puis redevient libérale sans structure (CABINET
+DU DR MANO, Rennes ; SELARL CABINET BENODENTAIRE). Le périmètre ne garde
+que les lignes avec une structure : la structure sortait du périmètre et
+devenait « disparue » après 3 extractions. Pour CHABBERT, la ligne est
+restée sans structure les 20, 22 et 24/11, puis a été rattachée le 25/11
+à la nouvelle SELAS. C’était hors de la fenêtre de 3 extractions de la
+règle « succession » (v4.9), d’où une disparition suivie d’une
+apparition. Cet état n’est pas rare : environ <strong>3 890
+chirurgiens-dentistes libéraux</strong> ont une ligne libérale sans
+structure dans chaque extraction du 19 au 25/11/2026, un nombre
+stable.</li>
+<li><strong>Ampleur</strong> (20 « disparu », extractions du 19 au
+25/11/2026, France) : <strong>14</strong> structures dont un décideur
+est resté sans structure (faux disparus) ; <strong>1</strong> rattachée
+ensuite à une nouvelle structure à la même adresse (CHABBERT) ;
+<strong>3</strong> fermetures d’un site par un praticien qui garde un
+autre site ; <strong>1</strong> fin d’activité libérale (il ne reste
+qu’un poste hospitalier) ; <strong>1</strong> praticien absent du RPPS.
+Dans la copie Ameli du 09/11/2026 (antérieure au retrait), tous les
+praticiens des 14 étaient présents à la même adresse, sauf un. Aucune
+copie Ameli postérieure n’est archivée : leur présence actuelle n’est
+vérifiée à la main que pour COTRET et REIBEL DOMERGUE.</li>
+<li><strong>Nouveau statut « détachée »</strong> (section 3.6, garde-fou
+2) : la structure n’est plus dans le RPPS, mais un de ses décideurs y a,
+à chaque extraction depuis, plus de lignes sans structure (libérales ou
+vides) qu’à la dernière présence de la structure. Elle n’est pas «
+disparue ». L’événement « détachée » est émis après 3 extractions, comme
+une disparition. Le statut vaut dès la première absence. Si le décideur
+est rattaché à une nouvelle structure, c’est une <strong>succession,
+quelle que soit la durée du détachement</strong>. Si sa ligne sans
+structure disparaît sans rattachement, la structure devient « disparue »
+à cette date. Résultat sur les mêmes extractions : <strong>5 « disparu
+»</strong> (au lieu de 20), 15 « détachée » (dont CHABBERT, rattachée
+ensuite), 24 successions (au lieu de 23), 45 « apparu » (au lieu de 46).
+Au 25/11/2026, <strong>31 structures</strong> ont le statut « détachée
+», dont 17 détachées depuis moins de 3 extractions.</li>
+<li><strong>Fichiers livrés.</strong> Décision de l’auteur (25/11/2026)
+: les structures détachées <strong>restent livrées</strong>, avec
+l’adresse et les valeurs RPPS de leur dernière présence,
+<code>statut</code> = « détachée » et une nouvelle colonne
+<code>derniere_presence_rpps</code> (section 3.4).
+<code>source_et_date</code> et la source des contacts RPPS portent la
+date de cette extraction, pas celle de l’extraction courante. Les
+sources plus récentes s’appliquent comme aux autres structures, par
+exemple le téléphone Ameli (rapprochement par nom, prénom, code postal
+et adresse). Une structure qui reprend une structure détachée (CHABBERT)
+est « existant » et garde la date <code>apparu_le</code> de
+l’ancienne.</li>
+<li><strong>Non tranché.</strong> Les ~3 890 praticiens libéraux sans
+structure qui n’ont jamais eu de structure dans l’archive ne sont dans
+aucun fichier : ce trou de couverture n’est pas mesuré, et Ameli
+pourrait donner leur adresse (section 7). Le sens exact de l’état « sans
+structure » côté ANS n’est pas documenté (<strong>hypothèse</strong> :
+structure en cours de mise à jour ou non déclarée).</li>
+</ol>
+<p>Le reste de la v4.9 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.8">Ce qui change par rapport à
 la v4.8</h3>
 <ol type="1">
@@ -1554,13 +1633,19 @@ sourcée, v4.6 ; C : autre), <code>gestionnaire</code> et
 <code>telephone_gestionnaire</code> (centres de santé, v4.6),
 <code>email_mx_ok</code>. <code>telephone_2</code> est retiré du jeu
 standard (vide dans le RPPS). Statut et dates : <code>statut</code>
-(nouveau, existant, déménagé, disparu), <code>apparu_le</code>,
+(nouveau, existant, déménagé, détachée depuis la v4.10),
+<code>apparu_le</code>, <code>derniere_presence_rpps</code> (v4.10),
 <code>derniere_verification</code>, <code>source_et_date</code>. Depuis
 la v4.9, un changement d’identifiant RPPS (même praticien, même adresse)
 ne rend pas une structure « nouvelle » et ne change pas sa date
-<code>apparu_le</code>. Indicateurs : <code>est_groupe</code>,
-<code>est_centre</code>, <code>a_telephone</code>, <code>a_email</code>,
-<code>distance_km</code> (si rayon), <code>geocode_ok</code>.</p>
+<code>apparu_le</code>. Depuis la v4.10, une structure retirée du RPPS
+dont un décideur reste inscrit en libéral sans structure est livrée avec
+le statut « détachée », l’adresse de sa dernière présence et la date de
+cette extraction (<code>derniere_presence_rpps</code>). Les structures
+disparues ne sont pas livrées ; elles sont suivies dans l’historique.
+Indicateurs : <code>est_groupe</code>, <code>est_centre</code>,
+<code>a_telephone</code>, <code>a_email</code>, <code>distance_km</code>
+(si rayon), <code>geocode_ok</code>.</p>
 <h4 id="compléments-à-produire">Compléments à produire</h4>
 <table>
 <colgroup>
@@ -1931,8 +2016,9 @@ principales)</h4>
 </tr>
 <tr class="odd">
 <td><code>evenement</code></td>
-<td>Changement détecté : apparu, succession (v4.9), déménagé, disparu,
-contact modifié, avec les deux extractions qui l’encadrent</td>
+<td>Changement détecté : apparu, succession (v4.9), déménagé, détachée
+(v4.10), disparu, contact modifié, avec les deux extractions qui
+l’encadrent</td>
 </tr>
 <tr class="even">
 <td><code>ids_vus</code></td>
@@ -1987,8 +2073,14 @@ que si <strong>aucune autre ne la reprend</strong> : l’ANS change
 parfois l’identifiant d’un cabinet ou le scinde en une structure par
 praticien ; la reprise (même praticien décideur, nouvelle structure dans
 les 3 extractions ou structure existante à la même adresse) est un
-événement « succession », pas une disparition suivie d’une
-apparition.</li>
+événement « succession », pas une disparition suivie d’une apparition.
+Depuis la v4.10, une structure dont un décideur reste inscrit en libéral
+<strong>sans structure</strong> (ou avec une ligne vide) est « détachée
+», pas disparue. Elle reste livrée avec son adresse de dernière
+présence. Si le décideur est rattaché plus tard à une nouvelle
+structure, c’est une succession, quel que soit le délai. Elle ne devient
+« disparue » que lorsque sa ligne sans structure prend fin sans
+rattachement.</li>
 <li><strong>Table des identifiants vus :</strong> un professionnel qui
 se réinscrit à son ordre réapparaît dans le RPPS ; il ne doit pas être
 traité comme nouveau.</li>
@@ -3079,6 +3171,13 @@ hebdomadaire).</li>
 d’une vérification (6 mois, <strong>hypothèse</strong>) ; volume réel de
 centres complétés depuis les sites des gestionnaires ; conditions des
 fichiers transmis par les gestionnaires (avocat).</li>
+<li><strong>Structures détachées (v4.10) :</strong> activité réelle des
+14 cabinets détachés au-delà des 2 vérifiés à la main sur Ameli (aucune
+copie Ameli archivée après le 09/11/2026) ; sens de l’état « libéral
+sans structure » côté ANS et durée habituelle avant rattachement ;
+nombre de praticiens libéraux qui n’ont jamais de structure (≈ 3 890
+lignes libérales sans structure par extraction) et part qu’Ameli
+permettrait de livrer.</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>

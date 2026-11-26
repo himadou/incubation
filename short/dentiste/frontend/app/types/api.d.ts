@@ -926,6 +926,11 @@ export interface components {
             alertes: string[];
             /** Structures Presentes */
             structures_presentes: number;
+            /**
+             * Structures Detachees
+             * @default 0
+             */
+            structures_detachees: number;
             /** Evenements */
             evenements: {
                 [key: string]: number;
@@ -986,7 +991,7 @@ export interface components {
              */
             taille_min?: number | null;
             /** Statuts */
-            statuts?: ("nouveau" | "demenage" | "existant")[] | null;
+            statuts?: ("nouveau" | "demenage" | "existant" | "detachee")[] | null;
             /** Avec Telephone */
             avec_telephone?: boolean | null;
             /** Avec Email */

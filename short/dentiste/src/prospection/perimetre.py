@@ -5,6 +5,10 @@
 - ``structures`` : une ligne par structure du périmètre (individuels, groupes, sociétés, centres),
   valeurs RPPS d'origine (``*_rpps``), commune reconstituée et centroïde ;
 - ``diff`` : statut par rapport à l'extraction précédente (``nouveau``, ``déménagé``, ``existant``) ;
+- structures **détachées** (dossier v4.10) : retirées du RPPS alors qu'un décideur y garde une activité
+  libérale sans structure ; ajoutées à ``structures`` telles qu'à leur dernière présence
+  (``detachee`` = vrai, ``derniere_presence_rpps`` = date de cette extraction), d'après l'historique
+  publié pour la même extraction (sinon aucune, avec un avertissement) ;
 - ``apparitions`` : date de la première extraction archivée qui contient chaque structure, ou la
   structure qu'elle reprend **à la même adresse** (succession : changement d'identifiant RPPS, voir
   ``diff`` ; une reprise ailleurs est un déménagement, donc un site nouveau). Les reprises viennent de
@@ -127,6 +131,47 @@ def localise(con: duckdb.DuckDBPyConnection, table: str = "structures") -> None:
     """)
 
 
+def _charger_historique(con: duckdb.DuckDBPyConnection, version: Path | None, jour: str) -> dict:
+    """Reprises vues par l'historique pour l'extraction ``jour`` (rattachement après un détachement),
+    au format attendu par ``diff.compare``."""
+    if version is None or not (version / "succession.parquet").exists():
+        return {}
+    con.execute(f"""
+        CREATE OR REPLACE TABLE hist_succ AS
+        SELECT DISTINCT id_ancien, id_nouveau, meme_adresse FROM read_parquet('{version / 'succession.parquet'}')
+        WHERE jour_nouveau = DATE '{jour}'
+    """)
+    con.execute(f"""
+        CREATE OR REPLACE TABLE hist_prat AS
+        SELECT DISTINCT id_structure, rpps FROM read_parquet('{version / 'praticien_structure.parquet'}')
+        WHERE id_structure IN (SELECT id_ancien FROM hist_succ)
+    """)
+    return {"hist_succ": "hist_succ", "hist_prat": "hist_prat"}
+
+
+def ajouter_detachees(con: duckdb.DuckDBPyConnection, version: Path | None, jour: str,
+                      table: str = "structures") -> int:
+    """Ajoute à ``table`` les structures détachées de la version d'historique, telles qu'à leur dernière
+    présence. Colonnes ``detachee`` et ``derniere_presence_rpps`` ajoutées à toutes les lignes."""
+    con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS detachee BOOLEAN DEFAULT false")
+    con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS derniere_presence_rpps DATE DEFAULT DATE '{jour}'")
+    if version is None or not (version / "structure.parquet").exists():
+        return 0
+    src = f"read_parquet('{version / 'structure.parquet'}')"
+    dispo = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()}
+    cols = [r[0] for r in con.execute(f"DESCRIBE {table}").fetchall()
+            if r[0] in dispo and r[0] not in ("detachee", "derniere_presence_rpps")]
+    liste = ", ".join(f'"{c}"' for c in cols)
+    con.execute(f"""
+        INSERT INTO {table} ({liste}, detachee, derniere_presence_rpps)
+        SELECT {liste}, true, last_seen FROM {src} h
+        WHERE statut = 'détachée' AND NOT EXISTS (SELECT 1 FROM {table} t WHERE t.id_structure = h.id_structure)
+    """)
+    n = con.execute(f"SELECT count(*) FROM {table} WHERE detachee").fetchall()[0][0]
+    log.info("Périmètre : %s structure(s) détachée(s) ajoutée(s) (adresse de dernière présence)", n)
+    return n
+
+
 def prepare(con: duckdb.DuckDBPyConnection | None = None, *, snapshot: str | None = None) -> Perimetre:
     """Charge l'extraction ``snapshot`` (défaut : la plus récente) et la compare à la précédente."""
     con = con or duckdb.connect()
@@ -141,13 +186,20 @@ def prepare(con: duckdb.DuckDBPyConnection | None = None, *, snapshot: str | Non
     current = snaps[-1]
     load_activites(con, current)
     build_perimetre(con)
+    from . import historique
+
+    version = historique.version_pour(current.name)
+    if version is None:
+        log.warning("Historique non publié pour l'extraction %s : structures détachées et rattachements "
+                    "non pris en compte", current.name)
+    hist = _charger_historique(con, version, current.name)
     previous = None
     if len(snaps) > 1:
         previous = snaps[-2]
         load_activites(con, previous, "old_activites")
         build_perimetre(con, "old_activites", "old_structures")
-        compare(con, "old_structures", "structures")
-    from . import historique
+        compare(con, "old_structures", "structures", **hist)
+    ajouter_detachees(con, version, current.name)
 
     reprises = historique.successions(current.name) or []
     if previous:

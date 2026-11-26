@@ -21,6 +21,12 @@ Statut d'un site dans l'extraction récente :
 - ``existant``  : sinon (dont une structure qui reprend une autre à la même adresse).
 Les sites de l'ancienne extraction absents de la nouvelle sont ``remplacé`` s'ils sont repris,
 ``disparu`` sinon.
+
+**Rattachement** (dossier v4.10) : un décideur peut rester plusieurs extractions sans structure avant
+d'être rattaché à une nouvelle structure ; l'ancienne n'est alors pas dans l'extraction précédente.
+``compare`` accepte les reprises vues par l'historique (``hist_succ`` : id_ancien, id_nouveau,
+meme_adresse ; ``hist_prat`` : id_structure, rpps des anciennes) : elles comptent comme des reprises
+du différentiel, et le décideur rattaché n'est pas « nouveau ».
 """
 
 from __future__ import annotations
@@ -69,14 +75,25 @@ def successions(con: duckdb.DuckDBPyConnection, old_sites: str, new_sites: str, 
     return table
 
 
-def compare(con: duckdb.DuckDBPyConnection, old_sites: str, new_sites: str, table: str = "diff") -> str:
+def compare(con: duckdb.DuckDBPyConnection, old_sites: str, new_sites: str, table: str = "diff", *,
+            hist_succ: str | None = None, hist_prat: str | None = None) -> str:
     succ = successions(con, old_sites, new_sites, f"{table}_succession")
+    if hist_succ:
+        con.execute(f"""
+            INSERT INTO {succ}
+            SELECT DISTINCT h.id_ancien, h.id_nouveau, h.meme_adresse FROM {hist_succ} h
+            WHERE EXISTS (SELECT 1 FROM {new_sites} n WHERE n.id_structure = h.id_nouveau)
+              AND NOT EXISTS (SELECT 1 FROM {old_sites} o WHERE o.id_structure = h.id_ancien)
+              AND NOT EXISTS (SELECT 1 FROM {succ} s WHERE s.id_ancien = h.id_ancien AND s.id_nouveau = h.id_nouveau)
+        """)
+    prat_hist = f"UNION SELECT id_structure, rpps FROM {hist_prat}" if hist_prat else ""
     con.execute(f"""
         CREATE OR REPLACE TABLE {table} AS
         WITH old_dec AS (
             SELECT id_structure, unnest(rpps_decideurs) AS rpps FROM {old_sites}
         ), old_prat AS (
             SELECT id_structure, unnest(rpps_praticiens) AS rpps FROM {old_sites}
+            {prat_hist}
         ), new_dec AS (
             SELECT id_structure, unnest(rpps_decideurs) AS rpps FROM {new_sites}
         ), origine AS (     -- la structure elle-même et celles qu'elle reprend
