@@ -333,6 +333,39 @@ def test_historique_evenements(tmp_path):
     assert con.execute("SELECT count(*) FROM ids_vus WHERE type = 'praticien' AND id = 'r9'").fetchone()[0] == 1
 
 
+def test_historique_devenir_des_praticiens_disparus(tmp_path):
+    """Cas réels du 20/11/2026 : BITTON (Saint-Maurice) garde son autre cabinet libéral, TRUJILLO (Digne)
+    ne reste que salarié en centre de santé ; un troisième n'a plus aucune ligne au RPPS."""
+    X = ("X", "4 rue des reservoirs", "94410", None, ["r10"], ["r10"])
+    Y = ("Y", "24 av des canadiens", "94410", None, ["r10"], ["r10"])
+    Z = ("Z", "2 rue lesseps", "04000", None, ["r11"], ["r11"])
+    W = ("W", "1 rue w", "21000", None, ["r12"], ["r12"])
+    jours = {"2026-11-19": [X, Y, Z, W], **{f"2026-11-2{i}": [Y] for i in range(3)}}
+    out = _snapshots(tmp_path, jours)
+
+    def lignes(j):
+        l = [("r10", "MAXIME BITTON", "L", "SA07", "Y", "CABINET DU DR BITTON", "24 AV DES CANADIENS", "94410", "ST MAURICE"),
+             ("r11", "TOM TRUJILLO", "S", "SA05", "C", "CDS CLINADENT", "5 SAINT ROCH", "83200", "TOULON")]
+        if j == "2026-11-19":
+            l += [("r10", "MAXIME BITTON", "L", "SA07", "X", "CABINET DU DR BITTON", "4 RUE DES RESERVOIRS", "94410", None),
+                  ("r11", "TOM TRUJILLO", "L", "SA07", "Z", "CABINET DU DR TRUJILLO", "2 RUE LESSEPS", "04000", "DIGNE"),
+                  ("r12", "ANNE W", "L", "SA07", "W", "CABINET W", "1 RUE W", "21000", "DIJON")]
+        return l
+    for j, p in out.items():
+        con = duckdb.connect()
+        con.execute("CREATE TABLE a (rpps VARCHAR, nom VARCHAR, mode VARCHAR, secteur VARCHAR, id_structure VARCHAR, "
+                    "raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, commune VARCHAR)")
+        con.executemany("INSERT INTO a VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", lignes(j))
+        con.execute(f"COPY a TO '{p.parent / historique.ACTIVITES}' (FORMAT parquet)")
+    con = duckdb.connect()
+    historique.construire(con, out)
+    detail = dict(con.execute("SELECT id_structure, detail FROM evenement WHERE type = 'disparu'").fetchall())
+    assert set(detail) == {"X", "Z", "W"}
+    assert "MAXIME BITTON (RPPS r10) : toujours libéral, CABINET DU DR BITTON, 24 AV DES CANADIENS" in detail["X"]
+    assert "TOM TRUJILLO (RPPS r11) : désormais salarié seulement, CDS CLINADENT, 5 SAINT ROCH, 83200 TOULON" in detail["Z"]
+    assert "ANNE W (RPPS r12) : plus aucune activité de chirurgien-dentiste au RPPS" in detail["W"]
+
+
 def test_historique_continue_apres_un_long_arret(tmp_path):
     """Machine éteinte du 02 au 14/11 : l'historique reprend à partir de la dernière extraction valide.
     Rien n'est perdu (dates moins précises : jour_precedent = 01/11) et l'absence ne crée pas de
