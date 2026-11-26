@@ -529,6 +529,86 @@ LIBELLES = {"apparu": "Nouveau cabinet", "succession": "Succession", "praticien_
             "demenage": "Déménagement", "contact_modifie": "Contact modifié", "detachee": "Détachée",
             "disparu": "Disparu",
             "reapparu": "Réapparu"}
+# Ce que chaque événement veut dire. Le RPPS ne donne jamais la raison d'un changement : les causes
+# sont des possibilités à vérifier, pas des constats. Repris dans la feuille « Signification » de
+# l'export et dans le README (§ « Ce que veut dire un événement »).
+SIGNIFICATION = {
+    "apparu": (
+        "Une structure jamais vue dans notre archive (la première extraction archivée est le stock et "
+        "ne produit aucun événement).",
+        "Ouverture d'un cabinet ou d'un centre de santé ; création d'une société d'exercice (SELARL, "
+        "SELAS…) par un praticien déjà installé ; reprise d'un cabinet par un confrère qui n'y exerçait "
+        "pas (l'ancienne structure est alors « Disparu », souvent à la même adresse) ; nouvel identifiant "
+        "donné par l'ANS sans praticien commun avec l'ancien ; inscription tardive d'un cabinet existant.",
+        "Le RPPS n'a aucune date d'ouverture : la date est celle de notre première extraction qui la "
+        "contient. Un « Nouveau praticien » sur la même structure rend l'installation probable. "
+        "Annuaire des entreprises : date de création du SIREN.",
+    ),
+    "praticien_nouveau": (
+        "Un décideur (titulaire ou associé libéral) dont le numéro RPPS n'apparaissait dans aucune "
+        "structure du périmètre auparavant.",
+        "Première installation (après les études, des remplacements ou un exercice salarié) ; arrivée "
+        "de l'étranger ou d'une autre région hors de notre archive ; reprise d'activité libérale après "
+        "une interruption. Un collaborateur du périmètre qui devient associé n'est pas « nouveau ».",
+        "C'est le meilleur signal d'une primo-installation, mais pas une certitude : l'archive ne remonte "
+        "qu'à sa première extraction.",
+    ),
+    "demenage": (
+        "L'adresse (numéro, voie) ou le code postal de la structure a changé ; ou, avec une succession, "
+        "la structure qui reprend est à une autre adresse (« detail » donne l'adresse précédente).",
+        "Déménagement réel du cabinet ; correction ou complément d'adresse (numéro ajouté, voie "
+        "réécrite) par le praticien ou l'Ordre ; réorganisation d'un groupe sur un autre site.",
+        "Comparer avec « detail » : une simple réécriture de la même adresse n'est pas un déménagement.",
+    ),
+    "contact_modifie": (
+        "Le téléphone ou l'e-mail inscrit au RPPS pour la structure a changé (ajout, suppression ou "
+        "nouvelle valeur).",
+        "Nouveau numéro ou nouvelle ligne ; passage par un secrétariat ou une plateforme de rendez-vous ; "
+        "correction d'une erreur ; numéro retiré par le praticien.",
+        "Ne dit rien sur l'activité du cabinet. La valeur actuelle est dans « telephone_rpps ».",
+    ),
+    "succession": (
+        "La structure reprend « id_precedent », retirée peu avant : elles partagent au moins un praticien "
+        "(décideur d'un côté ou de l'autre).",
+        "Le plus souvent administratif, sans changement sur place : nouvel identifiant RPPS, cabinet "
+        "individuel transformé en société d'exercice, groupe scindé en une structure par praticien, "
+        "praticien rattaché à la structure d'un confrère à la même adresse, fusion. Une vente à un "
+        "confrère qui n'y exerçait pas n'est pas une succession (pas de praticien commun).",
+        "« detail » : même adresse, autre adresse ou fusion. L'ancienne structure prend le statut "
+        "« remplacée » ; la nouvelle garde sa date d'apparition.",
+    ),
+    "detachee": (
+        f"Structure absente de {DELAI_DISPARU} extractions consécutives, mais un de ses décideurs "
+        "(colonne « rpps ») reste inscrit en libéral avec une activité sans structure, apparue à sa place.",
+        "L'ANS a retiré la structure alors que le praticien exerce toujours : mise à jour administrative "
+        "en cours (changement de société, transfert, radiation de l'ancienne société). Cas réels : "
+        "SELARL MAUD COTRET (Reims) et SELARL DOCTEUR AMELIE REIBEL DOMERGUE (Paris), toujours sur "
+        "l'annuaire santé Ameli.",
+        "Annuaire santé Ameli ou annuaire.sante.fr (numéro RPPS). Si le praticien est rattaché plus tard à "
+        "une nouvelle structure, cela devient une « Succession » ; si son activité sans structure prend "
+        "fin sans rattachement, un « Disparu ». Livrée avec l'adresse de sa dernière présence.",
+    ),
+    "disparu": (
+        f"Structure absente de {DELAI_DISPARU} extractions consécutives, sans structure qui la reprenne "
+        "et sans décideur resté inscrit sans structure (ou à la fin d'un détachement).",
+        "Fermeture du cabinet ; départ à la retraite ; décès ; cessation ou suspension d'activité ; "
+        "départ à l'étranger ; passage au salariat (centre de santé, hôpital) ; cabinet vendu à un confrère "
+        "qui n'y exerçait pas (le repreneur apparaît en « Nouveau cabinet », souvent à la même adresse) ; "
+        "regroupement dans une structure sans praticien commun ; retard ou erreur de l'ANS.",
+        "Le RPPS ne dit pas laquelle. Chercher les praticiens de la structure sur l'annuaire santé Ameli "
+        "ou annuaire.sante.fr : plus inscrits du tout (retraite, décès, radiation), inscrits ailleurs "
+        "(nouveau lieu ou salariat) ; un « Nouveau cabinet » à la même adresse et au même moment fait "
+        "penser à une reprise. Les structures disparues ne sont pas livrées.",
+    ),
+    "reapparu": (
+        "Structure de nouveau présente après avoir été déclarée disparue (« detail » : nombre "
+        "d'extractions d'absence).",
+        "Retrait temporaire ou erreur de publication de l'ANS ; correction après signalement ; reprise "
+        "d'activité après une interruption (congé, maladie, suspension).",
+        "Un retour n'est jamais compté comme un nouveau cabinet. Un « Disparu » récent peut donc encore "
+        "s'annuler de fait.",
+    ),
+}
 COLONNES_EXPORT = [
     ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
     ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
@@ -566,16 +646,10 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
         ("Lignes", str(len(lignes))),
         ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
                              "tous les jours)."),
-        ("Détachée", f"Absente de {etat.get('delai_disparu', DELAI_DISPARU)} extractions consécutives, mais "
-                     "un décideur (colonne rpps) garde une activité libérale sans structure dans le RPPS : la "
-                     "structure a été retirée, le cabinet exerce probablement toujours (à vérifier sur "
-                     "l'annuaire santé Ameli). Elle reste livrée avec son adresse de dernière présence."),
-        ("Disparu", f"Absente de {etat.get('delai_disparu', DELAI_DISPARU)} extractions consécutives, sans "
-                    "structure qui la reprenne ni décideur resté sans structure (ou à la fin de ce "
-                    "détachement)."),
-        ("Succession", "La structure reprend « id_precedent » (même praticien) : changement d'identifiant "
-                       "RPPS, scission ou rattachement à la même adresse. Un déménagement s'y ajoute si "
-                       "l'adresse change."),
+        ("Événements", "Feuille « Signification » : pour chaque événement, ce que le RPPS montre, ses causes "
+                       "possibles et ce qu'il faut vérifier. Le RPPS ne donne jamais la raison d'un "
+                       "changement : un « Disparu » peut être une fermeture, une retraite, une vente, un "
+                       "passage au salariat ou un retard de l'ANS."),
         ("adresse, telephone_rpps, statut_structure", "Dernière présence connue de la structure dans "
                                                       "l'archive (présente, absente, détachée, disparue, "
                                                       "remplacée)."),
@@ -588,5 +662,13 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
         rows.append([v.isoformat() if isinstance(v, date) else v for v in r])
     add_table_sheet(wb, "Événements", [c for c, _ in COLONNES_EXPORT], rows,
                     widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 18})
+    sig = add_table_sheet(wb, "Signification", ["evenement", "ce_que_montre_le_rpps", "causes_possibles", "a_verifier"],
+                    [[LIBELLES[t], *SIGNIFICATION[t]] for t in TYPES_EVENEMENT],
+                    widths={"evenement": 18, "ce_que_montre_le_rpps": 50, "causes_possibles": 70,
+                            "a_verifier": 60})
+    from openpyxl.styles import Alignment
+    for ligne in sig.iter_rows(min_row=2):
+        for cell in ligne:
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
     wb.save(path)
     return path

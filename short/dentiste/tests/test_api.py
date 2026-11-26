@@ -385,6 +385,9 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert len(lignes) - 1 == len(attendus) > 0 and all(l[2] == "Nouveau cabinet" for l in lignes[1:])
     garde = {k: v for k, v in wb["Lisez-moi"].iter_rows(values_only=True)}
     assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes"] == str(len(attendus))
+    sens = list(wb["Signification"].iter_rows(values_only=True))
+    assert [l[0] for l in sens[1:]] == [historique.LIBELLES[t] for t in historique.TYPES_EVENEMENT]
+    assert all(all(l) for l in sens[1:]) and "retraite" in dict((l[0], l[2]) for l in sens)["Disparu"]
     assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
 
 
