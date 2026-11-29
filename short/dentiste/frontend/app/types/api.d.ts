@@ -284,7 +284,12 @@ export interface paths {
         get: operations["lire_prospect_v1_prospects__id___get"];
         put?: never;
         post?: never;
-        /** Supprimer Prospect */
+        /**
+         * Supprimer Prospect
+         * @description Supprime un prospect ; ses conversations et sa fiche client éventuelle restent, détachées.
+         *     Refusé si le prospect a refusé d'être recontacté : le refus doit rester connu, sinon une
+         *     réimportation de la liste le rendrait de nouveau contactable.
+         */
         delete: operations["supprimer_prospect_v1_prospects__id___delete"];
         options?: never;
         head?: never;

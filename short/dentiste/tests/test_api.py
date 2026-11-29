@@ -535,6 +535,14 @@ def test_prospects_et_conversations_base_seule_source(client, db, tmp_path, monk
     lu = relances.lire_suivi(x)
     assert lu[0]["entreprise"] == "Laboratoire Martin" and lu[0]["prevente"] == "devis signé"
     assert len(lu) == 3
+    # suppression : refusée tant que le refus doit rester connu ; sinon la conversation reste, détachée
+    assert client.delete(f"/v1/prospects/{pid}").status_code == 409
+    autre = client.post("/v1/prospects", json={"segment": "agent", "nom": "Durand", "code_postal": "21000"}).json()["id"]
+    c2 = client.post("/v1/conversations", json={"prospect_id": autre, "champs": {"date": "2026-11-25"}}).json()
+    assert client.delete(f"/v1/prospects/{autre}").status_code == 204
+    assert client.get(f"/v1/prospects/{autre}").status_code == 404
+    assert client.delete(f"/v1/prospects/{autre}").status_code == 404
+    assert next(x for x in client.get("/v1/conversations").json() if x["id"] == c2["id"])["prospect_id"] is None
 
 
 def test_prospect_messages_et_extrait(v4env, client, db):  # noqa: F811

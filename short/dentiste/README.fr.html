@@ -347,8 +347,10 @@ vérifier le contenu à tout moment (avant tout message ou réponse ;
 dossier à part <code>data/out/apercu-extrait/</code>, fichiers préfixés
 <code>APERCU-</code>, marqués « NE PAS ENVOYER ») ; l’extrait de 20
 lignes à envoyer, seulement après avoir coché que le prospect a répondu
-« extrait » ; une nouvelle conversation ; le refus d’être
-recontacté</td>
+« extrait » ; une nouvelle conversation ; le refus d’être recontacté ;
+la suppression (ses conversations restent, détachées ; refusée pour un
+prospect qui a refusé d’être recontacté, pour que le refus reste
+connu)</td>
 </tr>
 <tr class="odd">
 <td><strong>Conversations</strong></td>
@@ -584,7 +586,8 @@ extrait »</strong> ; avec <code>?apercu=true</code>, le même contenu en
 aperçu de vérification (dossier à part, préfixe <code>APERCU-</code>,
 mention « NE PAS ENVOYER »). Un prospect marqué <code>opposition</code>
 n’a droit ni à l’un ni à l’autre, et le refus est recopié dans ses
-conversations.</li>
+conversations ; <code>DELETE</code> répond 409 pour lui, pour qu’une
+réimportation ne le rende pas de nouveau contactable.</li>
 <li><strong>Conversations :</strong>
 <code>GET/POST /v1/conversations</code>,
 <code>PATCH /v1/conversations/{id}</code> (champs de la fiche de notes,

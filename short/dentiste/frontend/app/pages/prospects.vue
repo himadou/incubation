@@ -112,6 +112,15 @@ async function opposition(p: Prospect) {
   await charger()
 }
 
+// Ses conversations et sa fiche client restent, détachées. Un prospect qui a refusé d'être recontacté est gardé
+// (l'API refuse) : le refus doit rester connu, sinon une réimportation de la liste le rendrait contactable.
+async function supprimer(p: Prospect) {
+  const qui = [`${p.prenom} ${p.nom}`.trim(), p.entreprise].filter(Boolean).join(' – ')
+  if (!confirm(`Supprimer le prospect ${qui} ? Ses conversations restent dans le suivi, sans lien vers lui.`)) return
+  await appel(api.DELETE('/v1/prospects/{id_}', { params: { path: { id_: p.id } } }), 'Prospect supprimé')
+  await charger()
+}
+
 // Recherche à la main sur LinkedIn (pas de moissonnage) : ouvre la recherche de personnes sur le nom de l'entreprise,
 // ou le profil s'il est déjà connu.
 function lienLinkedin(p: Prospect) {
@@ -133,7 +142,11 @@ function actions(p: Prospect) {
     { label: 'Nouvelle conversation', icon: 'i-lucide-message-square-plus', onSelect: () => conversation(p) }
   ], [
     { label: 'Modifier', icon: 'i-lucide-pencil', onSelect: () => modifier(p) },
-    { label: 'Refuse d\'être recontacté', icon: 'i-lucide-ban', color: 'error' as const, disabled: !!p.opposition, onSelect: () => opposition(p) }
+    { label: 'Refuse d\'être recontacté', icon: 'i-lucide-ban', color: 'error' as const, disabled: !!p.opposition, onSelect: () => opposition(p) },
+    {
+      label: p.opposition ? 'Supprimer (gardé : a refusé d\'être recontacté)' : 'Supprimer', icon: 'i-lucide-trash-2',
+      color: 'error' as const, disabled: !!p.opposition, onSelect: () => supprimer(p)
+    }
   ]]
 }
 </script>

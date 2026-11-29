@@ -863,6 +863,7 @@
           "prospects"
         ],
         "summary": "Supprimer Prospect",
+        "description": "Supprime un prospect ; ses conversations et sa fiche client éventuelle restent, détachées.\nRefusé si le prospect a refusé d'être recontacté : le refus doit rester connu, sinon une\nréimportation de la liste le rendrait de nouveau contactable.",
         "operationId": "supprimer_prospect_v1_prospects__id___delete",
         "parameters": [
           {

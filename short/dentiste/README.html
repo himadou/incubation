@@ -342,7 +342,9 @@ time (before any message or reply; separate
 <code>data/out/apercu-extrait/</code> folder, files prefixed
 <code>APERCU-</code>, marked « NE PAS ENVOYER »); the 20-line extract to
 send, only after ticking that the prospect replied « extrait »; a new
-conversation; refusal of contact</td>
+conversation; refusal of contact; deletion (the prospect’s conversations
+stay, detached; refused for a prospect who refused contact, so the
+refusal stays known)</td>
 </tr>
 <tr class="odd">
 <td><strong>Conversations</strong></td>
@@ -564,7 +566,8 @@ prospect replied « extrait »</strong>; with <code>?apercu=true</code>,
 the same content as a preview for checking (separate folder,
 <code>APERCU-</code> prefix, « NE PAS ENVOYER » warning). A prospect
 marked <code>opposition</code> gets neither, and the refusal is copied
-to their conversations.</li>
+to their conversations; <code>DELETE</code> answers 409 for them, so a
+re-import cannot make them contactable again.</li>
 <li><strong>Conversations:</strong>
 <code>GET/POST /v1/conversations</code>,
 <code>PATCH /v1/conversations/{id}</code> (fields of the notes sheet,

@@ -112,7 +112,11 @@ def maj_prospect(id_: int, m: s.ProspectMaj, c: sqlite3.Connection = Depends(con
 
 @router.delete("/prospects/{id_}", status_code=204, tags=["prospects"])
 def supprimer_prospect(id_: int, c: sqlite3.Connection = Depends(con)):
-    _ligne(c, "prospect", id_)
+    """Supprime un prospect ; ses conversations et sa fiche client éventuelle restent, détachées.
+    Refusé si le prospect a refusé d'être recontacté : le refus doit rester connu, sinon une
+    réimportation de la liste le rendrait de nouveau contactable."""
+    if _ligne(c, "prospect", id_)["opposition"]:
+        raise HTTPException(409, "Ce prospect a refusé d'être recontacté : il est gardé pour que le refus reste connu")
     c.execute("DELETE FROM prospect WHERE id = ?", (id_,))
     return Response(status_code=204)
 
