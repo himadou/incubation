@@ -748,9 +748,11 @@ def score(labo: dict, aujourd_hui: date, *, evenements_proches: int | None = Non
     age = anciennete_ans(labo, aujourd_hui)
     if age is not None and age < prm["recent_ans"]:
         ajouter("recent", f"Créé il y a moins de {prm['recent_ans']} ans", p["recent"])
-    if evenements_proches is not None and evenements_proches >= prm["zone_active_min"]:
-        ajouter("zone_active", f"Zone active : {evenements_proches} cabinets nouveaux, déménagés ou repris à moins de "
-                               f"{rayon_km:g} km", p["zone_active"])
+    if evenements_proches:      # proportionnel au nombre d'événements, plafonné
+        pluriel = "s" if evenements_proches > 1 else ""
+        ajouter("zone_active", f"Zone active : {evenements_proches} cabinet{pluriel} nouveau{'x' if pluriel else ''}, "
+                               f"déménagé{pluriel} ou repris à moins de {rayon_km:g} km",
+                min(p["zone_active"] * evenements_proches, p["zone_active_plafond"]))
     actifs = sorted(set(labo["signaux"]) & set(prm["signaux_actifs"]))
     if actifs:
         ajouter("signal_actif", "Prospection active (saisie à la main) : " + ", ".join(TYPES_SIGNAL[t] for t in actifs),

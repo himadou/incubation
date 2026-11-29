@@ -539,7 +539,9 @@ def test_zone_active_compte_rayon_periode_etablissements(base, historique_fictif
     assert n == {"111111111": 3, "444444444": 2}
     alpha = next(x for x in res["labos"] if x["siren"] == "111111111")
     zone = next(c for c in alpha["score_detail"] if c["critere"] == "zone_active")
-    assert zone["points"] == 2 and "3 cabinets" in zone["libelle"] and "40 km" in zone["libelle"]
+    assert zone["points"] == 3 and "3 cabinets" in zone["libelle"] and "40 km" in zone["libelle"]
+    gamma = next(x for x in res["labos"] if x["siren"] == "444444444")
+    assert next(c["points"] for c in gamma["score_detail"] if c["critere"] == "zone_active") == 2
     # période plus longue : l'événement de 2025 entre ; rayon de 1 km : Dijon (≈ 3,6 km) sort
     assert {x["siren"]: x["nb_evenements_proches"] for x in _cherche(base, periode_jours=730)["labos"]}["444444444"] == 3
     assert {x["siren"]: x["nb_evenements_proches"] for x in _cherche(base, rayon_km=1)["labos"]} == {
@@ -655,3 +657,12 @@ def test_compteurs_de_facettes_egaux_aux_resultats(base, historique_fictif, filt
             assert _cherche(base, **f)["total"] == v["nombre"], (nom, v)
             verifies += 1
     assert verifies >= 15
+
+
+def test_points_zone_active_proportionnels_et_plafonnes(base):
+    labo = labos._charger(base, ["444444444"])[0]
+    labo["univers"] = labos.univers(labo)
+    pts = {n: next((c["points"] for c in labos.score(labo, AUJOURDHUI, evenements_proches=n, rayon_km=40)[1]
+                    if c["critere"] == "zone_active"), 0) for n in (None, 0, 1, 2, 3, 4, 9)}
+    plafond = labos.bareme()["poids"]["zone_active_plafond"]
+    assert pts == {None: 0, 0: 0, 1: 1, 2: 2, 3: 3, 4: min(4, plafond), 9: plafond}

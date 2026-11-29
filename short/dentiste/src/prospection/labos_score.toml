@@ -7,12 +7,12 @@ tranche_3_9 = 3           # tranches Insee 02 et 03
 societe = 1               # pas un entrepreneur individuel
 independant = 1           # un seul établissement ouvert
 recent = 1                # créé il y a moins de « recent_ans » ans
-zone_active = 2           # au moins « zone_active_min » cabinets nouveaux dans le rayon (étape 6)
+zone_active = 1           # par cabinet nouveau, déménagé ou repris dans le rayon sur la période…
+zone_active_plafond = 4   # … plafonné à ce total
 signal_actif = 2          # par signal saisi à la main de prospection active…
 signal_plafond = 4        # … plafonné à ce total
 resultat_positif = 1      # comptes publiés avec résultat net positif
 
 [parametres]
 recent_ans = 5
-zone_active_min = 2
 signaux_actifs = ["offre_essai", "recrutement_commercial"]
