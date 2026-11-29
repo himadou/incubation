@@ -118,6 +118,11 @@ class Prospect(BaseModel):
     notes: str
     cree_le: str
     maj_le: str
+    siren: str | None = Field(None, description="labo recruté depuis la page Recrutement (un prospect par SIREN)")
+    motif_recrutement: str = ""
+    distance_km: float | None = None
+    ref_structure: str | None = None
+    recrute_le: str | None = None
 
 
 class Conversation(BaseModel):
@@ -447,6 +452,8 @@ class LaboResume(BaseModel):
     score_detail: list[CritereScore]
     nb_evenements_proches: int | None = Field(None, description="cabinets nouveaux dans le rayon (étape 6)")
     signaux: list[str]
+    statut_recrutement: Literal["nouveau", "prospect", "conversation", "refus"]
+    prospect_id: int | None = None
 
 
 class ListeLabos(BaseModel):
@@ -597,4 +604,44 @@ class ReferentielsLabos(BaseModel):
     prereglages: list[Prereglage]
     rayon: Rayon
     tris: list[str]
+    statuts: list[Choix]
     bareme: dict[str, Any] = Field(description="poids du score (labos_score.toml, hypothèses)")
+
+
+class RecrutementEntree(BaseModel):
+    motif: str = Field("", max_length=2000, description="pourquoi ce labo (zone, cabinet nouveau proche, profil…)")
+    siret: str | None = Field(None, description="établissement retenu (le plus proche du point) ; défaut : le siège")
+    distance_km: float | None = Field(None, ge=0)
+    ref_structure: str | None = Field(None, description="structure RPPS de référence (cabinet d'un événement)")
+
+
+class Recrutement(BaseModel):
+    prospect: Prospect
+    cree: bool = Field(description="false : le labo était déjà dans les prospects, rien n'a été modifié")
+
+
+class LaboARecruter(BaseModel):
+    siren: str
+    siret: str | None = None
+    distance_km: float | None = Field(None, ge=0)
+
+
+class RecrutementLotEntree(BaseModel):
+    labos: list[LaboARecruter] = Field(min_length=1, max_length=500)
+    motif: str = Field("", max_length=2000)
+    ref_structure: str | None = None
+
+
+class RecrutementLotLigne(BaseModel):
+    siren: str
+    prospect_id: int | None = None
+    cree: bool
+    erreur: str | None = None
+
+
+class SignalEntree(BaseModel):
+    type: str
+    source: str = Field(min_length=1, max_length=1000, description="URL ou description de la source (obligatoire)")
+    constate_le: date | None = Field(None, description="date du constat ; défaut : aujourd'hui")
+    valeur: str = Field("", max_length=500)
+    note: str = Field("", max_length=2000)

@@ -4,6 +4,8 @@
 import type { FicheLabo, RechercheLabos } from '~/types'
 
 const props = defineProps<{ siren: string, reference: Pick<RechercheLabos, 'ref_structure' | 'ref_code_postal' | 'ref_commune' | 'ref_lat' | 'ref_lon' | 'rayon_km'> }>()
+// « change » : la liste doit se recharger (statut, score qui dépend des signaux)
+const emit = defineEmits<{ change: [] }>()
 const api = useApi()
 const { referentiels } = useReferentiels()
 const fiche = ref<FicheLabo>()
@@ -24,6 +26,45 @@ const CHANGEMENTS: Record<string, string> = {
   nouveau: 'Apparu dans l\'import', absent: 'Absent de l\'import', tranche: 'Tranche d\'effectif', forme: 'Forme juridique',
   etablissements: 'Établissements ouverts', opposition: 'Opposition à la diffusion'
 }
+// --- recrutement --------------------------------------------------------------------------------------
+const motif = ref('')
+const recrutement = ref(false)
+watch(fiche, (x) => {
+  if (!x) return
+  const ou = x.reference ? `à ${x.distance_km?.toLocaleString('fr-FR')} km de ${x.reference.libelle}` : `${x.commune ?? ''}`
+  motif.value = `Recrutement : ${ou} ; score ${x.score}`
+})
+async function recruter() {
+  if (!fiche.value) return
+  recrutement.value = true
+  const r = await appel(api.POST('/v1/labos/{siren}/recruter', {
+    params: { path: { siren: props.siren } },
+    body: { motif: motif.value, siret: fiche.value.siret_proche, distance_km: fiche.value.distance_km, ref_structure: props.reference.ref_structure }
+  }))
+  recrutement.value = false
+  if (!r) return
+  notifier({ title: r.cree ? 'Ajouté aux prospects' : 'Déjà dans les prospects (rien de modifié)', color: r.cree ? 'success' : 'info' })
+  await charger()
+  emit('change')
+}
+
+// --- signaux saisis à la main -----------------------------------------------------------------------------
+const saisieSignal = ref(false)
+const ouvrirSaisie = () => { saisieSignal.value = true }
+const fermerSaisie = () => { saisieSignal.value = false }
+async function signalEnregistre() {
+  saisieSignal.value = false
+  await charger()
+  emit('change')
+}
+async function supprimerSignal(id: number) {
+  if (!confirm('Supprimer ce signal (saisie erronée) ?')) return
+  await appel(api.DELETE('/v1/labos/signaux/{id_}', { params: { path: { id_: id } } }), 'Signal supprimé')
+  await charger()
+  emit('change')
+}
+const statutLibelle = (v: string) => referentiels.value?.labos.statuts.find(x => x.valeur === v)?.libelle ?? v
+
 // Vérification à la main sur l'annuaire officiel de l'État (lien, pas de moissonnage)
 const lienAnnuaire = computed(() => `https://annuaire-entreprises.data.gouv.fr/entreprise/${props.siren}`)
 </script>
@@ -35,10 +76,25 @@ const lienAnnuaire = computed(() => `https://annuaire-entreprises.data.gouv.fr/e
       <UBadge :color="UNIVERS_COULEUR[fiche.univers]" variant="subtle">Labo {{ UNIVERS_COURT[fiche.univers] }}</UBadge>
       <UBadge v-if="fiche.est_groupe" color="neutral" variant="subtle">groupe industriel</UBadge>
       <UBadge color="primary" variant="soft">score {{ fiche.score }}</UBadge>
+      <UBadge :color="STATUT_COULEUR[fiche.statut_recrutement]" variant="subtle">{{ statutLibelle(fiche.statut_recrutement) }}</UBadge>
       <span v-if="fiche.distance_km !== null && fiche.distance_km !== undefined" class="text-muted">
         à {{ fiche.distance_km.toLocaleString('fr-FR') }} km de {{ fiche.reference?.libelle }}
       </span>
     </div>
+
+    <section class="rounded-md border border-default p-3 space-y-2">
+      <template v-if="fiche.statut_recrutement === 'nouveau'">
+        <UFormField label="Motif (gardé dans le prospect)">
+          <UTextarea v-model="motif" :rows="2" autoresize class="w-full" />
+        </UFormField>
+        <UButton icon="i-lucide-user-plus" label="Recruter (ajouter aux prospects)" :loading="recrutement" @click="recruter" />
+        <p class="text-xs text-muted">Crée un prospect « labo » sans nom de contact : la personne se trouve à la main. Rien n'est envoyé.</p>
+      </template>
+      <template v-else>
+        <p>{{ statutLibelle(fiche.statut_recrutement) }}.</p>
+        <UButton size="sm" variant="outline" icon="i-lucide-users" label="Voir dans Prospects" :to="{ path: '/prospects', query: { id: fiche.prospect_id ?? undefined } }" />
+      </template>
+    </section>
 
     <section>
       <h3 class="font-semibold mb-2">Entreprise</h3>
@@ -93,15 +149,24 @@ const lienAnnuaire = computed(() => `https://annuaire-entreprises.data.gouv.fr/e
     </section>
 
     <section>
-      <h3 class="font-semibold mb-2">Signaux saisis à la main</h3>
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-semibold">Signaux saisis à la main</h3>
+        <UButton v-if="!saisieSignal" size="xs" variant="outline" icon="i-lucide-plus" label="Ajouter" @click="ouvrirSaisie" />
+      </div>
+      <RecrutementSignal v-if="saisieSignal" :siren="siren" class="mb-3" @enregistre="signalEnregistre" @annuler="fermerSaisie" />
       <ul v-if="fiche.signaux_saisis.length" class="space-y-1">
-        <li v-for="s in fiche.signaux_saisis" :key="s.id">
-          <UBadge variant="subtle" color="neutral">{{ typeSignal(s.type) }}</UBadge>
-          {{ s.valeur }} <span class="text-xs text-muted">· {{ dateFr(s.date) }}</span>
-          <ULink v-if="s.url_source" :href="s.url_source" target="_blank" class="text-primary text-xs ml-1">source</ULink>
+        <li v-for="s in fiche.signaux_saisis" :key="s.id" class="flex items-start justify-between gap-2">
+          <span>
+            <UBadge variant="subtle" color="neutral">{{ typeSignal(s.type) }}</UBadge>
+            {{ s.valeur }} <span class="text-xs text-muted">· {{ dateFr(s.date) }} ·</span>
+            <ULink v-if="s.url_source.startsWith('http')" :href="s.url_source" target="_blank" class="text-primary text-xs">source</ULink>
+            <span v-else class="text-xs text-muted">{{ s.url_source }}</span>
+            <span v-if="s.note" class="text-xs text-muted block">{{ s.note }}</span>
+          </span>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-trash-2" aria-label="Supprimer le signal" @click="supprimerSignal(s.id)" />
         </li>
       </ul>
-      <p v-else class="text-muted">Aucun signal saisi.</p>
+      <p v-else-if="!saisieSignal" class="text-muted">Aucun signal saisi.</p>
     </section>
 
     <section v-if="fiche.changements.length">
@@ -112,8 +177,6 @@ const lienAnnuaire = computed(() => `https://annuaire-entreprises.data.gouv.fr/e
         </li>
       </ul>
     </section>
-
-    <slot name="actions" :fiche="fiche" />
 
     <p class="text-xs text-muted">Source : {{ fiche.source.libelle }}, données du {{ dateFr(fiche.source.date) }}. La personne à contacter se trouve à la main.</p>
   </div>

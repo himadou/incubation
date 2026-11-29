@@ -137,6 +137,11 @@ const tailleActive = (tranches: string[]) => tranches.every(t => (f.value.tranch
     </div>
 
     <RecrutementFacette
+      :model-value="f.statut ?? []" titre="Statut du recrutement" :options="facettes.statut ?? []"
+      @update:model-value="v => maj('statut', v as RechercheLabos['statut'])"
+    />
+
+    <RecrutementFacette
       :model-value="f.signal ?? []" titre="Signaux saisis à la main" :options="facettes.signal ?? []" :libelles="libellesSignal"
       @update:model-value="v => maj('signal', v)"
     />

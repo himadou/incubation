@@ -51,8 +51,11 @@ const colonnes: TableColumn<Evenement>[] = [
   { accessorKey: 'type', header: 'Événement' },
   { id: 'structure', header: 'Structure' },
   { id: 'lieu', header: 'Lieu' },
-  { accessorKey: 'detail', header: 'Détail' }
+  { accessorKey: 'detail', header: 'Détail' },
+  { id: 'labos', header: '' }
 ]
+// Un cabinet qui apparaît, déménage ou change de mains : les labos à contacter autour de lui (page Recrutement)
+const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien_nouveau', 'reapparu'])
 </script>
 
 <template>
@@ -91,6 +94,12 @@ const colonnes: TableColumn<Evenement>[] = [
         <span class="text-xs text-muted block">{{ row.original.type_structure }}{{ row.original.rpps ? ` · RPPS ${row.original.rpps}` : '' }}</span>
       </template>
       <template #lieu-cell="{ row }">{{ row.original.code_postal }} {{ row.original.commune }}</template>
+      <template #labos-cell="{ row }">
+        <UButton
+          v-if="POUR_RECRUTEMENT.has(row.original.type)" size="xs" variant="outline" icon="i-lucide-radar" label="Labos à proximité"
+          :to="{ path: '/recrutement', query: { ref_structure: row.original.id_structure } }"
+        />
+      </template>
     </UTable>
     <p class="text-xs text-muted mt-4">Source : RPPS – Annuaire Santé. Différentiel calculé sur les extractions archivées ; usage interne.</p>
   </Panneau>

@@ -45,7 +45,50 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   await page.getByRole('button', { name: 'Réinitialiser les filtres' }).click()
   await expect(page.getByText('2 labos dans un rayon de 60 km')).toBeVisible()
 
+  // recrutement groupé : cocher, ajouter à Prospects avec un motif ; le statut passe à « Dans Prospects »
+  await page.getByRole('checkbox', { name: 'Sélectionner LABO ESSAI CERTAIN' }).check()
+  await page.getByRole('button', { name: 'Ajouter à Prospects' }).click()
+  const modale = page.getByRole('dialog', { name: 'Ajouter à Prospects' })
+  await modale.getByRole('textbox').fill('Essai : zone de Dijon')
+  await modale.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(page.getByText('1 labo ajouté aux prospects', { exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: /LABO ESSAI CERTAIN/ }).getByText('Dans Prospects')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Sélectionner LABO ESSAI CERTAIN' })).toBeDisabled()
+
+  // fiche : recruter un labo, saisir un signal (source obligatoire) ; le score se met à jour
+  await page.getByRole('button', { name: 'JEAN ESSAI PROTHESE DENTAIRE' }).click()
+  const fiche2 = page.getByRole('dialog')
+  await fiche2.getByRole('button', { name: 'Recruter (ajouter aux prospects)' }).click()
+  await expect(page.getByText('Ajouté aux prospects', { exact: true })).toBeVisible()
+  await expect(fiche2.getByRole('link', { name: 'Voir dans Prospects' })).toBeVisible()
+  await fiche2.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(fiche2.getByRole('button', { name: 'Enregistrer le signal' })).toBeDisabled()
+  await fiche2.getByPlaceholder(/https/).fill('https://exemple.fr/offre-essai')
+  await fiche2.getByRole('button', { name: 'Enregistrer le signal' }).click()
+  await expect(fiche2.getByText('Prospection active (saisie à la main) : Offre d\'essai')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Prospects : un prospect par labo, avec le motif ; retour à la fiche du labo
+  await page.goto('/prospects')
+  const ligne = page.getByRole('row', { name: /LABO ESSAI CERTAIN/ })
+  await expect(ligne.getByText('Essai : zone de Dijon')).toBeVisible()
+  await ligne.getByRole('button').click()
+  await page.getByRole('menuitem', { name: 'Fiche du labo (Recrutement)' }).click()
+  await expect(page.getByRole('dialog').getByText('Pourquoi ce score')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Voir dans Prospects' })).toBeVisible()
+
   // la fiche d'un labo opposé n'existe pas pour l'interface
   const r = await page.request.get('http://127.0.0.1:8001/v1/labos/900000003')
   expect(r.status()).toBe(404)
+  const rec = await page.request.post('http://127.0.0.1:8001/v1/labos/900000003/recruter', { data: {} })
+  expect(rec.status()).toBe(404)
+
+  // Historique : « Labos à proximité » ouvre la page avec le cabinet comme point de référence
+  await page.goto('/historique')
+  const bouton = page.getByRole('link', { name: 'Labos à proximité' }).first()
+  if (await bouton.count()) {
+    await bouton.click()
+    await expect(page).toHaveURL(/ref_structure=/)
+    await expect(page.getByText(/dans un rayon de 40 km autour de/)).toBeVisible()
+  }
 })

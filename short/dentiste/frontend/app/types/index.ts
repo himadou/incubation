@@ -29,3 +29,7 @@ export type EtatImportLabos = S['EtatImportLabos']
 export type ReferentielsLabos = S['ReferentielsLabos']
 /** Filtres de GET /v1/labos (mêmes noms que les paramètres de l'API et que l'URL de la page). */
 export type RechercheLabos = NonNullable<import('./api').operations['liste_labos_v1_labos_get']['parameters']['query']>
+export type Recrutement = S['Recrutement']
+export type RecrutementLotLigne = S['RecrutementLotLigne']
+export type SignalLabo = S['SignalLabo']
+export type SignalEntree = S['SignalEntree']

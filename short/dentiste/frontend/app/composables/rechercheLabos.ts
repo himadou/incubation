@@ -3,7 +3,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { RechercheLabos } from '~/types'
 
-const LISTES = ['univers', 'tranche', 'nature_juridique', 'signal', 'departement', 'region', 'code_postal', 'commune'] as const
+const LISTES = ['univers', 'tranche', 'nature_juridique', 'signal', 'statut', 'departement', 'region', 'code_postal', 'commune'] as const
 const NOMBRES = ['cree_depuis_ans', 'ca_min', 'ca_max', 'resultat_min', 'resultat_max', 'ref_lat', 'ref_lon', 'rayon_km', 'page'] as const
 const BOOLEENS = ['inclure_groupes', 'holding', 'entrepreneur_individuel', 'cooperative_gie', 'ess', 'comptes_publies',
   'organisme_formation', 'qualiopi'] as const
@@ -60,3 +60,6 @@ export const ancienneteFr = (ans: number | null | undefined) =>
 
 export const UNIVERS_COULEUR: Record<string, 'success' | 'info' | 'warning'> = { certain: 'success', probable: 'info', a_revoir: 'warning' }
 export const UNIVERS_COURT: Record<string, string> = { certain: 'certain', probable: 'probable', a_revoir: 'à revoir' }
+export const STATUT_COULEUR: Record<string, 'neutral' | 'info' | 'success' | 'error'> = {
+  nouveau: 'neutral', prospect: 'info', conversation: 'success', refus: 'error'
+}

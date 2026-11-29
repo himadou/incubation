@@ -14,7 +14,9 @@ const f = ref<RechercheLabos>(depuisQuery(route.query))
 const resultat = ref<ListeLabos>()
 const etatImport = ref<EtatImportLabos>()
 const chargement = ref(false)
-const ouvert = ref<LaboResume | null>(null)
+// fiche ouverte : depuis le tableau, ou par ?labo=<siren> (lien depuis Prospects)
+const ouvert = ref<Pick<LaboResume, 'siren' | 'nom' | 'commune'> | null>(
+  typeof route.query.labo === 'string' ? { siren: route.query.labo, nom: '', commune: null } : null)
 const ficheOuverte = computed({ get: () => !!ouvert.value, set: (v) => { if (!v) ouvert.value = null } })
 
 // --- point de référence ---------------------------------------------------------------------------------
@@ -70,6 +72,7 @@ async function charger() {
   if (r) resultat.value = r
 }
 watch(f, () => {
+  selection.value = {}
   const q = versQuery(f.value)
   if (JSON.stringify(q) !== JSON.stringify(versQuery(depuisQuery(route.query)))) router.replace({ query: q as never })
   clearTimeout(minuterie)
@@ -97,6 +100,24 @@ function reinitialiser() {
 
 // --- tableau --------------------------------------------------------------------------------------------
 const UButton = resolveComponent('UButton')
+const UCheckbox = resolveComponent('UCheckbox')
+// sélection (labos jamais contactés seulement) ; vidée à chaque changement de filtre ou de page
+const selection = ref<Record<string, boolean>>({})
+const selectionnes = computed(() => (resultat.value?.labos ?? []).filter(x => selection.value[x.siren]))
+const selectionnable = (x: LaboResume) => x.statut_recrutement === 'nouveau'
+const colonneSelection: TableColumn<LaboResume> = {
+  id: 'choix',
+  header: ({ table }) => h(UCheckbox, {
+    'modelValue': table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
+    'onUpdate:modelValue': (v: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!v),
+    'aria-label': 'Tout sélectionner'
+  }),
+  cell: ({ row }) => h(UCheckbox, {
+    'modelValue': row.getIsSelected(), 'disabled': !row.getCanSelect(),
+    'onUpdate:modelValue': (v: boolean | 'indeterminate') => row.toggleSelected(!!v),
+    'aria-label': `Sélectionner ${row.original.nom}`
+  })
+}
 function entete(label: string, tri: NonNullable<RechercheLabos['tri']>) {
   return () => h(UButton, {
     label, variant: 'ghost', color: 'neutral', size: 'xs', class: '-mx-2',
@@ -107,6 +128,7 @@ function entete(label: string, tri: NonNullable<RechercheLabos['tri']>) {
 }
 const simple = (label: string) => () => h('span', { class: 'text-xs font-medium' }, label)
 const colonnes = computed<TableColumn<LaboResume>[]>(() => [
+  colonneSelection,
   { id: 'nom', header: entete('Laboratoire', 'nom') },
   { id: 'lieu', header: simple('Commune') },
   ...(aReference.value ? [{ id: 'distance', header: entete('Distance', 'distance') }] : []),
@@ -114,8 +136,40 @@ const colonnes = computed<TableColumn<LaboResume>[]>(() => [
   { id: 'forme', header: simple('Forme') },
   { id: 'anciennete', header: entete('Ancienneté', 'date_creation') },
   { id: 'etablissements', header: simple('Établissements') },
-  { id: 'score', header: entete('Score', 'score') }
+  { id: 'score', header: entete('Score', 'score') },
+  { id: 'statut', header: simple('Statut') }
 ])
+const statutLibelle = (v: string) => referentiels.value?.labos.statuts.find(x => x.valeur === v)?.libelle ?? v
+
+// --- recrutement groupé ---------------------------------------------------------------------------------
+const lotOuvert = ref(false)
+const lotMotif = ref('')
+const lotEnCours = ref(false)
+function ouvrirLot() {
+  const r = resultat.value?.reference
+  lotMotif.value = r ? `Recrutement : rayon de ${r.rayon_km} km autour de ${r.libelle}` : 'Recrutement : filtres de la page Recrutement'
+  lotOuvert.value = true
+}
+async function recruterLot() {
+  lotEnCours.value = true
+  const res = await appel(api.POST('/v1/labos/recruter-lot', { body: {
+    motif: lotMotif.value, ref_structure: f.value.ref_structure ?? null,
+    labos: selectionnes.value.map(x => ({ siren: x.siren, siret: x.siret_proche ?? null, distance_km: x.distance_km ?? null }))
+  } }))
+  lotEnCours.value = false
+  if (!res) return
+  const crees = res.filter(x => x.cree).length
+  const erreurs = res.filter(x => x.erreur)
+  notifier({
+    title: `${crees} labo${crees > 1 ? 's' : ''} ajouté${crees > 1 ? 's' : ''} aux prospects`,
+    description: [res.length - crees - erreurs.length ? `${res.length - crees - erreurs.length} déjà présent(s), non modifié(s)` : '',
+      ...erreurs.map(e => `${e.siren} : ${e.erreur}`)].filter(Boolean).join(' · ') || undefined,
+    color: erreurs.length ? 'warning' : 'success'
+  })
+  lotOuvert.value = false
+  selection.value = {}
+  await charger()
+}
 const page = computed({ get: () => f.value.page ?? 1, set: (p: number) => { f.value = { ...f.value, page: p } } })
 
 const titreReference = computed(() => {
@@ -178,7 +232,17 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
       </aside>
 
       <div class="min-w-0">
-        <UTable :data="resultat?.labos ?? []" :columns="colonnes" :loading="chargement" :ui="{ th: 'px-2 py-2', td: 'px-2 py-2 whitespace-normal align-top text-sm' }">
+        <div class="flex items-center gap-3 mb-2 min-h-8">
+          <template v-if="selectionnes.length">
+            <span class="text-sm">{{ selectionnes.length }} sélectionné{{ selectionnes.length > 1 ? 's' : '' }}</span>
+            <UButton size="sm" icon="i-lucide-user-plus" label="Ajouter à Prospects" @click="ouvrirLot" />
+            <UButton size="sm" variant="ghost" color="neutral" label="Désélectionner" @click="selection = {}" />
+          </template>
+          <span v-else class="text-xs text-muted">Cocher des labos jamais contactés pour les ajouter aux prospects.</span>
+        </div>
+        <UTable
+          v-model:row-selection="selection" :get-row-id="(x: LaboResume) => x.siren" :row-selection-options="{ enableRowSelection: r => selectionnable(r.original) }"
+          :data="resultat?.labos ?? []" :columns="colonnes" :loading="chargement" :ui="{ th: 'px-2 py-2', td: 'px-2 py-2 whitespace-normal align-top text-sm' }">
           <template #nom-cell="{ row }">
             <UButton variant="link" color="neutral" class="p-0 font-medium text-left whitespace-normal max-w-64" :label="row.original.nom" @click="ouvert = row.original" />
             <div class="flex flex-wrap gap-1 mt-0.5">
@@ -201,6 +265,12 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
               <UBadge color="primary" variant="soft" class="tabular-nums">{{ row.original.score }}</UBadge>
             </UTooltip>
           </template>
+          <template #statut-cell="{ row }">
+            <UBadge v-if="row.original.statut_recrutement !== 'nouveau'" size="sm" :color="STATUT_COULEUR[row.original.statut_recrutement]" variant="subtle">
+              {{ statutLibelle(row.original.statut_recrutement) }}
+            </UBadge>
+            <span v-else class="text-xs text-muted">jamais contacté</span>
+          </template>
           <template #empty>
             <div class="py-8 text-center space-y-2">
               <p class="text-muted">{{ aReference ? `Aucun labo dans un rayon de ${rayon} km avec ces filtres.` : 'Aucun labo avec ces filtres.' }}</p>
@@ -219,10 +289,31 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
       </div>
     </div>
 
-    <USlideover v-model:open="ficheOuverte" :title="ouvert?.nom ?? ''" :description="ouvert ? `${ouvert.commune ?? ''} · SIREN ${ouvert.siren}` : ''" :ui="{ content: 'max-w-xl' }">
+    <USlideover v-model:open="ficheOuverte" :title="ouvert?.nom || 'Laboratoire'" :description="ouvert ? `${ouvert.commune ? `${ouvert.commune} · ` : ''}SIREN ${ouvert.siren}` : ''" :ui="{ content: 'max-w-xl' }">
       <template #body>
-        <RecrutementFiche v-if="ouvert" :siren="ouvert.siren" :reference="reference" />
+        <RecrutementFiche v-if="ouvert" :siren="ouvert.siren" :reference="reference" @change="charger" />
       </template>
     </USlideover>
+
+    <UModal v-model:open="lotOuvert" title="Ajouter à Prospects">
+      <template #body>
+        <div class="space-y-3 text-sm">
+          <p>{{ selectionnes.length }} labo{{ selectionnes.length > 1 ? 's' : '' }} : {{ selectionnes.map(x => x.nom).join(', ') }}.</p>
+          <UFormField label="Motif (gardé dans chaque prospect)">
+            <UTextarea v-model="lotMotif" :rows="2" autoresize class="w-full" />
+          </UFormField>
+          <p class="text-xs text-muted">
+            Un prospect « labo » par SIREN, sans nom de contact (il se trouve à la main), avec l'établissement le plus proche et sa distance.
+            Un labo déjà présent n'est pas modifié. Rien n'est envoyé.
+          </p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2 w-full">
+          <UButton color="neutral" variant="ghost" label="Annuler" @click="lotOuvert = false" />
+          <UButton label="Ajouter" :loading="lotEnCours" @click="recruterLot" />
+        </div>
+      </template>
+    </UModal>
   </Panneau>
 </template>

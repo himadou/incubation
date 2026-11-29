@@ -1923,6 +1923,27 @@
             "description": "types de signaux saisis à la main (au moins un)"
           },
           {
+            "name": "statut",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "nouveau",
+                  "prospect",
+                  "conversation",
+                  "refus"
+                ],
+                "type": "string"
+              },
+              "description": "statut du recrutement : jamais contacté, dans Prospects, conversation, refus",
+              "default": [],
+              "title": "Statut"
+            },
+            "description": "statut du recrutement : jamais contacté, dans Prospects, conversation, refus"
+          },
+          {
             "name": "departement",
             "in": "query",
             "required": false,
@@ -2287,6 +2308,241 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labos/recruter-lot": {
+      "post": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Recruter Lot",
+        "description": "Ajoute plusieurs labos aux prospects ; un résultat par labo (créé, déjà présent, ou refusé : opposition,\ninconnu). Aucun message n'est envoyé.",
+        "operationId": "recruter_lot_v1_labos_recruter_lot_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecrutementLotEntree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecrutementLotLigne"
+                  },
+                  "type": "array",
+                  "title": "Response Recruter Lot V1 Labos Recruter Lot Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labos/{siren}/recruter": {
+      "post": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Recruter Labo",
+        "description": "Ajoute le labo aux prospects (segment labo, contact à trouver à la main). Idempotent : un prospect déjà\nrelié à ce SIREN est renvoyé sans modification (200) ; sinon 201. 404 pour un labo opposé.",
+        "operationId": "recruter_labo_v1_labos__siren__recruter_post",
+        "parameters": [
+          {
+            "name": "siren",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Siren"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecrutementEntree"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "déjà dans les prospects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recrutement"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "prospect créé"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labos/{siren}/signaux": {
+      "get": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Signaux Labo",
+        "operationId": "signaux_labo_v1_labos__siren__signaux_get",
+        "parameters": [
+          {
+            "name": "siren",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Siren"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignalLabo"
+                  },
+                  "title": "Response Signaux Labo V1 Labos  Siren  Signaux Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Ajouter Signal Labo",
+        "description": "Signal de prospection active vu à la main, avec sa source et sa date (jamais moissonné).",
+        "operationId": "ajouter_signal_labo_v1_labos__siren__signaux_post",
+        "parameters": [
+          {
+            "name": "siren",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Siren"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalEntree"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalLabo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labos/signaux/{id_}": {
+      "delete": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Supprimer Signal Labo",
+        "description": "Pour corriger une saisie erronée.",
+        "operationId": "supprimer_signal_labo_v1_labos_signaux__id___delete",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -3940,6 +4196,27 @@
             "type": "array",
             "title": "Signaux"
           },
+          "statut_recrutement": {
+            "type": "string",
+            "enum": [
+              "nouveau",
+              "prospect",
+              "conversation",
+              "refus"
+            ],
+            "title": "Statut Recrutement"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
           "sigle": {
             "anyOf": [
               {
@@ -4151,6 +4428,7 @@
           "score",
           "score_detail",
           "signaux",
+          "statut_recrutement",
           "idcc",
           "trouve_par",
           "est_ess",
@@ -4446,6 +4724,42 @@
         ],
         "title": "ImportLabos"
       },
+      "LaboARecruter": {
+        "properties": {
+          "siren": {
+            "type": "string",
+            "title": "Siren"
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "siren"
+        ],
+        "title": "LaboARecruter"
+      },
       "LaboResume": {
         "properties": {
           "siren": {
@@ -4669,6 +4983,27 @@
             },
             "type": "array",
             "title": "Signaux"
+          },
+          "statut_recrutement": {
+            "type": "string",
+            "enum": [
+              "nouveau",
+              "prospect",
+              "conversation",
+              "refus"
+            ],
+            "title": "Statut Recrutement"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
           }
         },
         "type": "object",
@@ -4680,7 +5015,8 @@
           "est_entrepreneur_individuel",
           "score",
           "score_detail",
-          "signaux"
+          "signaux",
+          "statut_recrutement"
         ],
         "title": "LaboResume"
       },
@@ -5282,6 +5618,56 @@
           "maj_le": {
             "type": "string",
             "title": "Maj Le"
+          },
+          "siren": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siren",
+            "description": "labo recruté depuis la page Recrutement (un prospect par SIREN)"
+          },
+          "motif_recrutement": {
+            "type": "string",
+            "title": "Motif Recrutement",
+            "default": ""
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "ref_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Structure"
+          },
+          "recrute_le": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recrute Le"
           }
         },
         "type": "object",
@@ -5609,6 +5995,148 @@
         ],
         "title": "Rayon"
       },
+      "Recrutement": {
+        "properties": {
+          "prospect": {
+            "$ref": "#/components/schemas/Prospect"
+          },
+          "cree": {
+            "type": "boolean",
+            "title": "Cree",
+            "description": "false : le labo était déjà dans les prospects, rien n'a été modifié"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prospect",
+          "cree"
+        ],
+        "title": "Recrutement"
+      },
+      "RecrutementEntree": {
+        "properties": {
+          "motif": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Motif",
+            "description": "pourquoi ce labo (zone, cabinet nouveau proche, profil…)",
+            "default": ""
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret",
+            "description": "établissement retenu (le plus proche du point) ; défaut : le siège"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "ref_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Structure",
+            "description": "structure RPPS de référence (cabinet d'un événement)"
+          }
+        },
+        "type": "object",
+        "title": "RecrutementEntree"
+      },
+      "RecrutementLotEntree": {
+        "properties": {
+          "labos": {
+            "items": {
+              "$ref": "#/components/schemas/LaboARecruter"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Labos"
+          },
+          "motif": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Motif",
+            "default": ""
+          },
+          "ref_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Structure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "labos"
+        ],
+        "title": "RecrutementLotEntree"
+      },
+      "RecrutementLotLigne": {
+        "properties": {
+          "siren": {
+            "type": "string",
+            "title": "Siren"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "cree": {
+            "type": "boolean",
+            "title": "Cree"
+          },
+          "erreur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erreur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "siren",
+          "cree"
+        ],
+        "title": "RecrutementLotLigne"
+      },
       "Referentiels": {
         "properties": {
           "champs_conversation": {
@@ -5750,6 +6278,13 @@
             "type": "array",
             "title": "Tris"
           },
+          "statuts": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Statuts"
+          },
           "bareme": {
             "additionalProperties": true,
             "type": "object",
@@ -5767,6 +6302,7 @@
           "prereglages",
           "rayon",
           "tris",
+          "statuts",
           "bareme"
         ],
         "title": "ReferentielsLabos"
@@ -5855,6 +6391,52 @@
           "preventes"
         ],
         "title": "SegmentSynthese"
+      },
+      "SignalEntree": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source",
+            "description": "URL ou description de la source (obligatoire)"
+          },
+          "constate_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Constate Le",
+            "description": "date du constat ; défaut : aujourd'hui"
+          },
+          "valeur": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Valeur",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "source"
+        ],
+        "title": "SignalEntree"
       },
       "SignalLabo": {
         "properties": {

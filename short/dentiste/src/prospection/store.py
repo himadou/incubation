@@ -243,6 +243,15 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX labo_signal_siren ON labo_signal (siren);
     """,
+    # 3 — un labo recruté depuis la page « Recrutement » devient un prospect, un seul par SIREN
+    """
+    ALTER TABLE prospect ADD COLUMN siren TEXT;
+    ALTER TABLE prospect ADD COLUMN motif_recrutement TEXT NOT NULL DEFAULT '';
+    ALTER TABLE prospect ADD COLUMN distance_km REAL;
+    ALTER TABLE prospect ADD COLUMN ref_structure TEXT;
+    ALTER TABLE prospect ADD COLUMN recrute_le TEXT;
+    CREATE UNIQUE INDEX prospect_siren ON prospect (siren) WHERE siren IS NOT NULL;
+    """,
 ]
 
 

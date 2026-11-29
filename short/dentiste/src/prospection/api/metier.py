@@ -403,3 +403,52 @@ def fiche_labo(siren: str, c: sqlite3.Connection = Depends(con),
         return labos.fiche(c, siren, r=r)
     except (KeyError, labos.LaboExclu, labos.ReferenceIntrouvable) as exc:
         raise HTTPException(404, str(exc.args[0]) if exc.args else "introuvable") from exc
+
+
+@router.post("/labos/recruter-lot", response_model=list[s.RecrutementLotLigne], tags=["labos"])
+def recruter_lot(e: s.RecrutementLotEntree, c: sqlite3.Connection = Depends(con)):
+    """Ajoute plusieurs labos aux prospects ; un résultat par labo (créé, déjà présent, ou refusé : opposition,
+    inconnu). Aucun message n'est envoyé."""
+    return labos.recruter_lot(c, [x.model_dump() for x in e.labos], motif=e.motif, ref_structure=e.ref_structure)
+
+
+@router.post("/labos/{siren}/recruter", response_model=s.Recrutement, tags=["labos"],
+             responses={201: {"description": "prospect créé"}, 200: {"description": "déjà dans les prospects"}})
+def recruter_labo(siren: str, e: s.RecrutementEntree, response: Response, c: sqlite3.Connection = Depends(con)):
+    """Ajoute le labo aux prospects (segment labo, contact à trouver à la main). Idempotent : un prospect déjà
+    relié à ce SIREN est renvoyé sans modification (200) ; sinon 201. 404 pour un labo opposé."""
+    try:
+        p, cree = labos.recruter(c, siren, **e.model_dump())
+    except (KeyError, labos.LaboExclu) as exc:
+        raise HTTPException(404, str(exc.args[0])) from exc
+    response.status_code = 201 if cree else 200
+    return {"prospect": p, "cree": cree}
+
+
+@router.get("/labos/{siren}/signaux", response_model=list[s.SignalLabo], tags=["labos"])
+def signaux_labo(siren: str, c: sqlite3.Connection = Depends(con)):
+    try:
+        return labos.signaux(c, siren)
+    except (KeyError, labos.LaboExclu) as exc:
+        raise HTTPException(404, str(exc.args[0])) from exc
+
+
+@router.post("/labos/{siren}/signaux", response_model=s.SignalLabo, status_code=201, tags=["labos"])
+def ajouter_signal_labo(siren: str, e: s.SignalEntree, c: sqlite3.Connection = Depends(con)):
+    """Signal de prospection active vu à la main, avec sa source et sa date (jamais moissonné)."""
+    try:
+        return labos.ajouter_signal(c, siren, type=e.type, source=e.source, date_=e.constate_le, valeur=e.valeur, note=e.note)
+    except labos.SignalInvalide as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (KeyError, labos.LaboExclu) as exc:
+        raise HTTPException(404, str(exc.args[0])) from exc
+
+
+@router.delete("/labos/signaux/{id_}", status_code=204, tags=["labos"])
+def supprimer_signal_labo(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Pour corriger une saisie erronée."""
+    try:
+        labos.supprimer_signal(c, id_)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0])) from exc
+    return Response(status_code=204)

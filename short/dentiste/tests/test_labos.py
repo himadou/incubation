@@ -403,3 +403,94 @@ def test_api_parametres_invalides(api):
     assert api.get("/v1/labos", params={"inconnu": 1}).status_code == 422
     assert api.get("/v1/labos", params={"signal": "pas_un_type"}).status_code == 422
     assert api.get("/v1/labos", params={"ref_code_postal": "99999"}).status_code == 404
+
+
+# ---------------------------------------------------------------- étape 5 : recrutement, signaux, statut
+
+def test_recruter_idempotent_sans_ecraser(base):
+    p, cree = labos.recruter(base, "111111111", motif="cabinet nouveau à Mâcon", siret="11111111100029",
+                             distance_km=2.5, ref_structure="R1")
+    assert cree and p["segment"] == "labo" and p["siren"] == "111111111"
+    assert (p["entreprise"], p["code_postal"], p["siret"]) == ("LABO DENTAIRE ALPHA", "71000", "11111111100029")
+    assert (p["motif_recrutement"], p["distance_km"], p["ref_structure"]) == ("cabinet nouveau à Mâcon", 2.5, "R1")
+    assert p["prenom"] == "" and p["nom"] == "" and p["source"].startswith("Sirene")
+    base.execute("UPDATE prospect SET prenom = 'Camille', notes = 'appelé' WHERE id = ?", (p["id"],))
+    p2, cree2 = labos.recruter(base, "111111111", motif="autre motif")
+    assert not cree2 and p2["id"] == p["id"]
+    assert (p2["prenom"], p2["notes"], p2["motif_recrutement"]) == ("Camille", "appelé", "cabinet nouveau à Mâcon")
+    assert base.execute("SELECT count(*) FROM prospect WHERE siren = '111111111'").fetchone()[0] == 1
+    # défaut : le siège
+    p3, _ = labos.recruter(base, "444444444")
+    assert p3["siret"] == "44444444400010"
+
+
+def test_recruter_retrouve_un_prospect_saisi_a_la_main(base):
+    pid, _ = store.upsert_prospect(base, {"segment": "labo", "prenom": "Ana", "entreprise": "Gamma",
+                                          "code_postal": "21000", "siret": "444 444 444 00010"})
+    p, cree = labos.recruter(base, "444444444", motif="x")
+    assert not cree and p["id"] == pid and p["siren"] == "444444444" and p["motif_recrutement"] == ""
+
+
+def test_recruter_refuse_les_oppositions_et_les_inconnus(base):
+    with pytest.raises(labos.LaboExclu):
+        labos.recruter(base, "222222222")
+    with pytest.raises(KeyError):
+        labos.recruter(base, "000000000")
+    res = labos.recruter_lot(base, [{"siren": "111111111"}, {"siren": "222222222"}, {"siren": "111111111"}])
+    assert [(r["cree"], r["erreur"] is None) for r in res] == [(True, True), (False, False), (False, True)]
+    assert base.execute("SELECT count(*) FROM prospect").fetchone()[0] == 1
+
+
+def test_statut_du_recrutement_filtre_et_facette(base):
+    assert {x["statut_recrutement"] for x in _cherche(base)["labos"]} == {"nouveau"}
+    p, _ = labos.recruter(base, "111111111")
+    res = _cherche(base)
+    alpha = next(x for x in res["labos"] if x["siren"] == "111111111")
+    assert (alpha["statut_recrutement"], alpha["prospect_id"]) == ("prospect", p["id"])
+    store.creer_conversation(base, prospect_id=p["id"])
+    assert _sirens(_cherche(base, statut=["conversation"])) == ["111111111"]
+    assert _sirens(_cherche(base, statut=["nouveau"])) == ["444444444"]
+    base.execute("UPDATE prospect SET opposition = 1 WHERE id = ?", (p["id"],))
+    res = _cherche(base)
+    assert {f["valeur"]: f["nombre"] for f in res["facettes"]["statut"]} == {
+        "nouveau": 1, "prospect": 0, "conversation": 0, "refus": 1}
+
+
+def test_signaux_saisis_a_la_main(base):
+    s = labos.ajouter_signal(base, "444444444", type="offre_essai", source="https://exemple.fr/essai",
+                             date_=date(2026, 11, 20), valeur="1er cas offert")
+    assert s["date"] == "2026-11-20" and labos.signaux(base, "444444444")[0]["id"] == s["id"]
+    with pytest.raises(labos.SignalInvalide):
+        labos.ajouter_signal(base, "444444444", type="inconnu", source="x")
+    with pytest.raises(labos.SignalInvalide):
+        labos.ajouter_signal(base, "444444444", type="autre", source="  ")
+    with pytest.raises(labos.LaboExclu):
+        labos.ajouter_signal(base, "222222222", type="autre", source="x")
+    labos.supprimer_signal(base, s["id"])
+    assert labos.signaux(base, "444444444") == []
+
+
+def test_api_recruter_et_signaux(api):
+    r = api.post("/v1/labos/111111111/recruter", json={"motif": "zone de Dijon", "distance_km": 1.2})
+    assert r.status_code == 201 and r.json()["cree"] and r.json()["prospect"]["siren"] == "111111111"
+    r2 = api.post("/v1/labos/111111111/recruter", json={"motif": "autre"})
+    assert r2.status_code == 200 and not r2.json()["cree"]
+    assert r2.json()["prospect"]["motif_recrutement"] == "zone de Dijon"
+    assert api.post("/v1/labos/222222222/recruter", json={}).status_code == 404
+    p = next(x for x in api.get("/v1/prospects").json() if x["siren"] == "111111111")
+    assert p["distance_km"] == 1.2 and p["recrute_le"]
+
+    lot = api.post("/v1/labos/recruter-lot", json={"labos": [{"siren": "444444444"}, {"siren": "222222222"}],
+                                                   "motif": "lot"}).json()
+    assert lot[0]["cree"] and lot[1]["erreur"]
+    assert api.post("/v1/labos/recruter-lot", json={"labos": []}).status_code == 422
+
+    s = api.post("/v1/labos/444444444/signaux", json={"type": "recrutement_commercial", "source": "offre d'emploi vue"})
+    assert s.status_code == 201
+    assert api.post("/v1/labos/444444444/signaux", json={"type": "autre", "source": ""}).status_code == 422
+    assert api.post("/v1/labos/444444444/signaux", json={"type": "pas_un_type", "source": "x"}).status_code == 422
+    assert len(api.get("/v1/labos/444444444/signaux").json()) == 1
+    assert api.delete(f"/v1/labos/signaux/{s.json()['id']}").status_code == 204
+    assert api.delete(f"/v1/labos/signaux/{s.json()['id']}").status_code == 404
+    liste = api.get("/v1/labos").json()
+    assert {x["siren"]: x["statut_recrutement"] for x in liste["labos"]}["444444444"] == "prospect"

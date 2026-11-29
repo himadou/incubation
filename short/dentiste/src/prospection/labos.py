@@ -540,6 +540,8 @@ PREREGLAGES = [
      "filtres": {"cooperative_gie": True}},
 ]
 TRIS = ("score", "distance", "nom", "effectif", "date_creation")
+STATUTS = {"nouveau": "Jamais contacté", "prospect": "Dans Prospects", "conversation": "Conversation commencée",
+           "refus": "A refusé d'être recontacté"}
 
 
 @lru_cache(maxsize=1)
@@ -600,6 +602,8 @@ class Recherche(BaseModel):
     organisme_formation: bool | None = None
     qualiopi: bool | None = None
     signal: list[str] = Field([], description="types de signaux saisis à la main (au moins un)")
+    statut: list[Literal["nouveau", "prospect", "conversation", "refus"]] = Field(
+        [], description="statut du recrutement : jamais contacté, dans Prospects, conversation, refus")
     departement: list[str] = []
     region: list[str] = Field([], description="codes INSEE de région")
     code_postal: list[str] = []
@@ -769,8 +773,32 @@ def _dans_boite(labo: dict, ref: dict, rayon: float) -> bool:
                and abs(e["longitude"] - ref["lon"]) <= dlon for e in labo["etablissements"])
 
 
-def _preparer(labo: dict, ref: dict | None, rayon: float, aujourd_hui: date) -> dict:
+def statuts_prospects(con: sqlite3.Connection) -> dict[str, tuple[str, int]]:
+    """SIREN -> (statut du recrutement, id du prospect). Un prospect est relié à un labo par sa colonne siren, ou
+    par les 9 premiers chiffres d'un SIRET saisi à la main. Plusieurs prospects : le statut le plus avancé
+    l'emporte ; l'id est celui du prospect relié par sa colonne siren, sinon le premier."""
+    rang = {"prospect": 1, "conversation": 2, "refus": 3}
+    statut: dict[str, str] = {}
+    ident: dict[str, tuple[bool, int]] = {}
+    for r in con.execute("SELECT p.id, p.siren, p.siret, p.opposition, "
+                         "EXISTS (SELECT 1 FROM conversation c WHERE c.prospect_id = p.id) AS conv "
+                         "FROM prospect p ORDER BY p.id"):
+        chiffres = re.sub(r"\D", "", r["siret"] or "")
+        siren = r["siren"] or (chiffres[:9] if len(chiffres) >= 9 else None)
+        if not siren:
+            continue
+        st = "refus" if r["opposition"] else "conversation" if r["conv"] else "prospect"
+        if rang[st] > rang.get(statut.get(siren, ""), 0):
+            statut[siren] = st
+        if siren not in ident or (r["siren"] and not ident[siren][0]):
+            ident[siren] = (bool(r["siren"]), r["id"])
+    return {s: (statut[s], ident[s][1]) for s in statut}
+
+
+def _preparer(labo: dict, ref: dict | None, rayon: float, aujourd_hui: date,
+              statuts: dict[str, tuple[str, int]] | None = None) -> dict:
     labo["univers"] = univers(labo)
+    labo["statut_recrutement"], labo["prospect_id"] = (statuts or {}).get(labo["siren"], ("nouveau", None))
     if ref is not None and not _dans_boite(labo, ref, rayon):
         labo["proche"], labo["distance_km"] = _plus_proche(labo, None)[0], None
         labo["hors_boite"] = True
@@ -834,6 +862,8 @@ def _predicats(r: Recherche, ref: dict | None) -> list[tuple[str, Callable[[dict
         out.append(("code_postal", lambda x: bool(x["_cps"] & set(r.code_postal))))
     if r.commune:
         out.append(("commune", lambda x: bool(x["_communes"] & set(r.commune))))
+    if r.statut:
+        out.append(("statut", lambda x: x["statut_recrutement"] in r.statut))
     if ref is not None:
         out.append(("rayon", lambda x: x["distance_km"] is not None and x["distance_km"] <= r.rayon_km))
     return out
@@ -852,6 +882,7 @@ FACETTES: dict[str, tuple[Callable[[dict], list[str]], Callable[[str], str]]] = 
     "reseau": (lambda x: [_reseau(x)], lambda v: RESEAU[v]),
     "departement": (lambda x: sorted(x["_deps"]), lambda v: f"{v} – {geo.nom_departement(v)}"),
     "signal": (lambda x: sorted(x["signaux"]), lambda v: TYPES_SIGNAL.get(v, v)),
+    "statut": (lambda x: [x["statut_recrutement"]], lambda v: STATUTS[v]),
 }
 
 
@@ -866,8 +897,8 @@ def _facettes(labos: list[dict], predicats: list[tuple[str, Callable[[dict], boo
                     comptes[v] = comptes.get(v, 0) + 1
         if nom == "tranche":
             ordre = sorted(comptes, key=rang_tranche)
-        elif nom in ("univers", "reseau"):          # toutes les valeurs, ordre fixe : les cases ne bougent pas
-            ordre = list(UNIVERS if nom == "univers" else RESEAU)
+        elif nom in ("univers", "reseau", "statut"):   # toutes les valeurs, ordre fixe : les cases ne bougent pas
+            ordre = list({"univers": UNIVERS, "reseau": RESEAU, "statut": STATUTS}[nom])
         else:
             ordre = sorted(comptes, key=lambda v: (-comptes[v], v))
         out[nom] = [{"valeur": v, "libelle": libelle(v), "nombre": comptes.get(v, 0)} for v in ordre]
@@ -904,6 +935,7 @@ def resume(labo: dict) -> dict:
         "nb_etablissements_ouverts": labo["nb_etablissements_ouverts"],
         "score": labo["score"], "score_detail": labo["score_detail"],
         "nb_evenements_proches": None, "signaux": sorted(labo["signaux"]),
+        "statut_recrutement": labo["statut_recrutement"], "prospect_id": labo["prospect_id"],
     }
 
 
@@ -919,7 +951,8 @@ def rechercher(con: sqlite3.Connection, r: Recherche, *, placer: Placement | Non
     aujourd_hui = aujourd_hui or date.today()
     placer = placer or placement_defaut()
     ref = point_reference(r, placer)
-    tous = [_preparer(x, ref, r.rayon_km, aujourd_hui) for x in _charger(con)]
+    statuts = statuts_prospects(con)
+    tous = [_preparer(x, ref, r.rayon_km, aujourd_hui, statuts) for x in _charger(con)]
     opposes = [x for x in tous if x["opposition_diffusion_commerciale"]]
     labos = [x for x in tous if not x["opposition_diffusion_commerciale"]]
     predicats = _predicats(r, ref)
@@ -950,7 +983,7 @@ def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, pl
     if labo["opposition_diffusion_commerciale"]:
         raise LaboExclu(f"labo {siren} exclu : opposition à la diffusion commerciale de ses données Sirene")
     ref = point_reference(r, placer)
-    labo = _preparer(labo, ref, 20_000, aujourd_hui)    # distance au plus proche, quel que soit le rayon
+    labo = _preparer(labo, ref, 20_000, aujourd_hui, statuts_prospects(con))   # distance au plus proche, tout rayon
     etabs = []
     for e in labo["etablissements"]:
         d = (round(geo.haversine_km(ref["lat"], ref["lon"], e["latitude"], e["longitude"]), 1)
@@ -1008,5 +1041,101 @@ def referentiels() -> dict:
         "prereglages": PREREGLAGES,
         "rayon": {"defaut": RAYON_DEFAUT, "min": RAYON_MIN, "max": RAYON_MAX},
         "tris": list(TRIS),
+        "statuts": [{"valeur": k, "libelle": v} for k, v in STATUTS.items()],
         "bareme": bareme(),
     }
+
+
+# --- recrutement vers les prospects, signaux saisis à la main (étape 5) -------------------------------------
+
+class SignalInvalide(ValueError):
+    pass
+
+
+def _labo_recrutable(con: sqlite3.Connection, siren: str) -> dict:
+    trouves = _charger(con, [siren])
+    if not trouves:
+        raise KeyError(f"labo {siren} introuvable")
+    if trouves[0]["opposition_diffusion_commerciale"]:
+        raise LaboExclu(f"labo {siren} exclu : opposition à la diffusion commerciale de ses données Sirene")
+    return trouves[0]
+
+
+def prospect_du_labo(con: sqlite3.Connection, siren: str) -> dict | None:
+    """Le prospect déjà relié à ce SIREN (colonne siren, sinon SIRET saisi à la main qui commence par lui)."""
+    r = con.execute("SELECT * FROM prospect WHERE siren = ?", (siren,)).fetchone()
+    if r:
+        return dict(r)
+    r = con.execute("SELECT * FROM prospect WHERE siren IS NULL AND substr(replace(siret, ' ', ''), 1, 9) = ? "
+                    "ORDER BY id LIMIT 1", (siren,)).fetchone()
+    return dict(r) if r else None
+
+
+def recruter(con: sqlite3.Connection, siren: str, *, motif: str = "", siret: str | None = None,
+             distance_km: float | None = None, ref_structure: str | None = None) -> tuple[dict, bool]:
+    """Ajoute le labo aux prospects (segment labo, sans nom de contact : il se trouve à la main). Idempotent : un
+    prospect déjà relié est renvoyé tel quel (seul son SIREN est rempli s'il manquait), jamais écrasé.
+    ``siret`` : établissement retenu (le plus proche du point), à défaut le siège. Renvoie (prospect, créé)."""
+    labo = _labo_recrutable(con, siren)
+    with store.transaction(con):
+        existant = prospect_du_labo(con, siren)
+        if existant:
+            if not existant["siren"]:
+                con.execute("UPDATE prospect SET siren = ?, maj_le = ? WHERE id = ?",
+                            (siren, store.maintenant(), existant["id"]))
+            return dict(con.execute("SELECT * FROM prospect WHERE id = ?", (existant["id"],)).fetchone()), False
+        etabs = labo["etablissements"]
+        e = next((x for x in etabs if x["siret"] == siret), None) or next((x for x in etabs if x["est_siege"]), None) \
+            or (etabs[0] if etabs else {})
+        now = store.maintenant()
+        cur = con.execute(
+            "INSERT INTO prospect (cle, segment, entreprise, code_postal, commune, siret, source, notes, siren, "
+            "motif_recrutement, distance_km, ref_structure, recrute_le, cree_le, maj_le) "
+            "VALUES (?, 'labo', ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)",
+            (f"sirene|{siren}", labo["nom_commercial"] or labo["nom"], e.get("code_postal") or "",
+             e.get("commune") or "", e.get("siret") or "",
+             f"Sirene (API Recherche d'entreprises), données du {labo['fetched_at'][:10]}", siren, motif.strip(),
+             distance_km, ref_structure, now, now, now))
+        return dict(con.execute("SELECT * FROM prospect WHERE id = ?", (cur.lastrowid,)).fetchone()), True
+
+
+def recruter_lot(con: sqlite3.Connection, labos_: list[dict], *, motif: str = "",
+                 ref_structure: str | None = None) -> list[dict]:
+    """``labos_`` : [{siren, siret?, distance_km?}]. Un résultat par labo (créé, déjà présent ou refusé)."""
+    out = []
+    for x in labos_:
+        try:
+            p, cree = recruter(con, x["siren"], motif=motif, siret=x.get("siret"), distance_km=x.get("distance_km"),
+                               ref_structure=ref_structure)
+            out.append({"siren": x["siren"], "prospect_id": p["id"], "cree": cree, "erreur": None})
+        except (KeyError, LaboExclu) as exc:
+            out.append({"siren": x["siren"], "prospect_id": None, "cree": False, "erreur": str(exc.args[0])})
+    return out
+
+
+def signaux(con: sqlite3.Connection, siren: str) -> list[dict]:
+    _labo_recrutable(con, siren)
+    return store.rows(con.execute("SELECT id, type, valeur, url_source, date, note, cree_le FROM labo_signal "
+                                  "WHERE siren = ? ORDER BY date DESC, id DESC", (siren,)))
+
+
+def ajouter_signal(con: sqlite3.Connection, siren: str, *, type: str, source: str, date_: date | None = None,
+                   valeur: str = "", note: str = "") -> dict:
+    """Signal de prospection active vu à la main (offre d'essai, recrutement commercial…), avec sa source (URL ou
+    description) et sa date : donnée saisie, jamais tirée de Sirene ni moissonnée."""
+    if type not in TYPES_SIGNAL:
+        raise SignalInvalide(f"type de signal inconnu : {type} ({', '.join(TYPES_SIGNAL)})")
+    if not source.strip():
+        raise SignalInvalide("la source du signal est obligatoire (URL ou description)")
+    _labo_recrutable(con, siren)
+    cur = con.execute("INSERT INTO labo_signal (siren, type, valeur, url_source, date, note, cree_le) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)", (siren, type, valeur.strip(), source.strip(),
+                                                       (date_ or date.today()).isoformat(), note.strip(),
+                                                       store.maintenant()))
+    return dict(con.execute("SELECT id, type, valeur, url_source, date, note, cree_le FROM labo_signal WHERE id = ?",
+                            (cur.lastrowid,)).fetchone())
+
+
+def supprimer_signal(con: sqlite3.Connection, id_: int) -> None:
+    if not con.execute("DELETE FROM labo_signal WHERE id = ?", (id_,)).rowcount:
+        raise KeyError(f"signal {id_} introuvable")

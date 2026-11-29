@@ -4,6 +4,7 @@ import type { MessagesProspect, Prospect, ProspectEntree, Tache } from '~/types'
 
 const api = useApi()
 const router = useRouter()
+const route = useRoute()
 const prospects = ref<Prospect[]>([])
 const chargement = ref(true)
 const recherche = ref('')
@@ -13,6 +14,9 @@ async function charger() {
   chargement.value = true
   prospects.value = (await appel(api.GET('/v1/prospects'))) ?? []
   chargement.value = false
+  // ?id= (lien depuis Recrutement) : la liste est filtrée sur ce prospect
+  const cible = prospects.value.find(p => String(p.id) === route.query.id)
+  if (cible && !recherche.value) recherche.value = cible.entreprise || cible.nom
 }
 onMounted(charger)
 
@@ -139,7 +143,8 @@ function actions(p: Prospect) {
     { label: 'Messages LinkedIn', icon: 'i-lucide-linkedin', disabled: !!p.opposition, onSelect: () => voirMessages(p) },
     { label: 'Aperçu de l\'extrait (vérification, ne pas envoyer)', icon: 'i-lucide-eye', disabled: !!p.opposition, onSelect: () => demanderExtrait(p, true) },
     { label: 'Envoyer l\'extrait (a répondu « extrait »)', icon: 'i-lucide-file-down', disabled: !!p.opposition, onSelect: () => demanderExtrait(p) },
-    { label: 'Nouvelle conversation', icon: 'i-lucide-message-square-plus', onSelect: () => conversation(p) }
+    { label: 'Nouvelle conversation', icon: 'i-lucide-message-square-plus', onSelect: () => conversation(p) },
+    ...(p.siren ? [{ label: 'Fiche du labo (Recrutement)', icon: 'i-lucide-radar', onSelect: () => router.push({ path: '/recrutement', query: { labo: p.siren } }) }] : [])
   ], [
     { label: 'Modifier', icon: 'i-lucide-pencil', onSelect: () => modifier(p) },
     { label: 'Refuse d\'être recontacté', icon: 'i-lucide-ban', color: 'error' as const, disabled: !!p.opposition, onSelect: () => opposition(p) },
@@ -170,7 +175,13 @@ function actions(p: Prospect) {
         <UBadge v-if="row.original.opposition" color="error" variant="subtle" class="ml-1">opposition</UBadge>
       </template>
       <template #zone-cell="{ row }">{{ zoneProspect(row.original) }}</template>
-      <template #source-cell="{ row }"><span class="text-xs text-muted">{{ row.original.source }}</span></template>
+      <template #source-cell="{ row }">
+        <span class="text-xs text-muted">{{ row.original.source }}</span>
+        <span v-if="row.original.motif_recrutement" class="text-xs block">{{ row.original.motif_recrutement }}</span>
+        <span v-if="row.original.recrute_le" class="text-xs text-muted block">
+          recruté le {{ dateFr(row.original.recrute_le) }}<template v-if="row.original.distance_km !== null && row.original.distance_km !== undefined"> · {{ row.original.distance_km.toLocaleString('fr-FR') }} km</template>
+        </span>
+      </template>
       <template #actions-cell="{ row }">
         <UDropdownMenu :items="actions(row.original)">
           <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" />

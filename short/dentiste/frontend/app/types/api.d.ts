@@ -615,6 +615,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/labos/recruter-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recruter Lot
+         * @description Ajoute plusieurs labos aux prospects ; un résultat par labo (créé, déjà présent, ou refusé : opposition,
+         *     inconnu). Aucun message n'est envoyé.
+         */
+        post: operations["recruter_lot_v1_labos_recruter_lot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labos/{siren}/recruter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recruter Labo
+         * @description Ajoute le labo aux prospects (segment labo, contact à trouver à la main). Idempotent : un prospect déjà
+         *     relié à ce SIREN est renvoyé sans modification (200) ; sinon 201. 404 pour un labo opposé.
+         */
+        post: operations["recruter_labo_v1_labos__siren__recruter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labos/{siren}/signaux": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signaux Labo */
+        get: operations["signaux_labo_v1_labos__siren__signaux_get"];
+        put?: never;
+        /**
+         * Ajouter Signal Labo
+         * @description Signal de prospection active vu à la main, avec sa source et sa date (jamais moissonné).
+         */
+        post: operations["ajouter_signal_labo_v1_labos__siren__signaux_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labos/signaux/{id_}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer Signal Labo
+         * @description Pour corriger une saisie erronée.
+         */
+        delete: operations["supprimer_signal_labo_v1_labos_signaux__id___delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1182,6 +1265,13 @@ export interface components {
             nb_evenements_proches?: number | null;
             /** Signaux */
             signaux: string[];
+            /**
+             * Statut Recrutement
+             * @enum {string}
+             */
+            statut_recrutement: "nouveau" | "prospect" | "conversation" | "refus";
+            /** Prospect Id */
+            prospect_id?: number | null;
             /** Sigle */
             sigle?: string | null;
             /** Naf */
@@ -1302,6 +1392,15 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** LaboARecruter */
+        LaboARecruter: {
+            /** Siren */
+            siren: string;
+            /** Siret */
+            siret?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+        };
         /** LaboResume */
         LaboResume: {
             /** Siren */
@@ -1364,6 +1463,13 @@ export interface components {
             nb_evenements_proches?: number | null;
             /** Signaux */
             signaux: string[];
+            /**
+             * Statut Recrutement
+             * @enum {string}
+             */
+            statut_recrutement: "nouveau" | "prospect" | "conversation" | "refus";
+            /** Prospect Id */
+            prospect_id?: number | null;
         };
         /** ListeLabos */
         ListeLabos: {
@@ -1611,6 +1717,22 @@ export interface components {
             cree_le: string;
             /** Maj Le */
             maj_le: string;
+            /**
+             * Siren
+             * @description labo recruté depuis la page Recrutement (un prospect par SIREN)
+             */
+            siren?: string | null;
+            /**
+             * Motif Recrutement
+             * @default
+             */
+            motif_recrutement: string;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Ref Structure */
+            ref_structure?: string | null;
+            /** Recrute Le */
+            recrute_le?: string | null;
         };
         /** ProspectEntree */
         ProspectEntree: {
@@ -1731,6 +1853,59 @@ export interface components {
             /** Max */
             max: number;
         };
+        /** Recrutement */
+        Recrutement: {
+            prospect: components["schemas"]["Prospect"];
+            /**
+             * Cree
+             * @description false : le labo était déjà dans les prospects, rien n'a été modifié
+             */
+            cree: boolean;
+        };
+        /** RecrutementEntree */
+        RecrutementEntree: {
+            /**
+             * Motif
+             * @description pourquoi ce labo (zone, cabinet nouveau proche, profil…)
+             * @default
+             */
+            motif: string;
+            /**
+             * Siret
+             * @description établissement retenu (le plus proche du point) ; défaut : le siège
+             */
+            siret?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /**
+             * Ref Structure
+             * @description structure RPPS de référence (cabinet d'un événement)
+             */
+            ref_structure?: string | null;
+        };
+        /** RecrutementLotEntree */
+        RecrutementLotEntree: {
+            /** Labos */
+            labos: components["schemas"]["LaboARecruter"][];
+            /**
+             * Motif
+             * @default
+             */
+            motif: string;
+            /** Ref Structure */
+            ref_structure?: string | null;
+        };
+        /** RecrutementLotLigne */
+        RecrutementLotLigne: {
+            /** Siren */
+            siren: string;
+            /** Prospect Id */
+            prospect_id?: number | null;
+            /** Cree */
+            cree: boolean;
+            /** Erreur */
+            erreur?: string | null;
+        };
         /**
          * Referentiels
          * @description Listes de valeurs pour l'interface : une seule source, le backend.
@@ -1779,6 +1954,8 @@ export interface components {
             rayon: components["schemas"]["Rayon"];
             /** Tris */
             tris: string[];
+            /** Statuts */
+            statuts: components["schemas"]["Choix"][];
             /**
              * Bareme
              * @description poids du score (labos_score.toml, hypothèses)
@@ -1817,6 +1994,31 @@ export interface components {
             tenues: number;
             /** Preventes */
             preventes: number;
+        };
+        /** SignalEntree */
+        SignalEntree: {
+            /** Type */
+            type: string;
+            /**
+             * Source
+             * @description URL ou description de la source (obligatoire)
+             */
+            source: string;
+            /**
+             * Constate Le
+             * @description date du constat ; défaut : aujourd'hui
+             */
+            constate_le?: string | null;
+            /**
+             * Valeur
+             * @default
+             */
+            valeur: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** SignalLabo */
         SignalLabo: {
@@ -3219,6 +3421,8 @@ export interface operations {
                 qualiopi?: boolean | null;
                 /** @description types de signaux saisis à la main (au moins un) */
                 signal?: string[];
+                /** @description statut du recrutement : jamais contacté, dans Prospects, conversation, refus */
+                statut?: ("nouveau" | "prospect" | "conversation" | "refus")[];
                 departement?: string[];
                 /** @description codes INSEE de région */
                 region?: string[];
@@ -3309,6 +3513,176 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FicheLabo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recruter_lot_v1_labos_recruter_lot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecrutementLotEntree"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecrutementLotLigne"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recruter_labo_v1_labos__siren__recruter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siren: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecrutementEntree"];
+            };
+        };
+        responses: {
+            /** @description déjà dans les prospects */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recrutement"];
+                };
+            };
+            /** @description prospect créé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signaux_labo_v1_labos__siren__signaux_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siren: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalLabo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ajouter_signal_labo_v1_labos__siren__signaux_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siren: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignalEntree"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalLabo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_signal_labo_v1_labos_signaux__id___delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
