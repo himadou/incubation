@@ -10,12 +10,12 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
-from typing import Iterator
+from typing import Annotated, Iterator
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 
-from .. import DATA_DIR, segment, store
+from .. import DATA_DIR, labos, segment, store
 from . import cache
 from . import schemas as s
 
@@ -68,6 +68,7 @@ def referentiels():
         "colonnes": fichier.COLUMNS, "colonnes_essentielles": segment.COLONNES_ESSENTIELLES,
         "types_evenement": list(historique.TYPES_EVENEMENT),
         "prix": {k: float(v) for k, v in vendeur()["prix"].items() if isinstance(v, (int, float))},
+        "labos": labos.referentiels(),
     }
 
 
@@ -359,3 +360,46 @@ def supprimer_opposition(id_: int, c: sqlite3.Connection = Depends(con)):
     _ligne(c, "opposition", id_)
     c.execute("DELETE FROM opposition WHERE id = ?", (id_,))
     return Response(status_code=204)
+
+
+# --- labos (page « Recrutement ») -------------------------------------------------------------------
+
+def _recherche(**champs) -> labos.Recherche:
+    from pydantic import ValidationError
+
+    try:
+        return labos.Recherche(**champs)
+    except ValidationError as exc:
+        raise HTTPException(422, "; ".join(e["msg"].removeprefix("Value error, ") for e in exc.errors())) from exc
+
+
+@router.get("/labos", response_model=s.ListeLabos, tags=["labos"])
+def liste_labos(f: Annotated[labos.Recherche, Query()], c: sqlite3.Connection = Depends(con)):
+    """Labos de prothèse dentaire importés de Sirene : filtres par profil, rayon autour d'un point (structure
+    RPPS, code postal, commune ou coordonnées), score de priorité détaillé, facettes avec compteurs. Les
+    entreprises opposées à la diffusion commerciale ne sont jamais renvoyées : seul leur nombre l'est."""
+    try:
+        return labos.rechercher(c, f)
+    except labos.ReferenceIntrouvable as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/labos/etat-import", response_model=s.EtatImportLabos, tags=["labos"])
+def etat_import_labos(c: sqlite3.Connection = Depends(con)):
+    """Dernier import (``prospection labos import``), vérifications journalisées et comptes en base."""
+    return labos.etat_import(c)
+
+
+@router.get("/labos/{siren}", response_model=s.FicheLabo, tags=["labos"])
+def fiche_labo(siren: str, c: sqlite3.Connection = Depends(con),
+               ref_structure: str | None = None, ref_code_postal: str | None = None, ref_commune: str | None = None,
+               ref_lat: float | None = None, ref_lon: float | None = None,
+               rayon_km: float = Query(labos.RAYON_DEFAUT, ge=labos.RAYON_MIN, le=labos.RAYON_MAX)):
+    """Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné). 404 pour une
+    entreprise opposée à la diffusion commerciale."""
+    r = _recherche(ref_structure=ref_structure, ref_code_postal=ref_code_postal, ref_commune=ref_commune,
+                   ref_lat=ref_lat, ref_lon=ref_lon, rayon_km=rayon_km)
+    try:
+        return labos.fiche(c, siren, r=r)
+    except (KeyError, labos.LaboExclu, labos.ReferenceIntrouvable) as exc:
+        raise HTTPException(404, str(exc.args[0]) if exc.args else "introuvable") from exc

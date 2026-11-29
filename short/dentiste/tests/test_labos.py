@@ -216,3 +216,184 @@ def test_retry_after():
 def test_libelles_officiels():
     assert labos.libelles("tranches-effectifs")["02"] == "3 à 5 salariés"
     assert labos.libelles("natures-juridiques")["5710"].startswith("SAS")
+
+
+# ---------------------------------------------------------------- étape 3 : recherche, rayon, score, API
+
+from datetime import date  # noqa: E402
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from prospection import geo, historique  # noqa: E402
+from prospection.api import create_app  # noqa: E402
+
+AUJOURDHUI = date(2026, 11, 29)
+PLACER = labos.Placement(COMMUNES)
+
+
+@pytest.fixture
+def base(con, tmp_path):
+    _import(con, FausseApi(jeu()), tmp_path)
+    return con
+
+
+def _cherche(con, **f):
+    return labos.rechercher(con, labos.Recherche(**f), placer=PLACER, aujourd_hui=AUJOURDHUI)
+
+
+def _sirens(res):
+    return [x["siren"] for x in res["labos"]]
+
+
+def test_distance_haversine_cas_connu():
+    # Paris (Notre-Dame) – Lyon (Bellecour) : ≈ 392 km à vol d'oiseau
+    assert geo.haversine_km(48.8530, 2.3499, 45.7578, 4.8320) == pytest.approx(392, abs=2)
+    assert geo.haversine_km(47.0, 5.0, 47.0, 5.0) == 0
+
+
+def test_valeurs_par_defaut_sures(base):
+    res = _cherche(base)
+    # certains et probables seulement ; groupe (BETA), à revoir (PODO) et opposition (SECRET) écartés
+    assert set(_sirens(res)) == {"111111111", "444444444"}
+    assert res["exclus_opposition"] == 1
+    assert "222222222" not in str(res)                                 # jamais renvoyé, même en facette
+    assert set(_sirens(_cherche(base, univers=["a_revoir"], inclure_groupes=True))) == {"333333333", "555555555"}
+
+
+def test_rayon_un_labo_compte_une_fois_et_rend_le_plus_proche(base):
+    res = _cherche(base, ref_lat=46.30, ref_lon=4.82, rayon_km=20)       # près de Mâcon
+    assert _sirens(res) == ["111111111"] and res["total"] == 1
+    alpha = res["labos"][0]
+    assert alpha["siret_proche"] == "11111111100029" and alpha["code_postal"] == "71000"
+    assert alpha["distance_km"] == pytest.approx(geo.haversine_km(46.30, 4.82, 46.31, 4.83), abs=0.1)
+    assert res["reference"]["rayon_km"] == 20
+    assert _cherche(base, ref_lat=46.30, ref_lon=4.82, rayon_km=1)["total"] == 0
+    # depuis Dijon, l'établissement le plus proche d'ALPHA est celui de Dijon
+    res = _cherche(base, ref_code_postal="21000", rayon_km=40, tri="distance")
+    assert res["labos"][0]["siret_proche"] == "11111111100011" and res["reference"]["niveau"] == "code postal"
+
+
+def test_reference_structure_rpps(base, monkeypatch):
+    monkeypatch.setattr(historique, "structure", lambda i: {
+        "id_structure": i, "raison_sociale": "SELARL NOUVELLE", "enseigne": None, "code_commune": "71270",
+        "code_postal": "71000", "commune": "Mâcon"} if i == "R1" else None)
+    res = _cherche(base, ref_structure="R1", rayon_km=30)
+    assert _sirens(res) == ["111111111"]
+    assert res["reference"]["libelle"] == "SELARL NOUVELLE, Mâcon" and res["reference"]["niveau"] == "commune"
+    with pytest.raises(labos.ReferenceIntrouvable):
+        _cherche(base, ref_structure="INCONNUE")
+
+
+def test_filtres_un_par_un(base):
+    tous = dict(univers=["certain", "probable", "a_revoir"], inclure_groupes=True)
+    assert set(_sirens(_cherche(base, **tous, tranche=["NN"]))) == {"444444444"}
+    assert set(_sirens(_cherche(base, **tous, entrepreneur_individuel=True))) == {"444444444"}
+    assert set(_sirens(_cherche(base, **tous, reseau="multi_sites"))) == {"111111111", "333333333"}
+    assert set(_sirens(_cherche(base, **tous, holding=True))) == {"111111111"}
+    assert set(_sirens(_cherche(base, **tous, comptes_publies=True, resultat_min=10000))) == {"111111111"}
+    assert _cherche(base, **tous, ca_max=1000)["total"] == 0
+    assert set(_sirens(_cherche(base, **tous, departement=["71"]))) == {"111111111"}
+    assert set(_sirens(_cherche(base, **tous, region=["27"]))) == {"111111111", "333333333", "444444444",
+                                                                   "555555555"}
+    assert set(_sirens(_cherche(base, **tous, code_postal=["31300"]))) == {"333333333"}
+    assert _cherche(base, **tous, cree_avant=date(2020, 1, 1))["total"] == 0
+    assert _cherche(base, **tous, cree_depuis_ans=5)["total"] == 4
+    # combinaison
+    assert set(_sirens(_cherche(base, **tous, departement=["21"], entrepreneur_individuel=False,
+                                reseau="independant"))) == {"555555555"}
+
+
+def test_prereglages_respectent_leurs_regles(base):
+    tous = dict(univers=["certain", "probable", "a_revoir"], inclure_groupes=True)
+    for p in labos.PREREGLAGES:
+        res = _cherche(base, **tous, **p["filtres"])
+        for x in res["labos"]:
+            fiche = labos.fiche(base, x["siren"], placer=PLACER, aujourd_hui=AUJOURDHUI)
+            if "tranche" in p["filtres"]:
+                assert x["tranche_effectif"] in p["filtres"]["tranche"]
+            if p["filtres"].get("reseau") == "independant":
+                assert x["nb_etablissements_ouverts"] == 1
+            if p["filtres"].get("entrepreneur_individuel") is False:
+                assert not fiche["est_entrepreneur_individuel"]
+
+
+def test_facettes_disjonctives_et_justes(base):
+    res = _cherche(base, tranche=["02"])
+    assert _sirens(res) == ["111111111"]
+    tranches = {f["valeur"]: f["nombre"] for f in res["facettes"]["tranche"]}
+    assert tranches == {"NN": 1, "02": 1}               # la facette tranche ignore son propre filtre
+    univers = {f["valeur"]: f["nombre"] for f in res["facettes"]["univers"]}
+    # la facette univers applique le filtre tranche mais pas le sien : PODO (02, à revoir) y figure
+    assert univers == {"certain": 1, "a_revoir": 1}
+    assert sum(n for v, n in univers.items() if v in ("certain", "probable")) == res["total"]
+    assert {f["valeur"]: f["nombre"] for f in res["facettes"]["departement"]} == {"21": 1, "71": 1}
+    libelles = {f["valeur"]: f["libelle"] for f in res["facettes"]["tranche"]}
+    assert libelles["02"] == "3 à 5 salariés"
+
+
+def test_score_detaille_et_signaux(base):
+    res = _cherche(base)
+    alpha = next(x for x in res["labos"] if x["siren"] == "111111111")
+    assert alpha["score"] == 8                          # certain 2 + 3 à 9 3 + société 1 + récent 1 + résultat 1
+    assert {d["critere"] for d in alpha["score_detail"]} == {"labo_certain", "tranche_3_9", "societe", "recent",
+                                                             "resultat_positif"}
+    gamma = next(x for x in res["labos"] if x["siren"] == "444444444")
+    assert gamma["score"] == 2                          # indépendant 1 + récent 1
+    for t in ("offre_essai", "recrutement_commercial", "site_web"):
+        base.execute("INSERT INTO labo_signal (siren, type, date, cree_le) VALUES ('444444444', ?, '2026-11-29', 'x')",
+                     (t,))
+    res = _cherche(base)
+    gamma = next(x for x in res["labos"] if x["siren"] == "444444444")
+    assert gamma["score"] == 6                          # +2 par signal actif, plafonné à +4 ; site_web ne compte pas
+    assert set(_sirens(_cherche(base, signal=["site_web"]))) == {"444444444"}
+    assert _sirens(res) == ["111111111", "444444444"]   # tri par score décroissant
+
+
+def test_recherche_incoherente():
+    with pytest.raises(ValueError):
+        labos.Recherche(tri="distance")
+    with pytest.raises(ValueError):
+        labos.Recherche(ref_code_postal="21000", ref_commune="21231")
+    with pytest.raises(ValueError):
+        labos.Recherche(ref_lat=47.0)
+    with pytest.raises(ValueError):
+        labos.Recherche(rayon_km=150)
+
+
+@pytest.fixture
+def api(base, tmp_path, monkeypatch):
+    monkeypatch.setattr(labos, "placement_defaut", lambda: PLACER)
+    return TestClient(create_app(tmp_path / "app.sqlite"))
+
+
+def test_api_liste_fiche_etat(api):
+    r = api.get("/v1/labos", params={"ref_lat": 46.30, "ref_lon": 4.82, "rayon_km": 20})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1 and body["labos"][0]["siren"] == "111111111" and body["exclus_opposition"] == 0
+    assert body["source"]["libelle"].startswith("Sirene") and body["source"]["date"]
+    r = api.get("/v1/labos", params=[("univers", "certain"), ("univers", "a_revoir"), ("inclure_groupes", "true")])
+    assert {x["siren"] for x in r.json()["labos"]} == {"111111111", "333333333", "555555555"}
+
+    f = api.get("/v1/labos/111111111", params={"ref_code_postal": "71000"}).json()
+    assert len(f["etablissements"]) == 2 and f["idcc"] == ["0993"] and f["siren_holding"] == "999999999"
+    assert {e["siret"]: e["distance_km"] for e in f["etablissements"]}["11111111100029"] == 0
+    assert "dirigeants" not in str(f) and f["historique"] and f["changements"][0]["type"] == "nouveau"
+
+    r = api.get("/v1/labos/222222222")
+    assert r.status_code == 404 and "opposition" in r.json()["title"]
+    assert api.get("/v1/labos/000000000").status_code == 404
+
+    e = api.get("/v1/labos/etat-import").json()
+    assert e["dernier_import"]["verifications"]["naf25"].startswith("refusé") and e["stats"]["certains"] == 2
+    ref = api.get("/v1/referentiels").json()["labos"]
+    assert ref["rayon"] == {"defaut": 40, "min": 1, "max": 100}
+    assert {p["id"] for p in ref["prereglages"]} >= {"coeur_de_cible", "solo"}
+
+
+def test_api_parametres_invalides(api):
+    assert api.get("/v1/labos", params={"tri": "distance"}).status_code == 422
+    assert api.get("/v1/labos", params={"rayon_km": 0}).status_code == 422
+    assert api.get("/v1/labos", params={"inconnu": 1}).status_code == 422
+    assert api.get("/v1/labos", params={"signal": "pas_un_type"}).status_code == 422
+    assert api.get("/v1/labos", params={"ref_code_postal": "99999"}).status_code == 404

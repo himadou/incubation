@@ -552,6 +552,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/labos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste Labos
+         * @description Labos de prothèse dentaire importés de Sirene : filtres par profil, rayon autour d'un point (structure
+         *     RPPS, code postal, commune ou coordonnées), score de priorité détaillé, facettes avec compteurs. Les
+         *     entreprises opposées à la diffusion commerciale ne sont jamais renvoyées : seul leur nombre l'est.
+         */
+        get: operations["liste_labos_v1_labos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labos/etat-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etat Import Labos
+         * @description Dernier import (``prospection labos import``), vérifications journalisées et comptes en base.
+         */
+        get: operations["etat_import_labos_v1_labos_etat_import_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labos/{siren}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fiche Labo
+         * @description Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné). 404 pour une
+         *     entreprise opposée à la diffusion commerciale.
+         */
+        get: operations["fiche_labo_v1_labos__siren__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -616,6 +679,19 @@ export interface components {
             nom: string;
             /** Choix */
             choix?: string[] | null;
+        };
+        /** ChangementLabo */
+        ChangementLabo: {
+            /** Import Id */
+            import_id: number;
+            /** Date */
+            date: string;
+            /** Type */
+            type: string;
+            /** Avant */
+            avant?: string | null;
+            /** Apres */
+            apres?: string | null;
         };
         /** Choix */
         Choix: {
@@ -878,6 +954,15 @@ export interface components {
             /** Mesuree Le */
             mesuree_le?: string | null;
         };
+        /** CritereScore */
+        CritereScore: {
+            /** Critere */
+            critere: string;
+            /** Libelle */
+            libelle: string;
+            /** Points */
+            points: number;
+        };
         /** Departement */
         Departement: {
             /** Code */
@@ -889,6 +974,45 @@ export interface components {
              * @description Forme usuelle dans une phrase : « en Côte-d'Or », « dans le Rhône »
              */
             locatif: string;
+        };
+        /** EtablissementLabo */
+        EtablissementLabo: {
+            /** Siret */
+            siret: string;
+            /** Est Siege */
+            est_siege: boolean;
+            /** Adresse */
+            adresse?: string | null;
+            /** Code Postal */
+            code_postal?: string | null;
+            /** Code Commune */
+            code_commune?: string | null;
+            /** Commune */
+            commune?: string | null;
+            /** Departement */
+            departement?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Geocode Niveau */
+            geocode_niveau?: string | null;
+            /** Date Creation */
+            date_creation?: string | null;
+            /** Date Debut Activite */
+            date_debut_activite?: string | null;
+            /** Tranche Effectif */
+            tranche_effectif?: string | null;
+            /** Annee Tranche Effectif */
+            annee_tranche_effectif?: string | null;
+            /** Caractere Employeur */
+            caractere_employeur?: string | null;
+            /** Nom Commercial */
+            nom_commercial?: string | null;
+            /** Enseignes */
+            enseignes: string[];
+            /** Distance Km */
+            distance_km?: number | null;
         };
         /** Etat */
         Etat: {
@@ -943,6 +1067,12 @@ export interface components {
             /** Delai Disparu */
             delai_disparu: number;
         };
+        /** EtatImportLabos */
+        EtatImportLabos: {
+            dernier_import?: components["schemas"]["ImportLabos"] | null;
+            stats: components["schemas"]["StatsLabos"];
+            source: components["schemas"]["SourceLabos"];
+        };
         /** Evenement */
         Evenement: {
             /**
@@ -981,6 +1111,121 @@ export interface components {
             /** Type Structure */
             type_structure?: string | null;
         };
+        /** Facette */
+        Facette: {
+            /** Valeur */
+            valeur: string;
+            /** Libelle */
+            libelle: string;
+            /** Nombre */
+            nombre: number;
+        };
+        /** FicheLabo */
+        FicheLabo: {
+            /** Siren */
+            siren: string;
+            /** Nom */
+            nom: string;
+            /** Nom Commercial */
+            nom_commercial?: string | null;
+            /**
+             * Univers
+             * @enum {string}
+             */
+            univers: "certain" | "probable" | "a_revoir";
+            /** Est Groupe */
+            est_groupe: boolean;
+            /**
+             * Siret Proche
+             * @description établissement le plus proche du point (sinon le siège)
+             */
+            siret_proche?: string | null;
+            /** Commune */
+            commune?: string | null;
+            /** Code Postal */
+            code_postal?: string | null;
+            /** Departement */
+            departement?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Tranche Effectif */
+            tranche_effectif?: string | null;
+            /** Annee Tranche Effectif */
+            annee_tranche_effectif?: string | null;
+            /** Tranche Libelle */
+            tranche_libelle?: string | null;
+            /** Nature Juridique */
+            nature_juridique?: string | null;
+            /** Nature Libelle */
+            nature_libelle?: string | null;
+            /** Est Entrepreneur Individuel */
+            est_entrepreneur_individuel: boolean;
+            /** Date Creation */
+            date_creation?: string | null;
+            /** Anciennete Ans */
+            anciennete_ans?: number | null;
+            /** Nb Etablissements Ouverts */
+            nb_etablissements_ouverts?: number | null;
+            /** Score */
+            score: number;
+            /** Score Detail */
+            score_detail: components["schemas"]["CritereScore"][];
+            /**
+             * Nb Evenements Proches
+             * @description cabinets nouveaux dans le rayon (étape 6)
+             */
+            nb_evenements_proches?: number | null;
+            /** Signaux */
+            signaux: string[];
+            /** Sigle */
+            sigle?: string | null;
+            /** Naf */
+            naf?: string | null;
+            /** Naf25 */
+            naf25?: string | null;
+            /** Categorie Entreprise */
+            categorie_entreprise?: string | null;
+            /** Annee Categorie Entreprise */
+            annee_categorie_entreprise?: string | null;
+            /** Etat Administratif */
+            etat_administratif?: string | null;
+            /** Nb Etablissements */
+            nb_etablissements?: number | null;
+            /** Idcc */
+            idcc: string[];
+            /** Trouve Par */
+            trouve_par: string[];
+            /** Est Ess */
+            est_ess: boolean;
+            /** Est Organisme Formation */
+            est_organisme_formation: boolean;
+            /** Est Qualiopi */
+            est_qualiopi: boolean;
+            /** Ca Dernier */
+            ca_dernier?: number | null;
+            /** Ca Annee */
+            ca_annee?: string | null;
+            /** Resultat Net Dernier */
+            resultat_net_dernier?: number | null;
+            /** A Holding */
+            a_holding: boolean;
+            /** Siren Holding */
+            siren_holding?: string | null;
+            /** Etablissements Complets */
+            etablissements_complets: boolean;
+            /** Fetched At */
+            fetched_at: string;
+            /** Etablissements */
+            etablissements: components["schemas"]["EtablissementLabo"][];
+            /** Signaux Saisis */
+            signaux_saisis: components["schemas"]["SignalLabo"][];
+            /** Historique */
+            historique: components["schemas"]["HistoriqueLabo"][];
+            /** Changements */
+            changements: components["schemas"]["ChangementLabo"][];
+            reference?: components["schemas"]["PointReference"] | null;
+            source: components["schemas"]["SourceLabos"];
+        };
         /** Fichier */
         Fichier: {
             /** Fichier */
@@ -1015,6 +1260,122 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoriqueLabo */
+        HistoriqueLabo: {
+            /** Import Id */
+            import_id: number;
+            /** Fetched At */
+            fetched_at: string;
+            /** Tranche Effectif */
+            tranche_effectif?: string | null;
+            /** Annee Tranche Effectif */
+            annee_tranche_effectif?: string | null;
+            /** Etat Administratif */
+            etat_administratif?: string | null;
+            /** Nb Etablissements Ouverts */
+            nb_etablissements_ouverts?: number | null;
+            /** Nature Juridique */
+            nature_juridique?: string | null;
+            /** Categorie Entreprise */
+            categorie_entreprise?: string | null;
+        };
+        /** ImportLabos */
+        ImportLabos: {
+            /** Id */
+            id: number;
+            /** Debut */
+            debut: string;
+            /** Fin */
+            fin?: string | null;
+            /** Perimetre */
+            perimetre: string[] | string;
+            /** Requetes */
+            requetes: number;
+            /** Verifications */
+            verifications: {
+                [key: string]: string;
+            };
+        };
+        /** LaboResume */
+        LaboResume: {
+            /** Siren */
+            siren: string;
+            /** Nom */
+            nom: string;
+            /** Nom Commercial */
+            nom_commercial?: string | null;
+            /**
+             * Univers
+             * @enum {string}
+             */
+            univers: "certain" | "probable" | "a_revoir";
+            /** Est Groupe */
+            est_groupe: boolean;
+            /**
+             * Siret Proche
+             * @description établissement le plus proche du point (sinon le siège)
+             */
+            siret_proche?: string | null;
+            /** Commune */
+            commune?: string | null;
+            /** Code Postal */
+            code_postal?: string | null;
+            /** Departement */
+            departement?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Tranche Effectif */
+            tranche_effectif?: string | null;
+            /** Annee Tranche Effectif */
+            annee_tranche_effectif?: string | null;
+            /** Tranche Libelle */
+            tranche_libelle?: string | null;
+            /** Nature Juridique */
+            nature_juridique?: string | null;
+            /** Nature Libelle */
+            nature_libelle?: string | null;
+            /** Est Entrepreneur Individuel */
+            est_entrepreneur_individuel: boolean;
+            /** Date Creation */
+            date_creation?: string | null;
+            /** Anciennete Ans */
+            anciennete_ans?: number | null;
+            /** Nb Etablissements Ouverts */
+            nb_etablissements_ouverts?: number | null;
+            /** Score */
+            score: number;
+            /** Score Detail */
+            score_detail: components["schemas"]["CritereScore"][];
+            /**
+             * Nb Evenements Proches
+             * @description cabinets nouveaux dans le rayon (étape 6)
+             */
+            nb_evenements_proches?: number | null;
+            /** Signaux */
+            signaux: string[];
+        };
+        /** ListeLabos */
+        ListeLabos: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Taille */
+            taille: number;
+            /** Labos */
+            labos: components["schemas"]["LaboResume"][];
+            /** Facettes */
+            facettes: {
+                [key: string]: components["schemas"]["Facette"][];
+            };
+            /**
+             * Exclus Opposition
+             * @description entreprises opposées à la diffusion commerciale qui répondraient aux filtres : jamais affichées
+             */
+            exclus_opposition: number;
+            reference?: components["schemas"]["PointReference"] | null;
+            source: components["schemas"]["SourceLabos"];
         };
         /** Livraison */
         Livraison: {
@@ -1154,6 +1515,42 @@ export interface components {
              * Format: date
              */
             au: string;
+        };
+        /** PointReference */
+        PointReference: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "structure" | "code_postal" | "commune" | "coordonnees";
+            /** Libelle */
+            libelle: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Niveau
+             * @description précision du placement : commune, code postal ou coordonnées
+             */
+            niveau: string;
+            /** Rayon Km */
+            rayon_km: number;
+            /** Id Structure */
+            id_structure?: string | null;
+        };
+        /** Prereglage */
+        Prereglage: {
+            /** Id */
+            id: string;
+            /** Libelle */
+            libelle: string;
+            /** Description */
+            description: string;
+            /** Filtres */
+            filtres: {
+                [key: string]: unknown;
+            };
         };
         /** Prix */
         Prix: {
@@ -1315,6 +1712,15 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** Rayon */
+        Rayon: {
+            /** Defaut */
+            defaut: number;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+        };
         /**
          * Referentiels
          * @description Listes de valeurs pour l'interface : une seule source, le backend.
@@ -1343,6 +1749,32 @@ export interface components {
             /** Prix */
             prix: {
                 [key: string]: number;
+            };
+            labos: components["schemas"]["ReferentielsLabos"];
+        };
+        /** ReferentielsLabos */
+        ReferentielsLabos: {
+            /** Univers */
+            univers: components["schemas"]["Choix"][];
+            /** Tranches */
+            tranches: components["schemas"]["Choix"][];
+            /** Tailles */
+            tailles: components["schemas"]["Taille"][];
+            /** Reseau */
+            reseau: components["schemas"]["Choix"][];
+            /** Types Signal */
+            types_signal: components["schemas"]["Choix"][];
+            /** Prereglages */
+            prereglages: components["schemas"]["Prereglage"][];
+            rayon: components["schemas"]["Rayon"];
+            /** Tris */
+            tris: string[];
+            /**
+             * Bareme
+             * @description poids du score (labos_score.toml, hypothèses)
+             */
+            bareme: {
+                [key: string]: unknown;
             };
         };
         /** Region */
@@ -1376,6 +1808,23 @@ export interface components {
             /** Preventes */
             preventes: number;
         };
+        /** SignalLabo */
+        SignalLabo: {
+            /** Id */
+            id: number;
+            /** Type */
+            type: string;
+            /** Valeur */
+            valeur: string;
+            /** Url Source */
+            url_source: string;
+            /** Date */
+            date: string;
+            /** Note */
+            note: string;
+            /** Cree Le */
+            cree_le: string;
+        };
         /** Source */
         Source: {
             /** Extractions */
@@ -1393,6 +1842,16 @@ export interface components {
             sites: number;
             /** Pct Sites */
             pct_sites: number;
+        };
+        /** SourceLabos */
+        SourceLabos: {
+            /** Libelle */
+            libelle: string;
+            /**
+             * Date
+             * @description date des données (dernier import ou fiche)
+             */
+            date?: string | null;
         };
         /** SpecV1 */
         SpecV1: {
@@ -1418,6 +1877,35 @@ export interface components {
              */
             format: "xlsx" | "csv";
             mode?: components["schemas"]["Mode"];
+        };
+        /** StatsLabos */
+        StatsLabos: {
+            /** Labos */
+            labos: number;
+            /** Certains */
+            certains: number;
+            /** Probables */
+            probables: number;
+            /** A Revoir */
+            a_revoir: number;
+            /** Groupes */
+            groupes: number;
+            /** Opposition */
+            opposition: number;
+            /** Coeur De Cible */
+            coeur_de_cible: number;
+            /** Crees Depuis 2022 */
+            crees_depuis_2022: number;
+            /** Tranches Certains */
+            tranches_certains: {
+                [key: string]: number;
+            };
+            /** Etablissements */
+            etablissements: number;
+            /** Coordonnees Sirene */
+            coordonnees_sirene: number;
+            /** Sans Coordonnees */
+            sans_coordonnees: number;
         };
         /** Synthese */
         Synthese: {
@@ -1480,6 +1968,15 @@ export interface components {
             debut?: string | null;
             /** Fin */
             fin?: string | null;
+        };
+        /** Taille */
+        Taille: {
+            /** Id */
+            id: string;
+            /** Libelle */
+            libelle: string;
+            /** Tranches */
+            tranches: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -2673,6 +3170,135 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    liste_labos_v1_labos_get: {
+        parameters: {
+            query?: {
+                univers?: ("certain" | "probable" | "a_revoir")[];
+                inclure_groupes?: boolean;
+                /** @description codes Insee de tranche d'effectif (02, 03…) */
+                tranche?: string[];
+                /** @description créé il y a moins de N ans */
+                cree_depuis_ans?: number | null;
+                cree_avant?: string | null;
+                /** @description un établissement a débuté son activité depuis */
+                debut_activite_depuis?: string | null;
+                reseau?: ("independant" | "multi_sites") | null;
+                holding?: boolean | null;
+                nature_juridique?: string[];
+                entrepreneur_individuel?: boolean | null;
+                cooperative_gie?: boolean | null;
+                ess?: boolean | null;
+                ca_min?: number | null;
+                ca_max?: number | null;
+                resultat_min?: number | null;
+                resultat_max?: number | null;
+                comptes_publies?: boolean | null;
+                organisme_formation?: boolean | null;
+                qualiopi?: boolean | null;
+                /** @description types de signaux saisis à la main (au moins un) */
+                signal?: string[];
+                departement?: string[];
+                /** @description codes INSEE de région */
+                region?: string[];
+                code_postal?: string[];
+                /** @description codes INSEE de commune */
+                commune?: string[];
+                /** @description identifiant de structure RPPS (cabinet d'un événement) */
+                ref_structure?: string | null;
+                ref_code_postal?: string | null;
+                /** @description code INSEE de commune */
+                ref_commune?: string | null;
+                ref_lat?: number | null;
+                ref_lon?: number | null;
+                rayon_km?: number;
+                tri?: "score" | "distance" | "nom" | "effectif" | "date_creation";
+                page?: number;
+                taille?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListeLabos"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    etat_import_labos_v1_labos_etat_import_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatImportLabos"];
+                };
+            };
+        };
+    };
+    fiche_labo_v1_labos__siren__get: {
+        parameters: {
+            query?: {
+                ref_structure?: string | null;
+                ref_code_postal?: string | null;
+                ref_commune?: string | null;
+                ref_lat?: number | null;
+                ref_lon?: number | null;
+                rayon_km?: number;
+            };
+            header?: never;
+            path: {
+                siren: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FicheLabo"];
+                };
             };
             /** @description Validation Error */
             422: {

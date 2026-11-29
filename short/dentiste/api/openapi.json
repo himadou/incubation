@@ -1586,6 +1586,720 @@
           }
         }
       }
+    },
+    "/v1/labos": {
+      "get": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Liste Labos",
+        "description": "Labos de prothèse dentaire importés de Sirene : filtres par profil, rayon autour d'un point (structure\nRPPS, code postal, commune ou coordonnées), score de priorité détaillé, facettes avec compteurs. Les\nentreprises opposées à la diffusion commerciale ne sont jamais renvoyées : seul leur nombre l'est.",
+        "operationId": "liste_labos_v1_labos_get",
+        "parameters": [
+          {
+            "name": "univers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "certain",
+                  "probable",
+                  "a_revoir"
+                ],
+                "type": "string"
+              },
+              "default": [
+                "certain",
+                "probable"
+              ],
+              "title": "Univers"
+            }
+          },
+          {
+            "name": "inclure_groupes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Inclure Groupes"
+            }
+          },
+          {
+            "name": "tranche",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "codes Insee de tranche d'effectif (02, 03…)",
+              "default": [],
+              "title": "Tranche"
+            },
+            "description": "codes Insee de tranche d'effectif (02, 03…)"
+          },
+          {
+            "name": "cree_depuis_ans",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "créé il y a moins de N ans",
+              "title": "Cree Depuis Ans"
+            },
+            "description": "créé il y a moins de N ans"
+          },
+          {
+            "name": "cree_avant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cree Avant"
+            }
+          },
+          {
+            "name": "debut_activite_depuis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "un établissement a débuté son activité depuis",
+              "title": "Debut Activite Depuis"
+            },
+            "description": "un établissement a débuté son activité depuis"
+          },
+          {
+            "name": "reseau",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "independant",
+                    "multi_sites"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reseau"
+            }
+          },
+          {
+            "name": "holding",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Holding"
+            }
+          },
+          {
+            "name": "nature_juridique",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Nature Juridique"
+            }
+          },
+          {
+            "name": "entrepreneur_individuel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entrepreneur Individuel"
+            }
+          },
+          {
+            "name": "cooperative_gie",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cooperative Gie"
+            }
+          },
+          {
+            "name": "ess",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ess"
+            }
+          },
+          {
+            "name": "ca_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ca Min"
+            }
+          },
+          {
+            "name": "ca_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ca Max"
+            }
+          },
+          {
+            "name": "resultat_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resultat Min"
+            }
+          },
+          {
+            "name": "resultat_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resultat Max"
+            }
+          },
+          {
+            "name": "comptes_publies",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Comptes Publies"
+            }
+          },
+          {
+            "name": "organisme_formation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisme Formation"
+            }
+          },
+          {
+            "name": "qualiopi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Qualiopi"
+            }
+          },
+          {
+            "name": "signal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "types de signaux saisis à la main (au moins un)",
+              "default": [],
+              "title": "Signal"
+            },
+            "description": "types de signaux saisis à la main (au moins un)"
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Departement"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "codes INSEE de région",
+              "default": [],
+              "title": "Region"
+            },
+            "description": "codes INSEE de région"
+          },
+          {
+            "name": "code_postal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Code Postal"
+            }
+          },
+          {
+            "name": "commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "codes INSEE de commune",
+              "default": [],
+              "title": "Commune"
+            },
+            "description": "codes INSEE de commune"
+          },
+          {
+            "name": "ref_structure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "identifiant de structure RPPS (cabinet d'un événement)",
+              "title": "Ref Structure"
+            },
+            "description": "identifiant de structure RPPS (cabinet d'un événement)"
+          },
+          {
+            "name": "ref_code_postal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{5}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Code Postal"
+            }
+          },
+          {
+            "name": "ref_commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code INSEE de commune",
+              "title": "Ref Commune"
+            },
+            "description": "code INSEE de commune"
+          },
+          {
+            "name": "ref_lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Lat"
+            }
+          },
+          {
+            "name": "ref_lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Lon"
+            }
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 40,
+              "title": "Rayon Km"
+            }
+          },
+          {
+            "name": "tri",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "score",
+                "distance",
+                "nom",
+                "effectif",
+                "date_creation"
+              ],
+              "type": "string",
+              "default": "score",
+              "title": "Tri"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "taille",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Taille"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListeLabos"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labos/etat-import": {
+      "get": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Etat Import Labos",
+        "description": "Dernier import (``prospection labos import``), vérifications journalisées et comptes en base.",
+        "operationId": "etat_import_labos_v1_labos_etat_import_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtatImportLabos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labos/{siren}": {
+      "get": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Fiche Labo",
+        "description": "Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné). 404 pour une\nentreprise opposée à la diffusion commerciale.",
+        "operationId": "fiche_labo_v1_labos__siren__get",
+        "parameters": [
+          {
+            "name": "siren",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Siren"
+            }
+          },
+          {
+            "name": "ref_structure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Structure"
+            }
+          },
+          {
+            "name": "ref_code_postal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Code Postal"
+            }
+          },
+          {
+            "name": "ref_commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Commune"
+            }
+          },
+          {
+            "name": "ref_lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Lat"
+            }
+          },
+          {
+            "name": "ref_lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref Lon"
+            }
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 40,
+              "title": "Rayon Km"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FicheLabo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1758,6 +2472,51 @@
           "nom"
         ],
         "title": "ChampConversation"
+      },
+      "ChangementLabo": {
+        "properties": {
+          "import_id": {
+            "type": "integer",
+            "title": "Import Id"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "avant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avant"
+          },
+          "apres": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apres"
+          }
+        },
+        "type": "object",
+        "required": [
+          "import_id",
+          "date",
+          "type"
+        ],
+        "title": "ChangementLabo"
       },
       "Choix": {
         "properties": {
@@ -2401,6 +3160,29 @@
         "title": "Couverture",
         "description": "Publications RPPS archivées sur publications réelles (historique d'activité data.gouv.fr)."
       },
+      "CritereScore": {
+        "properties": {
+          "critere": {
+            "type": "string",
+            "title": "Critere"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "critere",
+          "libelle",
+          "points"
+        ],
+        "title": "CritereScore"
+      },
       "Departement": {
         "properties": {
           "code": {
@@ -2424,6 +3206,197 @@
           "locatif"
         ],
         "title": "Departement"
+      },
+      "EtablissementLabo": {
+        "properties": {
+          "siret": {
+            "type": "string",
+            "title": "Siret"
+          },
+          "est_siege": {
+            "type": "boolean",
+            "title": "Est Siege"
+          },
+          "adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adresse"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "code_commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Commune"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "geocode_niveau": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geocode Niveau"
+          },
+          "date_creation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Creation"
+          },
+          "date_debut_activite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Debut Activite"
+          },
+          "tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Effectif"
+          },
+          "annee_tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annee Tranche Effectif"
+          },
+          "caractere_employeur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caractere Employeur"
+          },
+          "nom_commercial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom Commercial"
+          },
+          "enseignes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Enseignes"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "siret",
+          "est_siege",
+          "enseignes"
+        ],
+        "title": "EtablissementLabo"
       },
       "Etat": {
         "properties": {
@@ -2564,6 +3537,32 @@
         ],
         "title": "EtatHistorique"
       },
+      "EtatImportLabos": {
+        "properties": {
+          "dernier_import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportLabos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stats": {
+            "$ref": "#/components/schemas/StatsLabos"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceLabos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stats",
+          "source"
+        ],
+        "title": "EtatImportLabos"
+      },
       "Evenement": {
         "properties": {
           "jour": {
@@ -2693,6 +3692,468 @@
           "id_structure"
         ],
         "title": "Evenement"
+      },
+      "Facette": {
+        "properties": {
+          "valeur": {
+            "type": "string",
+            "title": "Valeur"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "nombre": {
+            "type": "integer",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valeur",
+          "libelle",
+          "nombre"
+        ],
+        "title": "Facette"
+      },
+      "FicheLabo": {
+        "properties": {
+          "siren": {
+            "type": "string",
+            "title": "Siren"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "nom_commercial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom Commercial"
+          },
+          "univers": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "probable",
+              "a_revoir"
+            ],
+            "title": "Univers"
+          },
+          "est_groupe": {
+            "type": "boolean",
+            "title": "Est Groupe"
+          },
+          "siret_proche": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret Proche",
+            "description": "établissement le plus proche du point (sinon le siège)"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Effectif"
+          },
+          "annee_tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annee Tranche Effectif"
+          },
+          "tranche_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Libelle"
+          },
+          "nature_juridique": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Juridique"
+          },
+          "nature_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Libelle"
+          },
+          "est_entrepreneur_individuel": {
+            "type": "boolean",
+            "title": "Est Entrepreneur Individuel"
+          },
+          "date_creation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Creation"
+          },
+          "anciennete_ans": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anciennete Ans"
+          },
+          "nb_etablissements_ouverts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Etablissements Ouverts"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "score_detail": {
+            "items": {
+              "$ref": "#/components/schemas/CritereScore"
+            },
+            "type": "array",
+            "title": "Score Detail"
+          },
+          "nb_evenements_proches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Evenements Proches",
+            "description": "cabinets nouveaux dans le rayon (étape 6)"
+          },
+          "signaux": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signaux"
+          },
+          "sigle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigle"
+          },
+          "naf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Naf"
+          },
+          "naf25": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Naf25"
+          },
+          "categorie_entreprise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categorie Entreprise"
+          },
+          "annee_categorie_entreprise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annee Categorie Entreprise"
+          },
+          "etat_administratif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etat Administratif"
+          },
+          "nb_etablissements": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Etablissements"
+          },
+          "idcc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Idcc"
+          },
+          "trouve_par": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trouve Par"
+          },
+          "est_ess": {
+            "type": "boolean",
+            "title": "Est Ess"
+          },
+          "est_organisme_formation": {
+            "type": "boolean",
+            "title": "Est Organisme Formation"
+          },
+          "est_qualiopi": {
+            "type": "boolean",
+            "title": "Est Qualiopi"
+          },
+          "ca_dernier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ca Dernier"
+          },
+          "ca_annee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ca Annee"
+          },
+          "resultat_net_dernier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultat Net Dernier"
+          },
+          "a_holding": {
+            "type": "boolean",
+            "title": "A Holding"
+          },
+          "siren_holding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siren Holding"
+          },
+          "etablissements_complets": {
+            "type": "boolean",
+            "title": "Etablissements Complets"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "etablissements": {
+            "items": {
+              "$ref": "#/components/schemas/EtablissementLabo"
+            },
+            "type": "array",
+            "title": "Etablissements"
+          },
+          "signaux_saisis": {
+            "items": {
+              "$ref": "#/components/schemas/SignalLabo"
+            },
+            "type": "array",
+            "title": "Signaux Saisis"
+          },
+          "historique": {
+            "items": {
+              "$ref": "#/components/schemas/HistoriqueLabo"
+            },
+            "type": "array",
+            "title": "Historique"
+          },
+          "changements": {
+            "items": {
+              "$ref": "#/components/schemas/ChangementLabo"
+            },
+            "type": "array",
+            "title": "Changements"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceLabos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "siren",
+          "nom",
+          "univers",
+          "est_groupe",
+          "est_entrepreneur_individuel",
+          "score",
+          "score_detail",
+          "signaux",
+          "idcc",
+          "trouve_par",
+          "est_ess",
+          "est_organisme_formation",
+          "est_qualiopi",
+          "a_holding",
+          "etablissements_complets",
+          "fetched_at",
+          "etablissements",
+          "signaux_saisis",
+          "historique",
+          "changements",
+          "source"
+        ],
+        "title": "FicheLabo"
       },
       "Fichier": {
         "properties": {
@@ -2831,6 +4292,435 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HistoriqueLabo": {
+        "properties": {
+          "import_id": {
+            "type": "integer",
+            "title": "Import Id"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Effectif"
+          },
+          "annee_tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annee Tranche Effectif"
+          },
+          "etat_administratif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etat Administratif"
+          },
+          "nb_etablissements_ouverts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Etablissements Ouverts"
+          },
+          "nature_juridique": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Juridique"
+          },
+          "categorie_entreprise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categorie Entreprise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "import_id",
+          "fetched_at"
+        ],
+        "title": "HistoriqueLabo"
+      },
+      "ImportLabos": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "debut": {
+            "type": "string",
+            "title": "Debut"
+          },
+          "fin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fin"
+          },
+          "perimetre": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Perimetre"
+          },
+          "requetes": {
+            "type": "integer",
+            "title": "Requetes"
+          },
+          "verifications": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Verifications"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "debut",
+          "perimetre",
+          "requetes",
+          "verifications"
+        ],
+        "title": "ImportLabos"
+      },
+      "LaboResume": {
+        "properties": {
+          "siren": {
+            "type": "string",
+            "title": "Siren"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "nom_commercial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom Commercial"
+          },
+          "univers": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "probable",
+              "a_revoir"
+            ],
+            "title": "Univers"
+          },
+          "est_groupe": {
+            "type": "boolean",
+            "title": "Est Groupe"
+          },
+          "siret_proche": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret Proche",
+            "description": "établissement le plus proche du point (sinon le siège)"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Effectif"
+          },
+          "annee_tranche_effectif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annee Tranche Effectif"
+          },
+          "tranche_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Libelle"
+          },
+          "nature_juridique": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Juridique"
+          },
+          "nature_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Libelle"
+          },
+          "est_entrepreneur_individuel": {
+            "type": "boolean",
+            "title": "Est Entrepreneur Individuel"
+          },
+          "date_creation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Creation"
+          },
+          "anciennete_ans": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anciennete Ans"
+          },
+          "nb_etablissements_ouverts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Etablissements Ouverts"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "score_detail": {
+            "items": {
+              "$ref": "#/components/schemas/CritereScore"
+            },
+            "type": "array",
+            "title": "Score Detail"
+          },
+          "nb_evenements_proches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Evenements Proches",
+            "description": "cabinets nouveaux dans le rayon (étape 6)"
+          },
+          "signaux": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signaux"
+          }
+        },
+        "type": "object",
+        "required": [
+          "siren",
+          "nom",
+          "univers",
+          "est_groupe",
+          "est_entrepreneur_individuel",
+          "score",
+          "score_detail",
+          "signaux"
+        ],
+        "title": "LaboResume"
+      },
+      "ListeLabos": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "taille": {
+            "type": "integer",
+            "title": "Taille"
+          },
+          "labos": {
+            "items": {
+              "$ref": "#/components/schemas/LaboResume"
+            },
+            "type": "array",
+            "title": "Labos"
+          },
+          "facettes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Facette"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Facettes"
+          },
+          "exclus_opposition": {
+            "type": "integer",
+            "title": "Exclus Opposition",
+            "description": "entreprises opposées à la diffusion commerciale qui répondraient aux filtres : jamais affichées"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceLabos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "taille",
+          "labos",
+          "facettes",
+          "exclus_opposition",
+          "source"
+        ],
+        "title": "ListeLabos"
       },
       "Livraison": {
         "properties": {
@@ -3153,6 +5043,91 @@
           "au"
         ],
         "title": "Periode"
+      },
+      "PointReference": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "structure",
+              "code_postal",
+              "commune",
+              "coordonnees"
+            ],
+            "title": "Type"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "niveau": {
+            "type": "string",
+            "title": "Niveau",
+            "description": "précision du placement : commune, code postal ou coordonnées"
+          },
+          "rayon_km": {
+            "type": "number",
+            "title": "Rayon Km"
+          },
+          "id_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Structure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "libelle",
+          "lat",
+          "lon",
+          "niveau",
+          "rayon_km"
+        ],
+        "title": "PointReference"
+      },
+      "Prereglage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "filtres": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Filtres"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "libelle",
+          "description",
+          "filtres"
+        ],
+        "title": "Prereglage"
       },
       "Prix": {
         "properties": {
@@ -3587,6 +5562,29 @@
         "type": "object",
         "title": "ProspectMaj"
       },
+      "Rayon": {
+        "properties": {
+          "defaut": {
+            "type": "number",
+            "title": "Defaut"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "defaut",
+          "min",
+          "max"
+        ],
+        "title": "Rayon"
+      },
       "Referentiels": {
         "properties": {
           "champs_conversation": {
@@ -3652,6 +5650,9 @@
             },
             "type": "object",
             "title": "Prix"
+          },
+          "labos": {
+            "$ref": "#/components/schemas/ReferentielsLabos"
           }
         },
         "type": "object",
@@ -3665,10 +5666,86 @@
           "colonnes",
           "colonnes_essentielles",
           "types_evenement",
-          "prix"
+          "prix",
+          "labos"
         ],
         "title": "Referentiels",
         "description": "Listes de valeurs pour l'interface : une seule source, le backend."
+      },
+      "ReferentielsLabos": {
+        "properties": {
+          "univers": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Univers"
+          },
+          "tranches": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Tranches"
+          },
+          "tailles": {
+            "items": {
+              "$ref": "#/components/schemas/Taille"
+            },
+            "type": "array",
+            "title": "Tailles"
+          },
+          "reseau": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Reseau"
+          },
+          "types_signal": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Types Signal"
+          },
+          "prereglages": {
+            "items": {
+              "$ref": "#/components/schemas/Prereglage"
+            },
+            "type": "array",
+            "title": "Prereglages"
+          },
+          "rayon": {
+            "$ref": "#/components/schemas/Rayon"
+          },
+          "tris": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tris"
+          },
+          "bareme": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Bareme",
+            "description": "poids du score (labos_score.toml, hypothèses)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "univers",
+          "tranches",
+          "tailles",
+          "reseau",
+          "types_signal",
+          "prereglages",
+          "rayon",
+          "tris",
+          "bareme"
+        ],
+        "title": "ReferentielsLabos"
       },
       "Region": {
         "properties": {
@@ -3755,6 +5832,49 @@
         ],
         "title": "SegmentSynthese"
       },
+      "SignalLabo": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "valeur": {
+            "type": "string",
+            "title": "Valeur"
+          },
+          "url_source": {
+            "type": "string",
+            "title": "Url Source"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "cree_le": {
+            "type": "string",
+            "title": "Cree Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "valeur",
+          "url_source",
+          "date",
+          "note",
+          "cree_le"
+        ],
+        "title": "SignalLabo"
+      },
       "Source": {
         "properties": {
           "extractions": {
@@ -3812,6 +5932,31 @@
           "pct_sites"
         ],
         "title": "SourceContact"
+      },
+      "SourceLabos": {
+        "properties": {
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "date des données (dernier import ou fiche)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle"
+        ],
+        "title": "SourceLabos"
       },
       "SpecV1": {
         "properties": {
@@ -3898,6 +6043,77 @@
           "zone"
         ],
         "title": "SpecV1"
+      },
+      "StatsLabos": {
+        "properties": {
+          "labos": {
+            "type": "integer",
+            "title": "Labos"
+          },
+          "certains": {
+            "type": "integer",
+            "title": "Certains"
+          },
+          "probables": {
+            "type": "integer",
+            "title": "Probables"
+          },
+          "a_revoir": {
+            "type": "integer",
+            "title": "A Revoir"
+          },
+          "groupes": {
+            "type": "integer",
+            "title": "Groupes"
+          },
+          "opposition": {
+            "type": "integer",
+            "title": "Opposition"
+          },
+          "coeur_de_cible": {
+            "type": "integer",
+            "title": "Coeur De Cible"
+          },
+          "crees_depuis_2022": {
+            "type": "integer",
+            "title": "Crees Depuis 2022"
+          },
+          "tranches_certains": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Tranches Certains"
+          },
+          "etablissements": {
+            "type": "integer",
+            "title": "Etablissements"
+          },
+          "coordonnees_sirene": {
+            "type": "integer",
+            "title": "Coordonnees Sirene"
+          },
+          "sans_coordonnees": {
+            "type": "integer",
+            "title": "Sans Coordonnees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "labos",
+          "certains",
+          "probables",
+          "a_revoir",
+          "groupes",
+          "opposition",
+          "coeur_de_cible",
+          "crees_depuis_2022",
+          "tranches_certains",
+          "etablissements",
+          "coordonnees_sirene",
+          "sans_coordonnees"
+        ],
+        "title": "StatsLabos"
       },
       "Synthese": {
         "properties": {
@@ -4064,6 +6280,32 @@
           "cree_le"
         ],
         "title": "Tache"
+      },
+      "Taille": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "tranches": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tranches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "libelle",
+          "tranches"
+        ],
+        "title": "Taille"
       },
       "ValidationError": {
         "properties": {

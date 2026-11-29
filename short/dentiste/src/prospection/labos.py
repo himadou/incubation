@@ -35,12 +35,16 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import sqlite3
+import tomllib
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import DATA_DIR, geo, store
 from .enrich.siret import Client, _plain
@@ -224,6 +228,12 @@ class Placement:
         if p:
             return p[0], p[1], "code postal"
         return None, None, None
+
+
+@lru_cache(maxsize=1)
+def placement_defaut() -> Placement:
+    """Placement partagé par les requêtes de l'API (référentiel des communes lu une fois)."""
+    return Placement()
 
 
 def ligne_etablissement(siren: str, e: dict, placer: Placement) -> dict:
@@ -496,3 +506,489 @@ def dernier_import(con: sqlite3.Connection) -> dict | None:
     for k in ("perimetre", "bilan", "verifications"):
         d[k] = json.loads(d[k]) if d[k] else None
     return d
+
+
+# --- recherche : filtres, rayon, score, facettes (étape 3) ----------------------------------------------
+#
+# Tout se calcule en Python sur les labos présents (quelques milliers pour la France) : distances à vol
+# d'oiseau (haversine, après une boîte englobante), facettes disjonctives (chaque compteur applique tous les
+# filtres sauf celui de sa facette). Les entreprises opposées à la diffusion commerciale ne sortent jamais :
+# seul leur nombre, sous les mêmes filtres, est rendu.
+
+SCORE = Path(__file__).parent / "labos_score.toml"
+RAYON_DEFAUT, RAYON_MIN, RAYON_MAX = 40, 1, 100
+
+UNIVERS = {"certain": "Labo certain (IDCC 0993)", "probable": "Labo probable (NAF 32.50A et nom)",
+           "a_revoir": "À revoir (NAF 32.50A seul)"}
+RESEAU = {"independant": "Indépendant (1 établissement ouvert)", "multi_sites": "Plusieurs établissements ouverts"}
+TYPES_SIGNAL = {"site_web": "Site web", "cfao_visible": "CFAO visible", "offre_essai": "Offre d'essai",
+                "recrutement_commercial": "Recrutement commercial", "annonce_cession": "Annonce de cession",
+                "presence_protesia": "Présent sur Protesia", "autre": "Autre"}
+TAILLES = {"solo": ("Solo (0 à 2 salariés)", ["NN", "00", "01"]), "petit": ("Petit (3 à 9)", ["02", "03"]),
+           "moyen": ("Moyen (10 à 49)", ["11", "12"]),
+           "grand": ("Grand (50 et plus)", ["21", "22", "31", "32", "41", "42", "51", "52", "53"])}
+PREREGLAGES = [
+    {"id": "coeur_de_cible", "libelle": "Cœur de cible", "description": "3 à 9 salariés, société, indépendant",
+     "filtres": {"tranche": ["02", "03"], "entrepreneur_individuel": False, "reseau": "independant"}},
+    {"id": "recent", "libelle": "Labo récent", "description": "créé il y a moins de 5 ans",
+     "filtres": {"cree_depuis_ans": 5}},
+    {"id": "reseau", "libelle": "Réseau ou groupe", "description": "plusieurs établissements ouverts",
+     "filtres": {"reseau": "multi_sites"}},
+    {"id": "solo", "libelle": "Solo ou très petit", "description": "0 à 2 salariés ou non employeur",
+     "filtres": {"tranche": ["NN", "00", "01"]}},
+    {"id": "cooperative", "libelle": "Coopérative ou groupement", "description": "coopérative ou GIE",
+     "filtres": {"cooperative_gie": True}},
+]
+TRIS = ("score", "distance", "nom", "effectif", "date_creation")
+
+
+@lru_cache(maxsize=1)
+def bareme() -> dict:
+    return tomllib.loads(SCORE.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def natures_cooperative() -> frozenset[str]:
+    """Formes juridiques coopératives et groupements (GIE, GEIE), d'après les libellés officiels."""
+    return frozenset(c for c, lib in libelles("natures-juridiques").items()
+                     if "coopérative" in lib.lower() or c in ("6210", "6220"))
+
+
+def rang_tranche(code: str | None) -> int:
+    ordre = list(libelles("tranches-effectifs"))
+    return ordre.index(code) if code in ordre else -1
+
+
+class Recherche(BaseModel):
+    """Filtres de la page « Recrutement » (brief §6), point de référence et rayon (§5), tri et pagination.
+    Valeurs par défaut sûres : labos certains ou probables, groupes exclus ; les entreprises opposées à la
+    diffusion commerciale sont toujours exclues."""
+    model_config = ConfigDict(extra="forbid")
+
+    univers: list[Literal["certain", "probable", "a_revoir"]] = Field(["certain", "probable"])
+    inclure_groupes: bool = False
+    tranche: list[str] = Field([], description="codes Insee de tranche d'effectif (02, 03…)")
+    cree_depuis_ans: int | None = Field(None, ge=0, le=200, description="créé il y a moins de N ans")
+    cree_avant: date | None = None
+    debut_activite_depuis: date | None = Field(None, description="un établissement a débuté son activité depuis")
+    reseau: Literal["independant", "multi_sites"] | None = None
+    holding: bool | None = None
+    nature_juridique: list[str] = []
+    entrepreneur_individuel: bool | None = None
+    cooperative_gie: bool | None = None
+    ess: bool | None = None
+    ca_min: float | None = None
+    ca_max: float | None = None
+    resultat_min: float | None = None
+    resultat_max: float | None = None
+    comptes_publies: bool | None = None
+    organisme_formation: bool | None = None
+    qualiopi: bool | None = None
+    signal: list[str] = Field([], description="types de signaux saisis à la main (au moins un)")
+    departement: list[str] = []
+    region: list[str] = Field([], description="codes INSEE de région")
+    code_postal: list[str] = []
+    commune: list[str] = Field([], description="codes INSEE de commune")
+    ref_structure: str | None = Field(None, description="identifiant de structure RPPS (cabinet d'un événement)")
+    ref_code_postal: str | None = Field(None, pattern=r"^\d{5}$")
+    ref_commune: str | None = Field(None, description="code INSEE de commune")
+    ref_lat: float | None = Field(None, ge=-90, le=90)
+    ref_lon: float | None = Field(None, ge=-180, le=180)
+    rayon_km: float = Field(RAYON_DEFAUT, ge=RAYON_MIN, le=RAYON_MAX)
+    tri: Literal["score", "distance", "nom", "effectif", "date_creation"] = "score"
+    page: int = Field(1, ge=1)
+    taille: int = Field(50, ge=1, le=500)
+
+    @model_validator(mode="after")
+    def _coherence(self):
+        refs = [self.ref_structure, self.ref_code_postal, self.ref_commune,
+                (self.ref_lat, self.ref_lon) if self.ref_lat is not None or self.ref_lon is not None else None]
+        if sum(x is not None for x in refs) > 1:
+            raise ValueError("un seul point de référence : structure, code postal, commune ou coordonnées")
+        if (self.ref_lat is None) != (self.ref_lon is None):
+            raise ValueError("ref_lat et ref_lon vont ensemble")
+        if self.tri == "distance" and all(x is None for x in refs):
+            raise ValueError("le tri par distance demande un point de référence")
+        inconnus = [t for t in self.signal if t not in TYPES_SIGNAL]
+        if inconnus:
+            raise ValueError(f"type de signal inconnu : {', '.join(inconnus)}")
+        return self
+
+    @property
+    def a_reference(self) -> bool:
+        return any(x is not None for x in (self.ref_structure, self.ref_code_postal, self.ref_commune, self.ref_lat))
+
+
+class ReferenceIntrouvable(LookupError):
+    pass
+
+
+class LaboExclu(LookupError):
+    """Entreprise opposée à la diffusion commerciale : jamais affichée."""
+
+
+def point_reference(r: Recherche, placer: Placement) -> dict | None:
+    """{type, libelle, lat, lon, niveau} du point choisi, ou None. Une structure RPPS est placée au centroïde de
+    sa commune (à défaut de son code postal) : aucun géocodage d'adresse."""
+    if r.ref_lat is not None:
+        return {"type": "coordonnees", "libelle": f"{r.ref_lat:.4f}, {r.ref_lon:.4f}", "lat": r.ref_lat,
+                "lon": r.ref_lon, "niveau": "coordonnées"}
+    if r.ref_structure:
+        from . import historique
+
+        st = historique.structure(r.ref_structure)
+        if not st:
+            raise ReferenceIntrouvable(f"structure {r.ref_structure} absente de l'historique courant")
+        lat, lon, niveau = placer({"commune": st["code_commune"], "code_postal": st["code_postal"]})
+        if lat is None:
+            raise ReferenceIntrouvable(f"structure {r.ref_structure} : commune et code postal inconnus")
+        nom = st["raison_sociale"] or st["enseigne"] or r.ref_structure
+        return {"type": "structure", "libelle": f"{nom}, {st['commune'] or st['code_postal']}", "lat": lat,
+                "lon": lon, "niveau": niveau, "id_structure": r.ref_structure}
+    if r.ref_code_postal:
+        p = placer.code_postal(r.ref_code_postal)
+        if not p:
+            raise ReferenceIntrouvable(f"code postal inconnu : {r.ref_code_postal}")
+        return {"type": "code_postal", "libelle": f"code postal {r.ref_code_postal}", "lat": p[0], "lon": p[1],
+                "niveau": "code postal"}
+    if r.ref_commune:
+        c = placer.communes.get(r.ref_commune)
+        if not c:
+            raise ReferenceIntrouvable(f"commune inconnue : {r.ref_commune}")
+        return {"type": "commune", "libelle": c["nom"], "lat": c["lat"], "lon": c["lon"], "niveau": "commune"}
+    return None
+
+
+COLONNES_LECTURE = [c for c in COLONNES_LABO if c != "raw_json"] + ["etablissements_complets", "present", "fetched_at"]
+
+
+def _charger(con: sqlite3.Connection, sirens: list[str] | None = None) -> list[dict]:
+    """Labos présents avec leurs établissements présents et les types de leurs signaux."""
+    where, params = "present = 1", []
+    if sirens is not None:
+        where = f"siren IN ({', '.join('?' * len(sirens))})"
+        params = sirens
+    labos = {r["siren"]: {**dict(r), "etablissements": [], "signaux": set()} for r in con.execute(
+        f"SELECT {', '.join(COLONNES_LECTURE)} FROM labo WHERE {where}", params)}
+    if not labos:
+        return []
+    for e in con.execute("SELECT * FROM labo_etablissement WHERE present = 1 ORDER BY est_siege DESC, siret"):
+        if e["siren"] in labos:
+            labos[e["siren"]]["etablissements"].append(dict(e))
+    for s in con.execute("SELECT siren, type FROM labo_signal"):
+        if s["siren"] in labos:
+            labos[s["siren"]]["signaux"].add(s["type"])
+    return list(labos.values())
+
+
+def univers(labo: dict) -> str:
+    return "certain" if labo["est_labo_certain"] else "probable" if labo["est_labo_probable"] else "a_revoir"
+
+
+def anciennete_ans(labo: dict, aujourd_hui: date) -> float | None:
+    try:
+        d = date.fromisoformat(labo["date_creation"])
+    except (TypeError, ValueError):
+        return None
+    return round((aujourd_hui - d).days / 365.25, 1)
+
+
+def score(labo: dict, aujourd_hui: date, *, evenements_proches: int | None = None) -> tuple[int, list[dict]]:
+    """(total, détail) : chaque critère rempli avec ses points (barème ``labos_score.toml``). Le critère « zone
+    active » ne compte que si le nombre de cabinets nouveaux proches est connu (étape 6)."""
+    b = bareme()
+    p, prm = b["poids"], b["parametres"]
+    detail = []
+
+    def ajouter(cle: str, libelle: str, points: int) -> None:
+        if points:
+            detail.append({"critere": cle, "libelle": libelle, "points": points})
+
+    if labo["est_labo_certain"]:
+        ajouter("labo_certain", "Labo certain (convention collective des prothésistes, IDCC 0993)", p["labo_certain"])
+    if labo["tranche_effectif"] in ("02", "03"):
+        ajouter("tranche_3_9", f"3 à 9 salariés ({labo['annee_tranche_effectif'] or 'année inconnue'})",
+                p["tranche_3_9"])
+    if not labo["est_entrepreneur_individuel"]:
+        ajouter("societe", "Société (pas un entrepreneur individuel)", p["societe"])
+    if labo["nb_etablissements_ouverts"] == 1:
+        ajouter("independant", "Indépendant (un seul établissement ouvert)", p["independant"])
+    age = anciennete_ans(labo, aujourd_hui)
+    if age is not None and age < prm["recent_ans"]:
+        ajouter("recent", f"Créé il y a moins de {prm['recent_ans']} ans", p["recent"])
+    if evenements_proches is not None and evenements_proches >= prm["zone_active_min"]:
+        ajouter("zone_active", f"{evenements_proches} cabinets nouveaux dans le rayon", p["zone_active"])
+    actifs = sorted(set(labo["signaux"]) & set(prm["signaux_actifs"]))
+    if actifs:
+        ajouter("signal_actif", "Prospection active (saisie à la main) : " + ", ".join(TYPES_SIGNAL[t] for t in actifs),
+                min(p["signal_actif"] * len(actifs), p["signal_plafond"]))
+    if labo["resultat_net_dernier"] is not None and labo["resultat_net_dernier"] > 0:
+        ajouter("resultat_positif", f"Résultat net positif ({labo['ca_annee']})", p["resultat_positif"])
+    return sum(d["points"] for d in detail), detail
+
+
+def _plus_proche(labo: dict, ref: dict | None) -> tuple[dict | None, float | None]:
+    """L'établissement le plus proche du point (boîte englobante puis haversine), ou à défaut le siège."""
+    etabs = labo["etablissements"]
+    if not etabs:
+        return None, None
+    if ref is None:
+        return next((e for e in etabs if e["est_siege"]), etabs[0]), None
+    meilleur, dmin = None, None
+    for e in etabs:
+        if e["latitude"] is None:
+            continue
+        d = geo.haversine_km(ref["lat"], ref["lon"], e["latitude"], e["longitude"])
+        if dmin is None or d < dmin:
+            meilleur, dmin = e, d
+    if meilleur is None:
+        return next((e for e in etabs if e["est_siege"]), etabs[0]), None
+    return meilleur, round(dmin, 1)
+
+
+def _dans_boite(labo: dict, ref: dict, rayon: float) -> bool:
+    """Pré-filtre : au moins un établissement dans le carré qui contient le cercle."""
+    dlat = rayon / 111.0
+    dlon = rayon / (111.0 * max(math.cos(math.radians(ref["lat"])), 0.01))
+    return any(e["latitude"] is not None and abs(e["latitude"] - ref["lat"]) <= dlat
+               and abs(e["longitude"] - ref["lon"]) <= dlon for e in labo["etablissements"])
+
+
+def _preparer(labo: dict, ref: dict | None, rayon: float, aujourd_hui: date) -> dict:
+    labo["univers"] = univers(labo)
+    if ref is not None and not _dans_boite(labo, ref, rayon):
+        labo["proche"], labo["distance_km"] = _plus_proche(labo, None)[0], None
+        labo["hors_boite"] = True
+    else:
+        labo["proche"], labo["distance_km"] = _plus_proche(labo, ref)
+        labo["hors_boite"] = False
+    labo["anciennete_ans"] = anciennete_ans(labo, aujourd_hui)
+    labo["score"], labo["score_detail"] = score(labo, aujourd_hui)
+    etabs = labo["etablissements"]
+    labo["_deps"] = {e["departement"] for e in etabs if e["departement"]}
+    labo["_cps"] = {e["code_postal"] for e in etabs if e["code_postal"]}
+    labo["_communes"] = {e["code_commune"] for e in etabs if e["code_commune"]}
+    labo["_debuts"] = [e["date_debut_activite"] for e in etabs if e["date_debut_activite"]]
+    return labo
+
+
+def _predicats(r: Recherche, ref: dict | None) -> list[tuple[str, Callable[[dict], bool]]]:
+    """(facette, prédicat) ; les filtres non renseignés ne donnent aucun prédicat."""
+    out: list[tuple[str, Callable[[dict], bool]]] = [("univers", lambda x: x["univers"] in r.univers)]
+    if not r.inclure_groupes:
+        out.append(("groupes", lambda x: not x["est_groupe"]))
+    if r.tranche:
+        out.append(("tranche", lambda x: x["tranche_effectif"] in r.tranche))
+    if r.cree_depuis_ans is not None:
+        out.append(("cree_depuis_ans", lambda x: x["anciennete_ans"] is not None
+                    and x["anciennete_ans"] < r.cree_depuis_ans))
+    if r.cree_avant:
+        out.append(("cree_avant", lambda x: bool(x["date_creation"]) and x["date_creation"] < r.cree_avant.isoformat()))
+    if r.debut_activite_depuis:
+        d = r.debut_activite_depuis.isoformat()
+        out.append(("debut_activite_depuis", lambda x: any(v >= d for v in x["_debuts"])))
+    if r.reseau:
+        out.append(("reseau", lambda x: _reseau(x) == r.reseau))
+    if r.holding is not None:
+        out.append(("holding", lambda x: bool(x["a_holding"]) == r.holding))
+    if r.nature_juridique:
+        out.append(("nature_juridique", lambda x: x["nature_juridique"] in r.nature_juridique))
+    for champ, col in (("entrepreneur_individuel", "est_entrepreneur_individuel"), ("ess", "est_ess"),
+                       ("organisme_formation", "est_organisme_formation"), ("qualiopi", "est_qualiopi")):
+        v = getattr(r, champ)
+        if v is not None:
+            out.append((champ, lambda x, col=col, v=v: bool(x[col]) == v))
+    if r.cooperative_gie is not None:
+        out.append(("cooperative_gie", lambda x: (x["nature_juridique"] in natures_cooperative()) == r.cooperative_gie))
+    for champ, col, sens in (("ca_min", "ca_dernier", 1), ("ca_max", "ca_dernier", -1),
+                             ("resultat_min", "resultat_net_dernier", 1), ("resultat_max", "resultat_net_dernier", -1)):
+        v = getattr(r, champ)
+        if v is not None:
+            out.append((champ, lambda x, col=col, v=v, sens=sens: x[col] is not None and (x[col] - v) * sens >= 0))
+    if r.comptes_publies is not None:
+        out.append(("comptes_publies", lambda x: (x["ca_annee"] is not None) == r.comptes_publies))
+    if r.signal:
+        out.append(("signal", lambda x: bool(x["signaux"] & set(r.signal))))
+    if r.departement:
+        deps = {d.upper() for d in r.departement}
+        out.append(("departement", lambda x: bool(x["_deps"] & deps)))
+    if r.region:
+        deps_r = {d for code in r.region for d in geo.REGIONS.get(code, ("", []))[1]}
+        out.append(("region", lambda x: bool(x["_deps"] & deps_r)))
+    if r.code_postal:
+        out.append(("code_postal", lambda x: bool(x["_cps"] & set(r.code_postal))))
+    if r.commune:
+        out.append(("commune", lambda x: bool(x["_communes"] & set(r.commune))))
+    if ref is not None:
+        out.append(("rayon", lambda x: x["distance_km"] is not None and x["distance_km"] <= r.rayon_km))
+    return out
+
+
+def _reseau(labo: dict) -> str:
+    return "independant" if (labo["nb_etablissements_ouverts"] or 0) <= 1 else "multi_sites"
+
+
+FACETTES: dict[str, tuple[Callable[[dict], list[str]], Callable[[str], str]]] = {
+    "univers": (lambda x: [x["univers"]], lambda v: UNIVERS.get(v, v)),
+    "tranche": (lambda x: [x["tranche_effectif"] or "?"],
+                lambda v: libelles("tranches-effectifs").get(v, "Tranche inconnue")),
+    "nature_juridique": (lambda x: [x["nature_juridique"] or "?"],
+                         lambda v: libelles("natures-juridiques").get(v, "Forme inconnue").strip()),
+    "reseau": (lambda x: [_reseau(x)], lambda v: RESEAU[v]),
+    "departement": (lambda x: sorted(x["_deps"]), lambda v: f"{v} – {geo.nom_departement(v)}"),
+    "signal": (lambda x: sorted(x["signaux"]), lambda v: TYPES_SIGNAL.get(v, v)),
+}
+
+
+def _facettes(labos: list[dict], predicats: list[tuple[str, Callable[[dict], bool]]]) -> dict[str, list[dict]]:
+    out = {}
+    for nom, (valeurs, libelle) in FACETTES.items():
+        autres = [p for n, p in predicats if n != nom]
+        comptes: dict[str, int] = {}
+        for x in labos:
+            if all(p(x) for p in autres):
+                for v in valeurs(x):
+                    comptes[v] = comptes.get(v, 0) + 1
+        if nom == "tranche":
+            ordre = sorted(comptes, key=rang_tranche)
+        else:
+            ordre = sorted(comptes, key=lambda v: (-comptes[v], v))
+        out[nom] = [{"valeur": v, "libelle": libelle(v), "nombre": comptes[v]} for v in ordre]
+    return out
+
+
+def _cle_tri(tri: str):
+    inf = float("inf")
+    return {
+        "score": lambda x: (-x["score"], x["distance_km"] if x["distance_km"] is not None else inf, x["nom"]),
+        "distance": lambda x: (x["distance_km"] if x["distance_km"] is not None else inf, -x["score"], x["nom"]),
+        "nom": lambda x: (x["nom"],),
+        "effectif": lambda x: (-rang_tranche(x["tranche_effectif"]), -x["score"], x["nom"]),
+        "date_creation": lambda x: (-(date.fromisoformat(x["date_creation"]).toordinal() if x["date_creation"] else 0),
+                                    x["nom"]),
+    }[tri]
+
+
+def resume(labo: dict) -> dict:
+    """Une ligne du tableau des résultats."""
+    e = labo["proche"] or {}
+    return {
+        "siren": labo["siren"], "nom": labo["nom"], "nom_commercial": labo["nom_commercial"],
+        "univers": labo["univers"], "est_groupe": bool(labo["est_groupe"]),
+        "siret_proche": e.get("siret"), "commune": e.get("commune"), "code_postal": e.get("code_postal"),
+        "departement": e.get("departement"), "distance_km": labo["distance_km"],
+        "tranche_effectif": labo["tranche_effectif"], "annee_tranche_effectif": labo["annee_tranche_effectif"],
+        "tranche_libelle": libelles("tranches-effectifs").get(labo["tranche_effectif"] or "", None),
+        "nature_juridique": labo["nature_juridique"],
+        "nature_libelle": (libelles("natures-juridiques").get(labo["nature_juridique"] or "") or "").strip() or None,
+        "est_entrepreneur_individuel": bool(labo["est_entrepreneur_individuel"]),
+        "date_creation": labo["date_creation"], "anciennete_ans": labo["anciennete_ans"],
+        "nb_etablissements_ouverts": labo["nb_etablissements_ouverts"],
+        "score": labo["score"], "score_detail": labo["score_detail"],
+        "nb_evenements_proches": None, "signaux": sorted(labo["signaux"]),
+    }
+
+
+def source_donnees(con: sqlite3.Connection) -> dict:
+    d = dernier_import(con)
+    return {"libelle": SOURCE_LIBELLE, "date": d["fin"][:10] if d else None}
+
+
+def rechercher(con: sqlite3.Connection, r: Recherche, *, placer: Placement | None = None,
+               aujourd_hui: date | None = None) -> dict:
+    """Liste paginée, total, facettes, nombre d'entreprises exclues pour opposition (sous les mêmes filtres),
+    point de référence et source."""
+    aujourd_hui = aujourd_hui or date.today()
+    placer = placer or placement_defaut()
+    ref = point_reference(r, placer)
+    tous = [_preparer(x, ref, r.rayon_km, aujourd_hui) for x in _charger(con)]
+    opposes = [x for x in tous if x["opposition_diffusion_commerciale"]]
+    labos = [x for x in tous if not x["opposition_diffusion_commerciale"]]
+    predicats = _predicats(r, ref)
+    retenus = [x for x in labos if all(p(x) for _, p in predicats)]
+    retenus.sort(key=_cle_tri(r.tri))
+    debut = (r.page - 1) * r.taille
+    return {
+        "total": len(retenus), "page": r.page, "taille": r.taille,
+        "labos": [resume(x) for x in retenus[debut:debut + r.taille]],
+        "facettes": _facettes(labos, predicats),
+        "exclus_opposition": sum(all(p(x) for _, p in predicats) for x in opposes),
+        "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
+        "source": source_donnees(con),
+    }
+
+
+def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, placer: Placement | None = None,
+          aujourd_hui: date | None = None) -> dict:
+    """Fiche détaillée : données Sirene (sans dirigeants), établissements (distance au point si donné),
+    signaux saisis à la main, historique des imports, changements, détail du score."""
+    aujourd_hui = aujourd_hui or date.today()
+    r = r or Recherche()
+    placer = placer or placement_defaut()
+    trouves = _charger(con, [siren])
+    if not trouves:
+        raise KeyError(f"labo {siren} introuvable")
+    labo = trouves[0]
+    if labo["opposition_diffusion_commerciale"]:
+        raise LaboExclu(f"labo {siren} exclu : opposition à la diffusion commerciale de ses données Sirene")
+    ref = point_reference(r, placer)
+    labo = _preparer(labo, ref, 20_000, aujourd_hui)    # distance au plus proche, quel que soit le rayon
+    etabs = []
+    for e in labo["etablissements"]:
+        d = (round(geo.haversine_km(ref["lat"], ref["lon"], e["latitude"], e["longitude"]), 1)
+             if ref and e["latitude"] is not None else None)
+        etabs.append({**{k: e[k] for k in ("siret", "est_siege", "adresse", "code_postal", "code_commune", "commune",
+                                            "departement", "latitude", "longitude", "geocode_niveau",
+                                            "date_creation", "date_debut_activite", "tranche_effectif",
+                                            "annee_tranche_effectif", "caractere_employeur", "nom_commercial")},
+                      "est_siege": bool(e["est_siege"]), "enseignes": json.loads(e["enseignes"]),
+                      "distance_km": d})
+    signaux = store.rows(con.execute("SELECT id, type, valeur, url_source, date, note, cree_le FROM labo_signal "
+                                     "WHERE siren = ? ORDER BY date DESC, id DESC", (siren,)))
+    historique = store.rows(con.execute(
+        f"SELECT import_id, fetched_at, {', '.join(SUIVIS)} FROM labo_historique WHERE siren = ? ORDER BY import_id",
+        (siren,)))
+    changements = store.rows(con.execute(
+        "SELECT c.import_id, i.debut AS date, c.type, c.avant, c.apres FROM labo_changement c "
+        "JOIN labo_import i ON i.id = c.import_id WHERE c.siren = ? ORDER BY c.import_id", (siren,)))
+    return {
+        **resume(labo),
+        "sigle": labo["sigle"], "naf": labo["naf"], "naf25": labo["naf25"],
+        "categorie_entreprise": labo["categorie_entreprise"],
+        "annee_categorie_entreprise": labo["annee_categorie_entreprise"],
+        "etat_administratif": labo["etat_administratif"], "nb_etablissements": labo["nb_etablissements"],
+        "idcc": json.loads(labo["idcc"]), "trouve_par": json.loads(labo["trouve_par"]),
+        "est_ess": bool(labo["est_ess"]), "est_organisme_formation": bool(labo["est_organisme_formation"]),
+        "est_qualiopi": bool(labo["est_qualiopi"]),
+        "ca_dernier": labo["ca_dernier"], "ca_annee": labo["ca_annee"],
+        "resultat_net_dernier": labo["resultat_net_dernier"],
+        "a_holding": bool(labo["a_holding"]), "siren_holding": labo["siren_holding"],
+        "etablissements_complets": bool(labo["etablissements_complets"]),
+        "fetched_at": labo["fetched_at"],
+        "etablissements": etabs, "signaux_saisis": signaux, "historique": historique, "changements": changements,
+        "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
+        "source": {"libelle": SOURCE_LIBELLE, "date": labo["fetched_at"][:10]},
+    }
+
+
+def etat_import(con: sqlite3.Connection) -> dict:
+    """Dernier import (date, zone, vérifications) et comptes des labos présents en base."""
+    d = dernier_import(con)
+    return {"dernier_import": d and {"id": d["id"], "debut": d["debut"], "fin": d["fin"], "perimetre": d["perimetre"],
+                                     "requetes": d["requetes"], "verifications": d["verifications"] or {}},
+            "stats": stats(con), "source": source_donnees(con)}
+
+
+def referentiels() -> dict:
+    """Listes de la page (les règles restent dans le backend)."""
+    return {
+        "univers": [{"valeur": k, "libelle": v} for k, v in UNIVERS.items()],
+        "tranches": [{"valeur": k, "libelle": v} for k, v in libelles("tranches-effectifs").items()],
+        "tailles": [{"id": k, "libelle": lib, "tranches": codes} for k, (lib, codes) in TAILLES.items()],
+        "reseau": [{"valeur": k, "libelle": v} for k, v in RESEAU.items()],
+        "types_signal": [{"valeur": k, "libelle": v} for k, v in TYPES_SIGNAL.items()],
+        "prereglages": PREREGLAGES,
+        "rayon": {"defaut": RAYON_DEFAUT, "min": RAYON_MIN, "max": RAYON_MAX},
+        "tris": list(TRIS),
+        "bareme": bareme(),
+    }

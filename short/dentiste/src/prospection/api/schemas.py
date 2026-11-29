@@ -390,3 +390,210 @@ class Referentiels(BaseModel):
     colonnes_essentielles: list[str]
     types_evenement: list[str]
     prix: dict[str, float]
+    labos: ReferentielsLabos
+
+
+# --- labos (page « Recrutement ») ----------------------------------------------------------------------
+
+class CritereScore(BaseModel):
+    critere: str
+    libelle: str
+    points: int
+
+
+class Facette(BaseModel):
+    valeur: str
+    libelle: str
+    nombre: int
+
+
+class PointReference(BaseModel):
+    type: Literal["structure", "code_postal", "commune", "coordonnees"]
+    libelle: str
+    lat: float
+    lon: float
+    niveau: str = Field(description="précision du placement : commune, code postal ou coordonnées")
+    rayon_km: float
+    id_structure: str | None = None
+
+
+class SourceLabos(BaseModel):
+    libelle: str
+    date: str | None = Field(None, description="date des données (dernier import ou fiche)")
+
+
+class LaboResume(BaseModel):
+    siren: str
+    nom: str
+    nom_commercial: str | None = None
+    univers: Literal["certain", "probable", "a_revoir"]
+    est_groupe: bool
+    siret_proche: str | None = Field(None, description="établissement le plus proche du point (sinon le siège)")
+    commune: str | None = None
+    code_postal: str | None = None
+    departement: str | None = None
+    distance_km: float | None = None
+    tranche_effectif: str | None = None
+    annee_tranche_effectif: str | None = None
+    tranche_libelle: str | None = None
+    nature_juridique: str | None = None
+    nature_libelle: str | None = None
+    est_entrepreneur_individuel: bool
+    date_creation: str | None = None
+    anciennete_ans: float | None = None
+    nb_etablissements_ouverts: int | None = None
+    score: int
+    score_detail: list[CritereScore]
+    nb_evenements_proches: int | None = Field(None, description="cabinets nouveaux dans le rayon (étape 6)")
+    signaux: list[str]
+
+
+class ListeLabos(BaseModel):
+    total: int
+    page: int
+    taille: int
+    labos: list[LaboResume]
+    facettes: dict[str, list[Facette]]
+    exclus_opposition: int = Field(description="entreprises opposées à la diffusion commerciale qui répondraient "
+                                               "aux filtres : jamais affichées")
+    reference: PointReference | None = None
+    source: SourceLabos
+
+
+class EtablissementLabo(BaseModel):
+    siret: str
+    est_siege: bool
+    adresse: str | None = None
+    code_postal: str | None = None
+    code_commune: str | None = None
+    commune: str | None = None
+    departement: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    geocode_niveau: str | None = None
+    date_creation: str | None = None
+    date_debut_activite: str | None = None
+    tranche_effectif: str | None = None
+    annee_tranche_effectif: str | None = None
+    caractere_employeur: str | None = None
+    nom_commercial: str | None = None
+    enseignes: list[str]
+    distance_km: float | None = None
+
+
+class SignalLabo(BaseModel):
+    id: int
+    type: str
+    valeur: str
+    url_source: str
+    date: str
+    note: str
+    cree_le: str
+
+
+class HistoriqueLabo(BaseModel):
+    import_id: int
+    fetched_at: str
+    tranche_effectif: str | None = None
+    annee_tranche_effectif: str | None = None
+    etat_administratif: str | None = None
+    nb_etablissements_ouverts: int | None = None
+    nature_juridique: str | None = None
+    categorie_entreprise: str | None = None
+
+
+class ChangementLabo(BaseModel):
+    import_id: int
+    date: str
+    type: str
+    avant: str | None = None
+    apres: str | None = None
+
+
+class FicheLabo(LaboResume):
+    sigle: str | None = None
+    naf: str | None = None
+    naf25: str | None = None
+    categorie_entreprise: str | None = None
+    annee_categorie_entreprise: str | None = None
+    etat_administratif: str | None = None
+    nb_etablissements: int | None = None
+    idcc: list[str]
+    trouve_par: list[str]
+    est_ess: bool
+    est_organisme_formation: bool
+    est_qualiopi: bool
+    ca_dernier: float | None = None
+    ca_annee: str | None = None
+    resultat_net_dernier: float | None = None
+    a_holding: bool
+    siren_holding: str | None = None
+    etablissements_complets: bool
+    fetched_at: str
+    etablissements: list[EtablissementLabo]
+    signaux_saisis: list[SignalLabo]
+    historique: list[HistoriqueLabo]
+    changements: list[ChangementLabo]
+    reference: PointReference | None = None
+    source: SourceLabos
+
+
+class ImportLabos(BaseModel):
+    id: int
+    debut: str
+    fin: str | None = None
+    perimetre: list[str] | str
+    requetes: int
+    verifications: dict[str, str]
+
+
+class StatsLabos(BaseModel):
+    labos: int
+    certains: int
+    probables: int
+    a_revoir: int
+    groupes: int
+    opposition: int
+    coeur_de_cible: int
+    crees_depuis_2022: int
+    tranches_certains: dict[str, int]
+    etablissements: int
+    coordonnees_sirene: int
+    sans_coordonnees: int
+
+
+class EtatImportLabos(BaseModel):
+    dernier_import: ImportLabos | None = None
+    stats: StatsLabos
+    source: SourceLabos
+
+
+class Taille(BaseModel):
+    id: str
+    libelle: str
+    tranches: list[str]
+
+
+class Prereglage(BaseModel):
+    id: str
+    libelle: str
+    description: str
+    filtres: dict[str, Any]
+
+
+class Rayon(BaseModel):
+    defaut: float
+    min: float
+    max: float
+
+
+class ReferentielsLabos(BaseModel):
+    univers: list[Choix]
+    tranches: list[Choix]
+    tailles: list[Taille]
+    reseau: list[Choix]
+    types_signal: list[Choix]
+    prereglages: list[Prereglage]
+    rayon: Rayon
+    tris: list[str]
+    bareme: dict[str, Any] = Field(description="poids du score (labos_score.toml, hypothèses)")

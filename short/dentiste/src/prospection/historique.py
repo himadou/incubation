@@ -582,6 +582,23 @@ def courant() -> Path | None:
     return d if d.exists() else None
 
 
+def structure(id_structure: str) -> dict | None:
+    """Une structure de la version courante (dernière présence), sans les listes de praticiens."""
+    d = courant()
+    if not d or not (d / "structure.parquet").exists():
+        return None
+    con = duckdb.connect()
+    try:
+        cur = con.execute(f"SELECT id_structure, raison_sociale, enseigne, adresse, code_postal, code_commune, commune, "
+                          f"departement, type_structure, statut FROM read_parquet('{d / 'structure.parquet'}') "
+                          f"WHERE id_structure = ?", [id_structure])
+        cols = [c[0] for c in cur.description]
+        rows = cur.fetchall()
+        return dict(zip(cols, rows[0])) if rows else None
+    finally:
+        con.close()
+
+
 def version_pour(jour: str) -> Path | None:
     """Dossier de la version courante si sa dernière extraction est ``jour`` (AAAA-MM-JJ), sinon None :
     les structures détachées et les successions du jour ne valent que pour l'extraction qui les a vues."""
