@@ -1,0 +1,218 @@
+"""Labos Sirene (page Recrutement, étape 2) : import local sur des réponses d'API simulées, sans réseau."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from prospection import labos, store
+from prospection.enrich import siret
+
+COMMUNES = {
+    "21231": {"nom": "Dijon", "lat": 47.32, "lon": 5.04, "codes_postaux": ["21000"], "departement": "21"},
+    "71270": {"nom": "Mâcon", "lat": 46.31, "lon": 4.83, "codes_postaux": ["71000"], "departement": "71"},
+}
+
+
+def etab(siret_, cp, commune, *, siege=False, lat="47.3", lon="5.0", idcc=None, etat="A"):
+    return {"siret": siret_, "code_postal": cp, "commune": commune, "libelle_commune": "X", "adresse": f"1 RUE A {cp}",
+            "est_siege": siege, "etat_administratif": etat, "latitude": lat, "longitude": lon,
+            "liste_idcc": idcc, "tranche_effectif_salarie": "02", "annee_tranche_effectif_salarie": "2024",
+            "activite_principale": "32.50A", "date_creation": "2015-01-01", "date_debut_activite": "2015-01-01"}
+
+
+def entreprise(siren, nom, *, idcc=None, tranche="02", cat="PME", ouverts=1, opposition=False, ei=False,
+               dirigeants=None, siege=None, matching=None, finances=None):
+    return {"siren": siren, "nom_complet": nom, "nom_raison_sociale": nom, "activite_principale": "32.50A",
+            "activite_principale_naf25": "32.50Y", "categorie_entreprise": cat, "nature_juridique": "1000" if ei else "5499",
+            "tranche_effectif_salarie": tranche, "annee_tranche_effectif_salarie": "2024", "date_creation": "2023-05-01",
+            "etat_administratif": "A", "nombre_etablissements": ouverts, "nombre_etablissements_ouverts": ouverts,
+            "opposition_diffusion_commerciale": opposition, "statut_diffusion": "O",
+            "complements": {"liste_idcc": idcc, "est_entrepreneur_individuel": ei, "est_ess": False},
+            "dirigeants": dirigeants or [], "finances": finances or {}, "siege": siege,
+            "matching_etablissements": matching or []}
+
+
+def jeu(tranche_alpha="02", avec_podo=True):
+    """Côte-d'Or fictive : IDCC 0993 → ALPHA (+ un établissement à Mâcon), LABO SECRET (opposition) ;
+    NAF 32.50A → ALPHA, ORTHOPEDIE BETA (groupe), PROTHESES GAMMA (EI), PODO LABO (à revoir), sur 2 pages."""
+    a21 = etab("11111111100011", "21000", "21231", siege=True, idcc=["0993"])
+    a71 = etab("11111111100029", "71000", "71270", lat=None, lon=None, idcc=["0993"])
+    alpha = lambda matching: entreprise(  # noqa: E731
+        "111111111", "LABO DENTAIRE ALPHA", idcc=["0993"], tranche=tranche_alpha, ouverts=2, siege=a21,
+        matching=matching, finances={"2023": {"ca": 1, "resultat_net": 1}, "2024": {"ca": 500000, "resultat_net": 20000}},
+        dirigeants=[{"siren": "999999999", "denomination": "HOLDING A", "qualite": "Président de SAS",
+                     "type_dirigeant": "personne morale"},
+                    {"siren": "888888888", "denomination": "CAC", "qualite": "Commissaire aux comptes titulaire",
+                     "type_dirigeant": "personne morale"}])
+    s21 = etab("22222222200010", "21000", "21231", siege=True)
+    secret = entreprise("222222222", "LABO SECRET", idcc=["0993"], opposition=True, siege=s21, matching=[s21])
+    beta = entreprise("333333333", "ORTHOPEDIE BETA", cat="ETI", ouverts=40,
+                      siege=etab("33333333300010", "31300", "31555", siege=True),
+                      matching=[etab("33333333300099", "21000", "21231")])
+    g21 = etab("44444444400010", "21000", "21231", siege=True)
+    gamma = entreprise("444444444", "JEAN SECRET (PROTHESES GAMMA)", ei=True, tranche="NN", siege=g21, matching=[g21],
+                       dirigeants=[{"nom": "SECRET", "prenoms": "Jean", "date_de_naissance": "1960-01",
+                                    "qualite": "Entrepreneur individuel", "type_dirigeant": "personne physique"}])
+    podo = entreprise("555555555", "PODO LABO", siege=etab("55555555500010", "21000", "21231", siege=True),
+                      matching=[etab("55555555500010", "21000", "21231", siege=True)])
+    # ressortie par un établissement fermé du département : hors zone, pas gardée
+    fermee = entreprise("666666666", "LABO DENTAIRE FERME", siege=etab("66666666600010", "89000", "89024", siege=True),
+                        matching=[etab("66666666600028", "21000", "21231", etat="F")])
+    naf_pages = [[alpha([a21]), beta, gamma, fermee], [podo] if avec_podo else []]
+    return {"idcc": [alpha([a21]), secret], "naf": naf_pages, "nom_alpha": alpha([a21, a71])}
+
+
+class FausseApi:
+    def __init__(self, donnees, *, premier_429=False):
+        self.d = donnees
+        self.appels: list[dict] = []
+        self.premier_429 = premier_429
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        p = dict(request.url.params)
+        self.appels.append(p)
+        if self.premier_429 and len(self.appels) == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        page = int(p.get("page", 1))
+        if p.get("activite_principale") == "32.50Y":
+            return httpx.Response(400, json={"erreur": "Au moins un paramètre `activite_principale` est non valide."})
+        if "q" in p:
+            res = [self.d["nom_alpha"]] if p["q"] == "LABO DENTAIRE ALPHA" else []
+            return self._page(res, 1, 1)
+        if p.get("departement") != "21":
+            return self._page([], 1, 1)
+        if p.get("id_convention_collective") == "0993":
+            return self._page(self.d["idcc"], 1, 1)
+        pages = self.d["naf"]
+        return self._page(pages[page - 1], page, len(pages))
+
+    @staticmethod
+    def _page(results, page, total_pages):
+        return httpx.Response(200, json={"results": results, "page": page, "total_pages": total_pages,
+                                         "total_results": len(results)})
+
+
+def _import(con, api, tmp_path, jour="1"):
+    client = siret.Client(cache_dir=tmp_path / "cache" / jour, http=httpx.Client(transport=httpx.MockTransport(api)),
+                          min_interval=0)
+    return labos.importer(con, departements=["21"], client=client, placer=labos.Placement(COMMUNES))
+
+
+@pytest.fixture
+def con(tmp_path):
+    return store.connect(tmp_path / "app.sqlite")
+
+
+def _labo(con, siren):
+    return dict(con.execute("SELECT * FROM labo WHERE siren = ?", (siren,)).fetchone())
+
+
+def test_import_classe_fusionne_et_complete(con, tmp_path):
+    api = FausseApi(jeu(), premier_429=True)
+    bilan = _import(con, api, tmp_path)
+
+    assert bilan["entreprises"] == 5
+    assert "refusé" in bilan["verifications"]["naf25"]
+    assert bilan["changements"]["nouveau"] == 5
+    alpha = _labo(con, "111111111")
+    assert (alpha["est_labo_certain"], alpha["est_labo_probable"], alpha["est_groupe"]) == (1, 0, 0)
+    assert json.loads(alpha["trouve_par"]) == ["idcc", "naf"]          # union par SIREN
+    assert (alpha["a_holding"], alpha["siren_holding"]) == (1, "999999999")   # commissaire aux comptes ignoré
+    assert (alpha["ca_dernier"], alpha["ca_annee"], alpha["resultat_net_dernier"]) == (500000, "2024", 20000)
+    # établissement de Mâcon : absent de la requête par département, retrouvé par le nom ; placé à la commune
+    assert alpha["etablissements_complets"] == 1
+    etabs = {r["siret"]: dict(r) for r in con.execute("SELECT * FROM labo_etablissement WHERE siren = '111111111'")}
+    assert set(etabs) == {"11111111100011", "11111111100029"}
+    assert etabs["11111111100029"]["departement"] == "71"
+    assert (etabs["11111111100029"]["latitude"], etabs["11111111100029"]["geocode_niveau"]) == (46.31, "commune")
+    assert etabs["11111111100011"]["geocode_niveau"] == "sirene"
+
+    beta = _labo(con, "333333333")
+    assert beta["est_groupe"] == 1 and beta["etablissements_complets"] == 0
+    assert not any(a.get("q") == "ORTHOPEDIE BETA" for a in api.appels)   # groupe : pas de complément
+    gamma = _labo(con, "444444444")
+    assert gamma["est_labo_probable"] == 1 and gamma["est_entrepreneur_individuel"] == 1
+    podo = _labo(con, "555555555")
+    assert (podo["est_labo_certain"], podo["est_labo_probable"], podo["est_groupe"]) == (0, 0, 0)
+    assert _labo(con, "222222222")["opposition_diffusion_commerciale"] == 1
+    assert con.execute("SELECT count(*) FROM labo WHERE siren = '666666666'").fetchone()[0] == 0
+
+    # pagination : la page 2 du NAF a été demandée ; le 429 a été réessayé
+    assert any(a.get("activite_principale") == "32.50A" and a.get("page") == "2" for a in api.appels)
+    assert api.appels[0] == api.appels[1]
+
+
+def test_aucun_dirigeant_stocke(con, tmp_path):
+    _import(con, FausseApi(jeu()), tmp_path)
+    dump = "\n".join(con.iterdump())
+    assert "dirigeants" not in dump and "1960-01" not in dump and "Jean\"" not in dump
+    assert '"prenoms"' not in dump and "Commissaire" not in dump
+    # la raison sociale d'un entrepreneur individuel reste (c'est son nom d'entreprise)
+    assert _labo(con, "444444444")["nom"] == "JEAN SECRET (PROTHESES GAMMA)"
+
+
+def test_import_idempotent_historique_et_changements(con, tmp_path):
+    _import(con, FausseApi(jeu()), tmp_path, "1")
+    n = con.execute("SELECT count(*) FROM labo_etablissement").fetchone()[0]
+    bilan = _import(con, FausseApi(jeu()), tmp_path, "2")
+    assert bilan["changements"]["nouveau"] == 0 and bilan["changements"]["tranche"] == 0
+    assert con.execute("SELECT count(*) FROM labo").fetchone()[0] == 5
+    assert con.execute("SELECT count(*) FROM labo_etablissement").fetchone()[0] == n
+    premier = _labo(con, "111111111")["premier_import"]
+
+    bilan = _import(con, FausseApi(jeu(tranche_alpha="03", avec_podo=False)), tmp_path, "3")
+    assert bilan["changements"]["tranche"] == 1 and bilan["changements"]["absent"] == 1
+    assert [tuple(r) for r in con.execute("SELECT type, avant, apres FROM labo_changement "
+                                          "WHERE siren = '111111111' AND import_id = 3")] == [("tranche", "02", "03")]
+    assert _labo(con, "555555555")["present"] == 0
+    assert _labo(con, "111111111")["premier_import"] == premier
+    hist = con.execute("SELECT tranche_effectif FROM labo_historique WHERE siren = '111111111' ORDER BY import_id")
+    assert [r[0] for r in hist] == ["02", "02", "03"]
+
+
+def test_meme_jour_reutilise_le_cache(con, tmp_path):
+    _import(con, FausseApi(jeu()), tmp_path, "1")
+    api = FausseApi(jeu())
+    bilan = _import(con, api, tmp_path, "1")
+    assert api.appels == [] and bilan["requetes"] == 0
+
+
+def test_stats(con, tmp_path):
+    _import(con, FausseApi(jeu()), tmp_path)
+    st = labos.stats(con, departements=["21"])
+    assert (st["labos"], st["certains"], st["probables"], st["a_revoir"], st["groupes"], st["opposition"]) == (5, 2, 1, 1, 1, 1)
+    assert st["coeur_de_cible"] == 1 and st["crees_depuis_2022"] == 2
+    assert labos.stats(con, departements=["71"])["labos"] == 1          # ALPHA, par son établissement de Mâcon
+    assert labos.dernier_import(con)["verifications"]["naf25"].startswith("refusé")
+
+
+@pytest.mark.parametrize("nom, idcc, attendu", [
+    ("LABORATOIRE DE PROTHESE DENTAIRE X", [], (False, True, False)),
+    ("SARL DENTAL CERAM", [], (False, True, False)),
+    ("LABO ORTHOPEDIE DU PIED", [], (False, False, False)),
+    ("PROTHESES ET ORTHESES Y", [], (False, False, False)),
+    ("ACCIDENT SERVICES", [], (False, False, False)),
+    ("NIMPORTE", ["0993"], (True, False, False)),
+])
+def test_classer(nom, idcc, attendu):
+    assert labos.classer(entreprise("1", nom, siege={}), idcc) == attendu
+
+
+def test_groupe_seulement_sans_nom_dentaire():
+    assert labos.classer(entreprise("1", "ORTHO GROUPE", cat="ETI", siege={}), [])[2]
+    assert not labos.classer(entreprise("1", "RESEAU DENTAIRE", cat="ETI", ouverts=8, siege={}), [])[2]
+    assert not labos.classer(entreprise("1", "ORTHO GROUPE", cat="ETI", siege={}), ["0993"])[2]
+
+
+def test_retry_after():
+    assert siret._attente(httpx.Response(429, headers={"Retry-After": "3"}), defaut=9) == 3
+    assert siret._attente(httpx.Response(429), defaut=9) == 9
+    assert siret._attente(httpx.Response(429, headers={"Retry-After": "999"}), defaut=9) == 120
+
+
+def test_libelles_officiels():
+    assert labos.libelles("tranches-effectifs")["02"] == "3 à 5 salariés"
+    assert labos.libelles("natures-juridiques")["5710"].startswith("SAS")

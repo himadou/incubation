@@ -102,6 +102,15 @@ def choose(response: dict, *, code_postal: str, adresse: str | None) -> tuple[st
     return siret, "accepté"
 
 
+def _attente(resp: httpx.Response, *, defaut: float, maximum: float = 120) -> float:
+    """Secondes à attendre avant de réessayer : l'en-tête ``Retry-After`` (en secondes) s'il est présent
+    (règle de l'API sur le 429), sinon ``defaut``."""
+    try:
+        return min(max(float(resp.headers.get("Retry-After", "")), 0), maximum)
+    except ValueError:
+        return defaut
+
+
 class Client:
     """Appels limités en débit, avec cache disque (une réponse par jeu de paramètres)."""
 
@@ -138,7 +147,7 @@ class Client:
                 continue
             self.calls += 1
             if resp.status_code == 429 or resp.status_code >= 500:
-                time.sleep(2 * (attempt + 1))
+                time.sleep(_attente(resp, defaut=2 * (attempt + 1)))
                 continue
             if resp.status_code == 400:  # requête refusée (ex. texte trop court) : réponse vide mise en cache
                 data = {"results": [], "erreur": resp.text[:200]}

@@ -150,12 +150,27 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def labos_import(params: dict, progres: Progres) -> dict:
+    """Import des labos Sirene (``params`` : departements, liste ; absent : toute la France)."""
+    from . import labos, store
+
+    depts = params.get("departements")
+    if depts is not None and (not isinstance(depts, list) or not depts):
+        raise ParametreInvalide("departements : liste non vide, ou absent pour toute la France")
+    con = store.connect()
+    try:
+        return labos.importer(con, departements=depts, progres=progres)
+    finally:
+        con.close()
+
+
 TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "ping": ping,
     "extrait": extrait,
     "archive": archive,
     "historique": historique,
     "fichier": fichier,
+    "labos_import": labos_import,
 }
 # Après une tâche réussie, le worker dépose ces tâches de suite.
 SUITES: dict[str, list[str]] = {"archive": ["historique"]}

@@ -272,6 +272,39 @@ def cmd_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def _afficher_stats(st: dict) -> None:
+    log.info("Labos présents : %d (certains IDCC 0993 : %d ; probables NAF + nom : %d ; à revoir : %d ; "
+             "groupes écartés : %d)", st["labos"], st["certains"], st["probables"], st["a_revoir"], st["groupes"])
+    log.info("Opposition à la diffusion commerciale : %d (exclus de la page) ; cœur de cible (certains, 3 à 9 "
+             "salariés, diffusibles) : %d ; certains créés depuis 2022 : %d",
+             st["opposition"], st["coeur_de_cible"], st["crees_depuis_2022"])
+    log.info("Tranches d'effectif des labos certains : %s", st["tranches_certains"])
+    log.info("Établissements présents : %d, dont %d placés par Sirene et %d sans coordonnées",
+             st["etablissements"], st["coordonnees_sirene"], st["sans_coordonnees"])
+
+
+def cmd_labos(args: argparse.Namespace) -> int:
+    from . import labos, store
+
+    con = store.connect()
+    depts = [d.strip().upper() for d in args.departements.split(",")] if args.departements else None
+    if args.action == "import":
+        if not depts and not args.tout_france:
+            raise ValueError("préciser --departements 21,69 ou --tout-france")
+        bilan = labos.importer(con, departements=None if args.tout_france else depts, progres=log.info)
+        log.info("Import n° %d : %d entreprises, %d requêtes ; changements %s", bilan["import_id"],
+                 bilan["entreprises"], bilan["requetes"], bilan["changements"])
+        for k, v in bilan["verifications"].items():
+            log.info("Vérification %s : %s", k, v)
+    st = labos.stats(con, departements=depts)
+    _afficher_stats(st)
+    d = labos.dernier_import(con)
+    if d:
+        log.info("Source : %s, données du %s (import n° %d, %s)", labos.SOURCE_LIBELLE, d["fin"][:10], d["id"],
+                 d["perimetre"])
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prospection")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -412,6 +445,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--suivi", help="reprise unique d'un tableur de suivi XLSX (la base reste ensuite la seule source ; "
                                    "un champ rempli dans le tableur remplace celui de la base)")
     p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser("labos", help="Laboratoires de prothèse dentaire tirés de Sirene (page Recrutement)")
+    p.add_argument("action", choices=["import", "stats"])
+    p.add_argument("--departements", help="départements séparés par des virgules (import : zone interrogée ; "
+                                          "stats : zone comptée)")
+    p.add_argument("--tout-france", action="store_true", help="import : tous les départements")
+    p.set_defaults(func=cmd_labos)
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

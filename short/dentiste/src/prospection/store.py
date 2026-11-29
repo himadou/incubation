@@ -130,6 +130,119 @@ MIGRATIONS: list[str] = [
     CREATE INDEX tache_statut ON tache (statut, id);
     CREATE TABLE etat (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL, maj_le TEXT NOT NULL);
     """,
+    # 2 — laboratoires de prothèse dentaire tirés de Sirene (page « Recrutement », labos.py). Aucun nom
+    # de dirigeant : la clé « dirigeants » est retirée du JSON brut avant écriture.
+    """
+    CREATE TABLE labo (
+        siren TEXT PRIMARY KEY,
+        nom TEXT NOT NULL,
+        nom_commercial TEXT,
+        sigle TEXT,
+        naf TEXT,
+        naf25 TEXT,
+        nature_juridique TEXT,
+        categorie_entreprise TEXT,
+        annee_categorie_entreprise TEXT,
+        tranche_effectif TEXT,
+        annee_tranche_effectif TEXT,
+        date_creation TEXT,
+        etat_administratif TEXT,
+        date_fermeture TEXT,
+        nb_etablissements INTEGER,
+        nb_etablissements_ouverts INTEGER,
+        idcc TEXT NOT NULL DEFAULT '[]',          -- liste JSON
+        trouve_par TEXT NOT NULL DEFAULT '[]',    -- liste JSON : idcc, naf
+        est_labo_certain INTEGER NOT NULL DEFAULT 0,
+        est_labo_probable INTEGER NOT NULL DEFAULT 0,
+        est_groupe INTEGER NOT NULL DEFAULT 0,    -- groupe industriel (orthopédie…) écarté par défaut
+        est_ess INTEGER NOT NULL DEFAULT 0,
+        est_entrepreneur_individuel INTEGER NOT NULL DEFAULT 0,
+        est_organisme_formation INTEGER NOT NULL DEFAULT 0,
+        est_qualiopi INTEGER NOT NULL DEFAULT 0,
+        ca_dernier REAL,
+        ca_annee TEXT,
+        resultat_net_dernier REAL,
+        a_holding INTEGER NOT NULL DEFAULT 0,
+        siren_holding TEXT,
+        opposition_diffusion_commerciale INTEGER NOT NULL DEFAULT 0,
+        statut_diffusion TEXT,
+        date_mise_a_jour_insee TEXT,
+        etablissements_complets INTEGER NOT NULL DEFAULT 1,
+        present INTEGER NOT NULL DEFAULT 1,       -- vu au dernier import qui couvrait sa zone
+        raw_json TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'sirene',
+        premier_import TEXT NOT NULL,
+        fetched_at TEXT NOT NULL
+    );
+    CREATE TABLE labo_etablissement (
+        siret TEXT PRIMARY KEY,
+        siren TEXT NOT NULL REFERENCES labo(siren) ON DELETE CASCADE,
+        est_siege INTEGER NOT NULL DEFAULT 0,
+        adresse TEXT,
+        code_postal TEXT,
+        code_commune TEXT,
+        commune TEXT,
+        departement TEXT,
+        latitude REAL,
+        longitude REAL,
+        geocode_niveau TEXT,                      -- sirene | commune | code postal | NULL
+        etat_administratif TEXT,
+        date_creation TEXT,
+        date_debut_activite TEXT,
+        tranche_effectif TEXT,
+        annee_tranche_effectif TEXT,
+        caractere_employeur TEXT,
+        nom_commercial TEXT,
+        enseignes TEXT NOT NULL DEFAULT '[]',
+        idcc TEXT NOT NULL DEFAULT '[]',
+        naf TEXT,
+        statut_diffusion_etablissement TEXT,
+        present INTEGER NOT NULL DEFAULT 1,
+        fetched_at TEXT NOT NULL
+    );
+    CREATE INDEX labo_etablissement_siren ON labo_etablissement (siren);
+    CREATE INDEX labo_etablissement_dep ON labo_etablissement (departement);
+    CREATE TABLE labo_import (
+        id INTEGER PRIMARY KEY,
+        debut TEXT NOT NULL,
+        fin TEXT,
+        perimetre TEXT NOT NULL,                  -- JSON : liste des départements, ou « france »
+        requetes INTEGER NOT NULL DEFAULT 0,
+        bilan TEXT,
+        verifications TEXT
+    );
+    CREATE TABLE labo_historique (
+        siren TEXT NOT NULL,
+        import_id INTEGER NOT NULL REFERENCES labo_import(id),
+        fetched_at TEXT NOT NULL,
+        tranche_effectif TEXT,
+        annee_tranche_effectif TEXT,
+        etat_administratif TEXT,
+        nb_etablissements_ouverts INTEGER,
+        nature_juridique TEXT,
+        categorie_entreprise TEXT,
+        PRIMARY KEY (siren, import_id)
+    );
+    CREATE TABLE labo_changement (
+        import_id INTEGER NOT NULL REFERENCES labo_import(id),
+        siren TEXT NOT NULL,
+        type TEXT NOT NULL,                       -- nouveau | absent | tranche | forme | etablissements | opposition
+        avant TEXT,
+        apres TEXT
+    );
+    CREATE INDEX labo_changement_import ON labo_changement (import_id);
+    CREATE TABLE labo_signal (
+        id INTEGER PRIMARY KEY,
+        siren TEXT NOT NULL REFERENCES labo(siren) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        valeur TEXT NOT NULL DEFAULT '',
+        url_source TEXT NOT NULL DEFAULT '',
+        date TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        cree_le TEXT NOT NULL
+    );
+    CREATE INDEX labo_signal_siren ON labo_signal (siren);
+    """,
 ]
 
 
