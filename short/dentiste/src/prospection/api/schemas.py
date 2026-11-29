@@ -438,6 +438,7 @@ class LaboResume(BaseModel):
     tranche_libelle: str | None = None
     nature_juridique: str | None = None
     nature_libelle: str | None = None
+    nature_courte: str | None = Field(None, description="libellé court (SARL, SAS…) pour le tableau")
     est_entrepreneur_individuel: bool
     date_creation: str | None = None
     anciennete_ans: float | None = None

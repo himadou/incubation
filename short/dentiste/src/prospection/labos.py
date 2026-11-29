@@ -554,6 +554,21 @@ def natures_cooperative() -> frozenset[str]:
                      if "coopérative" in lib.lower() or c in ("6210", "6220"))
 
 
+# Libellés courts des formes juridiques les plus courantes (tableau) ; sinon le libellé officiel avant « ( » ou « , ».
+NATURES_COURTES = {"1000": "Entrepreneur individuel", "5499": "SARL", "5498": "EURL", "5710": "SAS", "5720": "SASU",
+                   "5453": "SARL coopérative artisanale", "5485": "SELARL", "5785": "SELAS", "5599": "SA",
+                   "6220": "GIE", "6210": "GEIE", "5202": "SNC"}
+
+
+def nature_courte(code: str | None) -> str | None:
+    if not code:
+        return None
+    if code in NATURES_COURTES:
+        return NATURES_COURTES[code]
+    lib = libelles("natures-juridiques").get(code)
+    return re.split(r"[(,]", lib)[0].strip() if lib else code
+
+
 def rang_tranche(code: str | None) -> int:
     ordre = list(libelles("tranches-effectifs"))
     return ordre.index(code) if code in ordre else -1
@@ -851,9 +866,11 @@ def _facettes(labos: list[dict], predicats: list[tuple[str, Callable[[dict], boo
                     comptes[v] = comptes.get(v, 0) + 1
         if nom == "tranche":
             ordre = sorted(comptes, key=rang_tranche)
+        elif nom in ("univers", "reseau"):          # toutes les valeurs, ordre fixe : les cases ne bougent pas
+            ordre = list(UNIVERS if nom == "univers" else RESEAU)
         else:
             ordre = sorted(comptes, key=lambda v: (-comptes[v], v))
-        out[nom] = [{"valeur": v, "libelle": libelle(v), "nombre": comptes[v]} for v in ordre]
+        out[nom] = [{"valeur": v, "libelle": libelle(v), "nombre": comptes.get(v, 0)} for v in ordre]
     return out
 
 
@@ -881,6 +898,7 @@ def resume(labo: dict) -> dict:
         "tranche_libelle": libelles("tranches-effectifs").get(labo["tranche_effectif"] or "", None),
         "nature_juridique": labo["nature_juridique"],
         "nature_libelle": (libelles("natures-juridiques").get(labo["nature_juridique"] or "") or "").strip() or None,
+        "nature_courte": nature_courte(labo["nature_juridique"]),
         "est_entrepreneur_individuel": bool(labo["est_entrepreneur_individuel"]),
         "date_creation": labo["date_creation"], "anciennete_ans": labo["anciennete_ans"],
         "nb_etablissements_ouverts": labo["nb_etablissements_ouverts"],

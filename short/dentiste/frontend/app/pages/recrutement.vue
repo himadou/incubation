@@ -1,0 +1,228 @@
+<script setup lang="ts">
+// Recrutement des labos (brief plans/brief-recrutement-labos.md, étape 4) : choisir les laboratoires à contacter
+// pour le test de la demande. Données Sirene importées en local (`prospection labos import`) ; filtres, rayon,
+// score et compteurs calculés par l'API. Les filtres vivent dans l'URL (liens partageables, bouton retour).
+import type { TableColumn } from '@nuxt/ui'
+import type { Commune, EtatImportLabos, LaboResume, ListeLabos, RechercheLabos } from '~/types'
+
+const api = useApi()
+const route = useRoute()
+const router = useRouter()
+const { referentiels, zones, charger: chargerReferentiels } = useReferentiels()
+
+const f = ref<RechercheLabos>(depuisQuery(route.query))
+const resultat = ref<ListeLabos>()
+const etatImport = ref<EtatImportLabos>()
+const chargement = ref(false)
+const ouvert = ref<LaboResume | null>(null)
+const ficheOuverte = computed({ get: () => !!ouvert.value, set: (v) => { if (!v) ouvert.value = null } })
+
+// --- point de référence ---------------------------------------------------------------------------------
+type TypeRef = 'aucun' | 'structure' | 'code_postal' | 'commune' | 'coordonnees'
+const TYPES_REF = [
+  { value: 'aucun', label: 'Aucun (pas de rayon)' }, { value: 'structure', label: 'Cabinet (structure RPPS)' },
+  { value: 'code_postal', label: 'Code postal' }, { value: 'commune', label: 'Commune' }
+]
+const typeRef = ref<TypeRef>(f.value.ref_structure ? 'structure' : f.value.ref_code_postal ? 'code_postal'
+  : f.value.ref_commune ? 'commune' : f.value.ref_lat !== undefined ? 'coordonnees' : 'aucun')
+const saisieStructure = ref(f.value.ref_structure ?? '')
+const saisieCp = ref(f.value.ref_code_postal ?? '')
+const cpCommune = ref('')
+const communes = ref<Commune[]>([])
+
+const SANS_REF = { ref_structure: null, ref_code_postal: null, ref_commune: null, ref_lat: null, ref_lon: null }
+function poserReference(champs: Partial<RechercheLabos>) {
+  const tri = champs.ref_structure || champs.ref_code_postal || champs.ref_commune ? f.value.tri : (f.value.tri === 'distance' ? 'score' : f.value.tri)
+  f.value = { ...f.value, ...SANS_REF, ...champs, tri, page: 1 }
+}
+watch(typeRef, (t) => {
+  if (t === 'aucun') poserReference({})
+  if (t === 'structure' && saisieStructure.value) poserReference({ ref_structure: saisieStructure.value.trim() })
+  if (t === 'code_postal' && /^\d{5}$/.test(saisieCp.value)) poserReference({ ref_code_postal: saisieCp.value })
+})
+watch(saisieCp, (v) => { if (typeRef.value === 'code_postal' && /^\d{5}$/.test(v)) poserReference({ ref_code_postal: v }) })
+function validerStructure() {
+  if (saisieStructure.value.trim()) poserReference({ ref_structure: saisieStructure.value.trim() })
+}
+watch(cpCommune, async (v) => {
+  communes.value = /^\d{5}$/.test(v) ? (await appel(api.GET('/v1/zones/communes', { params: { query: { code_postal: v } } }))) ?? [] : []
+  if (communes.value.length === 1) poserReference({ ref_commune: communes.value[0]!.code_insee })
+})
+const rayon = computed({
+  get: () => f.value.rayon_km ?? 40,
+  set: (v: number) => { f.value = { ...f.value, rayon_km: v, page: 1 } }
+})
+const aReference = computed(() => !!(f.value.ref_structure || f.value.ref_code_postal || f.value.ref_commune || f.value.ref_lat !== undefined && f.value.ref_lat !== null))
+const reference = computed(() => ({
+  ref_structure: f.value.ref_structure, ref_code_postal: f.value.ref_code_postal, ref_commune: f.value.ref_commune,
+  ref_lat: f.value.ref_lat, ref_lon: f.value.ref_lon, rayon_km: f.value.rayon_km
+}))
+
+// --- chargement, URL ------------------------------------------------------------------------------------
+let minuterie: ReturnType<typeof setTimeout> | undefined
+let demande = 0
+async function charger() {
+  const n = ++demande
+  chargement.value = true
+  const r = await appel(api.GET('/v1/labos', { params: { query: versParams(f.value) } }))
+  if (n !== demande) return                       // une réponse plus récente arrive
+  chargement.value = false
+  if (r) resultat.value = r
+}
+watch(f, () => {
+  const q = versQuery(f.value)
+  if (JSON.stringify(q) !== JSON.stringify(versQuery(depuisQuery(route.query)))) router.replace({ query: q as never })
+  clearTimeout(minuterie)
+  minuterie = setTimeout(charger, 250)
+}, { deep: true })
+// bouton retour / lien collé : l'URL fait foi
+watch(() => route.query, (q) => {
+  if (JSON.stringify(versQuery(depuisQuery(q))) !== JSON.stringify(versQuery(f.value))) f.value = depuisQuery(q)
+})
+
+onMounted(async () => {
+  await chargerReferentiels()
+  etatImport.value = await appel(api.GET('/v1/labos/etat-import'))
+  await charger()
+})
+
+function prereglage(filtres: Record<string, unknown>) {
+  const garde = Object.fromEntries(CHAMPS_REFERENCE.map(k => [k, f.value[k]]))
+  f.value = { ...filtresParDefaut(), ...garde, ...filtres, page: 1 } as RechercheLabos
+}
+function reinitialiser() {
+  const garde = Object.fromEntries(CHAMPS_REFERENCE.map(k => [k, f.value[k]]))
+  f.value = { ...filtresParDefaut(), ...garde } as RechercheLabos
+}
+
+// --- tableau --------------------------------------------------------------------------------------------
+const UButton = resolveComponent('UButton')
+function entete(label: string, tri: NonNullable<RechercheLabos['tri']>) {
+  return () => h(UButton, {
+    label, variant: 'ghost', color: 'neutral', size: 'xs', class: '-mx-2',
+    disabled: tri === 'distance' && !aReference.value,
+    trailingIcon: f.value.tri === tri ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-down',
+    onClick: () => { f.value = { ...f.value, tri, page: 1 } }
+  })
+}
+const simple = (label: string) => () => h('span', { class: 'text-xs font-medium' }, label)
+const colonnes = computed<TableColumn<LaboResume>[]>(() => [
+  { id: 'nom', header: entete('Laboratoire', 'nom') },
+  { id: 'lieu', header: simple('Commune') },
+  ...(aReference.value ? [{ id: 'distance', header: entete('Distance', 'distance') }] : []),
+  { id: 'effectif', header: entete('Effectif', 'effectif') },
+  { id: 'forme', header: simple('Forme') },
+  { id: 'anciennete', header: entete('Ancienneté', 'date_creation') },
+  { id: 'etablissements', header: simple('Établissements') },
+  { id: 'score', header: entete('Score', 'score') }
+])
+const page = computed({ get: () => f.value.page ?? 1, set: (p: number) => { f.value = { ...f.value, page: p } } })
+
+const titreReference = computed(() => {
+  const r = resultat.value
+  if (!r) return ''
+  const n = `${r.total} labo${r.total > 1 ? 's' : ''}`
+  return r.reference ? `${n} dans un rayon de ${r.reference.rayon_km} km autour de ${r.reference.libelle}` : `${n} (aucun rayon)`
+})
+const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier_import)
+</script>
+
+<template>
+  <Panneau id="recrutement" titre="Recrutement des labos">
+    <template #actions>
+      <span v-if="resultat?.source.date" class="text-xs text-muted hidden md:inline">Sirene, données du {{ dateFr(resultat.source.date) }}</span>
+    </template>
+
+    <UAlert
+      v-if="aucunImport" color="warning" variant="subtle" icon="i-lucide-database" class="mb-4 shrink-0"
+      title="Aucun labo importé" description="Lancer d'abord : uv run prospection labos import --departements 21 (ou --tout-france)."
+    />
+
+    <!-- point de référence et rayon -->
+    <UCard class="mb-4 shrink-0" :ui="{ body: 'p-4 sm:p-4' }">
+      <div class="flex flex-wrap items-end gap-3">
+        <UFormField label="Point de référence">
+          <USelect v-model="typeRef" :items="TYPES_REF.concat(typeRef === 'coordonnees' ? [{ value: 'coordonnees', label: 'Coordonnées (lien)' }] : [])" class="w-60" />
+        </UFormField>
+        <UFormField v-if="typeRef === 'structure'" label="Identifiant de structure RPPS" help="Depuis l'historique : bouton « Labos à proximité »">
+          <UInput v-model="saisieStructure" placeholder="R10000…" class="w-56" @keydown.enter="validerStructure" @blur="validerStructure" />
+        </UFormField>
+        <UFormField v-if="typeRef === 'code_postal'" label="Code postal">
+          <UInput v-model="saisieCp" maxlength="5" placeholder="21000" class="w-28" />
+        </UFormField>
+        <template v-if="typeRef === 'commune'">
+          <UFormField label="Code postal de la commune">
+            <UInput v-model="cpCommune" maxlength="5" placeholder="21000" class="w-28" />
+          </UFormField>
+          <UFormField v-if="communes.length > 1" label="Commune">
+            <USelect
+              :model-value="f.ref_commune ?? undefined" :items="communes.map(c => ({ value: c.code_insee, label: c.nom }))" class="w-56" placeholder="Choisir…"
+              @update:model-value="v => poserReference({ ref_commune: v as string })"
+            />
+          </UFormField>
+        </template>
+        <UFormField v-if="typeRef !== 'aucun'" :label="`Rayon : ${rayon} km`" class="w-64">
+          <USlider v-model="rayon" :min="referentiels?.labos.rayon.min ?? 1" :max="referentiels?.labos.rayon.max ?? 100" :step="1" />
+        </UFormField>
+      </div>
+      <p class="text-sm mt-3">
+        <span class="font-medium">{{ titreReference }}</span>
+        <span v-if="resultat?.reference && resultat.reference.niveau !== 'coordonnées'" class="text-muted"> (placé au centre de la {{ resultat.reference.niveau === 'commune' ? 'commune' : 'zone du code postal' }})</span>
+        <span v-if="resultat?.exclus_opposition" class="text-muted"> · {{ resultat.exclus_opposition }} exclu{{ resultat.exclus_opposition > 1 ? 's' : '' }} (opposition à la diffusion commerciale, non affichés)</span>
+      </p>
+    </UCard>
+
+    <div class="grid gap-6 lg:grid-cols-[17rem_1fr] shrink-0">
+      <aside v-if="referentiels" class="lg:border-r lg:border-default lg:pr-4">
+        <RecrutementFiltres v-model="f" :facettes="resultat?.facettes ?? {}" :referentiels="referentiels.labos" :zones="zones" @prereglage="prereglage" @reinitialiser="reinitialiser" />
+      </aside>
+
+      <div class="min-w-0">
+        <UTable :data="resultat?.labos ?? []" :columns="colonnes" :loading="chargement" :ui="{ th: 'px-2 py-2', td: 'px-2 py-2 whitespace-normal align-top text-sm' }">
+          <template #nom-cell="{ row }">
+            <UButton variant="link" color="neutral" class="p-0 font-medium text-left whitespace-normal max-w-64" :label="row.original.nom" @click="ouvert = row.original" />
+            <div class="flex flex-wrap gap-1 mt-0.5">
+              <UBadge size="sm" :color="UNIVERS_COULEUR[row.original.univers]" variant="subtle">{{ UNIVERS_COURT[row.original.univers] }}</UBadge>
+              <UBadge v-if="row.original.est_groupe" size="sm" color="neutral" variant="subtle">groupe</UBadge>
+              <UBadge v-for="s in row.original.signaux" :key="s" size="sm" color="neutral" variant="outline">{{ referentiels?.labos.types_signal.find(t => t.valeur === s)?.libelle ?? s }}</UBadge>
+            </div>
+          </template>
+          <template #lieu-cell="{ row }">{{ row.original.commune ?? '—' }} <span class="text-xs text-muted">{{ row.original.code_postal }}</span></template>
+          <template #distance-cell="{ row }"><span class="tabular-nums">{{ row.original.distance_km === null || row.original.distance_km === undefined ? '—' : `${row.original.distance_km.toLocaleString('fr-FR')} km` }}</span></template>
+          <template #effectif-cell="{ row }">
+            {{ row.original.tranche_libelle ?? '—' }}
+            <span v-if="row.original.annee_tranche_effectif" class="text-xs text-muted block">{{ row.original.annee_tranche_effectif }}</span>
+          </template>
+          <template #forme-cell="{ row }"><UTooltip :text="row.original.nature_libelle ?? ''"><span>{{ row.original.nature_courte ?? '—' }}</span></UTooltip></template>
+          <template #anciennete-cell="{ row }">{{ ancienneteFr(row.original.anciennete_ans) }}</template>
+          <template #etablissements-cell="{ row }"><span class="tabular-nums">{{ row.original.nb_etablissements_ouverts ?? '—' }}</span></template>
+          <template #score-cell="{ row }">
+            <UTooltip :text="row.original.score_detail.map(c => `+${c.points} ${c.libelle}`).join(' · ') || 'Aucun critère'">
+              <UBadge color="primary" variant="soft" class="tabular-nums">{{ row.original.score }}</UBadge>
+            </UTooltip>
+          </template>
+          <template #empty>
+            <div class="py-8 text-center space-y-2">
+              <p class="text-muted">{{ aReference ? `Aucun labo dans un rayon de ${rayon} km avec ces filtres.` : 'Aucun labo avec ces filtres.' }}</p>
+              <UButton v-if="aReference && rayon < 100" size="sm" variant="outline" :label="`Élargir à ${Math.min(rayon + 20, 100)} km`" @click="rayon = Math.min(rayon + 20, 100)" />
+              <UButton v-else size="sm" variant="outline" label="Réinitialiser les filtres" @click="reinitialiser" />
+            </div>
+          </template>
+        </UTable>
+        <div v-if="resultat && resultat.total > resultat.taille" class="flex justify-center mt-4">
+          <UPagination v-model:page="page" :total="resultat.total" :items-per-page="resultat.taille" />
+        </div>
+        <p class="text-xs text-muted mt-4">
+          Source : {{ resultat?.source.libelle ?? 'Sirene (Insee)' }}<template v-if="resultat?.source.date">, données du {{ dateFr(resultat.source.date) }}</template>.
+          Aucun nom de dirigeant : la personne à contacter se trouve à la main. Rien n'est envoyé depuis cette page.
+        </p>
+      </div>
+    </div>
+
+    <USlideover v-model:open="ficheOuverte" :title="ouvert?.nom ?? ''" :description="ouvert ? `${ouvert.commune ?? ''} · SIREN ${ouvert.siren}` : ''" :ui="{ content: 'max-w-xl' }">
+      <template #body>
+        <RecrutementFiche v-if="ouvert" :siren="ouvert.siren" :reference="reference" />
+      </template>
+    </USlideover>
+  </Panneau>
+</template>

@@ -7,6 +7,7 @@ const liens: NavigationMenuItem[][] = [[
   { label: 'Commandes', icon: 'i-lucide-file-spreadsheet', to: '/commandes' },
   { label: 'Clients', icon: 'i-lucide-building-2', to: '/clients' }
 ], [
+  { label: 'Recrutement', icon: 'i-lucide-radar', to: '/recrutement' },
   { label: 'Prospects', icon: 'i-lucide-users', to: '/prospects' },
   { label: 'Conversations', icon: 'i-lucide-messages-square', to: '/conversations' }
 ], [

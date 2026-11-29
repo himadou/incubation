@@ -213,6 +213,11 @@ def test_retry_after():
     assert siret._attente(httpx.Response(429, headers={"Retry-After": "999"}), defaut=9) == 120
 
 
+def test_nature_courte():
+    assert labos.nature_courte("5499") == "SARL" and labos.nature_courte(None) is None
+    assert labos.nature_courte("5308") == "Société en commandite par actions"   # libellé officiel avant « ( »
+
+
 def test_libelles_officiels():
     assert labos.libelles("tranches-effectifs")["02"] == "3 à 5 salariés"
     assert labos.libelles("natures-juridiques")["5710"].startswith("SAS")
@@ -324,7 +329,8 @@ def test_facettes_disjonctives_et_justes(base):
     assert tranches == {"NN": 1, "02": 1}               # la facette tranche ignore son propre filtre
     univers = {f["valeur"]: f["nombre"] for f in res["facettes"]["univers"]}
     # la facette univers applique le filtre tranche mais pas le sien : PODO (02, à revoir) y figure
-    assert univers == {"certain": 1, "a_revoir": 1}
+    assert univers == {"certain": 1, "probable": 0, "a_revoir": 1}     # toutes les valeurs, ordre fixe
+    assert [f["valeur"] for f in res["facettes"]["univers"]] == ["certain", "probable", "a_revoir"]
     assert sum(n for v, n in univers.items() if v in ("certain", "probable")) == res["total"]
     assert {f["valeur"]: f["nombre"] for f in res["facettes"]["departement"]} == {"21": 1, "71": 1}
     libelles = {f["valeur"]: f["libelle"] for f in res["facettes"]["tranche"]}

@@ -3861,6 +3861,18 @@
             ],
             "title": "Nature Libelle"
           },
+          "nature_courte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Courte",
+            "description": "libellé court (SARL, SAS…) pour le tableau"
+          },
           "est_entrepreneur_individuel": {
             "type": "boolean",
             "title": "Est Entrepreneur Individuel"
@@ -4578,6 +4590,18 @@
               }
             ],
             "title": "Nature Libelle"
+          },
+          "nature_courte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature Courte",
+            "description": "libellé court (SARL, SAS…) pour le tableau"
           },
           "est_entrepreneur_individuel": {
             "type": "boolean",

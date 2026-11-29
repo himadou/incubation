@@ -19,4 +19,13 @@ export type Referentiels = S['Referentiels']
 export type EtatHistorique = S['EtatHistorique']
 export type Evenement = S['Evenement']
 export type Zones = S['Zones']
+export type Commune = S['Commune']
 export type SpecV1 = S['SpecV1']
+export type ListeLabos = S['ListeLabos']
+export type LaboResume = S['LaboResume']
+export type FicheLabo = S['FicheLabo']
+export type Facette = S['Facette']
+export type EtatImportLabos = S['EtatImportLabos']
+export type ReferentielsLabos = S['ReferentielsLabos']
+/** Filtres de GET /v1/labos (mêmes noms que les paramètres de l'API et que l'URL de la page). */
+export type RechercheLabos = NonNullable<import('./api').operations['liste_labos_v1_labos_get']['parameters']['query']>

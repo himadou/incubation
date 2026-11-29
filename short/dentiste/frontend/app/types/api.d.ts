@@ -1158,6 +1158,11 @@ export interface components {
             nature_juridique?: string | null;
             /** Nature Libelle */
             nature_libelle?: string | null;
+            /**
+             * Nature Courte
+             * @description libellé court (SARL, SAS…) pour le tableau
+             */
+            nature_courte?: string | null;
             /** Est Entrepreneur Individuel */
             est_entrepreneur_individuel: boolean;
             /** Date Creation */
@@ -1335,6 +1340,11 @@ export interface components {
             nature_juridique?: string | null;
             /** Nature Libelle */
             nature_libelle?: string | null;
+            /**
+             * Nature Courte
+             * @description libellé court (SARL, SAS…) pour le tableau
+             */
+            nature_courte?: string | null;
             /** Est Entrepreneur Individuel */
             est_entrepreneur_individuel: boolean;
             /** Date Creation */
