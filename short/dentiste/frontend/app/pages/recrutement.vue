@@ -57,7 +57,7 @@ const rayon = computed({
 const aReference = computed(() => !!(f.value.ref_structure || f.value.ref_code_postal || f.value.ref_commune || f.value.ref_lat !== undefined && f.value.ref_lat !== null))
 const reference = computed(() => ({
   ref_structure: f.value.ref_structure, ref_code_postal: f.value.ref_code_postal, ref_commune: f.value.ref_commune,
-  ref_lat: f.value.ref_lat, ref_lon: f.value.ref_lon, rayon_km: f.value.rayon_km
+  ref_lat: f.value.ref_lat, ref_lon: f.value.ref_lon, rayon_km: f.value.rayon_km, periode_jours: f.value.periode_jours
 }))
 
 // --- chargement, URL ------------------------------------------------------------------------------------
@@ -136,10 +136,12 @@ const colonnes = computed<TableColumn<LaboResume>[]>(() => [
   { id: 'forme', header: simple('Forme') },
   { id: 'anciennete', header: entete('Ancienneté', 'date_creation') },
   { id: 'etablissements', header: simple('Établissements') },
+  ...(resultat.value?.zone_active.disponible ? [{ id: 'zone', header: entete('Zone active', 'zone_active') }] : []),
   { id: 'score', header: entete('Score', 'score') },
   { id: 'statut', header: simple('Statut') }
 ])
 const statutLibelle = (v: string) => referentiels.value?.labos.statuts.find(x => x.valeur === v)?.libelle ?? v
+const tendanceLibelle = (v: string) => referentiels.value?.labos.tendances.find(x => x.valeur === v)?.libelle ?? v
 
 // --- recrutement groupé ---------------------------------------------------------------------------------
 const lotOuvert = ref(false)
@@ -215,7 +217,7 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
             />
           </UFormField>
         </template>
-        <UFormField v-if="typeRef !== 'aucun'" :label="`Rayon : ${rayon} km`" class="w-64">
+        <UFormField :label="typeRef === 'aucun' ? `Rayon (zone active) : ${rayon} km` : `Rayon : ${rayon} km`" class="w-64">
           <USlider v-model="rayon" :min="referentiels?.labos.rayon.min ?? 1" :max="referentiels?.labos.rayon.max ?? 100" :step="1" />
         </UFormField>
       </div>
@@ -228,7 +230,7 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
 
     <div class="grid gap-6 lg:grid-cols-[17rem_1fr] shrink-0">
       <aside v-if="referentiels" class="lg:border-r lg:border-default lg:pr-4">
-        <RecrutementFiltres v-model="f" :facettes="resultat?.facettes ?? {}" :referentiels="referentiels.labos" :zones="zones" @prereglage="prereglage" @reinitialiser="reinitialiser" />
+        <RecrutementFiltres v-model="f" :facettes="resultat?.facettes ?? {}" :referentiels="referentiels.labos" :zones="zones" :zone="resultat?.zone_active ?? null" @prereglage="prereglage" @reinitialiser="reinitialiser" />
       </aside>
 
       <div class="min-w-0">
@@ -255,6 +257,9 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
           <template #distance-cell="{ row }"><span class="tabular-nums">{{ row.original.distance_km === null || row.original.distance_km === undefined ? '—' : `${row.original.distance_km.toLocaleString('fr-FR')} km` }}</span></template>
           <template #effectif-cell="{ row }">
             {{ row.original.tranche_libelle ?? '—' }}
+            <UTooltip v-if="TENDANCE_ICONE[row.original.tendance]" :text="tendanceLibelle(row.original.tendance)">
+              <UIcon :name="TENDANCE_ICONE[row.original.tendance]!" class="align-middle" :class="row.original.tendance === 'baisse' ? 'text-error' : row.original.tendance === 'hausse' ? 'text-success' : 'text-muted'" />
+            </UTooltip>
             <span v-if="row.original.annee_tranche_effectif" class="text-xs text-muted block">{{ row.original.annee_tranche_effectif }}</span>
           </template>
           <template #forme-cell="{ row }"><UTooltip :text="row.original.nature_libelle ?? ''"><span>{{ row.original.nature_courte ?? '—' }}</span></UTooltip></template>
@@ -264,6 +269,9 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
             <UTooltip :text="row.original.score_detail.map(c => `+${c.points} ${c.libelle}`).join(' · ') || 'Aucun critère'">
               <UBadge color="primary" variant="soft" class="tabular-nums">{{ row.original.score }}</UBadge>
             </UTooltip>
+          </template>
+          <template #zone-cell="{ row }">
+            <span class="tabular-nums" :class="row.original.nb_evenements_proches ? '' : 'text-muted'">{{ row.original.nb_evenements_proches ?? '—' }}</span>
           </template>
           <template #statut-cell="{ row }">
             <UBadge v-if="row.original.statut_recrutement !== 'nouveau'" size="sm" :color="STATUT_COULEUR[row.original.statut_recrutement]" variant="subtle">

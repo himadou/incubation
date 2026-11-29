@@ -599,6 +599,14 @@ def structure(id_structure: str) -> dict | None:
         con.close()
 
 
+def couverture() -> tuple[str, str] | None:
+    """(première, dernière) extraction de la version courante (AAAA-MM-JJ) : la période que les événements
+    couvrent vraiment. None sans version publiée."""
+    d = courant()
+    etat = _lire_json(d / "etat.json", None) if d else None
+    return (etat["premiere"], etat["derniere"]) if etat and etat.get("premiere") else None
+
+
 def version_pour(jour: str) -> Path | None:
     """Dossier de la version courante si sa dernière extraction est ``jour`` (AAAA-MM-JJ), sinon None :
     les structures détachées et les successions du jour ne valent que pour l'extraction qui les a vues."""
@@ -686,7 +694,7 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     if departements:
         where.append(f"departement IN ({', '.join('?' * len(departements))})")
         params += departements
-    sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.type_structure, s.adresse, "
+    sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.code_commune, s.type_structure, s.adresse, "
            f"s.telephone_rpps, s.statut AS statut_structure "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "

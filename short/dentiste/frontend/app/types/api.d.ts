@@ -603,8 +603,9 @@ export interface paths {
         };
         /**
          * Fiche Labo
-         * @description Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné). 404 pour une
-         *     entreprise opposée à la diffusion commerciale.
+         * @description Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné ; zone active :
+         *     événements de cabinets dans le rayon sur la période). 404 pour une entreprise opposée à la diffusion
+         *     commerciale.
          */
         get: operations["fiche_labo_v1_labos__siren__get"];
         put?: never;
@@ -984,6 +985,13 @@ export interface components {
             /** Lon */
             lon: number;
         };
+        /** CompteCommune */
+        CompteCommune: {
+            /** Commune */
+            commune: string;
+            /** Nombre */
+            nombre: number;
+        };
         /** Conversation */
         Conversation: {
             /** Id */
@@ -1260,9 +1268,16 @@ export interface components {
             score_detail: components["schemas"]["CritereScore"][];
             /**
              * Nb Evenements Proches
-             * @description cabinets nouveaux dans le rayon (étape 6)
+             * @description zone active : cabinets nouveaux, déménagés ou repris à moins du rayon d'un établissement, sur la période (None : pas d'historique publié)
              */
             nb_evenements_proches?: number | null;
+            /**
+             * Tendance
+             * @description tranche d'effectif entre les deux derniers imports
+             * @default inconnue
+             * @enum {string}
+             */
+            tendance: "hausse" | "baisse" | "stable" | "inconnue";
             /** Signaux */
             signaux: string[];
             /**
@@ -1319,6 +1334,7 @@ export interface components {
             /** Changements */
             changements: components["schemas"]["ChangementLabo"][];
             reference?: components["schemas"]["PointReference"] | null;
+            zone_active: components["schemas"]["ZoneActiveLabo"];
             source: components["schemas"]["SourceLabos"];
         };
         /** Fichier */
@@ -1458,9 +1474,16 @@ export interface components {
             score_detail: components["schemas"]["CritereScore"][];
             /**
              * Nb Evenements Proches
-             * @description cabinets nouveaux dans le rayon (étape 6)
+             * @description zone active : cabinets nouveaux, déménagés ou repris à moins du rayon d'un établissement, sur la période (None : pas d'historique publié)
              */
             nb_evenements_proches?: number | null;
+            /**
+             * Tendance
+             * @description tranche d'effectif entre les deux derniers imports
+             * @default inconnue
+             * @enum {string}
+             */
+            tendance: "hausse" | "baisse" | "stable" | "inconnue";
             /** Signaux */
             signaux: string[];
             /**
@@ -1491,6 +1514,7 @@ export interface components {
              */
             exclus_opposition: number;
             reference?: components["schemas"]["PointReference"] | null;
+            zone_active: components["schemas"]["ZoneActiveInfo"];
             source: components["schemas"]["SourceLabos"];
         };
         /** Livraison */
@@ -1956,6 +1980,10 @@ export interface components {
             tris: string[];
             /** Statuts */
             statuts: components["schemas"]["Choix"][];
+            /** Tendances */
+            tendances: components["schemas"]["Choix"][];
+            /** @description zone active : période en jours (défaut, min, max) */
+            periode: components["schemas"]["Rayon"];
             /**
              * Bareme
              * @description poids du score (labos_score.toml, hypothèses)
@@ -2209,6 +2237,79 @@ export interface components {
             actif: boolean;
             /** Dernier Signe */
             dernier_signe?: string | null;
+        };
+        /** ZoneActiveInfo */
+        ZoneActiveInfo: {
+            /**
+             * Disponible
+             * @description false : aucun historique RPPS publié, la zone active n'est pas calculée
+             */
+            disponible: boolean;
+            /** Rayon Km */
+            rayon_km: number;
+            /** Du */
+            du?: string | null;
+            /** Au */
+            au?: string | null;
+            /**
+             * Couvert Du
+             * @description première extraction de l'historique : avant, rien n'est connu
+             */
+            couvert_du?: string | null;
+            /** Couvert Au */
+            couvert_au?: string | null;
+            /**
+             * Evenements
+             * @description événements de la période (France)
+             */
+            evenements?: number | null;
+            /**
+             * Non Places
+             * @description événements sans commune ni code postal connus
+             */
+            non_places?: number | null;
+            /** Types */
+            types: components["schemas"]["Choix"][];
+        };
+        /** ZoneActiveLabo */
+        ZoneActiveLabo: {
+            /**
+             * Disponible
+             * @description false : aucun historique RPPS publié, la zone active n'est pas calculée
+             */
+            disponible: boolean;
+            /** Rayon Km */
+            rayon_km: number;
+            /** Du */
+            du?: string | null;
+            /** Au */
+            au?: string | null;
+            /**
+             * Couvert Du
+             * @description première extraction de l'historique : avant, rien n'est connu
+             */
+            couvert_du?: string | null;
+            /** Couvert Au */
+            couvert_au?: string | null;
+            /**
+             * Evenements
+             * @description événements de la période (France)
+             */
+            evenements?: number | null;
+            /**
+             * Non Places
+             * @description événements sans commune ni code postal connus
+             */
+            non_places?: number | null;
+            /** Types */
+            types: components["schemas"]["Choix"][];
+            /** Par Type */
+            par_type: components["schemas"]["Facette"][];
+            /**
+             * Communes
+             * @description noms de communes et nombres seulement (portrait de zone)
+             */
+            communes: components["schemas"]["CompteCommune"][];
         };
         /** ZoneDepartements */
         ZoneDepartements: {
@@ -3436,8 +3537,15 @@ export interface operations {
                 ref_commune?: string | null;
                 ref_lat?: number | null;
                 ref_lon?: number | null;
+                /** @description rayon autour du point de référence, et autour de chaque labo (zone active) */
                 rayon_km?: number;
-                tri?: "score" | "distance" | "nom" | "effectif" | "date_creation";
+                /** @description zone active : événements des N derniers jours */
+                periode_jours?: number;
+                /** @description au moins N événements de cabinets dans le rayon */
+                zone_active_min?: number | null;
+                /** @description tranche d'effectif entre les deux derniers imports */
+                tendance?: ("hausse" | "baisse" | "stable" | "inconnue")[];
+                tri?: "score" | "distance" | "zone_active" | "nom" | "effectif" | "date_creation";
                 page?: number;
                 taille?: number;
             };
@@ -3496,6 +3604,7 @@ export interface operations {
                 ref_lat?: number | null;
                 ref_lon?: number | null;
                 rayon_km?: number;
+                periode_jours?: number;
             };
             header?: never;
             path: {

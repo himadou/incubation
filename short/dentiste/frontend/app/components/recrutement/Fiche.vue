@@ -3,7 +3,7 @@
 // de référence), détail du score, signaux saisis, historique des imports. Aucun nom de dirigeant (l'API n'en a pas).
 import type { FicheLabo, RechercheLabos } from '~/types'
 
-const props = defineProps<{ siren: string, reference: Pick<RechercheLabos, 'ref_structure' | 'ref_code_postal' | 'ref_commune' | 'ref_lat' | 'ref_lon' | 'rayon_km'> }>()
+const props = defineProps<{ siren: string, reference: Pick<RechercheLabos, 'ref_structure' | 'ref_code_postal' | 'ref_commune' | 'ref_lat' | 'ref_lon' | 'rayon_km' | 'periode_jours'> }>()
 // « change » : la liste doit se recharger (statut, score qui dépend des signaux)
 const emit = defineEmits<{ change: [] }>()
 const api = useApi()
@@ -167,6 +167,27 @@ const lienAnnuaire = computed(() => `https://annuaire-entreprises.data.gouv.fr/e
         </li>
       </ul>
       <p v-else-if="!saisieSignal" class="text-muted">Aucun signal saisi.</p>
+    </section>
+
+    <section>
+      <h3 class="font-semibold mb-2">Zone active</h3>
+      <template v-if="fiche.zone_active.disponible">
+        <p>
+          <span class="font-medium tabular-nums">{{ fiche.nb_evenements_proches }}</span>
+          cabinet{{ fiche.nb_evenements_proches === 1 ? '' : 's' }} nouveau{{ fiche.nb_evenements_proches === 1 ? '' : 'x' }}, déménagé{{ fiche.nb_evenements_proches === 1 ? '' : 's' }} ou repris
+          à moins de {{ fiche.zone_active.rayon_km }} km d'un établissement,
+          du {{ dateFr(fiche.zone_active.couvert_du && fiche.zone_active.du && fiche.zone_active.couvert_du > fiche.zone_active.du ? fiche.zone_active.couvert_du : fiche.zone_active.du) }}
+          au {{ dateFr(fiche.zone_active.couvert_au ?? fiche.zone_active.au) }}.
+        </p>
+        <div v-if="fiche.nb_evenements_proches" class="flex flex-wrap gap-1.5 mt-2">
+          <UBadge v-for="t in fiche.zone_active.par_type.filter(x => x.nombre)" :key="t.valeur" variant="subtle" color="neutral">{{ t.libelle }} : {{ t.nombre }}</UBadge>
+        </div>
+        <p v-if="fiche.zone_active.communes.length" class="text-xs text-muted mt-2">
+          {{ fiche.zone_active.communes.slice(0, 12).map(c => `${c.commune} (${c.nombre})`).join(', ') }}<template v-if="fiche.zone_active.communes.length > 12">…</template>
+        </p>
+        <p class="text-xs text-dimmed mt-1">Source : historique des extractions RPPS ; cabinets placés au centre de leur commune.</p>
+      </template>
+      <p v-else class="text-muted">Aucun historique RPPS publié.</p>
     </section>
 
     <section v-if="fiche.changements.length">

@@ -39,7 +39,20 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   await expect(fiche.getByText('3 à 9 salariés (2024)')).toBeVisible()
   await expect(fiche.getByText(/Source : Sirene/)).toBeVisible()
   await expect(fiche.getByText(/1 RUE DE L'ESSAI 21000/)).toBeVisible()
+  // zone active : cabinets nouveaux autour du labo (historique RPPS réel, lié en lecture), ou son absence dite
+  await expect(fiche.getByRole('heading', { name: 'Zone active' })).toBeVisible()
+  await expect(fiche.getByText(/à moins de 60 km d'un établissement|Aucun historique RPPS publié/)).toBeVisible()
   await page.keyboard.press('Escape')
+
+  // période de la zone active dans l'URL (si un historique est publié)
+  const liste = await (await page.request.get('http://127.0.0.1:8001/v1/labos')).json()
+  if (liste.zone_active.disponible) {
+    const periode = page.getByRole('combobox', { name: 'Période' })
+    await expect(page.getByRole('button', { name: 'Zone active' })).toBeVisible()   // colonne triable
+    await periode.click()
+    await page.getByRole('option', { name: '3 mois' }).click()
+    await expect(page).toHaveURL(/periode_jours=90/)
+  }
 
   // réinitialiser garde le point et le rayon
   await page.getByRole('button', { name: 'Réinitialiser les filtres' }).click()

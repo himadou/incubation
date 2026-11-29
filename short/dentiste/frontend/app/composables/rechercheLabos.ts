@@ -3,17 +3,17 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { RechercheLabos } from '~/types'
 
-const LISTES = ['univers', 'tranche', 'nature_juridique', 'signal', 'statut', 'departement', 'region', 'code_postal', 'commune'] as const
-const NOMBRES = ['cree_depuis_ans', 'ca_min', 'ca_max', 'resultat_min', 'resultat_max', 'ref_lat', 'ref_lon', 'rayon_km', 'page'] as const
+const LISTES = ['univers', 'tranche', 'nature_juridique', 'signal', 'statut', 'tendance', 'departement', 'region', 'code_postal', 'commune'] as const
+const NOMBRES = ['cree_depuis_ans', 'ca_min', 'ca_max', 'resultat_min', 'resultat_max', 'ref_lat', 'ref_lon', 'rayon_km', 'periode_jours', 'zone_active_min', 'page'] as const
 const BOOLEENS = ['inclure_groupes', 'holding', 'entrepreneur_individuel', 'cooperative_gie', 'ess', 'comptes_publies',
   'organisme_formation', 'qualiopi'] as const
 const TEXTES = ['cree_avant', 'debut_activite_depuis', 'reseau', 'ref_structure', 'ref_code_postal', 'ref_commune', 'tri'] as const
 
 /** Champs du point de référence et de l'affichage, gardés quand on change de profil ou de préréglage. */
-export const CHAMPS_REFERENCE = ['ref_structure', 'ref_code_postal', 'ref_commune', 'ref_lat', 'ref_lon', 'rayon_km', 'tri', 'taille'] as const
+export const CHAMPS_REFERENCE = ['ref_structure', 'ref_code_postal', 'ref_commune', 'ref_lat', 'ref_lon', 'rayon_km', 'periode_jours', 'tri', 'taille'] as const
 
 export function filtresParDefaut(): RechercheLabos {
-  return { univers: ['certain', 'probable'], rayon_km: 40, tri: 'score', page: 1, taille: 50 }
+  return { univers: ['certain', 'probable'], rayon_km: 40, periode_jours: 365, tri: 'score', page: 1, taille: 50 }
 }
 
 const enListe = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]).map(String).filter(Boolean)
@@ -63,3 +63,7 @@ export const UNIVERS_COURT: Record<string, string> = { certain: 'certain', proba
 export const STATUT_COULEUR: Record<string, 'neutral' | 'info' | 'success' | 'error'> = {
   nouveau: 'neutral', prospect: 'info', conversation: 'success', refus: 'error'
 }
+export const TENDANCE_ICONE: Record<string, string> = { hausse: 'i-lucide-trending-up', baisse: 'i-lucide-trending-down', stable: 'i-lucide-minus' }
+/** Périodes proposées pour la zone active (jours). */
+export const PERIODES = [{ value: 30, label: '30 jours' }, { value: 90, label: '3 mois' }, { value: 180, label: '6 mois' },
+  { value: 365, label: '1 an' }, { value: 730, label: '2 ans' }]

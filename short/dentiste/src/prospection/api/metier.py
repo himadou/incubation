@@ -394,11 +394,13 @@ def etat_import_labos(c: sqlite3.Connection = Depends(con)):
 def fiche_labo(siren: str, c: sqlite3.Connection = Depends(con),
                ref_structure: str | None = None, ref_code_postal: str | None = None, ref_commune: str | None = None,
                ref_lat: float | None = None, ref_lon: float | None = None,
-               rayon_km: float = Query(labos.RAYON_DEFAUT, ge=labos.RAYON_MIN, le=labos.RAYON_MAX)):
-    """Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné). 404 pour une
-    entreprise opposée à la diffusion commerciale."""
+               rayon_km: float = Query(labos.RAYON_DEFAUT, ge=labos.RAYON_MIN, le=labos.RAYON_MAX),
+               periode_jours: int = Query(labos.PERIODE_DEFAUT, ge=labos.PERIODE_MIN, le=labos.PERIODE_MAX)):
+    """Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné ; zone active :
+    événements de cabinets dans le rayon sur la période). 404 pour une entreprise opposée à la diffusion
+    commerciale."""
     r = _recherche(ref_structure=ref_structure, ref_code_postal=ref_code_postal, ref_commune=ref_commune,
-                   ref_lat=ref_lat, ref_lon=ref_lon, rayon_km=rayon_km)
+                   ref_lat=ref_lat, ref_lon=ref_lon, rayon_km=rayon_km, periode_jours=periode_jours)
     try:
         return labos.fiche(c, siren, r=r)
     except (KeyError, labos.LaboExclu, labos.ReferenceIntrouvable) as exc:

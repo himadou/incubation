@@ -2096,9 +2096,65 @@
               "type": "number",
               "maximum": 100,
               "minimum": 1,
+              "description": "rayon autour du point de référence, et autour de chaque labo (zone active)",
               "default": 40,
               "title": "Rayon Km"
-            }
+            },
+            "description": "rayon autour du point de référence, et autour de chaque labo (zone active)"
+          },
+          {
+            "name": "periode_jours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 7,
+              "description": "zone active : événements des N derniers jours",
+              "default": 365,
+              "title": "Periode Jours"
+            },
+            "description": "zone active : événements des N derniers jours"
+          },
+          {
+            "name": "zone_active_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "au moins N événements de cabinets dans le rayon",
+              "title": "Zone Active Min"
+            },
+            "description": "au moins N événements de cabinets dans le rayon"
+          },
+          {
+            "name": "tendance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "hausse",
+                  "baisse",
+                  "stable",
+                  "inconnue"
+                ],
+                "type": "string"
+              },
+              "description": "tranche d'effectif entre les deux derniers imports",
+              "default": [],
+              "title": "Tendance"
+            },
+            "description": "tranche d'effectif entre les deux derniers imports"
           },
           {
             "name": "tri",
@@ -2108,6 +2164,7 @@
               "enum": [
                 "score",
                 "distance",
+                "zone_active",
                 "nom",
                 "effectif",
                 "date_creation"
@@ -2193,7 +2250,7 @@
           "labos"
         ],
         "summary": "Fiche Labo",
-        "description": "Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné). 404 pour une\nentreprise opposée à la diffusion commerciale.",
+        "description": "Fiche d'un labo (distance de chaque établissement au point de référence s'il est donné ; zone active :\névénements de cabinets dans le rayon sur la période). 404 pour une entreprise opposée à la diffusion\ncommerciale.",
         "operationId": "fiche_labo_v1_labos__siren__get",
         "parameters": [
           {
@@ -2295,6 +2352,18 @@
               "minimum": 1,
               "default": 40,
               "title": "Rayon Km"
+            }
+          },
+          {
+            "name": "periode_jours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 7,
+              "default": 365,
+              "title": "Periode Jours"
             }
           }
         ],
@@ -3274,6 +3343,24 @@
         ],
         "title": "Commune"
       },
+      "CompteCommune": {
+        "properties": {
+          "commune": {
+            "type": "string",
+            "title": "Commune"
+          },
+          "nombre": {
+            "type": "integer",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commune",
+          "nombre"
+        ],
+        "title": "CompteCommune"
+      },
       "Conversation": {
         "properties": {
           "id": {
@@ -4187,7 +4274,19 @@
               }
             ],
             "title": "Nb Evenements Proches",
-            "description": "cabinets nouveaux dans le rayon (étape 6)"
+            "description": "zone active : cabinets nouveaux, déménagés ou repris à moins du rayon d'un établissement, sur la période (None : pas d'historique publié)"
+          },
+          "tendance": {
+            "type": "string",
+            "enum": [
+              "hausse",
+              "baisse",
+              "stable",
+              "inconnue"
+            ],
+            "title": "Tendance",
+            "description": "tranche d'effectif entre les deux derniers imports",
+            "default": "inconnue"
           },
           "signaux": {
             "items": {
@@ -4414,6 +4513,9 @@
               }
             ]
           },
+          "zone_active": {
+            "$ref": "#/components/schemas/ZoneActiveLabo"
+          },
           "source": {
             "$ref": "#/components/schemas/SourceLabos"
           }
@@ -4441,6 +4543,7 @@
           "signaux_saisis",
           "historique",
           "changements",
+          "zone_active",
           "source"
         ],
         "title": "FicheLabo"
@@ -4975,7 +5078,19 @@
               }
             ],
             "title": "Nb Evenements Proches",
-            "description": "cabinets nouveaux dans le rayon (étape 6)"
+            "description": "zone active : cabinets nouveaux, déménagés ou repris à moins du rayon d'un établissement, sur la période (None : pas d'historique publié)"
+          },
+          "tendance": {
+            "type": "string",
+            "enum": [
+              "hausse",
+              "baisse",
+              "stable",
+              "inconnue"
+            ],
+            "title": "Tendance",
+            "description": "tranche d'effectif entre les deux derniers imports",
+            "default": "inconnue"
           },
           "signaux": {
             "items": {
@@ -5066,6 +5181,9 @@
               }
             ]
           },
+          "zone_active": {
+            "$ref": "#/components/schemas/ZoneActiveInfo"
+          },
           "source": {
             "$ref": "#/components/schemas/SourceLabos"
           }
@@ -5078,6 +5196,7 @@
           "labos",
           "facettes",
           "exclus_opposition",
+          "zone_active",
           "source"
         ],
         "title": "ListeLabos"
@@ -6285,6 +6404,17 @@
             "type": "array",
             "title": "Statuts"
           },
+          "tendances": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Tendances"
+          },
+          "periode": {
+            "$ref": "#/components/schemas/Rayon",
+            "description": "zone active : période en jours (défaut, min, max)"
+          },
           "bareme": {
             "additionalProperties": true,
             "type": "object",
@@ -6303,6 +6433,8 @@
           "rayon",
           "tris",
           "statuts",
+          "tendances",
+          "periode",
           "bareme"
         ],
         "title": "ReferentielsLabos"
@@ -6976,6 +7108,215 @@
           "actif"
         ],
         "title": "Worker"
+      },
+      "ZoneActiveInfo": {
+        "properties": {
+          "disponible": {
+            "type": "boolean",
+            "title": "Disponible",
+            "description": "false : aucun historique RPPS publié, la zone active n'est pas calculée"
+          },
+          "rayon_km": {
+            "type": "number",
+            "title": "Rayon Km"
+          },
+          "du": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Du"
+          },
+          "au": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Au"
+          },
+          "couvert_du": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couvert Du",
+            "description": "première extraction de l'historique : avant, rien n'est connu"
+          },
+          "couvert_au": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couvert Au"
+          },
+          "evenements": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evenements",
+            "description": "événements de la période (France)"
+          },
+          "non_places": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Non Places",
+            "description": "événements sans commune ni code postal connus"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Types"
+          }
+        },
+        "type": "object",
+        "required": [
+          "disponible",
+          "rayon_km",
+          "types"
+        ],
+        "title": "ZoneActiveInfo"
+      },
+      "ZoneActiveLabo": {
+        "properties": {
+          "disponible": {
+            "type": "boolean",
+            "title": "Disponible",
+            "description": "false : aucun historique RPPS publié, la zone active n'est pas calculée"
+          },
+          "rayon_km": {
+            "type": "number",
+            "title": "Rayon Km"
+          },
+          "du": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Du"
+          },
+          "au": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Au"
+          },
+          "couvert_du": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couvert Du",
+            "description": "première extraction de l'historique : avant, rien n'est connu"
+          },
+          "couvert_au": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couvert Au"
+          },
+          "evenements": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evenements",
+            "description": "événements de la période (France)"
+          },
+          "non_places": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Non Places",
+            "description": "événements sans commune ni code postal connus"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/Choix"
+            },
+            "type": "array",
+            "title": "Types"
+          },
+          "par_type": {
+            "items": {
+              "$ref": "#/components/schemas/Facette"
+            },
+            "type": "array",
+            "title": "Par Type"
+          },
+          "communes": {
+            "items": {
+              "$ref": "#/components/schemas/CompteCommune"
+            },
+            "type": "array",
+            "title": "Communes",
+            "description": "noms de communes et nombres seulement (portrait de zone)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "disponible",
+          "rayon_km",
+          "types",
+          "par_type",
+          "communes"
+        ],
+        "title": "ZoneActiveLabo"
       },
       "ZoneDepartements": {
         "properties": {

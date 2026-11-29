@@ -450,10 +450,36 @@ class LaboResume(BaseModel):
     nb_etablissements_ouverts: int | None = None
     score: int
     score_detail: list[CritereScore]
-    nb_evenements_proches: int | None = Field(None, description="cabinets nouveaux dans le rayon (étape 6)")
+    nb_evenements_proches: int | None = Field(
+        None, description="zone active : cabinets nouveaux, déménagés ou repris à moins du rayon d'un établissement, "
+                          "sur la période (None : pas d'historique publié)")
+    tendance: Literal["hausse", "baisse", "stable", "inconnue"] = Field(
+        "inconnue", description="tranche d'effectif entre les deux derniers imports")
     signaux: list[str]
     statut_recrutement: Literal["nouveau", "prospect", "conversation", "refus"]
     prospect_id: int | None = None
+
+
+class ZoneActiveInfo(BaseModel):
+    disponible: bool = Field(description="false : aucun historique RPPS publié, la zone active n'est pas calculée")
+    rayon_km: float
+    du: str | None = None
+    au: str | None = None
+    couvert_du: str | None = Field(None, description="première extraction de l'historique : avant, rien n'est connu")
+    couvert_au: str | None = None
+    evenements: int | None = Field(None, description="événements de la période (France)")
+    non_places: int | None = Field(None, description="événements sans commune ni code postal connus")
+    types: list[Choix]
+
+
+class CompteCommune(BaseModel):
+    commune: str
+    nombre: int
+
+
+class ZoneActiveLabo(ZoneActiveInfo):
+    par_type: list[Facette]
+    communes: list[CompteCommune] = Field(description="noms de communes et nombres seulement (portrait de zone)")
 
 
 class ListeLabos(BaseModel):
@@ -465,6 +491,7 @@ class ListeLabos(BaseModel):
     exclus_opposition: int = Field(description="entreprises opposées à la diffusion commerciale qui répondraient "
                                                "aux filtres : jamais affichées")
     reference: PointReference | None = None
+    zone_active: ZoneActiveInfo
     source: SourceLabos
 
 
@@ -543,6 +570,7 @@ class FicheLabo(LaboResume):
     historique: list[HistoriqueLabo]
     changements: list[ChangementLabo]
     reference: PointReference | None = None
+    zone_active: ZoneActiveLabo
     source: SourceLabos
 
 
@@ -605,6 +633,8 @@ class ReferentielsLabos(BaseModel):
     rayon: Rayon
     tris: list[str]
     statuts: list[Choix]
+    tendances: list[Choix]
+    periode: Rayon = Field(description="zone active : période en jours (défaut, min, max)")
     bareme: dict[str, Any] = Field(description="poids du score (labos_score.toml, hypothèses)")
 
 

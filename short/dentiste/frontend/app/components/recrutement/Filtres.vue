@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Colonne de filtres de la page Recrutement (brief §6) : préréglages, puis filtres groupés. Les compteurs
 // viennent des facettes de l'API ; aucune règle ici (listes : /v1/referentiels → labos).
-import type { Facette, ReferentielsLabos, RechercheLabos, Zones } from '~/types'
+import type { Facette, ReferentielsLabos, RechercheLabos, ZoneActiveInfo, Zones } from '~/types'
 
-const props = defineProps<{ facettes: Record<string, Facette[]>, referentiels: ReferentielsLabos, zones: Zones | null }>()
+const props = defineProps<{ facettes: Record<string, Facette[]>, referentiels: ReferentielsLabos, zones: Zones | null, zone: ZoneActiveInfo | null }>()
 const f = defineModel<RechercheLabos>({ required: true })
 const emit = defineEmits<{ prereglage: [filtres: Record<string, unknown>], reinitialiser: [] }>()
 
@@ -136,6 +136,33 @@ const tailleActive = (tranches: string[]) => tranches.every(t => (f.value.tranch
       </UFormField>
     </div>
 
+    <div class="space-y-2">
+      <p class="text-xs font-medium text-muted uppercase tracking-wide">Zone active</p>
+      <p class="text-xs text-muted">
+        Cabinets nouveaux, déménagés ou repris (historique RPPS) à moins de {{ f.rayon_km ?? referentiels.rayon.defaut }} km d'un établissement du labo.
+      </p>
+      <template v-if="zone?.disponible">
+        <UFormField label="Période" size="sm">
+          <USelect
+            :model-value="f.periode_jours ?? referentiels.periode.defaut" :items="PERIODES" size="sm" class="w-full"
+            @update:model-value="v => maj('periode_jours', v as number)"
+          />
+        </UFormField>
+        <UFormField label="Au moins N événements" size="sm">
+          <UInputNumber :model-value="f.zone_active_min ?? null" :min="1" size="sm" placeholder="—" @update:model-value="v => maj('zone_active_min', v ?? null)" />
+        </UFormField>
+        <p v-if="zone.couvert_du && zone.du && zone.couvert_du > zone.du" class="text-xs text-warning">
+          L'historique ne commence que le {{ dateFr(zone.couvert_du) }} : la période réelle est plus courte.
+        </p>
+      </template>
+      <p v-else class="text-xs text-dimmed">Aucun historique RPPS publié : zone active non calculée.</p>
+    </div>
+
+    <RecrutementFacette
+      :model-value="f.tendance ?? []" titre="Tendance de l'effectif (deux derniers imports)" :options="facettes.tendance ?? []"
+      @update:model-value="v => maj('tendance', v as RechercheLabos['tendance'])"
+    />
+
     <RecrutementFacette
       :model-value="f.statut ?? []" titre="Statut du recrutement" :options="facettes.statut ?? []"
       @update:model-value="v => maj('statut', v as RechercheLabos['statut'])"
@@ -146,7 +173,7 @@ const tailleActive = (tranches: string[]) => tranches.every(t => (f.value.tranch
       @update:model-value="v => maj('signal', v)"
     />
     <p class="text-xs text-dimmed">
-      Entreprises opposées à la diffusion commerciale : toujours exclues. Zone active et tendance de l'effectif : à venir.
+      Entreprises opposées à la diffusion commerciale : toujours exclues.
     </p>
   </div>
 </template>

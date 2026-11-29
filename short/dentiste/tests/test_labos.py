@@ -236,6 +236,28 @@ AUJOURDHUI = date(2026, 11, 29)
 PLACER = labos.Placement(COMMUNES)
 
 
+EVENEMENTS = [   # historique fictif : (jour, type, commune, code postal)
+    ("2026-11-20", "apparu", "21231", "21000"), ("2026-11-25", "succession", "21231", "21000"),
+    ("2026-11-22", "demenage", "71270", "71000"), ("2025-06-01", "apparu", "21231", "21000"),   # hors 1 an
+    ("2026-11-21", "apparu", "", "99999"),                                                        # non placé
+]
+
+
+@pytest.fixture(autouse=True)
+def historique_fictif(monkeypatch):
+    """Jamais l'historique réel : par défaut aucun historique publié ; ``historique_fictif(EVENEMENTS)`` en donne un."""
+    def installer(evenements=None):
+        def charger(du, au):
+            if evenements is None:
+                return None
+            return ([{"jour": j, "type": t, "code_commune": c, "code_postal": cp, "commune": COMMUNES.get(c, {}).get("nom")}
+                     for j, t, c, cp in evenements if du.isoformat() <= j <= au.isoformat()],
+                    ("2025-01-01", "2026-11-28"))
+        monkeypatch.setattr(labos, "charger_evenements", charger)
+    installer()
+    return installer
+
+
 @pytest.fixture
 def base(con, tmp_path):
     _import(con, FausseApi(jeu()), tmp_path)
@@ -494,3 +516,83 @@ def test_api_recruter_et_signaux(api):
     assert api.delete(f"/v1/labos/signaux/{s.json()['id']}").status_code == 404
     liste = api.get("/v1/labos").json()
     assert {x["siren"]: x["statut_recrutement"] for x in liste["labos"]}["444444444"] == "prospect"
+
+
+# ---------------------------------------------------------------- étape 6 : zone active, tendance
+
+def test_zone_active_sans_historique(base):
+    res = _cherche(base)
+    assert res["zone_active"]["disponible"] is False
+    assert {x["nb_evenements_proches"] for x in res["labos"]} == {None}
+    assert not any(c["critere"] == "zone_active" for x in res["labos"] for c in x["score_detail"])
+
+
+def test_zone_active_compte_rayon_periode_etablissements(base, historique_fictif):
+    historique_fictif(EVENEMENTS)
+    res = _cherche(base)
+    z = res["zone_active"]
+    assert z["disponible"] and z["evenements"] == 3 and z["non_places"] == 1
+    assert (z["du"], z["couvert_du"]) == ("2025-11-29", "2025-01-01")
+    n = {x["siren"]: x["nb_evenements_proches"] for x in res["labos"]}
+    # ALPHA : Dijon (2) + son site de Mâcon (1) ; GAMMA : Dijon seulement (Mâcon ≈ 115 km)
+    assert n == {"111111111": 3, "444444444": 2}
+    alpha = next(x for x in res["labos"] if x["siren"] == "111111111")
+    zone = next(c for c in alpha["score_detail"] if c["critere"] == "zone_active")
+    assert zone["points"] == 2 and "3 cabinets" in zone["libelle"] and "40 km" in zone["libelle"]
+    # période plus longue : l'événement de 2025 entre ; rayon de 1 km : Dijon (≈ 3,6 km) sort
+    assert {x["siren"]: x["nb_evenements_proches"] for x in _cherche(base, periode_jours=730)["labos"]}["444444444"] == 3
+    assert {x["siren"]: x["nb_evenements_proches"] for x in _cherche(base, rayon_km=1)["labos"]} == {
+        "111111111": 1, "444444444": 0}
+    # filtre « au moins N » et tri
+    assert _sirens(_cherche(base, zone_active_min=3)) == ["111111111"]
+    assert _sirens(_cherche(base, tri="zone_active")) == ["111111111", "444444444"]
+
+
+def test_zone_active_fiche(base, historique_fictif):
+    historique_fictif(EVENEMENTS)
+    f = labos.fiche(base, "111111111", placer=PLACER, aujourd_hui=AUJOURDHUI)
+    z = f["zone_active"]
+    assert f["nb_evenements_proches"] == 3
+    assert {t["valeur"]: t["nombre"] for t in z["par_type"]} == {"apparu": 1, "demenage": 1, "succession": 1}
+    assert z["communes"] == [{"commune": "Dijon", "nombre": 2}, {"commune": "Mâcon", "nombre": 1}]
+
+
+def test_zone_active_grille_egale_au_calcul_brut():
+    import random
+
+    rnd = random.Random(7)
+    communes = {f"C{i}": {"nom": f"C{i}", "lat": rnd.uniform(42.5, 50.5), "lon": rnd.uniform(-4.5, 7.5),
+                          "codes_postaux": []} for i in range(400)}
+    evs = [{"type": "apparu", "code_commune": rnd.choice(list(communes)), "code_postal": "", "commune": None}
+           for _ in range(1500)]
+    zone = labos.ZoneActive(evs, labos.Placement(communes), rayon_km=37, du=AUJOURDHUI, au=AUJOURDHUI,
+                            couvert=("x", "y"))
+    for _ in range(200):
+        lat, lon = rnd.uniform(42.5, 50.5), rnd.uniform(-4.5, 7.5)
+        attendu = sum(1 for e in evs if geo.haversine_km(lat, lon, communes[e["code_commune"]]["lat"],
+                                                          communes[e["code_commune"]]["lon"]) <= 37)
+        assert sum(zone.points[k]["n"] for k in zone.autour(lat, lon)) == attendu
+
+
+def test_tendance_apres_deux_imports(con, tmp_path):
+    _import(con, FausseApi(jeu()), tmp_path, "1")
+    assert {x["tendance"] for x in _cherche(con)["labos"]} == {"inconnue"}
+    _import(con, FausseApi(jeu(tranche_alpha="11")), tmp_path, "2")
+    res = _cherche(con)
+    assert {x["siren"]: x["tendance"] for x in res["labos"]} == {"111111111": "hausse", "444444444": "stable"}
+    assert _sirens(_cherche(con, tendance=["hausse"])) == ["111111111"]
+    assert {f["valeur"]: f["nombre"] for f in res["facettes"]["tendance"]} == {
+        "hausse": 1, "baisse": 0, "stable": 1, "inconnue": 0}
+    _import(con, FausseApi(jeu(tranche_alpha="NN")), tmp_path, "3")
+    assert {x["siren"]: x["tendance"] for x in _cherche(con)["labos"]}["111111111"] == "baisse"
+
+
+def test_api_zone_active(api, historique_fictif):
+    historique_fictif(EVENEMENTS)
+    body = api.get("/v1/labos", params={"zone_active_min": 3, "periode_jours": 365}).json()
+    assert [x["siren"] for x in body["labos"]] == ["111111111"] and body["zone_active"]["disponible"]
+    f = api.get("/v1/labos/111111111", params={"rayon_km": 1}).json()
+    assert f["zone_active"]["communes"] == [{"commune": "Mâcon", "nombre": 1}]
+    assert api.get("/v1/labos", params={"periode_jours": 1}).status_code == 422
+    ref = api.get("/v1/referentiels").json()["labos"]
+    assert ref["periode"]["defaut"] == 365 and [t["valeur"] for t in ref["tendances"]][0] == "hausse"

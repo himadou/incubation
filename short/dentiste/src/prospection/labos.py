@@ -39,7 +39,7 @@ import math
 import re
 import sqlite3
 import tomllib
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -539,7 +539,13 @@ PREREGLAGES = [
     {"id": "cooperative", "libelle": "Coopérative ou groupement", "description": "coopérative ou GIE",
      "filtres": {"cooperative_gie": True}},
 ]
-TRIS = ("score", "distance", "nom", "effectif", "date_creation")
+TRIS = ("score", "distance", "zone_active", "nom", "effectif", "date_creation")
+# Zone active (brief §5, mode inverse) : cabinets nouveaux, déménagés (structure d'arrivée) ou repris autour du labo
+TYPES_ZONE_ACTIVE = {"apparu": "Nouveau cabinet", "demenage": "Déménagement", "succession": "Succession"}
+PERIODE_DEFAUT, PERIODE_MIN, PERIODE_MAX = 365, 7, 3650
+CELLULE_DEG = 0.5                  # grille des événements (pré-filtre avant haversine)
+TENDANCES = {"hausse": "Effectif en hausse", "baisse": "Effectif en baisse", "stable": "Effectif stable",
+             "inconnue": "Un seul import (pas de tendance)"}
 STATUTS = {"nouveau": "Jamais contacté", "prospect": "Dans Prospects", "conversation": "Conversation commencée",
            "refus": "A refusé d'être recontacté"}
 
@@ -613,8 +619,14 @@ class Recherche(BaseModel):
     ref_commune: str | None = Field(None, description="code INSEE de commune")
     ref_lat: float | None = Field(None, ge=-90, le=90)
     ref_lon: float | None = Field(None, ge=-180, le=180)
-    rayon_km: float = Field(RAYON_DEFAUT, ge=RAYON_MIN, le=RAYON_MAX)
-    tri: Literal["score", "distance", "nom", "effectif", "date_creation"] = "score"
+    rayon_km: float = Field(RAYON_DEFAUT, ge=RAYON_MIN, le=RAYON_MAX,
+                            description="rayon autour du point de référence, et autour de chaque labo (zone active)")
+    periode_jours: int = Field(PERIODE_DEFAUT, ge=PERIODE_MIN, le=PERIODE_MAX,
+                               description="zone active : événements des N derniers jours")
+    zone_active_min: int | None = Field(None, ge=1, description="au moins N événements de cabinets dans le rayon")
+    tendance: list[Literal["hausse", "baisse", "stable", "inconnue"]] = Field(
+        [], description="tranche d'effectif entre les deux derniers imports")
+    tri: Literal["score", "distance", "zone_active", "nom", "effectif", "date_creation"] = "score"
     page: int = Field(1, ge=1)
     taille: int = Field(50, ge=1, le=500)
 
@@ -712,9 +724,10 @@ def anciennete_ans(labo: dict, aujourd_hui: date) -> float | None:
     return round((aujourd_hui - d).days / 365.25, 1)
 
 
-def score(labo: dict, aujourd_hui: date, *, evenements_proches: int | None = None) -> tuple[int, list[dict]]:
+def score(labo: dict, aujourd_hui: date, *, evenements_proches: int | None = None,
+          rayon_km: float | None = None) -> tuple[int, list[dict]]:
     """(total, détail) : chaque critère rempli avec ses points (barème ``labos_score.toml``). Le critère « zone
-    active » ne compte que si le nombre de cabinets nouveaux proches est connu (étape 6)."""
+    active » ne compte que si le nombre d'événements de cabinets proches est connu (historique publié)."""
     b = bareme()
     p, prm = b["poids"], b["parametres"]
     detail = []
@@ -736,7 +749,8 @@ def score(labo: dict, aujourd_hui: date, *, evenements_proches: int | None = Non
     if age is not None and age < prm["recent_ans"]:
         ajouter("recent", f"Créé il y a moins de {prm['recent_ans']} ans", p["recent"])
     if evenements_proches is not None and evenements_proches >= prm["zone_active_min"]:
-        ajouter("zone_active", f"{evenements_proches} cabinets nouveaux dans le rayon", p["zone_active"])
+        ajouter("zone_active", f"Zone active : {evenements_proches} cabinets nouveaux, déménagés ou repris à moins de "
+                               f"{rayon_km:g} km", p["zone_active"])
     actifs = sorted(set(labo["signaux"]) & set(prm["signaux_actifs"]))
     if actifs:
         ajouter("signal_actif", "Prospection active (saisie à la main) : " + ", ".join(TYPES_SIGNAL[t] for t in actifs),
@@ -773,6 +787,136 @@ def _dans_boite(labo: dict, ref: dict, rayon: float) -> bool:
                and abs(e["longitude"] - ref["lon"]) <= dlon for e in labo["etablissements"])
 
 
+def charger_evenements(du: date, au: date) -> tuple[list[dict], tuple[str, str]] | None:
+    """Événements de cabinets (types ``TYPES_ZONE_ACTIVE``) de l'historique courant entre deux dates, et la
+    période que l'historique couvre vraiment ; None sans historique publié. Remplacé dans les tests."""
+    from . import historique
+
+    couvert = historique.couverture()
+    if couvert is None:
+        return None
+    return historique.evenements(types=list(TYPES_ZONE_ACTIVE), du=du, au=au, limite=None), couvert
+
+
+class ZoneActive:
+    """Événements placés au centroïde de leur commune (à défaut de leur code postal, aucun géocodage d'adresse),
+    regroupés par point puis rangés dans une grille de ``CELLULE_DEG`` : chaque labo n'examine que les cellules
+    de la boîte qui contient son cercle, puis la distance haversine (pas de produit cartésien)."""
+
+    def __init__(self, evenements: list[dict], placer: Placement, *, rayon_km: float, du: date, au: date,
+                 couvert: tuple[str, str]):
+        self.rayon_km, self.du, self.au, self.couvert = rayon_km, du, au, couvert
+        self.points: list[dict] = []
+        index: dict[tuple[float, float], int] = {}
+        self.non_places = 0
+        for e in evenements:
+            lat, lon, _ = placer({"commune": e.get("code_commune") or "", "code_postal": e.get("code_postal") or ""})
+            if lat is None:
+                self.non_places += 1
+                continue
+            i = index.get((lat, lon))
+            if i is None:
+                i = index[(lat, lon)] = len(self.points)
+                self.points.append({"lat": lat, "lon": lon, "commune": e.get("commune") or e.get("code_postal") or "",
+                                    "n": 0, "types": {}})
+            pt = self.points[i]
+            pt["n"] += 1
+            pt["types"][e["type"]] = pt["types"].get(e["type"], 0) + 1
+        self.cellules: dict[tuple[int, int], list[int]] = {}
+        for i, pt in enumerate(self.points):
+            self.cellules.setdefault(self._cellule(pt["lat"], pt["lon"]), []).append(i)
+
+    @staticmethod
+    def _cellule(lat: float, lon: float) -> tuple[int, int]:
+        return math.floor(lat / CELLULE_DEG), math.floor(lon / CELLULE_DEG)
+
+    def autour(self, lat: float, lon: float) -> set[int]:
+        r = self.rayon_km
+        dlat = r / 111.0
+        dlon = r / (111.0 * max(math.cos(math.radians(lat)), 0.01))
+        (i0, j0), (i1, j1) = self._cellule(lat - dlat, lon - dlon), self._cellule(lat + dlat, lon + dlon)
+        out = set()
+        for i in range(i0, i1 + 1):
+            for j in range(j0, j1 + 1):
+                for k in self.cellules.get((i, j), ()):
+                    pt = self.points[k]
+                    if abs(pt["lat"] - lat) <= dlat and abs(pt["lon"] - lon) <= dlon \
+                            and geo.haversine_km(lat, lon, pt["lat"], pt["lon"]) <= r:
+                        out.add(k)
+        return out
+
+    def pour(self, etablissements: list[dict]) -> set[int]:
+        """Points à moins du rayon d'au moins un établissement présent du labo."""
+        out: set[int] = set()
+        for e in etablissements:
+            if e["latitude"] is not None:
+                out |= self.autour(e["latitude"], e["longitude"])
+        return out
+
+    def detail(self, points: set[int]) -> dict:
+        types: dict[str, int] = {}
+        communes: dict[str, int] = {}
+        for k in points:
+            pt = self.points[k]
+            communes[pt["commune"]] = communes.get(pt["commune"], 0) + pt["n"]
+            for t, n in pt["types"].items():
+                types[t] = types.get(t, 0) + n
+        return {"par_type": [{"valeur": t, "libelle": lib, "nombre": types.get(t, 0)}
+                             for t, lib in TYPES_ZONE_ACTIVE.items()],
+                "communes": [{"commune": c, "nombre": n}
+                             for c, n in sorted(communes.items(), key=lambda x: (-x[1], x[0]))]}
+
+    def info(self) -> dict:
+        return {"disponible": True, "rayon_km": self.rayon_km, "du": self.du.isoformat(), "au": self.au.isoformat(),
+                "couvert_du": self.couvert[0], "couvert_au": self.couvert[1],
+                "evenements": sum(pt["n"] for pt in self.points), "non_places": self.non_places,
+                "types": [{"valeur": k, "libelle": v} for k, v in TYPES_ZONE_ACTIVE.items()]}
+
+
+def zone_active(r: Recherche, placer: Placement, aujourd_hui: date) -> ZoneActive | None:
+    du = aujourd_hui - timedelta(days=r.periode_jours)
+    charge = charger_evenements(du, aujourd_hui)
+    if charge is None:
+        return None
+    evenements, couvert = charge
+    return ZoneActive(evenements, placer, rayon_km=r.rayon_km, du=du, au=aujourd_hui, couvert=couvert)
+
+
+def _info_zone(zone: ZoneActive | None, r: Recherche) -> dict:
+    return zone.info() if zone else {"disponible": False, "rayon_km": r.rayon_km, "types": [
+        {"valeur": k, "libelle": v} for k, v in TYPES_ZONE_ACTIVE.items()]}
+
+
+def _rang_effectif(code: str | None) -> int | None:
+    """Rang de la tranche pour comparer deux imports ; NN (non employeur) vaut 00 (aucun salarié)."""
+    if not code:
+        return None
+    r = rang_tranche("00" if code == "NN" else code)
+    return r if r >= 0 else None
+
+
+def tendances(con: sqlite3.Connection) -> dict[str, str]:
+    """SIREN -> hausse / baisse / stable : tranche d'effectif entre ses deux derniers imports (absent : un seul
+    import, tendance inconnue). L'API ne donne que l'état courant : la tendance vient des instantanés."""
+    out: dict[str, str] = {}
+    lignes = con.execute("""
+        SELECT siren, tranche_effectif FROM (
+            SELECT siren, tranche_effectif,
+                   row_number() OVER (PARTITION BY siren ORDER BY import_id DESC) AS rang
+            FROM labo_historique) WHERE rang <= 2 ORDER BY siren, rang""").fetchall()
+    derniers: dict[str, list[str | None]] = {}
+    for siren, tranche in lignes:
+        derniers.setdefault(siren, []).append(tranche)
+    for siren, tranches in derniers.items():
+        if len(tranches) < 2:
+            continue
+        apres, avant = _rang_effectif(tranches[0]), _rang_effectif(tranches[1])
+        if apres is None or avant is None:
+            continue
+        out[siren] = "hausse" if apres > avant else "baisse" if apres < avant else "stable"
+    return out
+
+
 def statuts_prospects(con: sqlite3.Connection) -> dict[str, tuple[str, int]]:
     """SIREN -> (statut du recrutement, id du prospect). Un prospect est relié à un labo par sa colonne siren, ou
     par les 9 premiers chiffres d'un SIRET saisi à la main. Plusieurs prospects : le statut le plus avancé
@@ -796,9 +940,16 @@ def statuts_prospects(con: sqlite3.Connection) -> dict[str, tuple[str, int]]:
 
 
 def _preparer(labo: dict, ref: dict | None, rayon: float, aujourd_hui: date,
-              statuts: dict[str, tuple[str, int]] | None = None) -> dict:
+              statuts: dict[str, tuple[str, int]] | None = None, *, zone: ZoneActive | None = None,
+              tendance: dict[str, str] | None = None) -> dict:
     labo["univers"] = univers(labo)
     labo["statut_recrutement"], labo["prospect_id"] = (statuts or {}).get(labo["siren"], ("nouveau", None))
+    labo["tendance"] = (tendance or {}).get(labo["siren"], "inconnue")
+    if zone is not None:
+        labo["_zone"] = zone.pour(labo["etablissements"])
+        labo["nb_evenements_proches"] = sum(zone.points[k]["n"] for k in labo["_zone"])
+    else:
+        labo["_zone"], labo["nb_evenements_proches"] = set(), None
     if ref is not None and not _dans_boite(labo, ref, rayon):
         labo["proche"], labo["distance_km"] = _plus_proche(labo, None)[0], None
         labo["hors_boite"] = True
@@ -806,7 +957,8 @@ def _preparer(labo: dict, ref: dict | None, rayon: float, aujourd_hui: date,
         labo["proche"], labo["distance_km"] = _plus_proche(labo, ref)
         labo["hors_boite"] = False
     labo["anciennete_ans"] = anciennete_ans(labo, aujourd_hui)
-    labo["score"], labo["score_detail"] = score(labo, aujourd_hui)
+    labo["score"], labo["score_detail"] = score(labo, aujourd_hui, evenements_proches=labo["nb_evenements_proches"],
+                                                rayon_km=zone.rayon_km if zone else None)
     etabs = labo["etablissements"]
     labo["_deps"] = {e["departement"] for e in etabs if e["departement"]}
     labo["_cps"] = {e["code_postal"] for e in etabs if e["code_postal"]}
@@ -864,6 +1016,10 @@ def _predicats(r: Recherche, ref: dict | None) -> list[tuple[str, Callable[[dict
         out.append(("commune", lambda x: bool(x["_communes"] & set(r.commune))))
     if r.statut:
         out.append(("statut", lambda x: x["statut_recrutement"] in r.statut))
+    if r.tendance:
+        out.append(("tendance", lambda x: x["tendance"] in r.tendance))
+    if r.zone_active_min is not None:
+        out.append(("zone_active_min", lambda x: (x["nb_evenements_proches"] or 0) >= r.zone_active_min))
     if ref is not None:
         out.append(("rayon", lambda x: x["distance_km"] is not None and x["distance_km"] <= r.rayon_km))
     return out
@@ -883,6 +1039,7 @@ FACETTES: dict[str, tuple[Callable[[dict], list[str]], Callable[[str], str]]] = 
     "departement": (lambda x: sorted(x["_deps"]), lambda v: f"{v} – {geo.nom_departement(v)}"),
     "signal": (lambda x: sorted(x["signaux"]), lambda v: TYPES_SIGNAL.get(v, v)),
     "statut": (lambda x: [x["statut_recrutement"]], lambda v: STATUTS[v]),
+    "tendance": (lambda x: [x["tendance"]], lambda v: TENDANCES[v]),
 }
 
 
@@ -897,8 +1054,8 @@ def _facettes(labos: list[dict], predicats: list[tuple[str, Callable[[dict], boo
                     comptes[v] = comptes.get(v, 0) + 1
         if nom == "tranche":
             ordre = sorted(comptes, key=rang_tranche)
-        elif nom in ("univers", "reseau", "statut"):   # toutes les valeurs, ordre fixe : les cases ne bougent pas
-            ordre = list({"univers": UNIVERS, "reseau": RESEAU, "statut": STATUTS}[nom])
+        elif nom in ("univers", "reseau", "statut", "tendance"):   # toutes les valeurs, ordre fixe
+            ordre = list({"univers": UNIVERS, "reseau": RESEAU, "statut": STATUTS, "tendance": TENDANCES}[nom])
         else:
             ordre = sorted(comptes, key=lambda v: (-comptes[v], v))
         out[nom] = [{"valeur": v, "libelle": libelle(v), "nombre": comptes.get(v, 0)} for v in ordre]
@@ -910,6 +1067,7 @@ def _cle_tri(tri: str):
     return {
         "score": lambda x: (-x["score"], x["distance_km"] if x["distance_km"] is not None else inf, x["nom"]),
         "distance": lambda x: (x["distance_km"] if x["distance_km"] is not None else inf, -x["score"], x["nom"]),
+        "zone_active": lambda x: (-(x["nb_evenements_proches"] or 0), -x["score"], x["nom"]),
         "nom": lambda x: (x["nom"],),
         "effectif": lambda x: (-rang_tranche(x["tranche_effectif"]), -x["score"], x["nom"]),
         "date_creation": lambda x: (-(date.fromisoformat(x["date_creation"]).toordinal() if x["date_creation"] else 0),
@@ -934,7 +1092,8 @@ def resume(labo: dict) -> dict:
         "date_creation": labo["date_creation"], "anciennete_ans": labo["anciennete_ans"],
         "nb_etablissements_ouverts": labo["nb_etablissements_ouverts"],
         "score": labo["score"], "score_detail": labo["score_detail"],
-        "nb_evenements_proches": None, "signaux": sorted(labo["signaux"]),
+        "nb_evenements_proches": labo["nb_evenements_proches"], "tendance": labo["tendance"],
+        "signaux": sorted(labo["signaux"]),
         "statut_recrutement": labo["statut_recrutement"], "prospect_id": labo["prospect_id"],
     }
 
@@ -951,8 +1110,8 @@ def rechercher(con: sqlite3.Connection, r: Recherche, *, placer: Placement | Non
     aujourd_hui = aujourd_hui or date.today()
     placer = placer or placement_defaut()
     ref = point_reference(r, placer)
-    statuts = statuts_prospects(con)
-    tous = [_preparer(x, ref, r.rayon_km, aujourd_hui, statuts) for x in _charger(con)]
+    statuts, tend, zone = statuts_prospects(con), tendances(con), zone_active(r, placer, aujourd_hui)
+    tous = [_preparer(x, ref, r.rayon_km, aujourd_hui, statuts, zone=zone, tendance=tend) for x in _charger(con)]
     opposes = [x for x in tous if x["opposition_diffusion_commerciale"]]
     labos = [x for x in tous if not x["opposition_diffusion_commerciale"]]
     predicats = _predicats(r, ref)
@@ -965,6 +1124,7 @@ def rechercher(con: sqlite3.Connection, r: Recherche, *, placer: Placement | Non
         "facettes": _facettes(labos, predicats),
         "exclus_opposition": sum(all(p(x) for _, p in predicats) for x in opposes),
         "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
+        "zone_active": _info_zone(zone, r),
         "source": source_donnees(con),
     }
 
@@ -983,7 +1143,9 @@ def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, pl
     if labo["opposition_diffusion_commerciale"]:
         raise LaboExclu(f"labo {siren} exclu : opposition à la diffusion commerciale de ses données Sirene")
     ref = point_reference(r, placer)
-    labo = _preparer(labo, ref, 20_000, aujourd_hui, statuts_prospects(con))   # distance au plus proche, tout rayon
+    zone = zone_active(r, placer, aujourd_hui)
+    labo = _preparer(labo, ref, 20_000, aujourd_hui, statuts_prospects(con), zone=zone,   # plus proche, tout rayon
+                     tendance=tendances(con))
     etabs = []
     for e in labo["etablissements"]:
         d = (round(geo.haversine_km(ref["lat"], ref["lon"], e["latitude"], e["longitude"]), 1)
@@ -1018,6 +1180,7 @@ def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, pl
         "fetched_at": labo["fetched_at"],
         "etablissements": etabs, "signaux_saisis": signaux, "historique": historique, "changements": changements,
         "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
+        "zone_active": {**_info_zone(zone, r), **(zone.detail(labo["_zone"]) if zone else {"par_type": [], "communes": []})},
         "source": {"libelle": SOURCE_LIBELLE, "date": labo["fetched_at"][:10]},
     }
 
@@ -1042,6 +1205,8 @@ def referentiels() -> dict:
         "rayon": {"defaut": RAYON_DEFAUT, "min": RAYON_MIN, "max": RAYON_MAX},
         "tris": list(TRIS),
         "statuts": [{"valeur": k, "libelle": v} for k, v in STATUTS.items()],
+        "tendances": [{"valeur": k, "libelle": v} for k, v in TENDANCES.items()],
+        "periode": {"defaut": PERIODE_DEFAUT, "min": PERIODE_MIN, "max": PERIODE_MAX},
         "bareme": bareme(),
     }
 
