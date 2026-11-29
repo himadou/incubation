@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import httpx
 import pytest
@@ -596,3 +597,61 @@ def test_api_zone_active(api, historique_fictif):
     assert api.get("/v1/labos", params={"periode_jours": 1}).status_code == 422
     ref = api.get("/v1/referentiels").json()["labos"]
     assert ref["periode"]["defaut"] == 365 and [t["valeur"] for t in ref["tendances"]][0] == "hausse"
+
+
+# ---------------------------------------------------------------- étape 7 : couverture des filtres, facettes
+
+TOUS = dict(univers=["certain", "probable", "a_revoir"], inclure_groupes=True)
+
+
+def test_filtres_restants(base):
+    base.execute("UPDATE labo SET est_qualiopi = 1, est_organisme_formation = 1, est_ess = 1 WHERE siren = '444444444'")
+    base.execute("UPDATE labo SET nature_juridique = '5453' WHERE siren = '555555555'")  # SARL coopérative artisanale
+    base.execute("UPDATE labo_etablissement SET date_debut_activite = '2026-03-01' WHERE siret = '11111111100029'")
+    assert set(_sirens(_cherche(base, **TOUS, qualiopi=True))) == {"444444444"}
+    assert set(_sirens(_cherche(base, **TOUS, organisme_formation=True))) == {"444444444"}
+    assert set(_sirens(_cherche(base, **TOUS, ess=True))) == {"444444444"}
+    assert "444444444" not in _sirens(_cherche(base, **TOUS, qualiopi=False))
+    assert set(_sirens(_cherche(base, **TOUS, nature_juridique=["1000"]))) == {"444444444"}
+    assert set(_sirens(_cherche(base, **TOUS, cooperative_gie=True))) == {"555555555"}
+    assert "555555555" not in _sirens(_cherche(base, **TOUS, cooperative_gie=False))
+    assert set(_sirens(_cherche(base, **TOUS, commune=["71270"]))) == {"111111111"}
+    assert set(_sirens(_cherche(base, **TOUS, debut_activite_depuis=date(2026, 1, 1)))) == {"111111111"}
+    assert set(_sirens(_cherche(base, **TOUS, ca_min=1))) == set(_sirens(_cherche(base, **TOUS, comptes_publies=True)))
+    assert "111111111" not in _sirens(_cherche(base, **TOUS, resultat_max=0))
+    # pagination : pages disjointes, même total
+    p1, p2 = _cherche(base, **TOUS, tri="nom", taille=2, page=1), _cherche(base, **TOUS, tri="nom", taille=2, page=2)
+    assert p1["total"] == p2["total"] == 4 and len(p1["labos"]) == 2 and not set(_sirens(p1)) & set(_sirens(p2))
+    # combinaison de plusieurs familles : forme + commune + statut + signal
+    labos.ajouter_signal(base, "444444444", type="offre_essai", source="x")
+    assert _sirens(_cherche(base, **TOUS, nature_juridique=["1000"], commune=["21231"], statut=["nouveau"],
+                            signal=["offre_essai"])) == ["444444444"]
+    assert _cherche(base, **TOUS, nature_juridique=["1000"], statut=["prospect"])["total"] == 0
+
+
+def test_chaque_champ_de_recherche_est_teste():
+    """Un filtre ajouté à ``Recherche`` sans test fait échouer la suite."""
+    source = open(__file__, encoding="utf-8").read()
+    manquants = [c for c in labos.Recherche.model_fields if not re.search(rf"\b{c}\s*=", source)]
+    assert manquants == []
+
+
+@pytest.mark.parametrize("filtres", [{}, {"ref_lat": 47.3, "ref_lon": 5.0, "rayon_km": 50}, {"tranche": ["02"]}])
+def test_compteurs_de_facettes_egaux_aux_resultats(base, historique_fictif, filtres):
+    """Critère d'acceptation 7 : pour chaque valeur de chaque facette, filtrer sur elle (les autres filtres
+    gardés) donne exactement le nombre affiché."""
+    historique_fictif(EVENEMENTS)
+    labos.recruter(base, "111111111")
+    labos.ajouter_signal(base, "444444444", type="cfao_visible", source="x")
+    base_f = {**TOUS, **filtres}
+    res = _cherche(base, **base_f)
+    verifies = 0
+    for nom, valeurs in res["facettes"].items():
+        for v in valeurs:
+            if v["valeur"] == "?":
+                continue
+            f = dict(base_f)
+            f[nom] = v["valeur"] if nom == "reseau" else [v["valeur"]]
+            assert _cherche(base, **f)["total"] == v["nombre"], (nom, v)
+            verifies += 1
+    assert verifies >= 15

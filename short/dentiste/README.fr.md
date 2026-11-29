@@ -4,7 +4,7 @@
 
 Ces outils produisent ce que vend l'activité décrite dans le dossier **v4.7** (`projet.md`, 23/11/2026 ; produit défini en v4.1) : un **fichier de cabinets dentaires** pour une zone choisie (départements, région ou rayon autour d'un code postal ; national seulement sous licence), livré sur **tout le périmètre** avec des colonnes indicatrices, des contacts accompagnés de leur **source**, un **tableau de remplissage**, et des contenus d'accompagnement (3 courriers modèles, un tableau de suivi, un kit d'information et d'opposition). Les données viennent de sources publiques : RPPS (Annuaire Santé), FINESS, base Sirene (API Recherche d'entreprises), annuaire santé Ameli de la CNAM (téléphones) et BODACC.
 
-**Où en est le projet.** La phase A (test de demande) est construite et mesurée (`plans/phaseA-mesures.md`). Selon `plans/plan-v5-local.md`, le backend complet (API, worker, base SQLite) et une interface web (Nuxt 4 + Nuxt UI 4) tournent désormais **en local uniquement** (étapes L1 à L4 faites ; reste L5). Le GO dépend toujours de vraies préventes : au moins 3 sur 30 conversations. Avant le GO et l'avis de l'avocat : pas de déploiement public, Stripe en mode test seulement, pas de comptes clients en ligne.
+**Où en est le projet.** La phase A (test de demande) est construite et mesurée (`plans/phaseA-mesures.md`). Selon `plans/plan-v5-local.md`, le backend complet (API, worker, base SQLite) et une interface web (Nuxt 4 + Nuxt UI 4) tournent désormais **en local uniquement** (étapes L1 à L4 faites ; reste L5). Le dossier v4.12 (29/11/2026) ajoute une page **Recrutement** pour trouver, à partir de la base Sirene, les labos dentaires à contacter autour d'un cabinet ([La page Recrutement](#la-page-recrutement-labos-dentaires)). Le GO dépend toujours de vraies préventes : au moins 3 sur 30 conversations. Avant le GO et l'avis de l'avocat : pas de déploiement public, Stripe en mode test seulement, pas de comptes clients en ligne.
 
 ## Démarrage rapide
 
@@ -52,12 +52,13 @@ Un seul worker à la fois : le `worker` Docker ou `uv run prospection worker`, p
 | Page | À quoi elle sert |
 |---|---|
 | **Tableau de bord** | Décision GO / AJUSTER / STOP, préventes et conversations par rapport aux objectifs, tableau par segment, objections, état de l'archive et du worker, apparitions récentes |
+| **Recrutement** | Les labos dentaires de Sirene autour d'un cabinet, d'un code postal ou d'une commune : filtres de profil avec compteurs, rayon, score et ses raisons, zone active (cabinets nouveaux à proximité), fiche latérale, signaux saisis à la main, ajout aux prospects ; voir [La page Recrutement](#la-page-recrutement-labos-dentaires) |
 | **Prospects** | La liste des prospects. Pour chacun : les messages LinkedIn avec boutons de copie ; un **aperçu de l'extrait** pour en vérifier le contenu à tout moment (avant tout message ou réponse ; dossier à part `data/out/apercu-extrait/`, fichiers préfixés `APERCU-`, marqués « NE PAS ENVOYER ») ; l'extrait de 20 lignes à envoyer, seulement après avoir coché que le prospect a répondu « extrait » ; une nouvelle conversation ; le refus d'être recontacté ; la suppression (ses conversations restent, détachées ; refusée pour un prospect qui a refusé d'être recontacté, pour que le refus reste connu) |
 | **Conversations** | La fiche de notes de `docs/script-conversations.md`, groupée par partie (B à E), valeurs autorisées en listes ; export XLSX |
 | **Configurateur** | Remplace le formulaire Tally : zone, période, filtres, colonnes, format, mode, aperçu et prix en direct, engagements du client, création de la commande |
 | **Commandes** | Devis PDF, statut (`brouillon → devis_envoye → payee → livree`), production du fichier (commandes payées seulement), journal des livraisons avec téléchargements |
 | **Clients** | Coordonnées des clients, reprises sur les devis |
-| **Historique** | Événements (apparitions, nouveaux praticiens, déménagements, contacts modifiés, successions, rattachements, détachements, disparitions) avec filtres, jours bloqués, alertes, export XLSX ; signification dans [Ce que veut dire un événement](#ce-que-veut-dire-un-événement-de-lhistorique) |
+| **Historique** | « Labos à proximité » sur les cabinets nouveaux, déménagés ou repris ouvre Recrutement autour d'eux. Événements (apparitions, nouveaux praticiens, déménagements, contacts modifiés, successions, rattachements, détachements, disparitions) avec filtres, jours bloqués, alertes, export XLSX ; signification dans [Ce que veut dire un événement](#ce-que-veut-dire-un-événement-de-lhistorique) |
 | **Oppositions** | Praticiens, structures ou SIRET qui refusent tout contact |
 
 **La base locale est la seule source** des prospects, conversations, clients et commandes (`data/app.sqlite`). Le tableur de suivi XLSX est un export ; les modifications faites dedans ne sont pas relues.
@@ -85,6 +86,7 @@ La CLI appelle les mêmes fonctions que l'API et reste disponible pour toutes le
 | Fiche d'offre (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
 | Sites encore sans téléphone (vérification manuelle) | `uv run prospection a-completer --national \| --depts 21 [--centres]` | `data/out/a-completer/<date>/a-completer-<zone>.xlsx` (+ CSV) |
 | Mesure de la phase A | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (comptages seulement) + `data/out/mesure/<date>/` (échantillons à vérifier à la main) |
+| Labos dentaires (page Recrutement) | `uv run prospection labos import --departements 21` ou `--tout-france` ; `uv run prospection labos stats [--departements 21]` | lignes dans `data/app.sqlite` (tables `labo*`) ; réponses gardées pour la journée dans `data/cache/recherche-entreprises-labos/<date>/` |
 | Import des prospects | `uv run prospection import` (`--suivi X.xlsx` : import ponctuel d'un tableur) | lignes dans `data/app.sqlite` |
 
 Options de `fichier` :
@@ -117,7 +119,66 @@ FastAPI sous `/v1` ; le contrat est `api/openapi.json` (le réexporter avec `uv 
 - **Aperçu :** `POST /v1/apercu` renvoie les sites distincts, le remplissage par source, le prix (un palier sur le total des sites ; national = licence sur devis) et les lignes retirées par opposition ou par les filtres, sur l'extraction courante, sans appel réseau. La correction des contacts est faite une fois sur tout le périmètre et réutilisée tant que ses entrées ne changent pas (nouvelle extraction, mise à jour Ameli ou FINESS, contacts manuels, caches) : ≈ 20 s pour le premier aperçu, puis ≈ 0,1 s.
 - **Historique** (`historique.py`, écrit par le worker après chaque archivage) : chaque extraction RPPS devient un instantané journalier dans `data/historique/snapshots/` (toutes les colonnes du périmètre, plus `sans-structure.parquet` : praticiens qui ont une ligne d'activité sans structure, libérale ou vide, et `activites.parquet` : toutes les lignes d'activité de dentistes, qui servent à dire dans le `detail` d'un `disparu` ce que deviennent ses praticiens ; les instantanés d'un format antérieur sont refaits depuis le brut archivé) après les contrôles de sécurité (un fichier vide ou une baisse de plus de 10 % des structures bloque le jour, qui ne compte alors pas comme une absence ; `historique.debloquer(jour)` après vérification à la main). Les tables `structure`, `praticien_structure`, `evenement`, `ids_vus`, `snapshot` sont ensuite reconstruites à partir de tous les jours acceptés et publiées en basculant `data/historique/COURANT` (3 versions gardées). Événements : `apparu` (cabinet nouveau seulement, dossier v4.11), `rattachee`, `administratif`, `succession`, `praticien_nouveau`, `demenage`, `contact_modifie`, `detachee`, `disparu` (absent de 3 extractions consécutives, sans successeur ni détachement en cours), `reapparu`. Une structure est `détachée` (dossier v4.10) quand elle a quitté le RPPS mais qu'un de ses décideurs a, à chaque extraction depuis, plus de lignes d'activité sans structure (libérales ou vides) qu'à sa dernière présence : l'ANS a retiré la structure, le cabinet exerce probablement toujours. Statut dès la première absence, événement après 3 extractions ; si le décideur est rattaché plus tard à une nouvelle structure, c'est une `succession` quel que soit le délai, et elle ne devient `disparu` que quand la ligne sans structure prend fin sans rattachement. Une `succession` relie une structure qui en reprend une autre (`id_precedent`) quand l'ANS donne un nouvel identifiant à un cabinet, scinde un groupe en une structure par praticien ou rattache un praticien à la structure d'un confrère à la même adresse : les deux partagent un praticien décideur d'un côté ou de l'autre (n'importe lequel si l'ancienne n'a pas de décideur), et la structure qui reprend est nouvelle dans les 3 extractions ou existe déjà à la même adresse. Elle remplace `apparu` + `disparu` ; l'ancienne structure prend le statut `remplacée`, et un `demenage` s'ajoute quand le numéro de voie ou le code postal change. `GET /v1/historique` (jours, jours bloqués, alertes : jours bloqués, absence de nouvelle extraction archivée depuis 5 jours, calculée à chaque lecture ; l'ANS ne publie pas tous les jours, jusqu'à 3 jours de trou observés) et `GET /v1/evenements` (filtres par type, dates, départements) ; `GET /v1/evenements/export` renvoie les mêmes événements filtrés, sans limite, en classeur XLSX (feuille Lisez-moi + une ligne par événement avec adresse, téléphone RPPS et statut de la structure), aussi par le bouton « Export XLSX » de la page Historique.
 - **Base métier :** `data/app.sqlite` (prospects, conversations, clients, commandes, livraisons, abonnements, oppositions, tâches). Les changements de schéma passent par des migrations numérotées dans `store.py`. `import` est idempotent : il met les lignes à jour et n'efface jamais une valeur remplie par une cellule vide ; les contacts pas encore trouvés (`[Prénom]`) sont importés avec un prénom vide. L'ancien tableur `data/conversations/suivi-conversations.xlsx` a été importé une fois le 22/11/2026 ; il n'est relu qu'avec `import --suivi`, et un champ rempli dedans remplace alors la valeur de la base.
+- **Labos (Recrutement) :** `GET /v1/labos` (filtres, point de référence, rayon, zone active, tri, page ; liste + total + facettes + `exclus_opposition` + `zone_active` + source), `GET /v1/labos/etat-import`, `GET /v1/labos/{siren}` (fiche), `POST /v1/labos/{siren}/recruter` et `POST /v1/labos/recruter-lot`, `GET/POST /v1/labos/{siren}/signaux`, `DELETE /v1/labos/signaux/{id}` ; import par la tâche du worker `labos_import`. Détails dans [La page Recrutement](#la-page-recrutement-labos-dentaires).
 - **Reporté** (décidé le 22/11/2026) : Stripe en mode test (un lien de paiement tout prêt suffit pour une prévente), abonnements et alertes planifiés (à la main tant qu'il n'y a pas d'abonné ; L5), liens de téléchargement signés, brouillons de relance dans l'API (la CLI les produit à partir de la base).
+
+## La page Recrutement (labos dentaires)
+
+La page liste les laboratoires de prothèse dentaire à contacter autour d'un cabinet (`plans/brief-recrutement-labos.md`, dossier v4.12). Elle lit une copie locale de la base Sirene ; la recherche, les facettes et le score sont calculés par l'API sur cette copie, sans appel réseau.
+
+**Import.** `uv run prospection labos import --departements 21` (ou `--tout-france`, ou la tâche du worker `labos_import`) interroge l'[API Recherche d'entreprises](https://recherche-entreprises.api.gouv.fr/docs/) et garde l'union, par SIREN, de deux requêtes :
+
+- **IDCC 0993** (convention collective des prothésistes dentaires) : le labo est **certain** ;
+- **NAF 32.50A** : **probable** quand le nom dit dentaire (`DENTAIRE`, `DENTAL`, `CERAM`, `SMILE`…), ou dit « prothèse » / « labo » sans autre métier ; sinon **à revoir** (orthopédie, podologie, optique, audioprothèse partagent le code). Une entreprise ni certaine ni dentaire par son nom, qui est une ETI/GE ou a au moins 5 établissements ouverts, est marquée **groupe** et masquée par défaut.
+
+Seules les entreprises qui ont un établissement **ouvert** dans le département demandé sont gardées (le filtre département de l'API trouve aussi les établissements fermés). Les établissements manquants d'une entreprise gardée sont cherchés par une requête sur son nom. Les requêtes sont limitées à 7 par seconde, `Retry-After` est respecté, et les réponses sont gardées pour la journée. Un nouvel import est idempotent : les changements (tranche d'effectif, forme juridique, établissements ouverts, opposition) vont dans `labo_changement`, un instantané des champs suivis dans `labo_historique`, et un labo absent du nouvel import est marqué absent. Mesuré le 29/11/2026 en Côte-d'Or : 66 entreprises en NAF 32.50A, 17 en IDCC 0993 ; 55 gardées (17 certaines, 6 probables, 28 à revoir, 4 groupes), 5 opposées.
+
+**Point de référence et rayon.** Une structure RPPS (`ref_structure`, depuis le bouton « Labos à proximité » de l'historique), un code postal, une commune ou des coordonnées ; rayon de 1 à 100 km, 40 par défaut. **Aucun géocodage d'adresse** : une structure est placée au centre de sa commune, un établissement de labo à ses coordonnées Sirene, sinon au centre de sa commune ou de son code postal (`geocode_niveau`). La distance est la distance à vol d'oiseau (haversine) jusqu'à l'**établissement ouvert le plus proche** du labo ; un labo à plusieurs établissements compte une fois.
+
+**Filtres et facettes.** Univers, groupes, tranche d'effectif (préréglages solo / 3 à 9 / 10 à 49 / 50 et plus), ancienneté, début d'activité d'un établissement, réseau (indépendant ou multi-sites), holding, forme juridique, entrepreneur individuel, coopérative ou GIE, ESS, comptes publiés, chiffre d'affaires et résultat net, organisme de formation, Qualiopi, département, région, code postal, commune, signaux saisis à la main, statut du recrutement, tendance de l'effectif, zone active. Chaque compteur applique tous les autres filtres mais pas le sien : il est égal au nombre de résultats obtenus en cochant la case (testé). Préréglages : « Cœur de cible » (3 à 9 salariés, société, indépendant), « Labo récent », « Réseau ou groupe », « Solo ou très petit », « Coopérative ou groupement ». Les filtres sont dans l'URL : un lien se partage.
+
+**Score.** Des points par critère, poids dans `src/prospection/labos_score.toml` (**hypothèses**, à calibrer avec les conversations) : labo certain, 3 à 9 salariés, société, indépendant, créé il y a moins de 5 ans, zone active, signal de prospection active saisi à la main (offre d'essai, recrutement commercial ; plafonné), résultat net positif. La fiche et l'infobulle montrent chaque critère et ses points.
+
+**Zone active.** Pour chaque labo, le nombre de cabinets nouveaux (`apparu`), de déménagements (`demenage`, structure d'arrivée) et de successions (`succession`) de l'historique RPPS publié, à moins du rayon d'un de ses établissements, sur les `periode_jours` derniers jours (365 par défaut). Les cabinets sont placés au centre de leur commune ; les événements sont rangés dans une grille de 0,5° avant le calcul de distance. La fiche ne montre que des nombres par type et des noms de communes. L'historique commence à sa première extraction archivée (19/11/2026) : avant, rien n'est connu, et la page le dit quand la période commence plus tôt. Avec un historique court, presque tous les labos d'un département ont le même nombre : le critère ne les départage pas encore.
+
+**Tendance de l'effectif.** La tranche d'effectif des deux derniers imports : hausse, baisse, stable, ou inconnue après un seul import (`NN`, non employeur, compte comme 0 salarié). Sirene met la tranche à jour une fois par an.
+
+**Recruter.** « Recruter » dans la fiche, ou une sélection puis « Ajouter à Prospects », crée un prospect de segment `labo` avec le nom du labo, l'établissement le plus proche (SIRET, code postal, commune), sa distance, la structure de référence, le motif et la date. Il n'a **pas de nom de contact** : la personne à contacter se trouve à la main. Un prospect par SIREN : un labo déjà relié (par son SIREN, ou par un SIRET saisi à la main qui commence par lui) est renvoyé sans modification. Rien n'est envoyé. Le statut du recrutement (jamais contacté, dans Prospects, conversation, refus d'être recontacté) s'affiche dans la liste et se filtre.
+
+**Signaux saisis à la main.** Site web, CFAO visible, offre d'essai, recrutement commercial, annonce de cession, présent sur Protesia, autre : saisis à la main depuis la fiche, avec une **source obligatoire** (URL ou description) et une date. Ils ne sont jamais moissonnés sur des sites.
+
+**Exemples de requêtes.**
+
+```bash
+# labos à moins de 40 km d'un cabinet de l'historique, meilleur score d'abord
+curl 'http://127.0.0.1:8000/v1/labos?ref_structure=R10100000785250&rayon_km=40'
+# cœur de cible autour d'un code postal : 3 à 9 salariés, sociétés indépendantes, les plus proches d'abord
+curl 'http://127.0.0.1:8000/v1/labos?ref_code_postal=21000&tranche=02&tranche=03&reseau=independant&entrepreneur_individuel=false&tri=distance'
+# labos avec au moins 3 événements de cabinets à moins de 30 km sur 6 mois
+curl 'http://127.0.0.1:8000/v1/labos?rayon_km=30&periode_jours=180&zone_active_min=3&tri=zone_active'
+# fiche avec les distances depuis une commune (code INSEE)
+curl 'http://127.0.0.1:8000/v1/labos/123456789?ref_commune=21231'
+# ajouter un labo aux prospects (201 créé, 200 déjà présent)
+curl -X POST 'http://127.0.0.1:8000/v1/labos/123456789/recruter' -H 'Content-Type: application/json' \
+     -d '{"motif": "nouveau cabinet à 12 km", "distance_km": 12.4}'
+# enregistrer un signal vu à la main
+curl -X POST 'http://127.0.0.1:8000/v1/labos/123456789/signaux' -H 'Content-Type: application/json' \
+     -d '{"type": "offre_essai", "source": "https://exemple.fr/offre", "constate_le": "2026-11-20"}'
+```
+
+**Limites.**
+- Sirene ne dit rien de l'activité du labo ni de ses clients : les univers « probable » et « à revoir » demandent une vérification, et l'IDCC 0993 n'est déclaré que par les employeurs (un labo sans salarié n'en a pas).
+- La tranche d'effectif est une estimation annuelle de l'Insee ; les finances n'existent que pour les entreprises qui publient leurs comptes.
+- Les distances partent de centres de communes, pas d'adresses : quelques kilomètres d'erreur possibles dans les communes rurales.
+- La zone active dépend de l'archivage quotidien du RPPS (voir [Installation sans Docker](#installation-sans-docker)).
+- L'API ne donne que l'état courant : les tendances commencent au deuxième import.
+
+**Conformité.**
+- Les entreprises **opposées à la diffusion commerciale** de leurs données Sirene (RGPD art. 21 §2) ne sont importées que comme un indicateur : jamais listées, jamais en fiche (404), jamais recrutées ; la page ne montre que le nombre d'exclues.
+- **Aucun nom de dirigeant** n'est stocké ni affiché : `dirigeants` est retiré de la réponse stockée, seule l'existence d'une holding est gardée. Pour un entrepreneur individuel, la raison sociale affichée est le nom de la personne (c'est ainsi que Sirene le nomme).
+- Aucun moissonnage : Sirene par son API publique, signaux saisis à la main avec leur source.
+- Rien n'est envoyé automatiquement ; la page et l'API tournent en local uniquement.
+- Prospecter des labos à partir de Sirene (B2B, intérêt légitime, information au premier contact) est un point à faire valider par un avocat (`docs/questions-avocat.md`, question 23).
 
 ## Ce que veut dire un événement de l'historique
 
@@ -141,10 +202,10 @@ Le RPPS ne dit jamais *pourquoi* quelque chose a changé : un événement consta
 ```bash
 uv run pytest                               # tests du backend
 cd frontend && corepack pnpm typecheck      # types de l'interface
-cd frontend && corepack pnpm test:e2e       # parcours Playwright
+cd frontend && corepack pnpm test:e2e       # parcours Playwright (2)
 ```
 
-Le parcours Playwright (prospect → messages → client → configurateur → commande → devis → payée → production → livraison) tourne contre sa propre API sur le port 8001 et une base neuve dans `frontend/.e2e-data` ; la vraie `data/app.sqlite` n'est jamais touchée. Il utilise le Google Chrome installé (`PW_CHANNEL` pour en changer). L'interface ne contient aucune règle métier : après un changement de l'API, lancer `uv run prospection openapi` puis `corepack pnpm types` dans `frontend/`.
+Les parcours Playwright (prospect → messages → client → configurateur → commande → devis → payée → production → livraison ; Recrutement : rayon, préréglage, fiche, zone active, recrutement groupé et unitaire, signal, retour depuis Prospects, labo opposé jamais affiché) tournent contre leur propre API sur le port 8001 et une base neuve dans `frontend/.e2e-data` ; la vraie `data/app.sqlite` n'est jamais touchée. Ils utilisent le Google Chrome installé (`PW_CHANNEL` pour en changer). Le parcours Recrutement importe des labos fictifs (`frontend/e2e/labos_essai.py`, sans réseau) et lit l'historique réel par un lien. L'interface ne contient aucune règle métier : après un changement de l'API, lancer `uv run prospection openapi` puis `corepack pnpm types` dans `frontend/`.
 
 ## Le fichier
 

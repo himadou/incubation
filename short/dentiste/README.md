@@ -4,7 +4,7 @@
 
 These tools produce what the business sells under dossier **v4.7** (`projet.md`, 23/11/2026; product defined in v4.1): a **file of dental practices** for a chosen zone (départements, région, or a radius around a postal code; national only under licence), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises), the CNAM's Annuaire santé Ameli (phones) and BODACC.
 
-**Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
+**Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). Dossier v4.12 (29/11/2026) adds a **Recrutement** page to find the dental labs to contact around a practice, from the Sirene base ([The Recrutement page](#the-recrutement-page-dental-labs)). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
 
 ## Quick start
 
@@ -52,12 +52,13 @@ Run one worker only: the Docker `worker` or `uv run prospection worker`, not bot
 | Page | What it is for |
 |---|---|
 | **Tableau de bord** | GO / AJUSTER / STOP decision, pre-sales and conversations against their targets, per-segment table, objections, archive and worker state, recent appearances |
+| **Recrutement** | Dental labs from Sirene around a practice, a postal code or a commune: profile filters with counts, radius, score with its reasons, zone active (new practices nearby), side panel, manual signals, adding labs to Prospects; see [The Recrutement page](#the-recrutement-page-dental-labs) |
 | **Prospects** | The prospect list. For each one: the LinkedIn messages with copy buttons; an **extract preview** to check its content at any time (before any message or reply; separate `data/out/apercu-extrait/` folder, files prefixed `APERCU-`, marked « NE PAS ENVOYER »); the 20-line extract to send, only after ticking that the prospect replied « extrait »; a new conversation; refusal of contact; deletion (the prospect's conversations stay, detached; refused for a prospect who refused contact, so the refusal stays known) |
 | **Conversations** | The notes sheet of `docs/script-conversations.md`, grouped by part (B to E), allowed values as lists; XLSX export |
 | **Configurateur** | Replaces the Tally form: zone, period, filters, columns, format, mode, live preview and price, client commitments, order creation |
 | **Commandes** | Quote PDF, status (`brouillon → devis_envoye → payee → livree`), production of the file (paid orders only), delivery log with downloads |
 | **Clients** | Client details used on quotes |
-| **Historique** | Events (appearances, new practitioners, moves, contact changes, successions, attachments, detachments, disappearances) with filters, blocked days, alerts, XLSX export; meanings in [What a history event means](#what-a-history-event-means) |
+| **Historique** | « Labos à proximité » on new, moved or taken-over practices opens Recrutement around them. Events (appearances, new practitioners, moves, contact changes, successions, attachments, detachments, disappearances) with filters, blocked days, alerts, XLSX export; meanings in [What a history event means](#what-a-history-event-means) |
 | **Oppositions** | Practitioners, structures or SIRETs that refused any contact |
 
 **The local base is the only source** of prospects, conversations, clients and orders (`data/app.sqlite`). The XLSX tracking sheet is an export; edits made in it are not read back.
@@ -85,6 +86,7 @@ The CLI calls the same functions as the API and remains available for every outp
 | Offer sheet (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
 | Sites still without a phone (manual check) | `uv run prospection a-completer --national \| --depts 21 [--centres]` | `data/out/a-completer/<date>/a-completer-<zone>.xlsx` (+ CSV) |
 | Phase A measurement | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (counts only) + `data/out/mesure/<date>/` (samples to check by hand) |
+| Dental labs (Recrutement page) | `uv run prospection labos import --departements 21` or `--tout-france`; `uv run prospection labos stats [--departements 21]` | rows in `data/app.sqlite` (tables `labo*`); answers cached for the day in `data/cache/recherche-entreprises-labos/<date>/` |
 | Import prospects | `uv run prospection import` (`--suivi X.xlsx`: one-off import of a sheet) | rows in `data/app.sqlite` |
 
 Options of `fichier`:
@@ -117,7 +119,66 @@ FastAPI under `/v1`; the contract is `api/openapi.json` (re-export it with `uv r
 - **Preview:** `POST /v1/apercu` returns distinct sites, fill rate by source, price (one tier on the total of sites; national = licence on quote) and rows removed by opt-out or filters, on the current extraction, without network calls. The contact correction is done once over the whole perimeter and reused until its inputs change (new extraction, Ameli or FINESS update, manual contacts, caches): ≈ 20 s for the first preview, then ≈ 0.1 s.
 - **History** (`historique.py`, written by the worker after each archive): each RPPS extraction becomes a per-day snapshot in `data/historique/snapshots/` (all perimeter columns, plus `sans-structure.parquet`: practitioners with an activity line without a structure, liberal or empty, and `activites.parquet`: every dentist activity line, used to say in a `disparu` event's `detail` what its practitioners became; snapshots in an older format are rebuilt from the raw archive) after the safety checks (an empty file or a drop of more than 10 % of structures blocks the day, which then does not count as an absence; `historique.debloquer(jour)` after a manual check). The tables `structure`, `praticien_structure`, `evenement`, `ids_vus`, `snapshot` are then rebuilt from all accepted days and published by swapping `data/historique/COURANT` (3 versions kept). Events: `apparu` (a new practice only, dossier v4.11), `rattachee`, `administratif`, `succession`, `praticien_nouveau`, `demenage`, `contact_modifie`, `detachee`, `disparu` (absent from 3 consecutive extractions, with no successor and no detachment in progress), `reapparu`. A structure is `détachée` (dossier v4.10) when it left the RPPS but one of its decision-makers has, at every extraction since, more activity lines without a structure (liberal or empty) than at its last presence: the ANS removed the structure, the practice probably still operates. Status from the first absence, event after 3 extractions; if the decision-maker is later attached to a new structure it is a `succession` whatever the delay, and it becomes `disparu` only when the line without a structure ends with no attachment. A `succession` links a structure that takes over another one (`id_precedent`) when the ANS gives a practice a new identifier, splits a group into one structure per practitioner, or attaches a practitioner to a colleague's structure at the same address: they share a practitioner who is a decision-maker on either side (any practitioner if the old one has none), and the taking-over structure is new within 3 extractions or already exists at the same address. It replaces `apparu` + `disparu`; the old structure gets the status `remplacée`, and a `demenage` is added when the street number or postal code changes. `GET /v1/historique` (days, blocked days, alerts: blocked days, no new archived extraction for 5 days, computed on every read; the ANS does not publish every day, gaps of up to 3 days observed) and `GET /v1/evenements` (filters by type, dates, départements); `GET /v1/evenements/export` returns the same filtered events, without limit, as an XLSX workbook (cover sheet + one row per event with the structure's address, RPPS phone and status), also the « Export XLSX » button on the Historique page.
 - **Business base:** `data/app.sqlite` (prospects, conversations, clients, orders, deliveries, subscriptions, opt-outs, tasks). Schema changes go through numbered migrations in `store.py`. `import` is idempotent: it updates rows and never erases a filled value with an empty cell; contacts not found yet (`[Prénom]`) are imported with an empty first name. The old sheet `data/conversations/suivi-conversations.xlsx` was imported once on 22/11/2026; it is read again only with `import --suivi`, and a field filled there then replaces the base value.
+- **Labs (Recrutement):** `GET /v1/labos` (filters, reference point, radius, zone active, sort, page; list + total + facets + `exclus_opposition` + `zone_active` + source), `GET /v1/labos/etat-import`, `GET /v1/labos/{siren}` (fiche), `POST /v1/labos/{siren}/recruter` and `POST /v1/labos/recruter-lot`, `GET/POST /v1/labos/{siren}/signaux`, `DELETE /v1/labos/signaux/{id}`; import as a worker task `labos_import`. Details in [The Recrutement page](#the-recrutement-page-dental-labs).
 - **Deferred** (decided 22/11/2026): Stripe test mode (a ready-made payment link is enough for a pre-sale), scheduled subscriptions and alerts (by hand until there is a subscriber; L5), signed download links, follow-up drafts in the API (the CLI produces them from the base).
+
+## The Recrutement page (dental labs)
+
+The page lists the dental prosthesis labs to contact around a practice (`plans/brief-recrutement-labos.md`, dossier v4.12). It reads a local copy of the Sirene base; the search, the facets and the score are computed by the API on that copy, with no network call.
+
+**Import.** `uv run prospection labos import --departements 21` (or `--tout-france`, or the worker task `labos_import`) queries the [API Recherche d'entreprises](https://recherche-entreprises.api.gouv.fr/docs/) and keeps the union, by SIREN, of two queries:
+
+- **IDCC 0993** (collective agreement of dental prosthesis labs): the lab is **certain**;
+- **NAF 32.50A**: **probable** when the name says dental (`DENTAIRE`, `DENTAL`, `CERAM`, `SMILE`…), or says « prothèse » / « labo » with no other trade; otherwise **à revoir** (orthopaedics, podiatry, optics, hearing aids share the code). A company that is neither certain nor dental by name and is an ETI/GE or has 5 open establishments or more is flagged as a **group** and hidden by default.
+
+Only companies with an **open** establishment in the queried département are kept (the API's département filter also matches closed ones). Missing establishments of a kept company are fetched by a name query. Requests are limited to 7 per second, `Retry-After` is respected, and answers are cached for the day. A re-import is idempotent: changes (headcount band, legal form, open establishments, opposition) go to `labo_changement`, a snapshot of the tracked fields to `labo_historique`, and a lab missing from the new import is marked absent. Measured on 29/11/2026 in Côte-d'Or: 66 companies in NAF 32.50A, 17 in IDCC 0993; 55 kept (17 certain, 6 probable, 28 à revoir, 4 groups), 5 opposed.
+
+**Reference point and radius.** A RPPS structure (`ref_structure`, from the « Labos à proximité » button of the history), a postal code, a commune, or coordinates; radius 1 to 100 km, default 40. There is **no address geocoding**: a structure is placed at its commune centroid, a lab establishment at its Sirene coordinates, else its commune or postal-code centroid (`geocode_niveau`). The distance is the haversine distance to the **nearest open establishment** of the lab; a lab with several establishments counts once.
+
+**Filters and facets.** Univers, groups, headcount band (presets solo / 3–9 / 10–49 / ≥ 50), age, start of an establishment, network (independent or multi-site), holding, legal form, sole trader, cooperative or GIE, ESS, published accounts, turnover and net result, training body, Qualiopi, département, région, postal code, commune, manual signals, recruitment status, headcount trend, zone active. Each facet count applies every other filter but its own, so it equals the number of results you get by ticking it (tested). Presets: « Cœur de cible » (3–9 employees, company, independent), « Labo récent », « Réseau ou groupe », « Solo ou très petit », « Coopérative ou groupement ». The filters live in the URL, so a link can be shared.
+
+**Score.** Points per criterion, weights in `src/prospection/labos_score.toml` (**hypotheses**, to calibrate with the conversations): certain lab, 3–9 employees, company, independent, created less than 5 years ago, zone active, active prospecting signal entered by hand (free trial offer, sales recruitment; capped), positive net result. The fiche and the tooltip show each criterion and its points.
+
+**Zone active.** For each lab, the number of new practices (`apparu`), moves (`demenage`, arrival structure) and takeovers (`succession`) of the published RPPS history within the radius of one of its establishments, over the last `periode_jours` (default 365). Practices are placed at their commune centroid; events are grouped in a 0.5° grid before the haversine check. The fiche shows counts by type and commune names only. The history starts at its first archived extraction (19/11/2026): before that nothing is known, and the page says so when the period starts earlier. With a short history, almost every lab of a département gets the same count, so the criterion does not separate them yet.
+
+**Headcount trend.** The headcount band of the last two imports: hausse, baisse, stable, or inconnue after a single import (`NN`, non-employer, counts as 0 employees). Sirene updates the band once a year.
+
+**Recruiting.** « Recruter » in the fiche, or a selection and « Ajouter à Prospects », creates a prospect with segment `labo`, the lab name, the nearest establishment (SIRET, postal code, commune), its distance, the reference structure, the motive and the date. There is **no contact name**: the person to contact is found by hand. One prospect per SIREN: a lab already linked (by SIREN, or by a hand-entered SIRET starting with it) is returned untouched. Nothing is sent. The recruitment status (never contacted, in Prospects, conversation, refused contact) is shown in the list and can be filtered.
+
+**Manual signals.** Website, visible CAD/CAM, free trial offer, sales recruitment, sale announcement, listed on Protesia, other: entered by hand from the fiche, with a **mandatory source** (URL or description) and a date. They are never harvested from websites.
+
+**Example requests.**
+
+```bash
+# labs within 40 km of a practice of the history, best score first
+curl 'http://127.0.0.1:8000/v1/labos?ref_structure=R10100000785250&rayon_km=40'
+# core target around a postal code, 3–9 employees, independent companies, nearest first
+curl 'http://127.0.0.1:8000/v1/labos?ref_code_postal=21000&tranche=02&tranche=03&reseau=independant&entrepreneur_individuel=false&tri=distance'
+# labs with at least 3 practice events within 30 km over 6 months
+curl 'http://127.0.0.1:8000/v1/labos?rayon_km=30&periode_jours=180&zone_active_min=3&tri=zone_active'
+# fiche with distances from a commune (INSEE code)
+curl 'http://127.0.0.1:8000/v1/labos/123456789?ref_commune=21231'
+# add a lab to the prospects (201 created, 200 already there)
+curl -X POST 'http://127.0.0.1:8000/v1/labos/123456789/recruter' -H 'Content-Type: application/json' \
+     -d '{"motif": "nouveau cabinet à 12 km", "distance_km": 12.4}'
+# record a signal seen by hand
+curl -X POST 'http://127.0.0.1:8000/v1/labos/123456789/signaux' -H 'Content-Type: application/json' \
+     -d '{"type": "offre_essai", "source": "https://exemple.fr/offre", "constate_le": "2026-11-20"}'
+```
+
+**Limits.**
+- Sirene says nothing about the lab's activity or clients: the univers « probable » and « à revoir » need a check, and IDCC 0993 is only declared by employers (a lab without employees has none).
+- The headcount band is a yearly Insee estimate; finances exist only for companies that publish their accounts.
+- Distances are measured from centroids, not addresses: expect a few kilometres of error in rural communes.
+- The zone active depends on the RPPS archive running every day (see [Keep the archive running](#setup-without-docker)).
+- The API gives only the current state: trends start with the second import.
+
+**Compliance.**
+- Companies that **opposed commercial reuse** of their Sirene data (RGPD art. 21 §2) are imported as a flag only: never listed, never in a fiche (404), never recruited; the page shows only how many were excluded.
+- **No director names** are stored or shown: `dirigeants` is removed from the stored answer, only the existence of a holding is kept. For a sole trader, the company name shown is the person's name (that is how Sirene names it).
+- No scraping: Sirene through its public API, signals entered by hand with their source.
+- Nothing is sent automatically; the page and the API run locally only.
+- Prospecting labs from Sirene data (B2B, legitimate interest, information at first contact) is a point for the lawyer (`docs/questions-avocat.md`, question 23).
 
 ## What a history event means
 
@@ -141,10 +202,10 @@ The RPPS never says *why* something changed: an event records what changed betwe
 ```bash
 uv run pytest                               # backend tests
 cd frontend && corepack pnpm typecheck      # interface types
-cd frontend && corepack pnpm test:e2e       # Playwright journey
+cd frontend && corepack pnpm test:e2e       # Playwright journeys
 ```
 
-The Playwright journey (prospect → messages → client → configurator → order → quote → paid → production → delivery) runs against its own API on port 8001 and a fresh database in `frontend/.e2e-data`; the real `data/app.sqlite` is never touched. It uses the installed Google Chrome (`PW_CHANNEL` to change). The interface holds no business rule: after an API change, run `uv run prospection openapi` then `corepack pnpm types` in `frontend/`.
+The Playwright journeys (prospect → messages → client → configurator → order → quote → paid → production → delivery; Recrutement: radius, preset, fiche, zone active, bulk and single recruiting, signal, link back from Prospects, opposed lab never shown) run against their own API on port 8001 and a fresh database in `frontend/.e2e-data`; the real `data/app.sqlite` is never touched. They use the installed Google Chrome (`PW_CHANNEL` to change). The Recrutement journey imports fake labs (`frontend/e2e/labos_essai.py`, no network) and reads the real history through a link. The interface holds no business rule: after an API change, run `uv run prospection openapi` then `corepack pnpm types` in `frontend/`.
 
 ## The file
 
