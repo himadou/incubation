@@ -745,7 +745,12 @@ structure is placed at its commune centroid, a lab establishment at its
 Sirene coordinates, else its commune or postal-code centroid
 (<code>geocode_niveau</code>). The distance is the haversine distance to
 the <strong>nearest open establishment</strong> of the lab; a lab with
-several establishments counts once.</p>
+several establishments counts once. Page links use the API parameter
+names (<code>/recrutement?ref_structure=…&amp;rayon_km=40</code>); the
+brief’s form
+<code>/recrutement?evenement=&lt;id_structure&gt;&amp;rayon=40</code> is
+accepted too (an event has no id of its own: its point is its RPPS
+structure).</p>
 <p><strong>Filters and facets.</strong> Univers, groups, headcount band
 (presets solo / 3–9 / 10–49 / ≥ 50), age, start of an establishment,
 network (independent or multi-site), holding, legal form, sole trader,

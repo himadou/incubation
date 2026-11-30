@@ -24,6 +24,9 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   // rayon réduit : le labo de Beaune (≈ 37 km) sort
   await page.goto('/recrutement?ref_code_postal=21000&rayon_km=10')
   await expect(page.getByText('1 labo dans un rayon de 10 km')).toBeVisible()
+  // alias du brief : « rayon » pour rayon_km
+  await page.goto('/recrutement?ref_code_postal=21000&rayon=10')
+  await expect(page.getByText('1 labo dans un rayon de 10 km')).toBeVisible()
 
   // préréglage « Cœur de cible » : 3 à 9 salariés, société, indépendant ; les filtres passent dans l'URL
   await page.goto('/recrutement?ref_code_postal=21000&rayon_km=60')
@@ -103,5 +106,12 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
     await bouton.click()
     await expect(page).toHaveURL(/ref_structure=/)
     await expect(page.getByText(/dans un rayon de 40 km autour de/)).toBeVisible()
+  }
+
+  // alias du brief : « ?evenement=<id>&rayon=… » (le point d'un événement est sa structure RPPS)
+  const evenements = await (await page.request.get('http://127.0.0.1:8001/v1/evenements?type=apparu&limite=1')).json()
+  if (evenements.length) {
+    await page.goto(`/recrutement?evenement=${evenements[0].id_structure}&rayon=25`)
+    await expect(page.getByText(/dans un rayon de 25 km autour de/)).toBeVisible()
   }
 })

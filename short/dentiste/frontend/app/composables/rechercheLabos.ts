@@ -24,8 +24,13 @@ export function depuisQuery(q: LocationQuery): RechercheLabos {
   for (const k of NOMBRES) if (q[k] !== undefined && q[k] !== '' && !isNaN(Number(q[k]))) f[k] = Number(q[k])
   for (const k of BOOLEENS) if (q[k] === 'true' || q[k] === 'false') f[k] = q[k] === 'true'
   for (const k of TEXTES) if (typeof q[k] === 'string' && q[k]) f[k] = q[k]
-  // « ?evenement= » du brief : le point d'un événement est sa structure RPPS
-  if (typeof q.structure === 'string' && q.structure && !f.ref_structure) f.ref_structure = q.structure
+  // Alias du brief (§5) : « ?evenement=<id>&rayon=40 ». Un événement n'a pas d'identifiant propre : son point est sa
+  // structure RPPS (id_structure), d'où evenement = structure = ref_structure. Les noms de l'API l'emportent.
+  for (const alias of ['evenement', 'structure'] as const) {
+    const v = q[alias]
+    if (typeof v === 'string' && v && !f.ref_structure) f.ref_structure = v
+  }
+  if (q.rayon_km === undefined && typeof q.rayon === 'string' && q.rayon !== '' && !isNaN(Number(q.rayon))) f.rayon_km = Number(q.rayon)
   return f as RechercheLabos
 }
 
