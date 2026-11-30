@@ -161,6 +161,8 @@ class Evenement(BaseModel):
     enseigne: str | None = None
     commune: str | None = None
     type_structure: str | None = None
+    lieu: str | None = Field(None, description="commune (code INSEE), sinon code postal : clé du tri par lieu")
+    nb_evenements_lieu: int | None = Field(None, description="événements du même lieu sous les mêmes filtres (avant la limite)")
 
 
 class SourceContact(BaseModel):

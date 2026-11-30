@@ -10,6 +10,10 @@ const types = ref<string[]>([])
 const departements = ref<string[]>([])
 const du = ref('')
 const au = ref('')
+// tri : par date (défaut, plus récents d'abord) ou par lieu (communes qui ont le plus d'événements d'abord)
+const tri = ref<'date' | 'lieu'>('date')
+const TRIS = [{ value: 'date', label: 'Trier par date' }, { value: 'lieu', label: 'Trier par lieu' }]
+const LIMITE = 1000
 const chargement = ref(false)
 
 const LIBELLES: Record<string, string> = {
@@ -23,7 +27,7 @@ async function charger() {
     params: { query: {
       type: types.value.length ? types.value : undefined,
       departement: departements.value.length ? departements.value : undefined,
-      du: du.value || undefined, au: au.value || undefined, limite: 1000
+      du: du.value || undefined, au: au.value || undefined, limite: LIMITE, tri: tri.value
     } }
   }))) ?? []
   chargement.value = false
@@ -33,7 +37,7 @@ onMounted(async () => {
   etat.value = await appel(api.GET('/v1/historique'))
   await charger()
 })
-watch([types, departements, du, au], charger, { deep: true })
+watch([types, departements, du, au, tri], charger, { deep: true })
 
 // export XLSX : mêmes filtres que la liste, sans limite
 const lienExport = computed(() => {
@@ -42,6 +46,7 @@ const lienExport = computed(() => {
   departements.value.forEach(d => q.append('departement', d))
   if (du.value) q.set('du', du.value)
   if (au.value) q.set('au', au.value)
+  if (tri.value !== 'date') q.set('tri', tri.value)
   const s = q.toString()
   return `${useApiBase()}/v1/evenements/export${s ? `?${s}` : ''}`
 })
@@ -55,6 +60,8 @@ const colonnes: TableColumn<Evenement>[] = [
   { id: 'labos', header: '' }
 ]
 // Un cabinet qui apparaît, déménage ou change de mains : les labos à contacter autour de lui (page Recrutement)
+// tri par lieu : un filet au-dessus de la première ligne de chaque lieu
+const debutLieu = (i: number) => tri.value === 'lieu' && i > 0 && evenements.value[i]?.lieu !== evenements.value[i - 1]?.lieu
 const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien_nouveau', 'reapparu'])
 </script>
 
@@ -83,17 +90,29 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
       />
       <UInput v-model="du" type="date" />
       <UInput v-model="au" type="date" />
+      <USelect v-model="tri" :items="TRIS" class="w-44" aria-label="Tri" />
       <span class="text-sm text-muted self-center">{{ evenements.length }} événement(s)</span>
       <UButton :href="lienExport" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export XLSX" class="ml-auto" />
     </div>
-    <UTable :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement.">
+    <p v-if="tri === 'lieu' && evenements.length >= LIMITE" class="text-xs text-muted mb-2">
+      Seuls les {{ LIMITE }} premiers événements sont affichés ; les compteurs par lieu portent sur tous les événements filtrés, et l'export XLSX les contient tous.
+    </p>
+    <UTable
+      :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement."
+      :meta="{ class: { tr: (row: { index: number }) => debutLieu(row.index) ? 'border-t-2 border-accented' : '' } }"
+    >
       <template #jour-cell="{ row }">{{ periodeFr(row.original.jour, row.original.jour_precedent) }}</template>
       <template #type-cell="{ row }"><UBadge variant="subtle">{{ LIBELLES[row.original.type] ?? row.original.type }}</UBadge></template>
       <template #structure-cell="{ row }">
         {{ row.original.enseigne || row.original.raison_sociale || row.original.id_structure }}
         <span class="text-xs text-muted block">{{ row.original.type_structure }}{{ row.original.rpps ? ` · RPPS ${row.original.rpps}` : '' }}</span>
       </template>
-      <template #lieu-cell="{ row }">{{ row.original.code_postal }} {{ row.original.commune }}</template>
+      <template #lieu-cell="{ row }">
+        {{ row.original.code_postal }} {{ row.original.commune }}
+        <UBadge v-if="tri === 'lieu' && row.original.nb_evenements_lieu" size="sm" color="neutral" variant="subtle" class="ml-1 tabular-nums">
+          {{ row.original.nb_evenements_lieu }} événement{{ row.original.nb_evenements_lieu > 1 ? 's' : '' }}
+        </UBadge>
+      </template>
       <template #labos-cell="{ row }">
         <UButton
           v-if="POUR_RECRUTEMENT.has(row.original.type)" size="xs" variant="outline" icon="i-lucide-radar" label="Labos à proximité"

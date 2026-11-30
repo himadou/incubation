@@ -59,6 +59,16 @@ export function versParams(f: RechercheLabos): RechercheLabos {
   return out as RechercheLabos
 }
 
+/** Paramètres de GET /v1/labos/export : les filtres de la liste sans la pagination (l'export prend toutes les pages). */
+export function versParamsExport(f: RechercheLabos): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(versParams(f))) {
+    if (k === 'page' || k === 'taille') continue
+    for (const x of Array.isArray(v) ? v : [v]) q.append(k, String(x))
+  }
+  return q.toString()
+}
+
 /** Libellé court d'une ancienneté en années. */
 export const ancienneteFr = (ans: number | null | undefined) =>
   ans === null || ans === undefined ? '—' : ans < 1 ? 'moins d\'un an' : `${Math.floor(ans)} an${Math.floor(ans) > 1 ? 's' : ''}`

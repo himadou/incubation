@@ -203,7 +203,7 @@ export interface paths {
         };
         /**
          * Export Evenements
-         * @description Classeur XLSX de tous les événements filtrés (mêmes filtres que la liste, sans limite).
+         * @description Classeur XLSX de tous les événements filtrés (mêmes filtres et tri que la liste, sans limite).
          */
         get: operations["export_evenements_v1_evenements_export_get"];
         put?: never;
@@ -566,6 +566,27 @@ export interface paths {
          *     entreprises opposées à la diffusion commerciale ne sont jamais renvoyées : seul leur nombre l'est.
          */
         get: operations["liste_labos_v1_labos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/labos/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Labos
+         * @description Classeur XLSX de tous les labos retenus par les filtres (mêmes paramètres que la liste ; toutes pages,
+         *     dans l'ordre du tri : ``page`` et ``taille`` sont ignorés). Les entreprises opposées n'y sont jamais.
+         */
+        get: operations["export_labos_v1_labos_export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1243,6 +1264,16 @@ export interface components {
             commune?: string | null;
             /** Type Structure */
             type_structure?: string | null;
+            /**
+             * Lieu
+             * @description commune (code INSEE), sinon code postal : clé du tri par lieu
+             */
+            lieu?: string | null;
+            /**
+             * Nb Evenements Lieu
+             * @description événements du même lieu sous les mêmes filtres (avant la limite)
+             */
+            nb_evenements_lieu?: number | null;
         };
         /** Facette */
         Facette: {
@@ -2774,6 +2805,8 @@ export interface operations {
                 au?: string | null;
                 departement?: string[] | null;
                 limite?: number;
+                /** @description date : plus récents d'abord ; lieu : communes qui ont le plus d'événements d'abord */
+                tri?: "date" | "lieu";
             };
             header?: never;
             path?: never;
@@ -2808,6 +2841,7 @@ export interface operations {
                 du?: string | null;
                 au?: string | null;
                 departement?: string[] | null;
+                tri?: "date" | "lieu";
             };
             header?: never;
             path?: never;
@@ -3605,6 +3639,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListeLabos"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_labos_v1_labos_export_get: {
+        parameters: {
+            query?: {
+                univers?: ("certain" | "probable" | "a_revoir")[];
+                inclure_groupes?: boolean;
+                /** @description codes Insee de tranche d'effectif (02, 03…) */
+                tranche?: string[];
+                /** @description créé il y a moins de N ans */
+                cree_depuis_ans?: number | null;
+                cree_avant?: string | null;
+                /** @description un établissement a débuté son activité depuis */
+                debut_activite_depuis?: string | null;
+                reseau?: ("independant" | "multi_sites") | null;
+                holding?: boolean | null;
+                nature_juridique?: string[];
+                entrepreneur_individuel?: boolean | null;
+                cooperative_gie?: boolean | null;
+                ess?: boolean | null;
+                ca_min?: number | null;
+                ca_max?: number | null;
+                resultat_min?: number | null;
+                resultat_max?: number | null;
+                comptes_publies?: boolean | null;
+                organisme_formation?: boolean | null;
+                qualiopi?: boolean | null;
+                /** @description types de signaux saisis à la main (au moins un) */
+                signal?: string[];
+                /** @description statut du recrutement : jamais contacté, dans Prospects, conversation, refus */
+                statut?: ("nouveau" | "prospect" | "conversation" | "refus")[];
+                departement?: string[];
+                /** @description codes INSEE de région */
+                region?: string[];
+                code_postal?: string[];
+                /** @description codes INSEE de commune */
+                commune?: string[];
+                /** @description identifiant de structure RPPS (cabinet d'un événement) */
+                ref_structure?: string | null;
+                ref_code_postal?: string | null;
+                /** @description code INSEE de commune */
+                ref_commune?: string | null;
+                ref_lat?: number | null;
+                ref_lon?: number | null;
+                /** @description rayon autour du point de référence, et autour de chaque labo (zone active) */
+                rayon_km?: number;
+                /** @description zone active : événements des N derniers jours */
+                periode_jours?: number;
+                /** @description au moins N événements de cabinets dans le rayon */
+                zone_active_min?: number | null;
+                /** @description tranche d'effectif entre les deux derniers imports */
+                tendance?: ("hausse" | "baisse" | "stable" | "inconnue")[];
+                tri?: "score" | "distance" | "zone_active" | "nom" | "effectif" | "date_creation";
+                page?: number;
+                taille?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

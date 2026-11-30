@@ -345,8 +345,8 @@ recent appearances</td>
 <td>Dental labs from Sirene around a practice, a postal code or a
 commune: profile filters with counts, radius, score with its reasons,
 zone active (new practices nearby), side panel, manual signals, adding
-labs to Prospects; see <a href="#the-recrutement-page-dental-labs">The
-Recrutement page</a></td>
+labs to Prospects, « Export Excel » of every filtered lab; see <a
+href="#the-recrutement-page-dental-labs">The Recrutement page</a></td>
 </tr>
 <tr class="odd">
 <td><strong>Prospects</strong></td>
@@ -385,8 +385,10 @@ the file (paid orders only), delivery log with downloads</td>
 <td>« Labos à proximité » on new, moved or taken-over practices opens
 Recrutement around them. Events (appearances, new practitioners, moves,
 contact changes, successions, attachments, detachments, disappearances)
-with filters, blocked days, alerts, XLSX export; meanings in <a
-href="#what-a-history-event-means">What a history event means</a></td>
+with filters, sort by date (default) or by place (communes with the most
+events first, with their count), blocked days, alerts, XLSX export;
+meanings in <a href="#what-a-history-event-means">What a history event
+means</a></td>
 </tr>
 <tr class="odd">
 <td><strong>Oppositions</strong></td>
@@ -673,11 +675,15 @@ street number or postal code changes. <code>GET /v1/historique</code>
 (days, blocked days, alerts: blocked days, no new archived extraction
 for 5 days, computed on every read; the ANS does not publish every day,
 gaps of up to 3 days observed) and <code>GET /v1/evenements</code>
-(filters by type, dates, départements);
-<code>GET /v1/evenements/export</code> returns the same filtered events,
-without limit, as an XLSX workbook (cover sheet + one row per event with
-the structure’s address, RPPS phone and status), also the « Export XLSX
-» button on the Historique page.</li>
+(filters by type, dates, départements; <code>tri=date</code>, the
+default, most recent first, or <code>tri=lieu</code>: communes with the
+most events first, then the most recent; place = commune INSEE code,
+else postal code; <code>nb_evenements_lieu</code> counts the events of
+the place under the same filters, before the limit);
+<code>GET /v1/evenements/export</code> returns the same filtered events
+in the same order, without limit, as an XLSX workbook (cover sheet + one
+row per event with the structure’s address, RPPS phone and status), also
+the « Export XLSX » button on the Historique page.</li>
 <li><strong>Business base:</strong> <code>data/app.sqlite</code>
 (prospects, conversations, clients, orders, deliveries, subscriptions,
 opt-outs, tasks). Schema changes go through numbered migrations in
@@ -691,7 +697,10 @@ base value.</li>
 <li><strong>Labs (Recrutement):</strong> <code>GET /v1/labos</code>
 (filters, reference point, radius, zone active, sort, page; list + total
 + facets + <code>exclus_opposition</code> + <code>zone_active</code> +
-source), <code>GET /v1/labos/etat-import</code>,
+source), <code>GET /v1/labos/export</code> (same parameters: every
+filtered lab, all pages, in the sort order, as an XLSX workbook with a
+cover sheet; opposed companies never included),
+<code>GET /v1/labos/etat-import</code>,
 <code>GET /v1/labos/{siren}</code> (fiche),
 <code>POST /v1/labos/{siren}/recruter</code> and
 <code>POST /v1/labos/recruter-lot</code>,
@@ -814,14 +823,16 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="st">&#39;http://127.0.0.1:8000/v1/labos?ref_code_postal=21000&amp;tranche=02&amp;tranche=03&amp;reseau=independant&amp;entrepreneur_individuel=false&amp;tri=distance&#39;</span></span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co"># labs with at least 3 practice events within 30 km over 6 months</span></span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="st">&#39;http://127.0.0.1:8000/v1/labos?rayon_km=30&amp;periode_jours=180&amp;zone_active_min=3&amp;tri=zone_active&#39;</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># fiche with distances from a commune (INSEE code)</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="st">&#39;http://127.0.0.1:8000/v1/labos/123456789?ref_commune=21231&#39;</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># add a lab to the prospects (201 created, 200 already there)</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> POST <span class="st">&#39;http://127.0.0.1:8000/v1/labos/123456789/recruter&#39;</span> <span class="at">-H</span> <span class="st">&#39;Content-Type: application/json&#39;</span> <span class="dt">\</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>     <span class="at">-d</span> <span class="st">&#39;{&quot;motif&quot;: &quot;nouveau cabinet à 12 km&quot;, &quot;distance_km&quot;: 12.4}&#39;</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co"># record a signal seen by hand</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> POST <span class="st">&#39;http://127.0.0.1:8000/v1/labos/123456789/signaux&#39;</span> <span class="at">-H</span> <span class="st">&#39;Content-Type: application/json&#39;</span> <span class="dt">\</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>     <span class="at">-d</span> <span class="st">&#39;{&quot;type&quot;: &quot;offre_essai&quot;, &quot;source&quot;: &quot;https://exemple.fr/offre&quot;, &quot;constate_le&quot;: &quot;2026-11-20&quot;}&#39;</span></span></code></pre></div>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># the same labs as an Excel workbook (all pages; page and taille ignored)</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-o</span> labos.xlsx <span class="st">&#39;http://127.0.0.1:8000/v1/labos/export?ref_code_postal=21000&amp;rayon_km=40&amp;tri=distance&#39;</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># fiche with distances from a commune (INSEE code)</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="st">&#39;http://127.0.0.1:8000/v1/labos/123456789?ref_commune=21231&#39;</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># add a lab to the prospects (201 created, 200 already there)</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> POST <span class="st">&#39;http://127.0.0.1:8000/v1/labos/123456789/recruter&#39;</span> <span class="at">-H</span> <span class="st">&#39;Content-Type: application/json&#39;</span> <span class="dt">\</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>     <span class="at">-d</span> <span class="st">&#39;{&quot;motif&quot;: &quot;nouveau cabinet à 12 km&quot;, &quot;distance_km&quot;: 12.4}&#39;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co"># record a signal seen by hand</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> POST <span class="st">&#39;http://127.0.0.1:8000/v1/labos/123456789/signaux&#39;</span> <span class="at">-H</span> <span class="st">&#39;Content-Type: application/json&#39;</span> <span class="dt">\</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>     <span class="at">-d</span> <span class="st">&#39;{&quot;type&quot;: &quot;offre_essai&quot;, &quot;source&quot;: &quot;https://exemple.fr/offre&quot;, &quot;constate_le&quot;: &quot;2026-11-20&quot;}&#39;</span></span></code></pre></div>
 <p><strong>Limits.</strong> - Sirene says nothing about the lab’s
 activity or clients: the univers « probable » and « à revoir » need a
 check, and IDCC 0993 is only declared by employers (a lab without

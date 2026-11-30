@@ -214,6 +214,11 @@ const titreReference = computed(() => {
   const n = `${r.total} labo${r.total > 1 ? 's' : ''}`
   return r.reference ? `${n} dans un rayon de ${r.reference.rayon_km} km autour de ${r.reference.libelle}` : `${n} (aucun rayon)`
 })
+// export XLSX : tous les labos filtrés, toutes pages, dans l'ordre du tri
+const lienExport = computed(() => {
+  const q = versParamsExport(f.value)
+  return `${useApiBase()}/v1/labos/export${q ? `?${q}` : ''}`
+})
 const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier_import)
 </script>
 
@@ -287,6 +292,12 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
             <UButton size="sm" variant="ghost" color="neutral" label="Désélectionner" @click="selection = {}" />
           </template>
           <span v-else class="text-xs text-muted">Cocher des labos jamais contactés pour les ajouter aux prospects.</span>
+          <UTooltip :text="`Tous les labos filtrés (${resultat?.total ?? 0}), toutes pages, dans l'ordre du tri`">
+            <UButton
+              size="sm" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export Excel" class="ml-auto"
+              :href="lienExport" :disabled="!resultat?.total"
+            />
+          </UTooltip>
         </div>
         <UTable
           v-model:row-selection="selection" :get-row-id="(x: LaboResume) => x.siren" :row-selection-options="{ enableRowSelection: r => selectionnable(r.original) }"

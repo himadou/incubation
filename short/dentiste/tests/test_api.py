@@ -457,6 +457,28 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert all(all(l) for l in sens[1:]) and "retraite" in dict((l[0], l[2]) for l in sens)["Disparu"]
     assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
 
+    # tri par lieu : communes qui ont le plus d'événements d'abord ; compteurs sur tous les événements filtrés
+    tous = client.get("/v1/evenements", params={"limite": 5000}).json()
+    assert [e["jour"] for e in tous] == sorted((e["jour"] for e in tous), reverse=True)   # défaut inchangé
+    par_lieu = client.get("/v1/evenements", params={"limite": 5000, "tri": "lieu"}).json()
+    from collections import Counter
+    compte = Counter(e["lieu"] for e in tous)
+    assert len(par_lieu) == len(tous) and len(compte) > 1
+    assert all(e["nb_evenements_lieu"] == compte[e["lieu"]] for e in par_lieu)
+    assert [e["nb_evenements_lieu"] for e in par_lieu] == sorted((e["nb_evenements_lieu"] for e in par_lieu), reverse=True)
+    vus = []                                              # un lieu = un bloc contigu
+    for e in par_lieu:
+        if not vus or vus[-1] != e["lieu"]:
+            assert e["lieu"] not in vus
+            vus.append(e["lieu"])
+    deux = client.get("/v1/evenements", params={"limite": 2, "tri": "lieu"}).json()
+    assert [e["nb_evenements_lieu"] for e in deux] == [e["nb_evenements_lieu"] for e in par_lieu[:2]]  # avant la limite
+    assert client.get("/v1/evenements", params={"tri": "commune"}).status_code == 422
+    r = client.get("/v1/evenements/export", params={"tri": "lieu"})
+    lignes = list(load_workbook(BytesIO(r.content), read_only=True)["Événements"].iter_rows(values_only=True))
+    i = lignes[0].index("nb_evenements_lieu")
+    assert [l[i] for l in lignes[1:]] == [e["nb_evenements_lieu"] for e in par_lieu]
+
 
 def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     from prospection.api import cache as api_cache

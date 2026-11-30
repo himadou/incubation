@@ -384,6 +384,18 @@ def liste_labos(f: Annotated[labos.Recherche, Query()], c: sqlite3.Connection = 
         raise HTTPException(404, str(exc)) from exc
 
 
+@router.get("/labos/export", tags=["labos"], response_class=FileResponse)
+def export_labos(f: Annotated[labos.Recherche, Query()], c: sqlite3.Connection = Depends(con)):
+    """Classeur XLSX de tous les labos retenus par les filtres (mêmes paramètres que la liste ; toutes pages,
+    dans l'ordre du tri : ``page`` et ``taille`` sont ignorés). Les entreprises opposées n'y sont jamais."""
+    try:
+        path = labos.exporter(c, f)
+    except labos.ReferenceIntrouvable as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return FileResponse(path, filename=path.name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @router.get("/labos/etat-import", response_model=s.EtatImportLabos, tags=["labos"])
 def etat_import_labos(c: sqlite3.Connection = Depends(con)):
     """Dernier import (``prospection labos import``), vérifications journalisées et comptes en base."""

@@ -1109,6 +1109,23 @@ def rechercher(con: sqlite3.Connection, r: Recherche, *, placer: Placement | Non
                aujourd_hui: date | None = None) -> dict:
     """Liste paginée, total, facettes, nombre d'entreprises exclues pour opposition (sous les mêmes filtres),
     point de référence et source."""
+    sel = _selection(con, r, placer=placer, aujourd_hui=aujourd_hui)
+    retenus, ref = sel["retenus"], sel["ref"]
+    debut = (r.page - 1) * r.taille
+    return {
+        "total": len(retenus), "page": r.page, "taille": r.taille,
+        "labos": [resume(x) for x in retenus[debut:debut + r.taille]],
+        "facettes": _facettes(sel["labos"], sel["predicats"]),
+        "exclus_opposition": sel["exclus_opposition"],
+        "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
+        "zone_active": _info_zone(sel["zone"], r),
+        "source": source_donnees(con),
+    }
+
+
+def _selection(con: sqlite3.Connection, r: Recherche, *, placer: Placement | None = None,
+               aujourd_hui: date | None = None) -> dict:
+    """Labos non opposés retenus par les filtres, triés (toutes pages), et ce qu'il faut pour les décrire."""
     aujourd_hui = aujourd_hui or date.today()
     placer = placer or placement_defaut()
     ref = point_reference(r, placer)
@@ -1119,16 +1136,95 @@ def rechercher(con: sqlite3.Connection, r: Recherche, *, placer: Placement | Non
     predicats = _predicats(r, ref)
     retenus = [x for x in labos if all(p(x) for _, p in predicats)]
     retenus.sort(key=_cle_tri(r.tri))
-    debut = (r.page - 1) * r.taille
-    return {
-        "total": len(retenus), "page": r.page, "taille": r.taille,
-        "labos": [resume(x) for x in retenus[debut:debut + r.taille]],
-        "facettes": _facettes(labos, predicats),
-        "exclus_opposition": sum(all(p(x) for _, p in predicats) for x in opposes),
-        "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
-        "zone_active": _info_zone(zone, r),
-        "source": source_donnees(con),
-    }
+    return {"retenus": retenus, "labos": labos, "predicats": predicats, "ref": ref, "zone": zone,
+            "exclus_opposition": sum(all(p(x) for _, p in predicats) for x in opposes)}
+
+
+# --- export XLSX des résultats (tous les labos filtrés, toutes pages) ------------------------------------------
+
+LIEN_ANNUAIRE = "https://annuaire-entreprises.data.gouv.fr/entreprise/{}"
+LIBELLES_TRI = {"score": "score (plus haut d'abord)", "distance": "distance (plus proche d'abord)",
+                "zone_active": "zone active (plus d'événements d'abord)", "nom": "nom",
+                "effectif": "effectif (plus grand d'abord)", "date_creation": "date de création (plus récent d'abord)"}
+
+
+def _filtres_lisibles(r: Recherche) -> str:
+    """Les filtres qui diffèrent des valeurs par défaut, hors point de référence, rayon, tri et pagination."""
+    hors = {"page", "taille", "tri", "rayon_km", "ref_structure", "ref_code_postal", "ref_commune", "ref_lat", "ref_lon"}
+    champs = {k: v for k, v in r.model_dump(exclude_defaults=True).items() if k not in hors}
+    if not champs:
+        return "par défaut (labos certains ou probables, groupes exclus)"
+
+    def valeur(v: Any) -> str:
+        if isinstance(v, list):
+            return ", ".join(map(str, v))
+        if isinstance(v, bool):
+            return "oui" if v else "non"
+        return v.isoformat() if isinstance(v, date) else str(v)
+    return "; ".join(f"{k} : {valeur(v)}" for k, v in champs.items())
+
+
+def exporter(con: sqlite3.Connection, r: Recherche, *, path: Path | None = None, placer: Placement | None = None,
+             aujourd_hui: date | None = None) -> Path:
+    """Classeur XLSX de tous les labos retenus par les filtres (toutes pages, dans l'ordre du tri ; ``page`` et
+    ``taille`` sont ignorés), avec une feuille « Lisez-moi ». Les entreprises opposées à la diffusion
+    commerciale n'y sont jamais (seul leur nombre est donné) ; aucun nom de dirigeant n'est stocké."""
+    from openpyxl import Workbook
+
+    from .export import add_cover_sheet, add_table_sheet, date_courte
+
+    aujourd_hui = aujourd_hui or date.today()
+    sel = _selection(con, r, placer=placer, aujourd_hui=aujourd_hui)
+    ref, zone = sel["ref"], sel["zone"]
+    lignes = [resume(x) for x in sel["retenus"]]
+    src = source_donnees(con)
+    info_zone = _info_zone(zone, r)
+    path = path or DATA_DIR / "out" / "labos" / f"labos-recrutement-{aujourd_hui.isoformat()}.xlsx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb = Workbook()
+    add_cover_sheet(wb, "Lisez-moi", [
+        ("Recrutement des labos", "Laboratoires de prothèse dentaire retenus par les filtres de la page Recrutement, "
+                                  "toutes pages ; usage interne, rien n'est envoyé."),
+        ("Source", f"{src['libelle']}" + (f", données du {date_courte(src['date'])}" if src["date"] else "")),
+        ("Point de référence", f"{ref['libelle']}, rayon de {r.rayon_km:g} km" if ref else "aucun (pas de rayon)"),
+        ("Filtres", _filtres_lisibles(r)),
+        ("Tri", LIBELLES_TRI[r.tri]),
+        ("Lignes", str(len(lignes))),
+        ("Exclus", f"{sel['exclus_opposition']} entreprise(s) opposée(s) à la diffusion commerciale sous ces filtres, "
+                   "jamais listée(s)."),
+        ("Zone active", f"événements de cabinets (nouveaux, déménagés, repris) des {r.periode_jours} derniers jours à "
+                        f"moins de {r.rayon_km:g} km d'un établissement" if info_zone["disponible"]
+                        else "non calculée : aucun historique RPPS publié"),
+        ("Contact", "Aucun nom de dirigeant : la personne à contacter se trouve à la main."),
+    ])
+    colonnes = ["siren", "siret_proche", "nom", "nom_commercial", "univers", "groupe", "commune", "code_postal",
+                "departement", *(["distance_km"] if ref else []), "effectif", "annee_effectif", "tendance", "forme",
+                "nature_juridique", "date_creation", "anciennete_ans", "etablissements_ouverts", "score",
+                "score_detail", *(["evenements_proches"] if info_zone["disponible"] else []), "signaux",
+                "statut_recrutement", "annuaire_entreprises"]
+    rows = []
+    for x in lignes:
+        v = {
+            "siren": x["siren"], "siret_proche": x["siret_proche"], "nom": x["nom"], "nom_commercial": x["nom_commercial"],
+            "univers": UNIVERS.get(x["univers"], x["univers"]), "groupe": "oui" if x["est_groupe"] else "",
+            "commune": x["commune"], "code_postal": x["code_postal"], "departement": x["departement"],
+            "distance_km": x["distance_km"], "effectif": x["tranche_libelle"], "annee_effectif": x["annee_tranche_effectif"],
+            "tendance": TENDANCES.get(x["tendance"], x["tendance"]), "forme": x["nature_courte"],
+            "nature_juridique": x["nature_libelle"], "date_creation": x["date_creation"],
+            "anciennete_ans": round(x["anciennete_ans"], 1) if x["anciennete_ans"] is not None else None,
+            "etablissements_ouverts": x["nb_etablissements_ouverts"], "score": x["score"],
+            "score_detail": " · ".join(f"+{c['points']} {c['libelle']}" for c in x["score_detail"]),
+            "evenements_proches": x["nb_evenements_proches"],
+            "signaux": ", ".join(TYPES_SIGNAL.get(t, t) for t in x["signaux"]),
+            "statut_recrutement": STATUTS.get(x["statut_recrutement"], x["statut_recrutement"]),
+            "annuaire_entreprises": LIEN_ANNUAIRE.format(x["siren"]),
+        }
+        rows.append([v[c] for c in colonnes])
+    add_table_sheet(wb, "Labos", colonnes, rows,
+                    widths={"nom": 36, "nom_commercial": 24, "nature_juridique": 30, "score_detail": 60,
+                            "annuaire_entreprises": 30, "effectif": 22})
+    wb.save(path)
+    return path
 
 
 def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, placer: Placement | None = None,

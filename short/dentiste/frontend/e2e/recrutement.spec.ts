@@ -21,6 +21,14 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   await expect(page.getByText('LABO ESSAI OPPOSE')).toHaveCount(0)
   await expect(page.locator('tbody tr').first()).toContainText('LABO ESSAI CERTAIN')   // score le plus haut d'abord
 
+  // export Excel : tous les labos filtrés (le lien porte les filtres de la page)
+  const lien = await page.getByRole('link', { name: 'Export Excel' }).getAttribute('href')
+  expect(lien).toContain('/v1/labos/export?')
+  expect(lien).toContain('ref_code_postal=21000')
+  const xlsx = await page.request.get(lien!)
+  expect(xlsx.status()).toBe(200)
+  expect(xlsx.headers()['content-type']).toContain('spreadsheetml')
+
   // rayon réduit : le labo de Beaune (≈ 37 km) sort
   await page.goto('/recrutement?ref_code_postal=21000&rayon_km=10')
   await expect(page.getByText('1 labo dans un rayon de 10 km')).toBeVisible()
@@ -107,6 +115,12 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
     await expect(page).toHaveURL(/ref_structure=/)
     await expect(page.getByText(/dans un rayon de 40 km autour de/)).toBeVisible()
   }
+
+  // Historique : tri par lieu (le lien d'export suit le tri)
+  await page.goto('/historique')
+  await page.getByRole('combobox', { name: 'Tri' }).click()
+  await page.getByRole('option', { name: 'Trier par lieu' }).click()
+  await expect(page.getByRole('link', { name: 'Export XLSX' })).toHaveAttribute('href', /tri=lieu/)
 
   // alias du brief : « ?evenement=<id>&rayon=… » (le point d'un événement est sa structure RPPS)
   const evenements = await (await page.request.get('http://127.0.0.1:8001/v1/evenements?type=apparu&limite=1')).json()

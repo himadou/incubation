@@ -724,3 +724,46 @@ def test_api_bouton_mettre_a_jour(api):
     assert api.post("/v1/labos/import").json()["id"] == r.json()["id"]        # pas de doublon
     e = api.get("/v1/labos/etat-import").json()
     assert e["tache_en_cours"] == r.json()["id"] and e["intervalle_jours"] == 7 and e["prochain_import"]
+
+
+# ---------------------------------------------------------------- export XLSX des résultats
+
+def _classeur(source):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+    wb = load_workbook(BytesIO(source) if isinstance(source, bytes) else source, read_only=True)
+    lignes = list(wb["Labos"].iter_rows(values_only=True))
+    return lignes[0], lignes[1:], {k: v for k, v in wb["Lisez-moi"].iter_rows(values_only=True)}
+
+
+def test_export_toutes_pages_dans_l_ordre_du_tri(base, tmp_path, historique_fictif):
+    historique_fictif(EVENEMENTS)
+    f = dict(**TOUS, ref_code_postal="21000", rayon_km=100, tri="distance", page=2, taille=1)
+    res = _cherche(base, **f)
+    ordre = [x["siren"] for p in range(1, res["total"] + 1) for x in _cherche(base, **{**f, "page": p})["labos"]]
+    path = labos.exporter(base, labos.Recherche(**f), path=tmp_path / "labos.xlsx", placer=PLACER,
+                          aujourd_hui=AUJOURDHUI)
+    entete, lignes, garde = _classeur(path)
+    assert [l[entete.index("siren")] for l in lignes] == ordre and len(ordre) == res["total"] > 1
+    assert "distance_km" in entete and "evenements_proches" in entete
+    assert "222222222" not in str(lignes)                                # opposition : jamais listé
+    assert garde["Lignes"] == str(res["total"]) and garde["Exclus"].startswith(str(res["exclus_opposition"]))
+    assert "code postal 21000, rayon de 100 km" in garde["Point de référence"]
+    assert "inclure_groupes : oui" in garde["Filtres"] and garde["Tri"].startswith("distance")
+    assert all(l[entete.index("annuaire_entreprises")].endswith(l[0]) for l in lignes)
+    _, lignes, garde = _classeur(labos.exporter(base, labos.Recherche(), path=tmp_path / "defaut.xlsx",
+                                                placer=PLACER, aujourd_hui=AUJOURDHUI))
+    assert {l[0] for l in lignes} == {"111111111", "444444444"} and garde["Filtres"].startswith("par défaut")
+
+
+def test_api_export(api, tmp_path, monkeypatch):
+    monkeypatch.setattr(labos, "DATA_DIR", tmp_path)                    # jamais le vrai data/
+    r = api.get("/v1/labos/export", params=[("univers", "certain"), ("univers", "a_revoir"), ("inclure_groupes", "true"),
+                                            ("taille", "1")])
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    entete, lignes, _ = _classeur(r.content)
+    assert {l[0] for l in lignes} == {"111111111", "333333333", "555555555"} and "distance_km" not in entete
+    assert api.get("/v1/labos/export", params={"ref_code_postal": "99999"}).status_code == 404
+    assert api.get("/v1/labos/export", params={"tri": "distance"}).status_code == 422
+    assert list((tmp_path / "out" / "labos").glob("*.xlsx"))

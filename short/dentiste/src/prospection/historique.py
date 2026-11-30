@@ -675,9 +675,18 @@ def etat_courant(aujourd_hui: date | None = None) -> dict | None:
     return etat
 
 
+TRIS_EVENEMENT = ("date", "lieu")
+# lieu d'un événement : la commune (code INSEE), sinon le code postal (toujours rempli)
+_LIEU = "COALESCE(NULLIF(s.code_commune, ''), e.code_postal)"
+
+
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
-               departements: list[str] | None = None, limite: int | None = 500) -> list[dict]:
-    """Événements de la version courante, les plus récents d'abord (``limite`` None : tous)."""
+               departements: list[str] | None = None, limite: int | None = 500, tri: str = "date") -> list[dict]:
+    """Événements de la version courante (``limite`` None : tous). ``tri`` « date » : les plus récents d'abord ;
+    « lieu » : les communes qui ont le plus d'événements d'abord, puis les plus récents. ``nb_evenements_lieu``
+    compte les événements de la même commune sous les mêmes filtres, avant la limite."""
+    if tri not in TRIS_EVENEMENT:
+        raise ValueError(f"tri inconnu : {tri}")
     d = courant()
     if not d:
         return []
@@ -695,11 +704,13 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
         where.append(f"departement IN ({', '.join('?' * len(departements))})")
         params += departements
     sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.code_commune, s.type_structure, s.adresse, "
-           f"s.telephone_rpps, s.statut AS statut_structure "
+           f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, "
+           f"COUNT(*) OVER (PARTITION BY {_LIEU}) AS nb_evenements_lieu "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
            + ("WHERE " + " AND ".join(f"e.{w}" for w in where) if where else "")
-           + " ORDER BY jour DESC, type, id_structure" + (f" LIMIT {int(limite)}" if limite else ""))
+           + (" ORDER BY nb_evenements_lieu DESC, s.commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
+              else " ORDER BY jour DESC, type, id_structure") + (f" LIMIT {int(limite)}" if limite else ""))
     con = duckdb.connect()
     try:
         cur = con.execute(sql, params)
@@ -821,21 +832,22 @@ COLONNES_EXPORT = [
     ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
     ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
     ("type_structure", "type_structure"), ("adresse", "adresse"), ("code_postal", "code_postal"),
-    ("commune", "commune"), ("departement", "departement"), ("telephone_rpps", "telephone_rpps"),
+    ("commune", "commune"), ("departement", "departement"), ("nb_evenements_lieu", "nb_evenements_lieu"),
+    ("telephone_rpps", "telephone_rpps"),
     ("statut_structure", "statut_structure"), ("rpps", "rpps"), ("id_precedent", "id_precedent"),
     ("detail", "detail"),
 ]
 
 
 def exporter(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
-             departements: list[str] | None = None, path: Path | None = None) -> Path:
+             departements: list[str] | None = None, path: Path | None = None, tri: str = "date") -> Path:
     """Classeur XLSX des événements filtrés (tous, sans limite) avec une feuille « Lisez-moi ».
     Adresse, téléphone RPPS et statut sont ceux de la dernière présence de la structure."""
     from openpyxl import Workbook
 
     from .export import add_cover_sheet, add_table_sheet, date_courte
 
-    lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None)
+    lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None, tri=tri)
     etat = etat_courant() or {}
     path = path or DATA_DIR / "out" / "historique" / f"historique-evenements-{date.today().isoformat()}.xlsx"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -852,6 +864,9 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
                         f"{date_courte(etat['derniere'])}" if etat.get("premiere") else "aucune"),
         ("Filtres", filtres),
         ("Lignes", str(len(lignes))),
+        ("Tri", "par lieu : les communes qui ont le plus d'événements d'abord, puis les plus récents" if tri == "lieu"
+                else "par date : les plus récents d'abord"),
+        ("nb_evenements_lieu", "Événements de la même commune (sinon du même code postal) sous les mêmes filtres."),
         ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
                              "tous les jours)."),
         ("Événements", "Feuille « Signification » : pour chaque événement, ce que le RPPS montre, ses causes "
