@@ -598,8 +598,17 @@ class StatsLabos(BaseModel):
     sans_coordonnees: int
 
 
+class EchecImportLabos(BaseModel):
+    fin: str
+    erreur: str
+
+
 class EtatImportLabos(BaseModel):
     dernier_import: ImportLabos | None = None
+    tache_en_cours: int | None = Field(None, description="tâche labos_import en attente ou en cours (à suivre par /v1/taches/{id})")
+    prochain_import: str = Field(description="import France planifié par le worker (une semaine après le dernier)")
+    dernier_echec: EchecImportLabos | None = Field(None, description="dernier import en échec, si aucun n'a réussi depuis")
+    intervalle_jours: int
     stats: StatsLabos
     source: SourceLabos
 

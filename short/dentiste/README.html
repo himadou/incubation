@@ -293,7 +293,10 @@ on this archive (dossier §3.5). Use one of:</p>
 <ul>
 <li>the Docker worker (<code>docker compose up -d worker</code>), which
 checks every <code>WORKER_INTERVAL_HOURS</code> (default 2) and
-downloads only a new publication;</li>
+downloads only a new publication; it also re-imports the Sirene labs of
+all France once a week (7 days after the last successful France import,
+at once if there was none, retried no sooner than 6 h after a failure;
+not with <code>--sans-archive</code>);</li>
 <li>the systemd timers in <code>deploy/</code> (see
 <code>deploy/README.md</code>): RPPS checked at 8:00 and 16:00, dentist
 lines only except for the first extract of each month, kept in
@@ -693,8 +696,10 @@ source), <code>GET /v1/labos/etat-import</code>,
 <code>POST /v1/labos/{siren}/recruter</code> and
 <code>POST /v1/labos/recruter-lot</code>,
 <code>GET/POST /v1/labos/{siren}/signaux</code>,
-<code>DELETE /v1/labos/signaux/{id}</code>; import as a worker task
-<code>labos_import</code>. Details in <a
+<code>DELETE /v1/labos/signaux/{id}</code>;
+<code>POST /v1/labos/import</code> queues a France-wide import as the
+worker task <code>labos_import</code> (202; an import already queued or
+running is returned, never doubled). Details in <a
 href="#the-recrutement-page-dental-labs">The Recrutement page</a>.</li>
 <li><strong>Deferred</strong> (decided 22/11/2026): Stripe test mode (a
 ready-made payment link is enough for a pre-sale), scheduled
@@ -711,7 +716,8 @@ score are computed by the API on that copy, with no network call.</p>
 <p><strong>Import.</strong>
 <code>uv run prospection labos import --departements 21</code> (or
 <code>--tout-france</code>, or the worker task
-<code>labos_import</code>) queries the <a
+<code>labos_import</code>, or the « Mettre à jour » button of the page)
+queries the <a
 href="https://recherche-entreprises.api.gouv.fr/docs/">API Recherche
 d’entreprises</a> and keeps the union, by SIREN, of two queries:</p>
 <ul>

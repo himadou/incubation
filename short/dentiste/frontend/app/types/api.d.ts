@@ -594,6 +594,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/labos/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lancer Import Labos
+         * @description Met en file un import des labos de toute la France (bouton « Mettre à jour » ; le worker le fait aussi une
+         *     fois par semaine). Un import déjà en attente ou en cours est renvoyé tel quel, jamais doublé.
+         */
+        post: operations["lancer_import_labos_v1_labos_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/labos/{siren}": {
         parameters: {
             query?: never;
@@ -1066,6 +1087,13 @@ export interface components {
              */
             locatif: string;
         };
+        /** EchecImportLabos */
+        EchecImportLabos: {
+            /** Fin */
+            fin: string;
+            /** Erreur */
+            erreur: string;
+        };
         /** EtablissementLabo */
         EtablissementLabo: {
             /** Siret */
@@ -1161,6 +1189,20 @@ export interface components {
         /** EtatImportLabos */
         EtatImportLabos: {
             dernier_import?: components["schemas"]["ImportLabos"] | null;
+            /**
+             * Tache En Cours
+             * @description tâche labos_import en attente ou en cours (à suivre par /v1/taches/{id})
+             */
+            tache_en_cours?: number | null;
+            /**
+             * Prochain Import
+             * @description import France planifié par le worker (une semaine après le dernier)
+             */
+            prochain_import: string;
+            /** @description dernier import en échec, si aucun n'a réussi depuis */
+            dernier_echec?: components["schemas"]["EchecImportLabos"] | null;
+            /** Intervalle Jours */
+            intervalle_jours: number;
             stats: components["schemas"]["StatsLabos"];
             source: components["schemas"]["SourceLabos"];
         };
@@ -3591,6 +3633,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EtatImportLabos"];
+                };
+            };
+        };
+    };
+    lancer_import_labos_v1_labos_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tache"];
                 };
             };
         };

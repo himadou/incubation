@@ -1,5 +1,6 @@
 """Worker local (plan v5, L1) : exécute les tâches de la file (SQLite) et lance l'archivage toutes
-les ``intervalle_h`` heures. Seul processus qui écrit les données RPPS ; l'API ne fait que lire et
+les ``intervalle_h`` heures, et l'import des labos Sirene (toute la France) une fois par semaine
+(``labos.import_du``). Seul processus qui écrit les données RPPS ; l'API ne fait que lire et
 déposer des tâches. Un battement (« worker ») est écrit dans la table ``etat`` pour l'interface.
 """
 
@@ -12,7 +13,7 @@ import time
 import traceback
 from datetime import datetime, timedelta, timezone
 
-from . import store, taches
+from . import labos, store, taches
 
 log = logging.getLogger(__name__)
 
@@ -110,6 +111,8 @@ def run(*, intervalle_h: float = 2.0, attente_s: float = 5.0, une_fois: bool = F
         if archiver and _archive_due(con, intervalle_h):
             store.ajouter_tache(con, "archive")
             store.set_etat(con, "derniere_archive", {"programmee": True})
+        if archiver and labos.import_du(con):            # labos Sirene : toute la France, une fois par semaine
+            store.ajouter_tache(con, "labos_import", {})
         t = store.prendre_tache(con)
         while t:
             executer(con, t)

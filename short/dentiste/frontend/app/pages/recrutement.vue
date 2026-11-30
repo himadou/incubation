@@ -3,7 +3,7 @@
 // pour le test de la demande. Données Sirene importées en local (`prospection labos import`) ; filtres, rayon,
 // score et compteurs calculés par l'API. Les filtres vivent dans l'URL (liens partageables, bouton retour).
 import type { TableColumn } from '@nuxt/ui'
-import type { Commune, EtatImportLabos, LaboResume, ListeLabos, RechercheLabos } from '~/types'
+import type { Commune, EtatImportLabos, LaboResume, ListeLabos, RechercheLabos, Tache } from '~/types'
 
 const api = useApi()
 const route = useRoute()
@@ -85,8 +85,42 @@ watch(() => route.query, (q) => {
 
 onMounted(async () => {
   await chargerReferentiels()
-  etatImport.value = await appel(api.GET('/v1/labos/etat-import'))
+  await chargerEtatImport()
   await charger()
+  if (etatImport.value?.tache_en_cours) suivreImport(etatImport.value.tache_en_cours)
+})
+
+// --- mise à jour des données : import France par le worker (chaque semaine, ou bouton) --------------------------
+const importEnCours = ref<Tache>()
+async function chargerEtatImport() {
+  etatImport.value = await appel(api.GET('/v1/labos/etat-import'))
+}
+async function mettreAJour() {
+  const t = await appel(api.POST('/v1/labos/import'))
+  if (t) await suivreImport(t.id)
+}
+async function suivreImport(id: number) {
+  const fin = await suivreTache(id, x => (importEnCours.value = x))
+  importEnCours.value = undefined
+  await chargerEtatImport()
+  if (fin?.statut === 'termine') {
+    const b = fin.resultat as { labos?: number, changements?: Record<string, number> } | null
+    const ch = b?.changements ?? {}
+    const autres = (ch.tranche ?? 0) + (ch.forme ?? 0) + (ch.etablissements ?? 0) + (ch.opposition ?? 0)
+    notifier({
+      title: 'Labos mis à jour', color: 'success',
+      description: `${b?.labos ?? 0} labos ; ${ch.nouveau ?? 0} nouveau(x), ${ch.absent ?? 0} disparu(s), ${autres} changement(s)`
+    })
+    await charger()
+  } else if (fin?.statut === 'echec') {
+    notifier({ title: 'Mise à jour des labos en échec', description: fin.erreur?.split('\n').at(-1) ?? '', color: 'error' })
+  }
+}
+const infoImport = computed(() => {
+  const e = etatImport.value
+  if (!e) return ''
+  const dernier = e.dernier_import?.fin ? `Dernier import le ${dateFr(e.dernier_import.fin)}` : 'Aucun import'
+  return `${dernier}. Le worker refait l'import de toute la France tous les ${e.intervalle_jours} jours (prochain le ${dateFr(e.prochain_import)}).`
 })
 
 function prereglage(filtres: Record<string, unknown>) {
@@ -187,11 +221,23 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
   <Panneau id="recrutement" titre="Recrutement des labos">
     <template #actions>
       <span v-if="resultat?.source.date" class="text-xs text-muted hidden md:inline">Sirene, données du {{ dateFr(resultat.source.date) }}</span>
+      <UTooltip :text="importEnCours ? (importEnCours.progression || 'En attente du worker…') : infoImport">
+        <UButton
+          size="xs" variant="outline" color="neutral" icon="i-lucide-refresh-cw" :loading="!!importEnCours"
+          :label="importEnCours ? 'Mise à jour…' : 'Mettre à jour'" :disabled="!!importEnCours" @click="mettreAJour"
+        />
+      </UTooltip>
     </template>
 
     <UAlert
+      v-if="etatImport?.dernier_echec && !importEnCours" color="error" variant="subtle" icon="i-lucide-triangle-alert" class="mb-4 shrink-0"
+      title="Dernière mise à jour des labos en échec"
+      :description="`Le ${dateFr(etatImport.dernier_echec.fin)} : ${etatImport.dernier_echec.erreur}. Nouvel essai automatique le ${dateFr(etatImport.prochain_import)}.`"
+    />
+
+    <UAlert
       v-if="aucunImport" color="warning" variant="subtle" icon="i-lucide-database" class="mb-4 shrink-0"
-      title="Aucun labo importé" description="Lancer d'abord : uv run prospection labos import --departements 21 (ou --tout-france)."
+      title="Aucun labo importé" description="Cliquer sur « Mettre à jour » (import de toute la France par le worker, environ 2 min), ou : uv run prospection labos import --tout-france."
     />
 
     <!-- point de référence et rayon -->

@@ -297,7 +297,11 @@ et l’historique dépendent de cette archive (dossier §3.5). Au choix
 <ul>
 <li>le worker Docker (<code>docker compose up -d worker</code>), qui
 vérifie toutes les <code>WORKER_INTERVAL_HOURS</code> heures (2 par
-défaut) et ne télécharge qu’une nouvelle publication ;</li>
+défaut) et ne télécharge qu’une nouvelle publication ; il refait aussi
+l’import des labos Sirene de toute la France une fois par semaine (7
+jours après le dernier import France réussi, tout de suite s’il n’y en a
+jamais eu, nouvel essai au plus tôt 6 h après un échec ; pas avec
+<code>--sans-archive</code>) ;</li>
 <li>les timers systemd de <code>deploy/</code> (voir
 <code>deploy/README.md</code>) : RPPS vérifié à 8 h et 16 h, lignes des
 dentistes seulement sauf la première extraction de chaque mois, gardée
@@ -723,8 +727,10 @@ total + facettes + <code>exclus_opposition</code> +
 <code>POST /v1/labos/{siren}/recruter</code> et
 <code>POST /v1/labos/recruter-lot</code>,
 <code>GET/POST /v1/labos/{siren}/signaux</code>,
-<code>DELETE /v1/labos/signaux/{id}</code> ; import par la tâche du
-worker <code>labos_import</code>. Détails dans <a
+<code>DELETE /v1/labos/signaux/{id}</code> ;
+<code>POST /v1/labos/import</code> met en file un import de toute la
+France, tâche du worker <code>labos_import</code> (202 ; un import déjà
+en file ou en cours est renvoyé, jamais doublé). Détails dans <a
 href="#la-page-recrutement-labos-dentaires">La page
 Recrutement</a>.</li>
 <li><strong>Reporté</strong> (décidé le 22/11/2026) : Stripe en mode
@@ -743,7 +749,8 @@ copie, sans appel réseau.</p>
 <p><strong>Import.</strong>
 <code>uv run prospection labos import --departements 21</code> (ou
 <code>--tout-france</code>, ou la tâche du worker
-<code>labos_import</code>) interroge l’<a
+<code>labos_import</code>, ou le bouton « Mettre à jour » de la page)
+interroge l’<a
 href="https://recherche-entreprises.api.gouv.fr/docs/">API Recherche
 d’entreprises</a> et garde l’union, par SIREN, de deux requêtes :</p>
 <ul>

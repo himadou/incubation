@@ -39,7 +39,7 @@ import math
 import re
 import sqlite3
 import tomllib
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -1188,11 +1188,69 @@ def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, pl
 
 
 def etat_import(con: sqlite3.Connection) -> dict:
-    """Dernier import (date, zone, vérifications) et comptes des labos présents en base."""
+    """Dernier import (date, zone, vérifications), import planifié ou en cours, comptes des labos présents."""
     d = dernier_import(con)
+    prochain = prochain_import(con)
+    echec = _dernier_echec_import(con)
     return {"dernier_import": d and {"id": d["id"], "debut": d["debut"], "fin": d["fin"], "perimetre": d["perimetre"],
                                      "requetes": d["requetes"], "verifications": d["verifications"] or {}},
+            "tache_en_cours": tache_import_en_cours(con),
+            "prochain_import": prochain.isoformat(timespec="seconds"),
+            "dernier_echec": echec and {"fin": echec["fin"],
+                                        "erreur": ((echec["erreur"] or "").splitlines() or ["cause inconnue"])[-1]},
+            "intervalle_jours": INTERVALLE_IMPORT_JOURS,
             "stats": stats(con), "source": source_donnees(con)}
+
+
+# --- import hebdomadaire (worker) et à la demande (bouton « Mettre à jour ») ----------------------------------
+
+INTERVALLE_IMPORT_JOURS = 7      # hypothèse : Sirene change tous les jours, un labo nouveau attend au plus une semaine
+REESSAI_IMPORT_H = 6             # après un import en échec (réseau, API indisponible)
+
+
+def tache_import_en_cours(con: sqlite3.Connection) -> int | None:
+    """Identifiant de la tâche ``labos_import`` en attente ou en cours, s'il y en a une."""
+    r = con.execute("SELECT id FROM tache WHERE type = 'labos_import' AND statut IN ('en_attente', 'en_cours') "
+                    "ORDER BY id LIMIT 1").fetchone()
+    return r[0] if r else None
+
+
+def _dernier_import_france(con: sqlite3.Connection) -> datetime | None:
+    r = con.execute("SELECT fin FROM labo_import WHERE fin IS NOT NULL AND perimetre = '\"france\"' "
+                    "ORDER BY id DESC LIMIT 1").fetchone()
+    return datetime.fromisoformat(r[0]) if r else None
+
+
+def _dernier_echec_import(con: sqlite3.Connection) -> dict | None:
+    """Dernière tâche d'import en échec, si aucun import n'a réussi depuis."""
+    t = con.execute("SELECT statut, fin, erreur FROM tache WHERE type = 'labos_import' AND statut IN ('termine', 'echec') "
+                    "ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(t) if t and t["statut"] == "echec" and t["fin"] else None
+
+
+def prochain_import(con: sqlite3.Connection, maintenant: datetime | None = None) -> datetime:
+    """Date du prochain import France : une semaine après le dernier import France réussi (tout de suite s'il
+    n'y en a jamais eu), au plus tôt ``REESSAI_IMPORT_H`` heures après un échec."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    dernier = _dernier_import_france(con)
+    du = dernier + timedelta(days=INTERVALLE_IMPORT_JOURS) if dernier else maintenant
+    if (echec := _dernier_echec_import(con)):
+        du = max(du, datetime.fromisoformat(echec["fin"]) + timedelta(hours=REESSAI_IMPORT_H))
+    return du
+
+
+def import_du(con: sqlite3.Connection, maintenant: datetime | None = None) -> bool:
+    """Le worker dépose un import France quand il est dû ; jamais deux en file."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    return tache_import_en_cours(con) is None and maintenant >= prochain_import(con, maintenant)
+
+
+def lancer_import(con: sqlite3.Connection) -> tuple[int, bool]:
+    """Met en file un import France (bouton « Mettre à jour ») : (identifiant de tâche, créée). Une tâche déjà
+    en attente ou en cours est rendue telle quelle."""
+    if (t := tache_import_en_cours(con)) is not None:
+        return t, False
+    return store.ajouter_tache(con, "labos_import", {}), True
 
 
 def referentiels() -> dict:

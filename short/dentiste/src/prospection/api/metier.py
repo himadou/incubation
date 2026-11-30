@@ -390,6 +390,14 @@ def etat_import_labos(c: sqlite3.Connection = Depends(con)):
     return labos.etat_import(c)
 
 
+@router.post("/labos/import", response_model=s.Tache, status_code=202, tags=["labos"])
+def lancer_import_labos(c: sqlite3.Connection = Depends(con)):
+    """Met en file un import des labos de toute la France (bouton « Mettre à jour » ; le worker le fait aussi une
+    fois par semaine). Un import déjà en attente ou en cours est renvoyé tel quel, jamais doublé."""
+    id_, _ = labos.lancer_import(c)
+    return store.tache(c, id_)
+
+
 @router.get("/labos/{siren}", response_model=s.FicheLabo, tags=["labos"])
 def fiche_labo(siren: str, c: sqlite3.Connection = Depends(con),
                ref_structure: str | None = None, ref_code_postal: str | None = None, ref_commune: str | None = None,

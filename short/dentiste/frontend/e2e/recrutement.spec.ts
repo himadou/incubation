@@ -114,4 +114,16 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
     await page.goto(`/recrutement?evenement=${evenements[0].id_structure}&rayon=25`)
     await expect(page.getByText(/dans un rayon de 25 km autour de/)).toBeVisible()
   }
+
+  // « Mettre à jour » : met en file un import France pour le worker (absent ici : la tâche reste en attente),
+  // le bouton attend la fin ; un second clic ou un rechargement ne double pas l'import
+  await page.goto('/recrutement')
+  await page.getByRole('button', { name: 'Mettre à jour' }).click()
+  await expect(page.getByRole('button', { name: 'Mise à jour…' })).toBeDisabled()
+  const etat = await (await page.request.get('http://127.0.0.1:8001/v1/labos/etat-import')).json()
+  expect(etat.tache_en_cours).toBeTruthy()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Mise à jour…' })).toBeDisabled()
+  const encore = await (await page.request.post('http://127.0.0.1:8001/v1/labos/import')).json()
+  expect(encore.id).toBe(etat.tache_en_cours)
 })

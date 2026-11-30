@@ -2244,6 +2244,28 @@
         }
       }
     },
+    "/v1/labos/import": {
+      "post": {
+        "tags": [
+          "labos"
+        ],
+        "summary": "Lancer Import Labos",
+        "description": "Met en file un import des labos de toute la France (bouton « Mettre à jour » ; le worker le fait aussi une\nfois par semaine). Un import déjà en attente ou en cours est renvoyé tel quel, jamais doublé.",
+        "operationId": "lancer_import_labos_v1_labos_import_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tache"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/labos/{siren}": {
       "get": {
         "tags": [
@@ -3550,6 +3572,24 @@
         ],
         "title": "Departement"
       },
+      "EchecImportLabos": {
+        "properties": {
+          "fin": {
+            "type": "string",
+            "title": "Fin"
+          },
+          "erreur": {
+            "type": "string",
+            "title": "Erreur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fin",
+          "erreur"
+        ],
+        "title": "EchecImportLabos"
+      },
       "EtablissementLabo": {
         "properties": {
           "siret": {
@@ -3892,6 +3932,38 @@
               }
             ]
           },
+          "tache_en_cours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tache En Cours",
+            "description": "tâche labos_import en attente ou en cours (à suivre par /v1/taches/{id})"
+          },
+          "prochain_import": {
+            "type": "string",
+            "title": "Prochain Import",
+            "description": "import France planifié par le worker (une semaine après le dernier)"
+          },
+          "dernier_echec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EchecImportLabos"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dernier import en échec, si aucun n'a réussi depuis"
+          },
+          "intervalle_jours": {
+            "type": "integer",
+            "title": "Intervalle Jours"
+          },
           "stats": {
             "$ref": "#/components/schemas/StatsLabos"
           },
@@ -3901,6 +3973,8 @@
         },
         "type": "object",
         "required": [
+          "prochain_import",
+          "intervalle_jours",
           "stats",
           "source"
         ],

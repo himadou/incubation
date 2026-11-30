@@ -666,3 +666,61 @@ def test_points_zone_active_proportionnels_et_plafonnes(base):
                     if c["critere"] == "zone_active"), 0) for n in (None, 0, 1, 2, 3, 4, 9)}
     plafond = labos.bareme()["poids"]["zone_active_plafond"]
     assert pts == {None: 0, 0: 0, 1: 1, 2: 2, 3: 3, 4: min(4, plafond), 9: plafond}
+
+
+# --- import hebdomadaire et bouton « Mettre à jour » -----------------------------------------------------------
+
+def test_import_hebdomadaire_planifie_reessai_et_jamais_double(con):
+    """Le worker dépose un import France une semaine après le dernier import France réussi (tout de suite s'il n'y
+    en a jamais eu ; un import d'un département ne compte pas) ; après un échec, pas avant 6 h ; jamais deux en file."""
+    from datetime import datetime, timedelta, timezone
+
+    t0 = datetime(2026, 11, 30, 8, 0, tzinfo=timezone.utc)
+    assert labos.import_du(con, t0)                                            # jamais importé
+    con.execute("INSERT INTO labo_import (debut, fin, perimetre) VALUES (?, ?, ?)", (t0.isoformat(), t0.isoformat(), '["21"]'))
+    assert labos.import_du(con, t0)                                            # un département seulement
+    con.execute("INSERT INTO labo_import (debut, fin, perimetre) VALUES (?, ?, ?)", (t0.isoformat(), t0.isoformat(), '"france"'))
+    assert not labos.import_du(con, t0 + timedelta(days=6, hours=23))
+    assert labos.import_du(con, t0 + timedelta(days=7))
+    assert labos.prochain_import(con, t0) == t0 + timedelta(days=7)
+
+    t, cree = labos.lancer_import(con)                                         # bouton
+    assert cree and labos.tache_import_en_cours(con) == t
+    assert labos.lancer_import(con) == (t, False)                              # jamais doublé
+    assert not labos.import_du(con, t0 + timedelta(days=8))                    # déjà en file
+
+    echec = t0 + timedelta(days=8)
+    store.finir_tache(con, t, erreur="Traceback…\nConnectError : réseau indisponible")
+    con.execute("UPDATE tache SET fin = ? WHERE id = ?", (echec.isoformat(), t))
+    assert not labos.import_du(con, echec + timedelta(hours=5, minutes=59))
+    assert labos.import_du(con, echec + timedelta(hours=6))
+    e = labos.etat_import(con)
+    assert e["dernier_echec"]["erreur"] == "ConnectError : réseau indisponible" and e["tache_en_cours"] is None
+
+    t2, _ = labos.lancer_import(con)                                           # réussi : l'échec n'est plus affiché
+    store.finir_tache(con, t2, resultat={})
+    assert labos.etat_import(con)["dernier_echec"] is None
+
+
+def test_worker_depose_l_import_des_labos(con, tmp_path, monkeypatch):
+    """Le worker met l'import France en file quand il est dû (seulement s'il archive : réseau), puis l'exécute."""
+    from prospection import historique, taches, worker
+
+    monkeypatch.setattr(store, "connect", lambda *a, **k: con)
+    monkeypatch.setattr(worker, "_archive_due", lambda *a: False)              # ni archivage
+    monkeypatch.setattr(historique, "courant", lambda: "publié")               # ni construction de l'historique
+    appels = []
+    monkeypatch.setitem(taches.TYPES, "labos_import", lambda params, progres: appels.append(params) or {"labos": 0})
+    worker.run(une_fois=True, archiver=False)
+    assert appels == []                                                        # --sans-archive : pas de réseau
+    worker.run(une_fois=True, archiver=True)
+    assert appels == [{}]
+    assert con.execute("SELECT statut FROM tache WHERE type = 'labos_import'").fetchone()[0] == "termine"
+
+
+def test_api_bouton_mettre_a_jour(api):
+    r = api.post("/v1/labos/import")
+    assert r.status_code == 202 and r.json()["type"] == "labos_import" and r.json()["params"] == {}
+    assert api.post("/v1/labos/import").json()["id"] == r.json()["id"]        # pas de doublon
+    e = api.get("/v1/labos/etat-import").json()
+    assert e["tache_en_cours"] == r.json()["id"] and e["intervalle_jours"] == 7 and e["prochain_import"]
