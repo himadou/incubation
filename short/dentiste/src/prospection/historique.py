@@ -71,6 +71,7 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -269,15 +270,22 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
     # détachement : après une dernière présence (id_structure, rang), nombre d'extractions consécutives
     # (jusqu'au retour éventuel de la structure) où un de ses décideurs a plus de lignes libérales sans
     # structure qu'à la dernière présence ; ``rpps`` = ce décideur (le plus long détachement)
+    # Les décideurs de chaque dernière présence sont d'abord matérialisés : joindre directement le résultat
+    # d'un unnest() déclenche une erreur interne de DuckDB 2.0.0 (« dict-surviving join … build pipeline is
+    # not single-source ») à partir de 9 extractions (30/11/2026). Même résultat, plan plus simple.
     con.execute(f"""
-        CREATE OR REPLACE TABLE detachement AS
+        CREATE OR REPLACE TEMP TABLE detachement_decideurs AS
         WITH fin AS (
             SELECT id_structure, rang, coalesce(rang_suivant, {max_rang} + 1) AS retour FROM presences
             WHERE rang < {max_rang} AND (rang_suivant IS NULL OR rang_suivant > rang + 1)
-        ), dec AS (
-            SELECT f.*, unnest(p.rpps_decideurs) AS rpps FROM fin f JOIN pres p USING (id_structure, rang)
-        ), base AS (
-            SELECT d.*, coalesce(s.n, 0) AS n0 FROM dec d LEFT JOIN sans s ON s.rpps = d.rpps AND s.rang = d.rang
+        )
+        SELECT f.*, unnest(p.rpps_decideurs) AS rpps FROM fin f JOIN pres p USING (id_structure, rang)
+    """)
+    con.execute("""
+        CREATE OR REPLACE TABLE detachement AS
+        WITH base AS (
+            SELECT d.*, coalesce(s.n, 0) AS n0 FROM detachement_decideurs d
+            LEFT JOIN sans s ON s.rpps = d.rpps AND s.rang = d.rang
         ), suite AS (
             SELECT b.id_structure, b.rang, b.rpps, j.rang AS k, coalesce(s.n, 0) > b.n0 AS detache
             FROM base b JOIN jours j ON j.rang > b.rang AND j.rang < b.retour
@@ -286,7 +294,7 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
             SELECT id_structure, rang, rpps, coalesce(min(k) FILTER (WHERE NOT detache), max(k) + 1) AS fin_k
             FROM suite GROUP BY id_structure, rang, rpps
         )
-        SELECT id_structure, rang, max(fin_k - rang - 1) AS duree, arg_max(rpps, fin_k) AS rpps
+        SELECT id_structure, rang, max(fin_k - rang - 1) AS duree, first(rpps ORDER BY fin_k DESC, rpps) AS rpps
         FROM par_decideur GROUP BY id_structure, rang HAVING max(fin_k - rang - 1) > 0
     """)
     # devenir : pour une structure absente après sa dernière présence (id_structure, rang), ce que sont
@@ -309,7 +317,7 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                    unnest(CASE WHEN len(p.rpps_decideurs) > 0 THEN p.rpps_decideurs ELSE p.rpps_praticiens END) AS rpps
             FROM fin f JOIN pres p USING (id_structure, rang)
         ), noms AS (
-            SELECT rpps, arg_max(nom, rang) AS nom FROM act WHERE nom IS NOT NULL GROUP BY rpps
+            SELECT rpps, first(nom ORDER BY rang DESC, nom) AS nom FROM act WHERE nom IS NOT NULL GROUP BY rpps
         ), lieu AS (
             SELECT *, concat_ws(', ', coalesce(raison_sociale, 'structure ' || id_structure), adresse,
                                 nullif(concat_ws(' ', code_postal, commune), '')) AS libelle FROM act
@@ -661,6 +669,19 @@ def alerte_silence(aujourd_hui: date | None = None) -> str | None:
         return None
     return (f"aucune nouvelle extraction RPPS archivée depuis {age} jours (dernière : {derniere}) : "
             "vérifier que le worker tourne et la page data.gouv.fr du RPPS")
+
+
+def echec_publication(con: sqlite3.Connection) -> dict | None:
+    """Reconstructions de l'historique (tâches « historique » du worker) en échec depuis la dernière réussite :
+    {depuis, fin, essais, erreur}, ou None. Sans cela, la page garde la dernière version publiée sans rien dire
+    (cas du 30/11 au 01/12/2026 : erreur interne de DuckDB, page figée au 28/11)."""
+    lignes = con.execute("SELECT statut, fin, erreur FROM tache WHERE type = 'historique' AND statut IN ('termine', 'echec') "
+                         "AND id > coalesce((SELECT max(id) FROM tache WHERE type = 'historique' AND statut = 'termine'), 0) "
+                         "ORDER BY id").fetchall()
+    if not lignes:
+        return None
+    erreur = next((l for l in (lignes[-1][2] or "").splitlines() if l.strip()), "erreur inconnue")
+    return {"depuis": lignes[0][1], "fin": lignes[-1][1], "essais": len(lignes), "erreur": erreur[:300]}
 
 
 def etat_courant(aujourd_hui: date | None = None) -> dict | None:

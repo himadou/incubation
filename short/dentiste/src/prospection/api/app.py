@@ -184,10 +184,14 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     # --- historique et événements (L2) -----------------------------------------------------------
 
     @app.get("/v1/historique", response_model=s.EtatHistorique | None, tags=["historique"])
-    def etat_historique():
+    def etat_historique(c: sqlite3.Connection = Depends(con)):
+        """État de la version publiée ; ``echec_publication`` si les reconstructions suivantes ont échoué."""
         from .. import historique
 
-        return historique.etat_courant()
+        etat = historique.etat_courant()
+        if etat is not None:
+            etat = {**etat, "echec_publication": historique.echec_publication(c)}
+        return etat
 
     @app.get("/v1/evenements", response_model=list[s.Evenement], tags=["historique"])
     def liste_evenements(type: list[str] | None = Query(None, description="apparu, succession, praticien_nouveau, demenage, "

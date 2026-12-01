@@ -703,13 +703,15 @@ structure qui reprend est nouvelle dans les 3 extractions ou existe déjà
 numéro de voie ou le code postal change. <code>GET /v1/historique</code>
 (jours, jours bloqués, alertes : jours bloqués, absence de nouvelle
 extraction archivée depuis 5 jours, calculée à chaque lecture ; l’ANS ne
-publie pas tous les jours, jusqu’à 3 jours de trou observés) et
-<code>GET /v1/evenements</code> (filtres par type, dates, départements ;
-<code>tri=date</code>, par défaut, plus récents d’abord, ou
-<code>tri=lieu</code> : communes qui ont le plus d’événements d’abord,
-puis les plus récents ; lieu = code INSEE de la commune, sinon code
-postal ; <code>nb_evenements_lieu</code> compte les événements du lieu
-sous les mêmes filtres, avant la limite) ;
+publie pas tous les jours, jusqu’à 3 jours de trou observés ;
+<code>echec_publication</code> quand les reconstructions ont échoué
+depuis la dernière réussite : la page montre alors une version ancienne,
+avec une alerte rouge) et <code>GET /v1/evenements</code> (filtres par
+type, dates, départements ; <code>tri=date</code>, par défaut, plus
+récents d’abord, ou <code>tri=lieu</code> : communes qui ont le plus
+d’événements d’abord, puis les plus récents ; lieu = code INSEE de la
+commune, sinon code postal ; <code>nb_evenements_lieu</code> compte les
+événements du lieu sous les mêmes filtres, avant la limite) ;
 <code>GET /v1/evenements/export</code> renvoie les mêmes événements
 filtrés dans le même ordre, sans limite, en classeur XLSX (feuille
 Lisez-moi + une ligne par événement avec adresse, téléphone RPPS et

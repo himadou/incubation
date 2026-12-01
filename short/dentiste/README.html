@@ -674,12 +674,14 @@ the same address. It replaces <code>apparu</code> +
 street number or postal code changes. <code>GET /v1/historique</code>
 (days, blocked days, alerts: blocked days, no new archived extraction
 for 5 days, computed on every read; the ANS does not publish every day,
-gaps of up to 3 days observed) and <code>GET /v1/evenements</code>
-(filters by type, dates, départements; <code>tri=date</code>, the
-default, most recent first, or <code>tri=lieu</code>: communes with the
-most events first, then the most recent; place = commune INSEE code,
-else postal code; <code>nb_evenements_lieu</code> counts the events of
-the place under the same filters, before the limit);
+gaps of up to 3 days observed; <code>echec_publication</code> when the
+rebuilds failed since the last success: the page then shows an older
+version, with a red alert) and <code>GET /v1/evenements</code> (filters
+by type, dates, départements; <code>tri=date</code>, the default, most
+recent first, or <code>tri=lieu</code>: communes with the most events
+first, then the most recent; place = commune INSEE code, else postal
+code; <code>nb_evenements_lieu</code> counts the events of the place
+under the same filters, before the limit);
 <code>GET /v1/evenements/export</code> returns the same filtered events
 in the same order, without limit, as an XLSX workbook (cover sheet + one
 row per event with the structure’s address, RPPS phone and status), also

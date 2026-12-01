@@ -133,6 +133,13 @@ class Conversation(BaseModel):
     maj_le: str
 
 
+class EchecPublication(BaseModel):
+    depuis: str = Field(description="fin du premier essai en échec")
+    fin: str = Field(description="fin du dernier essai en échec")
+    essais: int
+    erreur: str = Field(description="première ligne de l'erreur du dernier essai")
+
+
 class EtatHistorique(BaseModel):
     version: str
     publiee_le: str
@@ -145,6 +152,8 @@ class EtatHistorique(BaseModel):
     structures_detachees: int = 0     # versions publiées avant la v4.10 : absent
     evenements: dict[str, int]
     delai_disparu: int
+    echec_publication: EchecPublication | None = Field(
+        None, description="reconstructions en échec depuis la dernière réussite : la page montre une version ancienne")
 
 
 class Evenement(BaseModel):

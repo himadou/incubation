@@ -415,6 +415,7 @@
           "historique"
         ],
         "summary": "Etat Historique",
+        "description": "État de la version publiée ; ``echec_publication`` si les reconstructions suivantes ont échoué.",
         "operationId": "etat_historique_v1_historique_get",
         "responses": {
           "200": {
@@ -4248,6 +4249,37 @@
         ],
         "title": "EchecImportLabos"
       },
+      "EchecPublication": {
+        "properties": {
+          "depuis": {
+            "type": "string",
+            "title": "Depuis",
+            "description": "fin du premier essai en échec"
+          },
+          "fin": {
+            "type": "string",
+            "title": "Fin",
+            "description": "fin du dernier essai en échec"
+          },
+          "essais": {
+            "type": "integer",
+            "title": "Essais"
+          },
+          "erreur": {
+            "type": "string",
+            "title": "Erreur",
+            "description": "première ligne de l'erreur du dernier essai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "depuis",
+          "fin",
+          "essais",
+          "erreur"
+        ],
+        "title": "EchecPublication"
+      },
       "EtablissementLabo": {
         "properties": {
           "siret": {
@@ -4561,6 +4593,17 @@
           "delai_disparu": {
             "type": "integer",
             "title": "Delai Disparu"
+          },
+          "echec_publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EchecPublication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "reconstructions en échec depuis la dernière réussite : la page montre une version ancienne"
           }
         },
         "type": "object",

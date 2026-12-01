@@ -73,6 +73,11 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
       <Stat label="Nouveaux cabinets" :valeur="etat.evenements.apparu ?? 0" :detail="`${etat.evenements.praticien_nouveau ?? 0} nouveaux praticiens ; ${etat.evenements.rattachee ?? 0} rattachées et ${etat.evenements.administratif ?? 0} changements administratifs (pas nouveaux)`" />
       <Stat label="Disparus" :valeur="etat.evenements.disparu ?? 0" :detail="`après ${etat.delai_disparu} extractions d'absence ; ${etat.structures_detachees ?? 0} détachées (toujours livrées) ; ${etat.evenements.succession ?? 0} successions`" />
     </div>
+    <UAlert
+      v-if="etat?.echec_publication" color="error" variant="subtle" icon="i-lucide-triangle-alert" class="mb-3"
+      :title="`Mise à jour de l'historique en échec depuis le ${dateFr(etat.echec_publication.depuis)} (${etat.echec_publication.essais} essai${etat.echec_publication.essais > 1 ? 's' : ''})`"
+      :description="`La page montre la version publiée le ${dateFr(etat.publiee_le)} : les extractions archivées depuis n'y sont pas. Dernière erreur, le ${dateFr(etat.echec_publication.fin)} : ${etat.echec_publication.erreur}`"
+    />
     <UAlert v-for="a in etat?.alertes ?? []" :key="a" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="a" class="mb-3" />
     <UAlert
       v-for="(raison, jour) in etat?.bloquees ?? {}" :key="jour" color="error" variant="subtle" icon="i-lucide-shield-alert"

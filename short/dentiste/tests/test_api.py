@@ -480,6 +480,26 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert [l[i] for l in lignes[1:]] == [e["nb_evenements_lieu"] for e in par_lieu]
 
 
+def test_historique_signale_les_reconstructions_en_echec(v4env, client, db, monkeypatch):  # noqa: F811
+    """Une reconstruction qui échoue laisse la page sur l'ancienne version : l'état le dit (30/11/2026 :
+    erreur interne de DuckDB, page figée au 28/11 sans alerte)."""
+    monkeypatch.setattr(historique, "DATA_DIR", v4env)
+    historique.publier()
+    con = store.connect(db)
+    t = store.ajouter_tache(con, "historique")
+    store.finir_tache(con, t, resultat={})
+    assert client.get("/v1/historique").json()["echec_publication"] is None
+    for _ in range(2):
+        t = store.ajouter_tache(con, "historique")
+        store.finir_tache(con, t, erreur="InternalException : INTERNAL Error: dict-surviving join\n\nStack Trace: …")
+    e = client.get("/v1/historique").json()["echec_publication"]
+    assert e["essais"] == 2 and e["erreur"] == "InternalException : INTERNAL Error: dict-surviving join"
+    assert e["depuis"] <= e["fin"]
+    t = store.ajouter_tache(con, "historique")
+    store.finir_tache(con, t, resultat={})
+    assert client.get("/v1/historique").json()["echec_publication"] is None
+
+
 def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     from prospection.api import cache as api_cache
     api_cache.vider()
@@ -829,6 +849,21 @@ def test_historique_detachement(tmp_path):
         "SELECT id_structure, statut, rpps_detache FROM structure").fetchall()}
     assert statut["K"] == ("détachée", "r1") and statut["P"] == ("disparue", None)
     assert statut["Q"] == ("disparue", None) and statut["L"][0] == "remplacée"
+
+
+def test_historique_detachement_egalite_deterministe(tmp_path):
+    """Deux décideurs détachés aussi longtemps : le décideur retenu est toujours le même (plus petit RPPS),
+    sinon chaque republication de l'historique changeait au hasard statut et détail (constaté le 01/12/2026)."""
+    K = ("K", "1 rue k", "21000", None, ["r7", "r2", "r5"], ["r7", "r2", "r5"])
+    U = ("U", "9 rue u", "21000", None, ["r9"], ["r9"])
+    jours = {"2026-11-19": [K, U], "2026-11-20": [U], "2026-11-22": [U]}
+    sans = {j: {"r7": 1, "r2": 1, "r5": 1} for j in ("2026-11-20", "2026-11-22")}
+    snaps = _snapshots(tmp_path, jours, sans)
+    for _ in range(5):
+        con = duckdb.connect()
+        historique.construire(con, snaps)
+        assert con.execute("SELECT rpps FROM detachement WHERE id_structure = 'K'").fetchall() == [("r2",)]
+        assert con.execute("SELECT rpps_detache FROM structure WHERE id_structure = 'K'").fetchall() == [("r2",)]
 
 
 def test_historique_detachee_des_la_premiere_absence(tmp_path):

@@ -167,7 +167,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Etat Historique */
+        /**
+         * Etat Historique
+         * @description État de la version publiée ; ``echec_publication`` si les reconstructions suivantes ont échoué.
+         */
         get: operations["etat_historique_v1_historique_get"];
         put?: never;
         post?: never;
@@ -1115,6 +1118,26 @@ export interface components {
             /** Erreur */
             erreur: string;
         };
+        /** EchecPublication */
+        EchecPublication: {
+            /**
+             * Depuis
+             * @description fin du premier essai en échec
+             */
+            depuis: string;
+            /**
+             * Fin
+             * @description fin du dernier essai en échec
+             */
+            fin: string;
+            /** Essais */
+            essais: number;
+            /**
+             * Erreur
+             * @description première ligne de l'erreur du dernier essai
+             */
+            erreur: string;
+        };
         /** EtablissementLabo */
         EtablissementLabo: {
             /** Siret */
@@ -1206,6 +1229,8 @@ export interface components {
             };
             /** Delai Disparu */
             delai_disparu: number;
+            /** @description reconstructions en échec depuis la dernière réussite : la page montre une version ancienne */
+            echec_publication?: components["schemas"]["EchecPublication"] | null;
         };
         /** EtatImportLabos */
         EtatImportLabos: {
