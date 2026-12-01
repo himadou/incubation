@@ -399,11 +399,14 @@ ouvre Recrutement autour d’eux. Événements (apparitions, nouveaux
 praticiens, déménagements, contacts modifiés, successions,
 rattachements, détachements, disparitions) avec filtres, tri par date
 (défaut) ou par lieu (communes qui ont le plus d’événements d’abord,
-avec leur nombre), jours bloqués, alertes, bouton « Mettre à jour »
-(vérifie d’abord : tâche déjà en cours, extraction archivée absente de
-l’historique, reconstruction en échec, nouvelle publication de l’ANS sur
-data.gouv.fr ; ne lance que ce qui est nécessaire, sinon dit pourquoi),
-export XLSX ; signification dans <a
+avec leur nombre), badge « En établissement » (l’adresse RPPS nomme une
+clinique ou un hôpital : souvent des vacations ou un bloc opératoire
+plutôt qu’un cabinet, et le standard ne connaît pas toujours le
+praticien : appeler son cabinet principal), jours bloqués, alertes,
+bouton « Mettre à jour » (vérifie d’abord : tâche déjà en cours,
+extraction archivée absente de l’historique, reconstruction en échec,
+nouvelle publication de l’ANS sur data.gouv.fr ; ne lance que ce qui est
+nécessaire, sinon dit pourquoi), export XLSX ; signification dans <a
 href="#ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire un
 événement</a></td>
 </tr>
@@ -720,8 +723,11 @@ fait les mêmes vérifications que le bouton et renvoie
 <code>tri=lieu</code> : communes qui ont le plus d’événements d’abord,
 puis les plus récents ; lieu = code INSEE de la commune, sinon code
 postal ; <code>nb_evenements_lieu</code> compte les événements du lieu
-sous les mêmes filtres, avant la limite) ;
-<code>GET /v1/evenements/export</code> renvoie les mêmes événements
+sous les mêmes filtres, avant la limite ; <code>etablissement</code> :
+l’établissement de santé nommé par le complément d’adresse, ou par une
+adresse qui commence par lui (« rue de l’Hôpital » et « clinique
+dentaire » ne comptent pas), signal calculé à la lecture, pas une règle)
+; <code>GET /v1/evenements/export</code> renvoie les mêmes événements
 filtrés dans le même ordre, sans limite, en classeur XLSX (feuille
 Lisez-moi + une ligne par événement avec adresse, téléphone RPPS et
 statut de la structure), aussi par le bouton « Export XLSX » de la page

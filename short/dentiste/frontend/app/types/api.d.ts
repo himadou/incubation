@@ -1321,6 +1321,13 @@ export interface components {
              * @description événements du même lieu sous les mêmes filtres (avant la limite)
              */
             nb_evenements_lieu?: number | null;
+            /** Complement Adresse */
+            complement_adresse?: string | null;
+            /**
+             * Etablissement
+             * @description établissement de santé (clinique, hôpital) d'après l'adresse RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat
+             */
+            etablissement?: string | null;
         };
         /** Facette */
         Facette: {

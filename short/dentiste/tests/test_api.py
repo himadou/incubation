@@ -452,6 +452,8 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert len(lignes) - 1 == len(attendus) > 0 and all(l[2] == "Nouveau cabinet" for l in lignes[1:])
     garde = {k: v for k, v in wb["Lisez-moi"].iter_rows(values_only=True)}
     assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes"] == str(len(attendus))
+    assert "clinique" in garde["etablissement"] and "etablissement" in lignes[0]
+    assert all("etablissement" in e and "complement_adresse" in e for e in ev)
     sens = list(wb["Signification"].iter_rows(values_only=True))
     assert [l[0] for l in sens[1:]] == [historique.LIBELLES[t] for t in historique.TYPES_EVENEMENT]
     assert all(all(l) for l in sens[1:]) and "retraite" in dict((l[0], l[2]) for l in sens)["Disparu"]
@@ -946,3 +948,19 @@ def test_perimetre_ajoute_les_detachees(tmp_path, monkeypatch):
     assert lignes == [("A", "3 rue a", False, _date(2026, 11, 25)), ("K", "1 PLACE PAUL JAMOT", True, _date(2026, 11, 19))]
     con.execute("CREATE TABLE s2 AS SELECT 'A' AS id_structure")
     assert perimetre.ajouter_detachees(con, None, "2026-11-25", "s2") == 0      # pas d'historique pour ce jour
+
+
+def test_historique_site_en_etablissement():
+    """01/12/2026 : chirurgienne orale à la « CLINIQUE DE L ATLANTIQUE » (complément d'adresse), non confirmée
+    par le standard : signalée. « rue de l'Hôpital » et une « clinique dentaire » ne le sont pas."""
+    con = duckdb.connect()
+    cas = [("CLINIQUE DE L ATLANTIQUE", "26 RUE DU MOULIN DES JUSTICES", "CLINIQUE DE L ATLANTIQUE"),
+           ("Centre Hospitalier de Lens", "99 rue x", "Centre Hospitalier de Lens"),
+           (None, "POLYCLINIQUE STE MARGUERITE", "POLYCLINIQUE STE MARGUERITE"),
+           (None, "34 BOULEVARD DE L'HÔPITAL", None),
+           ("CLINIQUE DENTAIRE MUTUALISTE", "1 rue y", None),
+           ("CLINIQUET", "1 rue z", None),
+           (None, None, None)]
+    for complement, adresse, attendu in cas:
+        assert con.execute(f"SELECT {historique._etablissement_sql('c', 'a')} FROM (SELECT ?::VARCHAR c, ?::VARCHAR a)",
+                           [complement, adresse]).fetchone()[0] == attendu, (complement, adresse)

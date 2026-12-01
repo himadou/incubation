@@ -386,12 +386,15 @@ the file (paid orders only), delivery log with downloads</td>
 Recrutement around them. Events (appearances, new practitioners, moves,
 contact changes, successions, attachments, detachments, disappearances)
 with filters, sort by date (default) or by place (communes with the most
-events first, with their count), blocked days, alerts, « Mettre à jour »
-button (checks first: a task already running, an archived extraction not
-yet in the history, a failed rebuild, a new ANS publication on
-data.gouv.fr; launches only what is needed, otherwise says why), XLSX
-export; meanings in <a href="#what-a-history-event-means">What a history
-event means</a></td>
+events first, with their count), « En établissement » badge (the RPPS
+address names a clinic or hospital: often sessions or an operating
+theatre rather than a practice, and the switchboard may not know the
+practitioner, so call their main practice), blocked days, alerts, «
+Mettre à jour » button (checks first: a task already running, an
+archived extraction not yet in the history, a failed rebuild, a new ANS
+publication on data.gouv.fr; launches only what is needed, otherwise
+says why), XLSX export; meanings in <a
+href="#what-a-history-event-means">What a history event means</a></td>
 </tr>
 <tr class="odd">
 <td><strong>Oppositions</strong></td>
@@ -689,11 +692,14 @@ and the <code>tache_id</code> to follow; and
 <code>tri=lieu</code>: communes with the most events first, then the
 most recent; place = commune INSEE code, else postal code;
 <code>nb_evenements_lieu</code> counts the events of the place under the
-same filters, before the limit); <code>GET /v1/evenements/export</code>
-returns the same filtered events in the same order, without limit, as an
-XLSX workbook (cover sheet + one row per event with the structure’s
-address, RPPS phone and status), also the « Export XLSX » button on the
-Historique page.</li>
+same filters, before the limit; <code>etablissement</code>: the health
+establishment named by the address complement, or by an address that
+starts with it (« rue de l’Hôpital » and « clinique dentaire » do not
+count), a signal computed on read, not a rule);
+<code>GET /v1/evenements/export</code> returns the same filtered events
+in the same order, without limit, as an XLSX workbook (cover sheet + one
+row per event with the structure’s address, RPPS phone and status), also
+the « Export XLSX » button on the Historique page.</li>
 <li><strong>Business base:</strong> <code>data/app.sqlite</code>
 (prospects, conversations, clients, orders, deliveries, subscriptions,
 opt-outs, tasks). Schema changes go through numbered migrations in

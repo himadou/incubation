@@ -152,6 +152,13 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
       </template>
       <template #lieu-cell="{ row }">
         {{ row.original.code_postal }} {{ row.original.commune }}
+        <span v-if="row.original.complement_adresse" class="text-xs text-muted block">{{ row.original.complement_adresse }}</span>
+        <UTooltip
+          v-if="row.original.etablissement"
+          :text="`${row.original.etablissement} : site dans un établissement de santé, souvent des vacations ou un bloc opératoire plutôt qu'un cabinet. Le standard ne connaît pas toujours le praticien : appelez plutôt son cabinet principal.`"
+        >
+          <UBadge size="sm" color="warning" variant="subtle" icon="i-lucide-hospital" class="mr-1">En établissement</UBadge>
+        </UTooltip>
         <UBadge v-if="tri === 'lieu' && row.original.nb_evenements_lieu" size="sm" color="neutral" variant="subtle" class="ml-1 tabular-nums">
           {{ row.original.nb_evenements_lieu }} événement{{ row.original.nb_evenements_lieu > 1 ? 's' : '' }}
         </UBadge>

@@ -181,6 +181,9 @@ class Evenement(BaseModel):
     type_structure: str | None = None
     lieu: str | None = Field(None, description="commune (code INSEE), sinon code postal : clé du tri par lieu")
     nb_evenements_lieu: int | None = Field(None, description="événements du même lieu sous les mêmes filtres (avant la limite)")
+    complement_adresse: str | None = None
+    etablissement: str | None = Field(None, description="établissement de santé (clinique, hôpital) d'après l'adresse "
+                                      "RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat")
 
 
 class SourceContact(BaseModel):

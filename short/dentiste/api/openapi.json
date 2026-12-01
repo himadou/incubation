@@ -4847,6 +4847,29 @@
             ],
             "title": "Nb Evenements Lieu",
             "description": "événements du même lieu sous les mêmes filtres (avant la limite)"
+          },
+          "complement_adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complement Adresse"
+          },
+          "etablissement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etablissement",
+            "description": "établissement de santé (clinique, hôpital) d'après l'adresse RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat"
           }
         },
         "type": "object",

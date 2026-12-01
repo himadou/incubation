@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 from test_pipeline import COMMUNES, act, write_snapshot
 
-from prospection import completer, contenus, correction, fichier, geo, mesure, opposition, perimetre, vente
+from prospection import completer, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, vente
 from prospection.dedup import group_sites, propagate_contacts
 from prospection.enrich import ameli as ameli_enrich
 from prospection.enrich import email, manuel, phones, siret
@@ -259,6 +259,7 @@ def v4env(tmp_path, monkeypatch):
         monkeypatch.setattr(mod, "RAW_DIR", raw)
     monkeypatch.setattr(geo, "REF_PATH", ref)
     monkeypatch.setattr(perimetre, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(historique, "DATA_DIR", tmp_path)    # jamais l'historique réel (même date d'extraction)
     monkeypatch.setattr(opposition, "COMMUNE", tmp_path / "opposition.csv")
     monkeypatch.setattr(email, "CACHE", tmp_path / "mx.json")
     monkeypatch.setattr(siret, "CACHE_DIR", tmp_path / "cache-api")

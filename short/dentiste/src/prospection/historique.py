@@ -764,6 +764,26 @@ def etat_courant(aujourd_hui: date | None = None) -> dict | None:
 TRIS_EVENEMENT = ("date", "lieu")
 # lieu d'un événement : la commune (code INSEE), sinon le code postal (toujours rempli)
 _LIEU = "COALESCE(NULLIF(s.code_commune, ''), e.code_postal)"
+# Site dans un établissement de santé (clinique, hôpital…) : souvent des vacations ou un bloc opératoire, pas un
+# cabinet ; le standard ne connaît pas toujours le praticien (01/12/2026 : chirurgienne orale à la Clinique de
+# l'Atlantique, non confirmée par téléphone). Lu dans le complément d'adresse, ou dans l'adresse quand elle
+# commence par l'établissement (« rue de l'Hôpital » n'en est pas un) ; une « clinique dentaire » est un
+# cabinet ou un centre de santé, pas un établissement.
+ETABLISSEMENT_TEXTE = ("Site dans un établissement de santé (clinique, hôpital) d'après l'adresse RPPS : souvent des "
+                       "vacations ou un bloc opératoire, pas un cabinet ; le standard ne connaît pas toujours le "
+                       "praticien : appeler plutôt son cabinet principal. Un signal, pas un constat.")
+MOTS_ETABLISSEMENT = r"(POLYCLINIQUE|CLINIQUE|HOPITAL|HOPITAUX|CENTRE HOSPITALIER|CHU|CHR|CHI|AP-?HP|GHU)"
+
+
+def _etablissement_sql(complement: str, adresse: str) -> str:
+    """Expression SQL : le libellé de l'établissement de santé du site, sinon NULL."""
+    def norm(x: str) -> str:
+        return f"strip_accents(upper(coalesce({x}, '')))"
+    pas_dentaire = r"'\bCLINIQUES? DENTAIRES?\b'"
+    return (f"CASE WHEN regexp_matches({norm(complement)}, '\\b{MOTS_ETABLISSEMENT}\\b') "
+            f"AND NOT regexp_matches({norm(complement)}, {pas_dentaire}) THEN {complement} "
+            f"WHEN regexp_matches({norm(adresse)}, '^\\s*{MOTS_ETABLISSEMENT}\\b') "
+            f"AND NOT regexp_matches({norm(adresse)}, {pas_dentaire}) THEN {adresse} END")
 
 
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
@@ -789,7 +809,12 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     if departements:
         where.append(f"departement IN ({', '.join('?' * len(departements))})")
         params += departements
+    con = duckdb.connect()
+    colonnes = {c[0] for c in con.execute(
+        f"DESCRIBE SELECT * FROM read_parquet('{d / 'structure.parquet'}')").fetchall()}
+    complement = "s.complement_adresse" if "complement_adresse" in colonnes else "NULL::VARCHAR"
     sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.code_commune, s.type_structure, s.adresse, "
+           f"{complement} AS complement_adresse, {_etablissement_sql(complement, 's.adresse')} AS etablissement, "
            f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, "
            f"COUNT(*) OVER (PARTITION BY {_LIEU}) AS nb_evenements_lieu "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
@@ -797,7 +822,6 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
            + ("WHERE " + " AND ".join(f"e.{w}" for w in where) if where else "")
            + (" ORDER BY nb_evenements_lieu DESC, s.commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
               else " ORDER BY jour DESC, type, id_structure") + (f" LIMIT {int(limite)}" if limite else ""))
-    con = duckdb.connect()
     try:
         cur = con.execute(sql, params)
         cols = [c[0] for c in cur.description]
@@ -917,7 +941,8 @@ SIGNIFICATION = {
 COLONNES_EXPORT = [
     ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
     ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
-    ("type_structure", "type_structure"), ("adresse", "adresse"), ("code_postal", "code_postal"),
+    ("type_structure", "type_structure"), ("adresse", "adresse"), ("complement_adresse", "complement_adresse"),
+    ("etablissement", "etablissement"), ("code_postal", "code_postal"),
     ("commune", "commune"), ("departement", "departement"), ("nb_evenements_lieu", "nb_evenements_lieu"),
     ("telephone_rpps", "telephone_rpps"),
     ("statut_structure", "statut_structure"), ("rpps", "rpps"), ("id_precedent", "id_precedent"),
@@ -953,6 +978,7 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
         ("Tri", "par lieu : les communes qui ont le plus d'événements d'abord, puis les plus récents" if tri == "lieu"
                 else "par date : les plus récents d'abord"),
         ("nb_evenements_lieu", "Événements de la même commune (sinon du même code postal) sous les mêmes filtres."),
+        ("etablissement", ETABLISSEMENT_TEXTE),
         ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
                              "tous les jours)."),
         ("Événements", "Feuille « Signification » : pour chaque événement, ce que le RPPS montre, ses causes "
