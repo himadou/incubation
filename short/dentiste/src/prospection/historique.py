@@ -78,7 +78,7 @@ from typing import Callable
 
 import duckdb
 
-from . import DATA_DIR
+from . import DATA_DIR, categories
 from .diff import meme_adresse_sql, partage_sql
 from .ingest import rpps
 
@@ -786,48 +786,94 @@ def _etablissement_sql(complement: str, adresse: str) -> str:
             f"AND NOT regexp_matches({norm(adresse)}, {pas_dentaire}) THEN {adresse} END")
 
 
+# Catégorie pour un labo (``categories.py``), calculée à la lecture : un « Nouveau cabinet » dont le titulaire
+# était collaborateur ou salarié à la même adresse (même code postal et même numéro de voie, lus à la fin du
+# ``detail``) est une reprise ; ailleurs, une installation ; « nouveau site », un nouveau lieu.
+_ANCIEN = "regexp_extract(e.detail, 'exerçait à .*, ([^,]*), ([^,]*)$', {})"
+
+
+def _numero(x: str) -> str:
+    return f"replace(regexp_extract(upper(strip_accents(coalesce({x}, ''))), '^\\s*([0-9]+\\s*[A-Z]?)\\b', 1), ' ', '')"
+
+
+def _voie(x: str) -> str:
+    return f"regexp_replace(upper(strip_accents(coalesce({x}, ''))), '[^A-Z0-9]', '', 'g')"
+
+
+_MEME_ADRESSE_COLLABORATEUR = (
+    f"({_ANCIEN.format(2)} = coalesce(s.code_postal, e.code_postal) AND CASE "
+    f"WHEN {_numero(_ANCIEN.format(1))} <> '' AND {_numero('s.adresse')} <> '' "
+    f"THEN {_numero(_ANCIEN.format(1))} = {_numero('s.adresse')} "
+    f"ELSE {_voie(_ANCIEN.format(1))} = {_voie('s.adresse')} END)")
+_CATEGORIE = f"""CASE
+    WHEN e.type = 'apparu' AND e.detail LIKE 'nouveau site%' THEN 'nouveau_lieu'
+    WHEN e.type = 'apparu' AND e.detail LIKE 'collaborateur%' AND {_MEME_ADRESSE_COLLABORATEUR} THEN 'reprise'
+    WHEN e.type = 'apparu' THEN 'installation'
+    WHEN e.type = 'demenage' AND e.detail LIKE 'adresse précédente : |%' THEN 'administratif'
+    WHEN e.type = 'demenage' THEN 'nouveau_lieu'
+    WHEN e.type = 'praticien_nouveau' THEN 'equipe'
+    WHEN e.type = 'disparu' THEN 'depart'
+    WHEN e.type = 'contact_modifie' THEN 'contact'
+    ELSE 'administratif' END"""
+
+
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
-               departements: list[str] | None = None, limite: int | None = 500, tri: str = "date") -> list[dict]:
+               departements: list[str] | None = None, limite: int | None = 500, tri: str = "date",
+               categories_: list[str] | None = None) -> list[dict]:
     """Événements de la version courante (``limite`` None : tous). ``tri`` « date » : les plus récents d'abord ;
     « lieu » : les communes qui ont le plus d'événements d'abord, puis les plus récents. ``nb_evenements_lieu``
-    compte les événements de la même commune sous les mêmes filtres, avant la limite."""
+    compte les événements de la même commune sous les mêmes filtres, avant la limite. ``categories_`` :
+    catégories pour un labo à garder (``categories.CODES_EVENEMENT``) ; chaque ligne porte ``categorie``,
+    ``categorie_libelle``, ``priorite`` et ``que_faire``."""
     if tri not in TRIS_EVENEMENT:
         raise ValueError(f"tri inconnu : {tri}")
+    inconnues = set(categories_ or []) - set(categories.CODES_EVENEMENT)
+    if inconnues:
+        raise ValueError(f"catégorie inconnue : {', '.join(sorted(inconnues))}")
     d = courant()
     if not d:
         return []
     where, params = [], []
     if types:
-        where.append(f"type IN ({', '.join('?' * len(types))})")
+        where.append(f"e.type IN ({', '.join('?' * len(types))})")
         params += types
     if du:
-        where.append("jour >= ?")
+        where.append("e.jour >= ?")
         params.append(du)
     if au:
-        where.append("jour <= ?")
+        where.append("e.jour <= ?")
         params.append(au)
     if departements:
-        where.append(f"departement IN ({', '.join('?' * len(departements))})")
+        where.append(f"e.departement IN ({', '.join('?' * len(departements))})")
         params += departements
+    filtre_cat = ""
+    if categories_:
+        filtre_cat = f"WHERE categorie IN ({', '.join('?' * len(categories_))})"
+        params += list(categories_)
     con = duckdb.connect()
     colonnes = {c[0] for c in con.execute(
         f"DESCRIBE SELECT * FROM read_parquet('{d / 'structure.parquet'}')").fetchall()}
     complement = "s.complement_adresse" if "complement_adresse" in colonnes else "NULL::VARCHAR"
-    sql = (f"SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.code_commune, s.type_structure, s.adresse, "
-           f"{complement} AS complement_adresse, {_etablissement_sql(complement, 's.adresse')} AS etablissement, "
-           f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, "
-           f"COUNT(*) OVER (PARTITION BY {_LIEU}) AS nb_evenements_lieu "
+    sql = (f"WITH b AS (SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.code_commune, s.type_structure, "
+           f"s.adresse, {complement} AS complement_adresse, "
+           f"{_etablissement_sql(complement, 's.adresse')} AS etablissement, "
+           f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, {_CATEGORIE} AS categorie "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
-           + ("WHERE " + " AND ".join(f"e.{w}" for w in where) if where else "")
-           + (" ORDER BY nb_evenements_lieu DESC, s.commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
+           + ("WHERE " + " AND ".join(where) if where else "") + ") "
+           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b {filtre_cat}"
+           + (" ORDER BY nb_evenements_lieu DESC, commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
               else " ORDER BY jour DESC, type, id_structure") + (f" LIMIT {int(limite)}" if limite else ""))
     try:
         cur = con.execute(sql, params)
         cols = [c[0] for c in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+        lignes = [dict(zip(cols, r)) for r in cur.fetchall()]
     finally:
         con.close()
+    for e in lignes:
+        c = categories.PAR_CODE[e["categorie"]]
+        e.update(categorie_libelle=c.libelle, priorite=c.priorite, que_faire=c.que_faire)
+    return lignes
 
 
 # --- export XLSX (vérification à la main) -----------------------------------------------------------
@@ -939,6 +985,7 @@ SIGNIFICATION = {
     ),
 }
 COLONNES_EXPORT = [
+    ("categorie", "categorie_libelle"), ("priorite", "priorite"), ("que_faire", "que_faire"),
     ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
     ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
     ("type_structure", "type_structure"), ("adresse", "adresse"), ("complement_adresse", "complement_adresse"),
@@ -950,19 +997,26 @@ COLONNES_EXPORT = [
 ]
 
 
+_I_EVENEMENT = [c for c, _ in COLONNES_EXPORT].index("evenement")
+
+
 def exporter(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
-             departements: list[str] | None = None, path: Path | None = None, tri: str = "date") -> Path:
-    """Classeur XLSX des événements filtrés (tous, sans limite) avec une feuille « Lisez-moi ».
+             departements: list[str] | None = None, path: Path | None = None, tri: str = "date",
+             categories_: list[str] | None = None) -> Path:
+    """Classeur XLSX des événements filtrés (tous, sans limite) : feuilles « Guide » (catégories pour un labo,
+    définitions, exemples), « Lisez-moi », « Événements », « Signification ».
     Adresse, téléphone RPPS et statut sont ceux de la dernière présence de la structure."""
     from openpyxl import Workbook
 
     from .export import add_cover_sheet, add_table_sheet, date_courte
 
-    lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None, tri=tri)
+    lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None, tri=tri,
+                        categories_=categories_)
     etat = etat_courant() or {}
     path = path or DATA_DIR / "out" / "historique" / f"historique-evenements-{date.today().isoformat()}.xlsx"
     path.parent.mkdir(parents=True, exist_ok=True)
     filtres = "; ".join(x for x in (
+        "catégories : " + ", ".join(categories.PAR_CODE[c].libelle for c in categories_) if categories_ else "",
         "événements : " + ", ".join(LIBELLES.get(t, t) for t in types) if types else "",
         "départements : " + ", ".join(departements) if departements else "",
         f"du {date_courte(du.isoformat())}" if du else "", f"au {date_courte(au.isoformat())}" if au else "",
@@ -975,6 +1029,11 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
                         f"{date_courte(etat['derniere'])}" if etat.get("premiere") else "aucune"),
         ("Filtres", filtres),
         ("Lignes", str(len(lignes))),
+        ("Catégories", "Feuille « Guide » : les 6 catégories utiles à un labo (Installation, Reprise d'un "
+                       "cabinet, Nouveau lieu, Équipe qui s'agrandit, Départ d'un dentiste, Contact mis à jour), "
+                       "avec leur définition, ce que le labo peut en faire et un exemple inventé ; « Administratif » "
+                       "regroupe les changements d'écriture sans réalité sur le terrain. Priorité 1 : à appeler "
+                       "d'abord (hypothèse de jugement, pas une mesure)."),
         ("Tri", "par lieu : les communes qui ont le plus d'événements d'abord, puis les plus récents" if tri == "lieu"
                 else "par date : les plus récents d'abord"),
         ("nb_evenements_lieu", "Événements de la même commune (sinon du même code postal) sous les mêmes filtres."),
@@ -993,10 +1052,11 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
     rows = []
     for e in lignes:
         r = [e.get(cle) for _, cle in COLONNES_EXPORT]
-        r[2] = LIBELLES.get(r[2], r[2])
+        r[_I_EVENEMENT] = LIBELLES.get(r[_I_EVENEMENT], r[_I_EVENEMENT])
         rows.append([v.isoformat() if isinstance(v, date) else v for v in r])
     add_table_sheet(wb, "Événements", [c for c, _ in COLONNES_EXPORT], rows,
-                    widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 18})
+                    widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 18, "categorie": 22,
+                            "que_faire": 50})
     sig = add_table_sheet(wb, "Signification", ["evenement", "ce_que_montre_le_rpps", "causes_possibles", "a_verifier"],
                     [[LIBELLES[t], *SIGNIFICATION[t]] for t in TYPES_EVENEMENT],
                     widths={"evenement": 18, "ce_que_montre_le_rpps": 50, "causes_possibles": 70,
@@ -1005,5 +1065,6 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
     for ligne in sig.iter_rows(min_row=2):
         for cell in ligne:
             cell.alignment = Alignment(wrap_text=True, vertical="top")
+    categories.ajouter_guide(wb)
     wb.save(path)
     return path

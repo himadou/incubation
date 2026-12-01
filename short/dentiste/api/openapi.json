@@ -570,6 +570,36 @@
               "title": "Tri"
             },
             "description": "date : plus récents d'abord ; lieu : communes qui ont le plus d'événements d'abord"
+          },
+          {
+            "name": "categorie",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "installation",
+                      "reprise",
+                      "nouveau_lieu",
+                      "equipe",
+                      "depart",
+                      "contact",
+                      "administratif"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "catégories pour un labo (GET /v1/referentiels : categories_evenement)",
+              "title": "Categorie"
+            },
+            "description": "catégories pour un labo (GET /v1/referentiels : categories_evenement)"
           }
         ],
         "responses": {
@@ -693,6 +723,34 @@
               "type": "string",
               "default": "date",
               "title": "Tri"
+            }
+          },
+          {
+            "name": "categorie",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "installation",
+                      "reprise",
+                      "nouveau_lieu",
+                      "equipe",
+                      "depart",
+                      "contact",
+                      "administratif"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Categorie"
             }
           }
         ],
@@ -3474,6 +3532,73 @@
         ],
         "title": "BilanImport"
       },
+      "CategorieLabo": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "priorite": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priorite",
+            "description": "1 = à appeler d'abord ; vide = rien à prospecter"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "pour_le_labo": {
+            "type": "string",
+            "title": "Pour Le Labo"
+          },
+          "que_faire": {
+            "type": "string",
+            "title": "Que Faire"
+          },
+          "exemple": {
+            "type": "string",
+            "title": "Exemple"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine"
+          },
+          "dans_fichier": {
+            "type": "boolean",
+            "title": "Dans Fichier"
+          },
+          "par_defaut": {
+            "type": "boolean",
+            "title": "Par Defaut",
+            "description": "affichée par défaut dans l'historique (l'administratif est masqué)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "libelle",
+          "definition",
+          "pour_le_labo",
+          "que_faire",
+          "exemple",
+          "origine",
+          "dans_fichier",
+          "par_defaut"
+        ],
+        "title": "CategorieLabo",
+        "description": "Catégorie d'événement pour un labo (``categories.py``) : définition et exemple inventé."
+      },
       "ChampConversation": {
         "properties": {
           "nom": {
@@ -4858,6 +4983,42 @@
               }
             ],
             "title": "Complement Adresse"
+          },
+          "categorie": {
+            "type": "string",
+            "enum": [
+              "installation",
+              "reprise",
+              "nouveau_lieu",
+              "equipe",
+              "depart",
+              "contact",
+              "administratif"
+            ],
+            "title": "Categorie",
+            "description": "catégorie pour un labo",
+            "default": "administratif"
+          },
+          "categorie_libelle": {
+            "type": "string",
+            "title": "Categorie Libelle",
+            "default": ""
+          },
+          "priorite": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priorite"
+          },
+          "que_faire": {
+            "type": "string",
+            "title": "Que Faire",
+            "default": ""
           },
           "etablissement": {
             "anyOf": [
@@ -7208,6 +7369,13 @@
             "type": "array",
             "title": "Types Evenement"
           },
+          "categories_evenement": {
+            "items": {
+              "$ref": "#/components/schemas/CategorieLabo"
+            },
+            "type": "array",
+            "title": "Categories Evenement"
+          },
           "prix": {
             "additionalProperties": {
               "type": "number"
@@ -7230,6 +7398,7 @@
           "colonnes",
           "colonnes_essentielles",
           "types_evenement",
+          "categories_evenement",
           "prix",
           "labos"
         ],

@@ -394,19 +394,22 @@ téléchargements</td>
 </tr>
 <tr class="even">
 <td><strong>Historique</strong></td>
-<td>« Labos à proximité » sur les cabinets nouveaux, déménagés ou repris
-ouvre Recrutement autour d’eux. Événements (apparitions, nouveaux
-praticiens, déménagements, contacts modifiés, successions,
-rattachements, détachements, disparitions) avec filtres, tri par date
-(défaut) ou par lieu (communes qui ont le plus d’événements d’abord,
-avec leur nombre), badge « En établissement » (l’adresse RPPS nomme une
-clinique ou un hôpital : souvent des vacations ou un bloc opératoire
-plutôt qu’un cabinet, et le standard ne connaît pas toujours le
-praticien : appeler son cabinet principal), jours bloqués, alertes,
-bouton « Mettre à jour » (vérifie d’abord : tâche déjà en cours,
-extraction archivée absente de l’historique, reconstruction en échec,
-nouvelle publication de l’ANS sur data.gouv.fr ; ne lance que ce qui est
-nécessaire, sinon dit pourquoi), export XLSX ; signification dans <a
+<td>Événements regroupés en <a
+href="#catégories-pour-un-labo-de-prothèse">catégories pour un labo</a>
+(filtre, badge ; l’administratif est masqué par défaut). « Labos à
+proximité » sur les cabinets nouveaux, déménagés ou repris ouvre
+Recrutement autour d’eux. Événements (apparitions, nouveaux praticiens,
+déménagements, contacts modifiés, successions, rattachements,
+détachements, disparitions) avec filtres, tri par date (défaut) ou par
+lieu (communes qui ont le plus d’événements d’abord, avec leur nombre),
+badge « En établissement » (l’adresse RPPS nomme une clinique ou un
+hôpital : souvent des vacations ou un bloc opératoire plutôt qu’un
+cabinet, et le standard ne connaît pas toujours le praticien : appeler
+son cabinet principal), jours bloqués, alertes, bouton « Mettre à jour »
+(vérifie d’abord : tâche déjà en cours, extraction archivée absente de
+l’historique, reconstruction en échec, nouvelle publication de l’ANS sur
+data.gouv.fr ; ne lance que ce qui est nécessaire, sinon dit pourquoi),
+export XLSX ; signification dans <a
 href="#ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire un
 événement</a></td>
 </tr>
@@ -916,6 +919,114 @@ automatiquement ; la page et l’API tournent en local uniquement. -
 Prospecter des labos à partir de Sirene (B2B, intérêt légitime,
 information au premier contact) est un point à faire valider par un
 avocat (<code>docs/questions-avocat.md</code>, question 23).</p>
+<h2 id="catégories-pour-un-labo-de-prothèse">Catégories pour un labo de
+prothèse</h2>
+<p>Un gérant de labo se pose une question : « ce dentiste choisit-il, ou
+revoit-il, ses fournisseurs ? ». Plus de la moitié des événements de
+l’historique n’ont aucune réalité sur le terrain (identifiant changé par
+l’ANS, société créée par le même dentiste à la même adresse…) : les
+événements sont donc regroupés en 6 catégories, plus « Administratif »
+(<code>categories.py</code>, une seule source pour l’historique, l’API
+et le fichier client). Chacune a une définition, ce que le labo peut en
+faire et un exemple inventé (aucun vrai nom : le fichier circule chez
+les clients), dans la feuille « Guide », première feuille des deux
+classeurs. Les priorités sont une <strong>hypothèse</strong> de
+jugement, pas une mesure.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Catégorie</th>
+<th>Priorité</th>
+<th>Définition</th>
+<th>Événements RPPS regroupés</th>
+<th>Nombre (19/11–01/12/2026)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Installation</td>
+<td>1</td>
+<td>Un dentiste ouvre son propre cabinet à une nouvelle adresse :
+première installation, ou collaborateur ou salarié qui s’installe à son
+compte</td>
+<td>Nouveau cabinet : première installation, collaborateur ou salarié
+devenu titulaire à une <strong>autre</strong> adresse</td>
+<td>13</td>
+</tr>
+<tr class="even">
+<td>Reprise d’un cabinet</td>
+<td>1</td>
+<td>Un nouveau titulaire dans un cabinet existant : son collaborateur ou
+salarié en devient titulaire ou associé, à la <strong>même</strong>
+adresse (même code postal et même numéro de voie, lus à la fin du
+<code>detail</code>)</td>
+<td>Nouveau cabinet : collaborateur ou salarié devenu titulaire à la
+même adresse</td>
+<td>11</td>
+</tr>
+<tr class="odd">
+<td>Nouveau lieu</td>
+<td>2</td>
+<td>Un dentiste installé déménage ou ouvre un second lieu (second
+cabinet, vacations en clinique)</td>
+<td>Déménagement ; Nouveau cabinet « nouveau site »</td>
+<td>50</td>
+</tr>
+<tr class="even">
+<td>Équipe qui s’agrandit</td>
+<td>2</td>
+<td>Un praticien de plus dans un cabinet existant</td>
+<td>Nouveau praticien</td>
+<td>9</td>
+</tr>
+<tr class="odd">
+<td>Départ d’un dentiste</td>
+<td>3</td>
+<td>La structure a quitté le RPPS ; le <code>detail</code> dit ce que
+deviennent ses praticiens</td>
+<td>Disparu</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Contact mis à jour</td>
+<td>3</td>
+<td>Téléphone ou e-mail changé</td>
+<td>Contact modifié</td>
+<td>37</td>
+</tr>
+<tr class="odd">
+<td>Administratif</td>
+<td>—</td>
+<td>Écriture sans changement sur le terrain ; masqué par défaut</td>
+<td>Rattachée, Détachée, Succession, Changement administratif, Réapparu,
+déménagement depuis une adresse vide</td>
+<td>169</td>
+</tr>
+</tbody>
+</table>
+<p>La page Historique a un filtre « Catégories » (toutes sauf
+Administratif par défaut) et un badge coloré dont l’infobulle donne la
+définition et quoi faire ; <code>GET /v1/evenements</code> et
+<code>/export</code> prennent <code>categorie</code> (répétable), chaque
+événement porte <code>categorie</code>, <code>categorie_libelle</code>,
+<code>priorite</code>, <code>que_faire</code> ;
+<code>GET /v1/referentiels</code> → <code>categories_evenement</code>
+les liste avec définitions et exemples. Dans le fichier client, les
+premières colonnes <code>categorie</code>, <code>priorite</code>,
+<code>que_faire</code> donnent à chaque structure sa catégorie la plus
+prioritaire parmi les événements de la période (par défaut : les 90
+jours avant l’extraction, <code>fichier.RECENT_JOURS</code>), la plus
+récente à égalité ; sans historique publié, <code>statut</code>
+<code>nouveau</code> donne Installation et <code>déménagé</code> Nouveau
+lieu ; sinon « Établi ». Départ et Administratif ne sont jamais dans le
+fichier.</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un

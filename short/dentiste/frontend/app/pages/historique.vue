@@ -3,10 +3,16 @@ import type { TableColumn } from '@nuxt/ui'
 import type { EtatHistorique, Evenement, Tache } from '~/types'
 
 const api = useApi()
-const { zones, charger: chargerZones } = useReferentiels()
+const { zones, referentiels, charger: chargerZones } = useReferentiels()
 const etat = ref<EtatHistorique | null>()
 const evenements = ref<Evenement[]>([])
 const types = ref<string[]>([])
+// catégories pour un labo (backend : categories.py) ; l'administratif est masqué par défaut
+type CodeCategorie = NonNullable<Evenement['categorie']>
+const categories = ref<CodeCategorie[]>([])
+const CATEGORIES = computed(() => referentiels.value?.categories_evenement ?? [])
+const CATEGORIE = computed(() => Object.fromEntries(CATEGORIES.value.map(c => [c.code, c])))
+const COULEUR_PRIORITE: Record<number, 'error' | 'warning' | 'info'> = { 1: 'error', 2: 'warning', 3: 'info' }
 const departements = ref<string[]>([])
 const du = ref('')
 const au = ref('')
@@ -27,17 +33,19 @@ async function charger() {
     params: { query: {
       type: types.value.length ? types.value : undefined,
       departement: departements.value.length ? departements.value : undefined,
-      du: du.value || undefined, au: au.value || undefined, limite: LIMITE, tri: tri.value
+      du: du.value || undefined, au: au.value || undefined, limite: LIMITE, tri: tri.value,
+      categorie: categories.value.length ? categories.value : undefined
     } }
   }))) ?? []
   chargement.value = false
 }
 onMounted(async () => {
   await chargerZones()
+  categories.value = CATEGORIES.value.filter(c => c.par_defaut).map(c => c.code as CodeCategorie)
   etat.value = await appel(api.GET('/v1/historique'))
   await charger()
 })
-watch([types, departements, du, au, tri], charger, { deep: true })
+watch([types, categories, departements, du, au, tri], charger, { deep: true })
 
 // « Mettre à jour » : l'API vérifie d'abord si c'est nécessaire et ne lance que la tâche utile (jamais en double) ;
 // un archivage est suivi de la reconstruction que le worker enchaîne
@@ -72,6 +80,7 @@ async function mettreAJour() {
 // export XLSX : mêmes filtres que la liste, sans limite
 const lienExport = computed(() => {
   const q = new URLSearchParams()
+  categories.value.forEach(c => q.append('categorie', c))
   types.value.forEach(t => q.append('type', t))
   departements.value.forEach(d => q.append('departement', d))
   if (du.value) q.set('du', du.value)
@@ -83,6 +92,7 @@ const lienExport = computed(() => {
 
 const colonnes: TableColumn<Evenement>[] = [
   { accessorKey: 'jour', header: 'Jour' },
+  { accessorKey: 'categorie', header: 'Catégorie' },
   { accessorKey: 'type', header: 'Événement' },
   { id: 'structure', header: 'Structure' },
   { id: 'lieu', header: 'Lieu' },
@@ -124,6 +134,10 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
 
     <div class="flex flex-wrap gap-3 mb-4">
       <USelectMenu
+        v-model="categories" multiple class="w-72" placeholder="Toutes les catégories" value-key="value" aria-label="Catégories"
+        :items="CATEGORIES.map(c => ({ value: c.code as CodeCategorie, label: c.libelle }))"
+      />
+      <USelectMenu
         v-model="types" multiple class="w-72" placeholder="Tous les événements" value-key="value"
         :items="Object.entries(LIBELLES).map(([value, label]) => ({ value, label }))"
       />
@@ -145,7 +159,17 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
       :meta="{ class: { tr: (row: { index: number }) => debutLieu(row.index) ? 'border-t-2 border-accented' : '' } }"
     >
       <template #jour-cell="{ row }">{{ periodeFr(row.original.jour, row.original.jour_precedent) }}</template>
-      <template #type-cell="{ row }"><UBadge variant="subtle">{{ LIBELLES[row.original.type] ?? row.original.type }}</UBadge></template>
+      <template #categorie-cell="{ row }">
+        <UTooltip :text="`${CATEGORIE[row.original.categorie ?? '']?.definition ?? ''} Que faire : ${row.original.que_faire}`">
+          <UBadge
+            :color="row.original.priorite ? COULEUR_PRIORITE[row.original.priorite] : 'neutral'"
+            :variant="row.original.priorite === 1 ? 'solid' : 'subtle'"
+          >
+            {{ row.original.categorie_libelle }}
+          </UBadge>
+        </UTooltip>
+      </template>
+      <template #type-cell="{ row }"><UBadge variant="outline" color="neutral">{{ LIBELLES[row.original.type] ?? row.original.type }}</UBadge></template>
       <template #structure-cell="{ row }">
         {{ row.original.enseigne || row.original.raison_sociale || row.original.id_structure }}
         <span class="text-xs text-muted block">{{ row.original.type_structure }}{{ row.original.rpps ? ` · RPPS ${row.original.rpps}` : '' }}</span>

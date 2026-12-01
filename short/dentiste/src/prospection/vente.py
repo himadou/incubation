@@ -15,7 +15,7 @@ EXTRAIT_LIGNES = 20
 # Colonnes de l'extrait : ce qu'un labo lit pour juger le fichier. Le fichier payant a toutes les
 # colonnes (valeurs RPPS d'origine, identifiants, indicateurs, gestionnaire des centres…).
 EXTRAIT_COLONNES = [
-    "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse", "code_postal", "commune",
+    "categorie", "priorite", "que_faire", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse", "code_postal", "commune",
     "departement", "siret", "praticiens", "nb_praticiens", "telephone", "source_telephone", "email",
     "source_email", "statut", "apparu_le", "distance_km",
 ]

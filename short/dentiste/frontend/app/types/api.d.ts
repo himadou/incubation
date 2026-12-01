@@ -824,6 +824,38 @@ export interface components {
             /** Fichiers */
             fichiers: string[];
         };
+        /**
+         * CategorieLabo
+         * @description Catégorie d'événement pour un labo (``categories.py``) : définition et exemple inventé.
+         */
+        CategorieLabo: {
+            /** Code */
+            code: string;
+            /** Libelle */
+            libelle: string;
+            /**
+             * Priorite
+             * @description 1 = à appeler d'abord ; vide = rien à prospecter
+             */
+            priorite?: number | null;
+            /** Definition */
+            definition: string;
+            /** Pour Le Labo */
+            pour_le_labo: string;
+            /** Que Faire */
+            que_faire: string;
+            /** Exemple */
+            exemple: string;
+            /** Origine */
+            origine: string;
+            /** Dans Fichier */
+            dans_fichier: boolean;
+            /**
+             * Par Defaut
+             * @description affichée par défaut dans l'historique (l'administratif est masqué)
+             */
+            par_defaut: boolean;
+        };
         /** ChampConversation */
         ChampConversation: {
             /** Nom */
@@ -1323,6 +1355,25 @@ export interface components {
             nb_evenements_lieu?: number | null;
             /** Complement Adresse */
             complement_adresse?: string | null;
+            /**
+             * Categorie
+             * @description catégorie pour un labo
+             * @default administratif
+             * @enum {string}
+             */
+            categorie: "installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif";
+            /**
+             * Categorie Libelle
+             * @default
+             */
+            categorie_libelle: string;
+            /** Priorite */
+            priorite?: number | null;
+            /**
+             * Que Faire
+             * @default
+             */
+            que_faire: string;
             /**
              * Etablissement
              * @description établissement de santé (clinique, hôpital) d'après l'adresse RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat
@@ -2103,6 +2154,8 @@ export interface components {
             colonnes_essentielles: string[];
             /** Types Evenement */
             types_evenement: string[];
+            /** Categories Evenement */
+            categories_evenement: components["schemas"]["CategorieLabo"][];
             /** Prix */
             prix: {
                 [key: string]: number;
@@ -2902,6 +2955,8 @@ export interface operations {
                 limite?: number;
                 /** @description date : plus récents d'abord ; lieu : communes qui ont le plus d'événements d'abord */
                 tri?: "date" | "lieu";
+                /** @description catégories pour un labo (GET /v1/referentiels : categories_evenement) */
+                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;
@@ -2937,6 +2992,7 @@ export interface operations {
                 au?: string | null;
                 departement?: string[] | null;
                 tri?: "date" | "lieu";
+                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;

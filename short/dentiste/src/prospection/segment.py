@@ -32,7 +32,7 @@ TYPES_STRUCTURE = {
 }
 STATUTS = {"nouveau": "nouveau", "demenage": "déménagé", "existant": "existant", "detachee": "détachée"}
 COLONNES_ESSENTIELLES = [
-    "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
+    "categorie", "priorite", "que_faire", "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
     "code_postal", "commune", "departement", "siret", "praticiens", "nb_praticiens", "telephone", "email",
     "statut", "apparu_le", "derniere_presence_rpps", "source_et_date", "distance_km",
 ]

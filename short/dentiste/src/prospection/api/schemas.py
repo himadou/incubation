@@ -165,6 +165,23 @@ class EtatHistorique(BaseModel):
         None, description="reconstructions en échec depuis la dernière réussite : la page montre une version ancienne")
 
 
+CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe", "depart", "contact", "administratif"]
+
+
+class CategorieLabo(BaseModel):
+    """Catégorie d'événement pour un labo (``categories.py``) : définition et exemple inventé."""
+    code: str
+    libelle: str
+    priorite: int | None = Field(None, description="1 = à appeler d'abord ; vide = rien à prospecter")
+    definition: str
+    pour_le_labo: str
+    que_faire: str
+    exemple: str
+    origine: str
+    dans_fichier: bool
+    par_defaut: bool = Field(description="affichée par défaut dans l'historique (l'administratif est masqué)")
+
+
 class Evenement(BaseModel):
     jour: date
     type: str
@@ -182,6 +199,10 @@ class Evenement(BaseModel):
     lieu: str | None = Field(None, description="commune (code INSEE), sinon code postal : clé du tri par lieu")
     nb_evenements_lieu: int | None = Field(None, description="événements du même lieu sous les mêmes filtres (avant la limite)")
     complement_adresse: str | None = None
+    categorie: CategorieEvenement = Field("administratif", description="catégorie pour un labo")
+    categorie_libelle: str = ""
+    priorite: int | None = None
+    que_faire: str = ""
     etablissement: str | None = Field(None, description="établissement de santé (clinique, hôpital) d'après l'adresse "
                                       "RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat")
 
@@ -417,6 +438,7 @@ class Referentiels(BaseModel):
     colonnes: list[str]
     colonnes_essentielles: list[str]
     types_evenement: list[str]
+    categories_evenement: list[CategorieLabo]
     prix: dict[str, float]
     labos: ReferentielsLabos
 

@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 from test_pipeline import COMMUNES, act, write_snapshot
 
-from prospection import completer, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, vente
+from prospection import categories, completer, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, vente
 from prospection.dedup import group_sites, propagate_contacts
 from prospection.enrich import ameli as ameli_enrich
 from prospection.enrich import email, manuel, phones, siret
@@ -311,11 +311,18 @@ def test_fichier_end_to_end(v4env):
     csv_text = (out / "cabinets-dentaires-dept-21.csv").read_text(encoding="utf-8-sig")
     assert "Source : RPPS" in csv_text
     wb = load_workbook(out / "cabinets-dentaires-dept-21.xlsx")
-    assert wb.sheetnames == ["Lisez-moi", "Cabinets", "Remplissage"]
+    assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Remplissage"]
     ws = wb["Cabinets"]
     hdr = [c.value for c in ws[1]]
     assert hdr == fichier.COLUMNS
-    rows = {r[0]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    # catégorie pour un labo : sans historique publié, d'après le statut (nouveau = Installation)
+    guide = [l[0] for l in wb["Guide"].iter_rows(min_row=2, values_only=True)]
+    assert guide == [c.libelle for c in categories.CATEGORIES if c.dans_fichier] + ["Établi"]
+    for r in rows.values():
+        attendu = {"nouveau": "Installation", "déménagé": "Nouveau lieu"}.get(r["statut"], "Établi")
+        assert r["categorie"] == attendu and r["que_faire"]
+    assert any(r["categorie"] == "Installation" for r in rows.values())
     assert "S2" not in rows and stats["retirees_opposition"] == 1        # opposition appliquée
     assert "S8" not in rows                                              # hors zone
     assert rows["S1B"]["telephone"] == "+33380000001"
@@ -838,3 +845,21 @@ def test_ameli_regles_seul_fixe_et_adresse_vide():
     assert A.choose([("Luc", "Martin")], "9 RUE C", "21000", index) == (None, "adresse discordante")
     from prospection.enrich.siret import address_match
     assert address_match("08 RUE DU FAUX BAIL", "8 RUE DU FAUX BAIL", "10000")
+
+
+def test_categorie_par_structure_la_plus_prioritaire(monkeypatch):
+    """Fichier client : une structure prend la catégorie la plus prioritaire de ses événements de la période,
+    à égalité la plus récente ; l'administratif et les départs ne comptent pas (filtrés par l'historique)."""
+    from types import SimpleNamespace
+
+    vus = {}
+
+    def evenements(**kw):
+        vus.update(kw)
+        return [{"id_structure": "A", "categorie": "contact"}, {"id_structure": "A", "categorie": "reprise"},
+                {"id_structure": "B", "categorie": "equipe"}, {"id_structure": "B", "categorie": "nouveau_lieu"}]
+    monkeypatch.setattr(historique, "evenements", evenements)
+    pr = SimpleNamespace(snapshot="2026-12-01")
+    assert fichier.categories_structures(pr) == {"A": "reprise", "B": "equipe"}
+    assert str(vus["du"]) == "2026-09-02" and "administratif" not in vus["categories_"]
+    assert "depart" not in vus["categories_"]

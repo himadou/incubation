@@ -382,10 +382,13 @@ the file (paid orders only), delivery log with downloads</td>
 </tr>
 <tr class="even">
 <td><strong>Historique</strong></td>
-<td>« Labos à proximité » on new, moved or taken-over practices opens
-Recrutement around them. Events (appearances, new practitioners, moves,
-contact changes, successions, attachments, detachments, disappearances)
-with filters, sort by date (default) or by place (communes with the most
+<td>Events grouped into <a
+href="#categories-for-a-dental-lab">categories for a dental lab</a>
+(filter, badge; administrative ones hidden by default). « Labos à
+proximité » on new, moved or taken-over practices opens Recrutement
+around them. Events (appearances, new practitioners, moves, contact
+changes, successions, attachments, detachments, disappearances) with
+filters, sort by date (default) or by place (communes with the most
 events first, with their count), « En établissement » badge (the RPPS
 address names a clinic or hospital: often sessions or an operating
 theatre rather than a practice, and the switchboard may not know the
@@ -872,6 +875,111 @@ automatically; the page and the API run locally only. - Prospecting labs
 from Sirene data (B2B, legitimate interest, information at first
 contact) is a point for the lawyer
 (<code>docs/questions-avocat.md</code>, question 23).</p>
+<h2 id="categories-for-a-dental-lab">Categories for a dental lab</h2>
+<p>A lab manager asks one question: « is this dentist choosing, or
+reviewing, their suppliers? ». More than half of the history events have
+no reality on the ground (an identifier changed by the ANS, a company
+created by the same dentist at the same address…), so events are grouped
+into 6 categories plus « Administratif » (<code>categories.py</code>,
+one source for the history, the API and the client file). Each one comes
+with a definition, what the lab can do with it, and an invented example
+(no real name: the file circulates among clients), in the « Guide »
+sheet, the first sheet of both workbooks. Priorities are a judgement
+<strong>hypothesis</strong>, not a measurement.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Category</th>
+<th>Priority</th>
+<th>Definition</th>
+<th>RPPS events grouped</th>
+<th>Count (19/11–01/12/2026)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Installation</td>
+<td>1</td>
+<td>A dentist opens their own practice at a new address: first
+installation, or a collaborator or employee setting up on their own</td>
+<td>Nouveau cabinet: first installation, collaborator or employee turned
+holder at <strong>another</strong> address</td>
+<td>13</td>
+</tr>
+<tr class="even">
+<td>Reprise d’un cabinet</td>
+<td>1</td>
+<td>A new holder in an existing practice: its collaborator or employee
+becomes holder or partner at the <strong>same</strong> address (same
+postal code and street number, read at the end of the
+<code>detail</code>)</td>
+<td>Nouveau cabinet: collaborator or employee turned holder at the same
+address</td>
+<td>11</td>
+</tr>
+<tr class="odd">
+<td>Nouveau lieu</td>
+<td>2</td>
+<td>An established dentist moves or opens a second place (second
+practice, clinic sessions)</td>
+<td>Déménagement; Nouveau cabinet « nouveau site »</td>
+<td>50</td>
+</tr>
+<tr class="even">
+<td>Équipe qui s’agrandit</td>
+<td>2</td>
+<td>One more practitioner in an existing practice</td>
+<td>Nouveau praticien</td>
+<td>9</td>
+</tr>
+<tr class="odd">
+<td>Départ d’un dentiste</td>
+<td>3</td>
+<td>The structure left the RPPS; the <code>detail</code> says what its
+practitioners became</td>
+<td>Disparu</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>Contact mis à jour</td>
+<td>3</td>
+<td>Phone or e-mail changed</td>
+<td>Contact modifié</td>
+<td>37</td>
+</tr>
+<tr class="odd">
+<td>Administratif</td>
+<td>—</td>
+<td>Paperwork with nothing changed on the ground; hidden by default</td>
+<td>Rattachée, Détachée, Succession, Changement administratif, Réapparu,
+move from an empty address</td>
+<td>169</td>
+</tr>
+</tbody>
+</table>
+<p>The Historique page has a « Catégories » filter (all but
+Administratif by default) and a coloured badge whose tooltip gives the
+definition and what to do; <code>GET /v1/evenements</code> and
+<code>/export</code> take <code>categorie</code> (repeatable), each
+event carries <code>categorie</code>, <code>categorie_libelle</code>,
+<code>priorite</code>, <code>que_faire</code>;
+<code>GET /v1/referentiels</code> → <code>categories_evenement</code>
+lists them with definitions and examples. In the client file, the first
+columns <code>categorie</code>, <code>priorite</code>,
+<code>que_faire</code> give each structure its highest-priority category
+among the events of the period (default: the 90 days before the
+extraction, <code>fichier.RECENT_JOURS</code>), the most recent one on a
+tie; without a published history, <code>statut</code>
+<code>nouveau</code> gives Installation and <code>déménagé</code>
+Nouveau lieu; otherwise « Établi ». Départ and Administratif are never
+in the file.</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be

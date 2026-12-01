@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from prospection import conversations, importer, store, taches, vente, worker
+from prospection import categories, conversations, importer, store, taches, vente, worker
 from prospection.api import app as api_app
 from prospection.api import create_app
 
@@ -449,7 +449,23 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     lignes = list(wb["Événements"].iter_rows(values_only=True))
     assert lignes[0] == tuple(c for c, _ in historique.COLONNES_EXPORT)
     attendus = [e for e in ev if e["departement"] == "21"]
-    assert len(lignes) - 1 == len(attendus) > 0 and all(l[2] == "Nouveau cabinet" for l in lignes[1:])
+    i_ev = lignes[0].index("evenement")
+    assert len(lignes) - 1 == len(attendus) > 0 and all(l[i_ev] == "Nouveau cabinet" for l in lignes[1:])
+    assert wb.sheetnames[0] == "Guide" and lignes[0][:3] == ("categorie", "priorite", "que_faire")
+    guide = list(wb["Guide"].iter_rows(values_only=True))
+    assert [l[0] for l in guide[1:]] == [c.libelle for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)]
+    assert all(all(l) for l in guide[1:])                               # définition, exemple… toujours remplis
+    # catégories : filtre, et l'export suit le filtre
+    cats = client.get("/v1/evenements", params={"limite": 5000}).json()
+    assert all(e["categorie_libelle"] == categories.PAR_CODE[e["categorie"]].libelle for e in cats)
+    utiles = client.get("/v1/evenements", params={"limite": 5000, "categorie": list(categories.CODES_PAR_DEFAUT)}).json()
+    assert len(utiles) == sum(e["categorie"] != "administratif" for e in cats) and len(utiles) < len(cats)
+    assert client.get("/v1/evenements", params={"categorie": "inconnue"}).status_code == 422
+    r = client.get("/v1/evenements/export", params={"categorie": "installation"})
+    lignes_cat = list(load_workbook(BytesIO(r.content), read_only=True)["Événements"].iter_rows(values_only=True))
+    assert {l[0] for l in lignes_cat[1:]} <= {"Installation"}
+    ref = client.get("/v1/referentiels").json()["categories_evenement"]
+    assert [c["code"] for c in ref if c["par_defaut"]] == list(categories.CODES_PAR_DEFAUT)
     garde = {k: v for k, v in wb["Lisez-moi"].iter_rows(values_only=True)}
     assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes"] == str(len(attendus))
     assert "clinique" in garde["etablissement"] and "etablissement" in lignes[0]
@@ -964,3 +980,41 @@ def test_historique_site_en_etablissement():
     for complement, adresse, attendu in cas:
         assert con.execute(f"SELECT {historique._etablissement_sql('c', 'a')} FROM (SELECT ?::VARCHAR c, ?::VARCHAR a)",
                            [complement, adresse]).fetchone()[0] == attendu, (complement, adresse)
+
+
+
+def test_historique_categories_pour_un_labo(tmp_path, monkeypatch):
+    """01/12/2026 : un collaborateur devenu titulaire au même cabinet (même code postal et même numéro, adresse
+    écrite autrement) est une reprise ; ailleurs, une installation ; un nouveau site, un nouveau lieu ;
+    un « déménagement » depuis une adresse vide et un rattachement sont administratifs."""
+    d = tmp_path / "historique" / "versions" / "v1"
+    d.mkdir(parents=True)
+    (tmp_path / "historique" / "COURANT").write_text("v1")
+    con = duckdb.connect()
+    con.execute("CREATE TABLE s AS SELECT * FROM (VALUES "
+                "('R', '65 AVENUE JEAN JAURES', '30900'), ('I', '43 Bd René Coty', '26200'), "
+                "('N', '26 Avenue Joffre', '92380'), ('D', '2 rue x', '97229'), ('A', '1 rue a', '21000'), "
+                "('P', '3 rue p', '21000'), ('Z', '4 rue z', '21000'), ('C', '5 rue c', '21000')) "
+                "t(id_structure, adresse, code_postal)")
+    con.execute("CREATE TABLE s2 AS SELECT *, id_structure AS raison_sociale, NULL::VARCHAR enseigne, "
+                "NULL::VARCHAR commune, NULL::VARCHAR code_commune, 'cabinet individuel' type_structure, "
+                "NULL::VARCHAR telephone_rpps, 'présente' statut FROM s")
+    con.execute(f"COPY s2 TO '{d / 'structure.parquet'}' (FORMAT parquet)")
+    con.execute("CREATE TABLE e AS SELECT jour::DATE jour, type, id_structure, NULL::VARCHAR rpps, "
+                "NULL::DATE jour_precedent, '21' departement, code_postal, detail, NULL::VARCHAR id_precedent "
+                "FROM (VALUES "
+                "('2026-11-26', 'apparu', 'R', '30900', 'collaborateur ou salarié devenu décideur : 1 exerçait à "
+                "SELARL PAUL, 65 Avenue Jean-Jaurès, 30900'), "
+                "('2026-12-01', 'apparu', 'I', '26200', 'collaborateur ou salarié devenu décideur : 2 exerçait à "
+                "SELARL DUC, 159 BIS CHEMIN DES CONTREBANDIERS, 26200'), "
+                "('2026-11-28', 'apparu', 'N', '92380', 'nouveau site : 3 déjà décideur de SELARL D, 19 RUE M, 95180'), "
+                "('2026-12-01', 'demenage', 'D', '97229', 'adresse précédente : |97229'), "
+                "('2026-11-26', 'rattachee', 'A', '21000', 'x'), ('2026-11-26', 'praticien_nouveau', 'P', '21000', ''), "
+                "('2026-11-26', 'disparu', 'Z', '21000', ''), ('2026-11-26', 'contact_modifie', 'C', '21000', '')"
+                ") t(jour, type, id_structure, code_postal, detail)")
+    con.execute(f"COPY e TO '{d / 'evenement.parquet'}' (FORMAT parquet)")
+    monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
+    cat = {e["id_structure"]: e["categorie"] for e in historique.evenements(limite=None)}
+    assert cat == {"R": "reprise", "I": "installation", "N": "nouveau_lieu", "D": "administratif",
+                   "A": "administratif", "P": "equipe", "Z": "depart", "C": "contact"}
+    assert {e["id_structure"] for e in historique.evenements(limite=None, categories_=["reprise", "installation"])} == {"R", "I"}

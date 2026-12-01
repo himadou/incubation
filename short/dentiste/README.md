@@ -58,7 +58,7 @@ Run one worker only: the Docker `worker` or `uv run prospection worker`, not bot
 | **Configurateur** | Replaces the Tally form: zone, period, filters, columns, format, mode, live preview and price, client commitments, order creation |
 | **Commandes** | Quote PDF, status (`brouillon → devis_envoye → payee → livree`), production of the file (paid orders only), delivery log with downloads |
 | **Clients** | Client details used on quotes |
-| **Historique** | « Labos à proximité » on new, moved or taken-over practices opens Recrutement around them. Events (appearances, new practitioners, moves, contact changes, successions, attachments, detachments, disappearances) with filters, sort by date (default) or by place (communes with the most events first, with their count), « En établissement » badge (the RPPS address names a clinic or hospital: often sessions or an operating theatre rather than a practice, and the switchboard may not know the practitioner, so call their main practice), blocked days, alerts, « Mettre à jour » button (checks first: a task already running, an archived extraction not yet in the history, a failed rebuild, a new ANS publication on data.gouv.fr; launches only what is needed, otherwise says why), XLSX export; meanings in [What a history event means](#what-a-history-event-means) |
+| **Historique** | Events grouped into [categories for a dental lab](#categories-for-a-dental-lab) (filter, badge; administrative ones hidden by default). « Labos à proximité » on new, moved or taken-over practices opens Recrutement around them. Events (appearances, new practitioners, moves, contact changes, successions, attachments, detachments, disappearances) with filters, sort by date (default) or by place (communes with the most events first, with their count), « En établissement » badge (the RPPS address names a clinic or hospital: often sessions or an operating theatre rather than a practice, and the switchboard may not know the practitioner, so call their main practice), blocked days, alerts, « Mettre à jour » button (checks first: a task already running, an archived extraction not yet in the history, a failed rebuild, a new ANS publication on data.gouv.fr; launches only what is needed, otherwise says why), XLSX export; meanings in [What a history event means](#what-a-history-event-means) |
 | **Oppositions** | Practitioners, structures or SIRETs that refused any contact |
 
 **The local base is the only source** of prospects, conversations, clients and orders (`data/app.sqlite`). The XLSX tracking sheet is an export; edits made in it are not read back.
@@ -181,6 +181,22 @@ curl -X POST 'http://127.0.0.1:8000/v1/labos/123456789/signaux' -H 'Content-Type
 - No scraping: Sirene through its public API, signals entered by hand with their source.
 - Nothing is sent automatically; the page and the API run locally only.
 - Prospecting labs from Sirene data (B2B, legitimate interest, information at first contact) is a point for the lawyer (`docs/questions-avocat.md`, question 23).
+
+## Categories for a dental lab
+
+A lab manager asks one question: « is this dentist choosing, or reviewing, their suppliers? ». More than half of the history events have no reality on the ground (an identifier changed by the ANS, a company created by the same dentist at the same address…), so events are grouped into 6 categories plus « Administratif » (`categories.py`, one source for the history, the API and the client file). Each one comes with a definition, what the lab can do with it, and an invented example (no real name: the file circulates among clients), in the « Guide » sheet, the first sheet of both workbooks. Priorities are a judgement **hypothesis**, not a measurement.
+
+| Category | Priority | Definition | RPPS events grouped | Count (19/11–01/12/2026) |
+|---|---|---|---|---|
+| Installation | 1 | A dentist opens their own practice at a new address: first installation, or a collaborator or employee setting up on their own | Nouveau cabinet: first installation, collaborator or employee turned holder at **another** address | 13 |
+| Reprise d'un cabinet | 1 | A new holder in an existing practice: its collaborator or employee becomes holder or partner at the **same** address (same postal code and street number, read at the end of the `detail`) | Nouveau cabinet: collaborator or employee turned holder at the same address | 11 |
+| Nouveau lieu | 2 | An established dentist moves or opens a second place (second practice, clinic sessions) | Déménagement; Nouveau cabinet « nouveau site » | 50 |
+| Équipe qui s'agrandit | 2 | One more practitioner in an existing practice | Nouveau praticien | 9 |
+| Départ d'un dentiste | 3 | The structure left the RPPS; the `detail` says what its practitioners became | Disparu | 15 |
+| Contact mis à jour | 3 | Phone or e-mail changed | Contact modifié | 37 |
+| Administratif | — | Paperwork with nothing changed on the ground; hidden by default | Rattachée, Détachée, Succession, Changement administratif, Réapparu, move from an empty address | 169 |
+
+The Historique page has a « Catégories » filter (all but Administratif by default) and a coloured badge whose tooltip gives the definition and what to do; `GET /v1/evenements` and `/export` take `categorie` (repeatable), each event carries `categorie`, `categorie_libelle`, `priorite`, `que_faire`; `GET /v1/referentiels` → `categories_evenement` lists them with definitions and examples. In the client file, the first columns `categorie`, `priorite`, `que_faire` give each structure its highest-priority category among the events of the period (default: the 90 days before the extraction, `fichier.RECENT_JOURS`), the most recent one on a tie; without a published history, `statut` `nouveau` gives Installation and `déménagé` Nouveau lieu; otherwise « Établi ». Départ and Administratif are never in the file.
 
 ## What a history event means
 

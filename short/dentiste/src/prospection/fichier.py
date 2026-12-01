@@ -16,12 +16,12 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from openpyxl import Workbook
 
-from . import DATA_DIR, geo
+from . import DATA_DIR, categories, geo
 from . import opposition as opp
 from .correction import COMPLET, resolve, run
 from .export import add_cover_sheet, add_table_sheet, date_courte, source_mention, write_csv
@@ -32,6 +32,8 @@ log = logging.getLogger(__name__)
 SPEC_VERSION = "fichier-v1 (Phase A)"
 
 COLUMNS = [
+    # pour le labo : pourquoi appeler maintenant (feuille « Guide »)
+    "categorie", "priorite", "que_faire",
     # identité et lieu
     "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
     "code_postal", "commune", "code_commune", "departement",
@@ -48,13 +50,22 @@ COLUMNS = [
     "est_groupe", "est_centre", "a_decideur_liberal", "a_telephone", "a_email", "nb_structures_site",
     "distance_km", "geocode_ok", "geocode_niveau",
 ]
-WIDTHS = {"praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
+WIDTHS = {"categorie": 22, "que_faire": 50, "praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
           "source_email": 30, "source_siret": 30, "source_et_date": 34, "specialites": 30, "email": 30}
 METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "finess": "FINESS",
             "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli",
             "manuel": "Vérification manuelle"}
 
+# sans période demandée, la catégorie porte sur les événements des RECENT_JOURS derniers jours (hypothèse)
+RECENT_JOURS = 90
+
 DEFINITIONS = [
+    ("categorie, priorite, que_faire", "Pourquoi appeler ce cabinet maintenant, d'après les changements vus dans "
+                                       "le RPPS : Installation, Reprise d'un cabinet, Nouveau lieu, Équipe qui "
+                                       "s'agrandit, Contact mis à jour, sinon Établi. Définitions et exemples : "
+                                       "feuille « Guide ». Priorité 1 = à appeler d'abord (hypothèse de jugement). "
+                                       "Les changements d'écriture sans réalité sur le terrain (identifiant changé "
+                                       "par l'ANS, société créée par le même dentiste) ne comptent pas."),
     ("Unité", "Une ligne = une structure RPPS (cabinet individuel, cabinet de groupe, société d'exercice, "
               "centre de santé). « groupe_id » regroupe les structures d'un même site physique (même SIRET, "
               "ou même adresse avec numéro de voie) ; le prix et les comptages portent sur les sites distincts."),
@@ -193,6 +204,26 @@ def _cell(value):
     return value
 
 
+# sans événement dans l'historique publié (historique absent ou plus ancien) : d'après le statut
+_CATEGORIE_STATUT = {"nouveau": "installation", "déménagé": "nouveau_lieu"}
+
+
+def categories_structures(pr: Perimetre, periode: tuple[date, date] | None = None) -> dict[str, str]:
+    """Catégorie pour un labo de chaque structure qui a un événement utile dans l'historique publié, pendant
+    ``periode`` (sinon les ``RECENT_JOURS`` jours avant l'extraction) : la plus prioritaire, puis la plus
+    récente. Les catégories absentes du fichier (administratif, départ) ne comptent pas."""
+    from . import historique
+
+    du, au = periode or (date.fromisoformat(pr.snapshot) - timedelta(days=RECENT_JOURS), None)
+    garder = [c.code for c in categories.CATEGORIES if c.dans_fichier]
+    meilleure: dict[str, str] = {}
+    for e in historique.evenements(du=du, au=au, limite=None, categories_=garder):   # plus récents d'abord
+        i, c = e["id_structure"], categories.PAR_CODE[e["categorie"]]
+        if i not in meilleure or c.priorite < categories.PAR_CODE[meilleure[i]].priorite:
+            meilleure[i] = c.code
+    return meilleure
+
+
 def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tuple[list[list], dict]:
     """Lignes du fichier (zone déjà choisie, contacts résolus, opposition chargée) et statistiques."""
     con = pr.con
@@ -208,7 +239,8 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                        .replace("01/01/2000", "' || strftime(s.derniere_presence_rpps, '%d/%m/%Y') || '"))
     source_detachee += " (structure retirée depuis, décideur toujours inscrit en libéral)"
     rel = con.sql(f"""
-        SELECT s.id_structure, g.groupe_id, s.type_structure, s.raison_sociale, s.enseigne, s.adresse,
+        SELECT NULL::VARCHAR AS categorie, NULL::VARCHAR AS priorite, NULL::VARCHAR AS que_faire,
+               s.id_structure, g.groupe_id, s.type_structure, s.raison_sociale, s.enseigne, s.adresse,
                s.complement_adresse, s.code_postal, s.commune, s.code_commune, s.departement,
                c.siret, c.source_siret, s.siret_rpps, s.finess_site,
                s.praticiens_liste AS praticiens, s.nb_praticiens, s.nb_decideurs, s.nb_salaries, s.specialites,
@@ -236,10 +268,14 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         ORDER BY s.departement, s.code_postal, s.commune, g.groupe_id, s.id_structure
     """)
     assert rel.columns == COLUMNS, rel.columns
+    par_structure = categories_structures(pr, periode)
+    i_cat, i_id, i_statut = COLUMNS.index("categorie"), COLUMNS.index("id_structure"), COLUMNS.index("statut")
     rows = []
     for r in rel.fetchall():
         r = list(r)
         r[COLUMNS.index("praticiens")] = ", ".join(sorted(_nom(p) for p in r[COLUMNS.index("praticiens")] or []))
+        c = categories.PAR_CODE[par_structure.get(r[i_id]) or _CATEGORIE_STATUT.get(r[i_statut], "etabli")]
+        r[i_cat:i_cat + 3] = [c.libelle, c.priorite if c.priorite is not None else "", c.que_faire]
         rows.append([_cell(v) for v in r])
     stats = {
         "structures": len(rows),
@@ -422,6 +458,8 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     ])
     add_table_sheet(wb, "Cabinets", cols, livrees, widths=WIDTHS)
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
+    if "categorie" in cols:
+        categories.ajouter_guide(wb, fichier_client=True)
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")
     return out / f"{name}.xlsx"
