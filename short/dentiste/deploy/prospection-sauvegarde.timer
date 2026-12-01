@@ -1,0 +1,10 @@
+[Unit]
+Description=Sauvegarde quotidienne de data/ (après l'archivage RPPS de 16 h et la mise à jour de l'historique)
+
+[Timer]
+OnCalendar=*-*-* 22:30
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

@@ -63,6 +63,8 @@ Legacy v2 commands (`pack`, `phase1`, `devis`) and modules (`pack.py`, `score.py
 
 `README.md` is the operator guide (interface, CLI outputs, API, file definitions, opposition list, Docker); `README.fr.md` is its French translation: keep both in sync.
 
+Backup of `data/` only: `deploy/sauvegarde.sh` (restic to a local repo and Google Drive via rclone remote `gdrive`; consistent SQLite copy in `data/sauvegarde-sqlite/`, live `app.sqlite*` excluded; config `~/.config/prospection/sauvegarde.env`), daily `prospection-sauvegarde.timer`, `deploy/restaurer.sh`.
+
 Archiving: systemd user timers in `deploy/` (RPPS daily, `--subset dentistes`) or the Docker `worker` (`deploy/worker.sh`, `docker-compose.yml`); one or the other. `data/` is git-ignored and `PROSPECTION_DATA_DIR` overrides it (`/data` in the image).
 
 Architecture:

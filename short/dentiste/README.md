@@ -199,6 +199,25 @@ The RPPS never says *why* something changed: an event records what changed betwe
 | `disparu` (Disparu) | Absent from 3 consecutive extractions, with no structure taking over and no decision-maker left without a structure (or at the end of a detachment) | Closure; retirement; death; cessation or suspension; move abroad; switch to salaried work (health centre, hospital); practice sold to a dentist who did not work there (the buyer appears as `apparu`, often at the same address); merger into a structure with no shared practitioner; ANS delay or error | The RPPS does not say which, but `detail` says what its decision-makers became at that extraction: « toujours libéral » elsewhere (one of their sites closed, or a move), « désormais salarié seulement » (switch to salaried work), « plus aucune activité » (retirement, death, striking off, departure). An `apparu` at the same address at the same time suggests a takeover. Ameli may keep the old address for a while. Not delivered in files |
 | `reapparu` (Réapparu) | Present again after being declared disappeared (`detail`: number of extractions absent) | Temporary removal or ANS publication error; correction after a report; return after a break (leave, illness, suspension) | A return is never counted as a new practice, so a recent `disparu` can still be undone |
 
+## Backup and restore
+
+Only `data/` is backed up (the code is in Git). `deploy/sauvegarde.sh` uses **restic** to two repositories: a local one (`~/sauvegardes/dentiste-restic`: handling mistakes, fast restore) and **Google Drive** through **rclone** (remote `gdrive`: loss of the machine). Everything is encrypted before it leaves the machine; Google only stores unreadable blocks. Only new files are sent (the raw archive never changes), so a daily run sends a few MB. The SQLite base is copied with SQLite's backup API (consistent while the API and the worker write) to `data/sauvegarde-sqlite/app.sqlite`; the live `app.sqlite*` files are excluded. Retention: 14 daily, 8 weekly, 24 monthly snapshots; pruning and a 5 % data check on Sundays.
+
+```bash
+sudo apt install restic rclone
+rclone config                       # new remote « gdrive », type drive, scope drive.file (rclone only sees its own files)
+deploy/sauvegarde.sh init           # password ~/.config/prospection/restic-password + both repositories
+deploy/sauvegarde.sh                # one backup now
+cp deploy/prospection-sauvegarde.* ~/.config/systemd/user/ && systemctl --user daemon-reload
+systemctl --user enable --now prospection-sauvegarde.timer      # every day at 22:30, catches up if the machine was off
+deploy/sauvegarde.sh snapshots      # list the snapshots
+journalctl --user -u prospection-sauvegarde -n 50
+```
+
+**Copy `~/.config/prospection/restic-password` into a password manager**: without it, the backups cannot be read.
+
+Restore on another machine: `git clone`, install restic and rclone, `rclone config` (same Google account), put the password in `~/.config/prospection/restic-password`, then `deploy/restaurer.sh rclone:gdrive:sauvegardes/dentiste-restic <project>/data` (the target must be empty; the base copy is put back as `app.sqlite`), `uv sync`, `docker compose up -d --build`. Test a restore into a temporary folder from time to time.
+
 ## Checks
 
 ```bash

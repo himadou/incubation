@@ -1,0 +1,10 @@
+[Unit]
+Description=Sauvegarde de data/ (restic : dépôt local et Google Drive par rclone)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/Documents/projects/incubation/short/dentiste/deploy/sauvegarde.sh
+Nice=10
+IOSchedulingClass=idle

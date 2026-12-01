@@ -199,6 +199,25 @@ Le RPPS ne dit jamais *pourquoi* quelque chose a changé : un événement consta
 | `disparu` (Disparu) | Absente de 3 extractions consécutives, sans structure qui la reprenne ni décideur resté sans structure (ou à la fin d'un détachement) | Fermeture ; départ à la retraite ; décès ; cessation ou suspension d'activité ; départ à l'étranger ; passage au salariat (centre de santé, hôpital) ; cabinet vendu à un confrère qui n'y exerçait pas (le repreneur apparaît en `apparu`, souvent à la même adresse) ; regroupement dans une structure sans praticien commun ; retard ou erreur de l'ANS | Le RPPS ne dit pas laquelle, mais `detail` dit ce que deviennent ses décideurs à cette extraction : « toujours libéral » ailleurs (un de leurs sites fermé, ou changement de lieu), « désormais salarié seulement » (passage au salariat), « plus aucune activité » (retraite, décès, radiation, départ). Un `apparu` à la même adresse au même moment fait penser à une reprise. Ameli peut garder l'ancienne adresse quelque temps. Non livrée dans les fichiers |
 | `reapparu` (Réapparu) | De nouveau présente après avoir été déclarée disparue (`detail` : nombre d'extractions d'absence) | Retrait temporaire ou erreur de publication de l'ANS ; correction après signalement ; reprise après une interruption (congé, maladie, suspension) | Un retour n'est jamais compté comme un nouveau cabinet : un `disparu` récent peut donc encore s'annuler |
 
+## Sauvegarde et restauration
+
+Seul `data/` est sauvegardé (le code est dans Git). `deploy/sauvegarde.sh` utilise **restic** vers deux dépôts : un dépôt local (`~/sauvegardes/dentiste-restic` : erreurs de manipulation, restauration rapide) et **Google Drive** par **rclone** (remote `gdrive` : perte de la machine). Tout est chiffré avant de quitter la machine ; Google ne garde que des blocs illisibles. Seuls les nouveaux fichiers partent (l'archive brute ne change jamais) : quelques Mo par jour. La base SQLite est copiée par l'API de sauvegarde de SQLite (cohérente pendant que l'API et le worker écrivent) dans `data/sauvegarde-sqlite/app.sqlite` ; les fichiers vivants `app.sqlite*` sont exclus. Rétention : 14 instantanés quotidiens, 8 hebdomadaires, 24 mensuels ; nettoyage et contrôle de 5 % des données le dimanche.
+
+```bash
+sudo apt install restic rclone
+rclone config                       # nouveau remote « gdrive », type drive, portée drive.file (rclone ne voit que ses fichiers)
+deploy/sauvegarde.sh init           # mot de passe ~/.config/prospection/restic-password + les deux dépôts
+deploy/sauvegarde.sh                # une sauvegarde tout de suite
+cp deploy/prospection-sauvegarde.* ~/.config/systemd/user/ && systemctl --user daemon-reload
+systemctl --user enable --now prospection-sauvegarde.timer      # chaque jour à 22 h 30, rattrapée si la machine était éteinte
+deploy/sauvegarde.sh snapshots      # liste des instantanés
+journalctl --user -u prospection-sauvegarde -n 50
+```
+
+**Copier `~/.config/prospection/restic-password` dans un gestionnaire de mots de passe** : sans lui, les sauvegardes sont illisibles.
+
+Restaurer sur une autre machine : `git clone`, installer restic et rclone, `rclone config` (même compte Google), mettre le mot de passe dans `~/.config/prospection/restic-password`, puis `deploy/restaurer.sh rclone:gdrive:sauvegardes/dentiste-restic <projet>/data` (le dossier cible doit être vide ; la copie de la base est remise en `app.sqlite`), `uv sync`, `docker compose up -d --build`. Tester de temps en temps une restauration dans un dossier temporaire.
+
 ## Vérifications
 
 ```bash

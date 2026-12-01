@@ -1007,11 +1007,44 @@ report; return after a break (leave, illness, suspension)</td>
 </tr>
 </tbody>
 </table>
-<h2 id="checks">Checks</h2>
+<h2 id="backup-and-restore">Backup and restore</h2>
+<p>Only <code>data/</code> is backed up (the code is in Git).
+<code>deploy/sauvegarde.sh</code> uses <strong>restic</strong> to two
+repositories: a local one (<code>~/sauvegardes/dentiste-restic</code>:
+handling mistakes, fast restore) and <strong>Google Drive</strong>
+through <strong>rclone</strong> (remote <code>gdrive</code>: loss of the
+machine). Everything is encrypted before it leaves the machine; Google
+only stores unreadable blocks. Only new files are sent (the raw archive
+never changes), so a daily run sends a few MB. The SQLite base is copied
+with SQLite’s backup API (consistent while the API and the worker write)
+to <code>data/sauvegarde-sqlite/app.sqlite</code>; the live
+<code>app.sqlite*</code> files are excluded. Retention: 14 daily, 8
+weekly, 24 monthly snapshots; pruning and a 5 % data check on
+Sundays.</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run pytest                               <span class="co"># backend tests</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> frontend <span class="kw">&amp;&amp;</span> <span class="ex">corepack</span> pnpm typecheck      <span class="co"># interface types</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> frontend <span class="kw">&amp;&amp;</span> <span class="ex">corepack</span> pnpm test:e2e       <span class="co"># Playwright journeys</span></span></code></pre></div>
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install restic rclone</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> config                       <span class="co"># new remote « gdrive », type drive, scope drive.file (rclone only sees its own files)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span> init           <span class="co"># password ~/.config/prospection/restic-password + both repositories</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span>                <span class="co"># one backup now</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deploy/prospection-sauvegarde.<span class="pp">*</span> ~/.config/systemd/user/ <span class="kw">&amp;&amp;</span> <span class="ex">systemctl</span> <span class="at">--user</span> daemon-reload</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> <span class="at">--user</span> enable <span class="at">--now</span> prospection-sauvegarde.timer      <span class="co"># every day at 22:30, catches up if the machine was off</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span> snapshots      <span class="co"># list the snapshots</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
+<p><strong>Copy <code>~/.config/prospection/restic-password</code> into
+a password manager</strong>: without it, the backups cannot be read.</p>
+<p>Restore on another machine: <code>git clone</code>, install restic
+and rclone, <code>rclone config</code> (same Google account), put the
+password in <code>~/.config/prospection/restic-password</code>, then
+<code>deploy/restaurer.sh rclone:gdrive:sauvegardes/dentiste-restic &lt;project&gt;/data</code>
+(the target must be empty; the base copy is put back as
+<code>app.sqlite</code>), <code>uv sync</code>,
+<code>docker compose up -d --build</code>. Test a restore into a
+temporary folder from time to time.</p>
+<h2 id="checks">Checks</h2>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run pytest                               <span class="co"># backend tests</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> frontend <span class="kw">&amp;&amp;</span> <span class="ex">corepack</span> pnpm typecheck      <span class="co"># interface types</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> frontend <span class="kw">&amp;&amp;</span> <span class="ex">corepack</span> pnpm test:e2e       <span class="co"># Playwright journeys</span></span></code></pre></div>
 <p>The Playwright journeys (prospect → messages → client → configurator
 → order → quote → paid → production → delivery; Recrutement: radius,
 preset, fiche, zone active, bulk and single recruiting, signal, link

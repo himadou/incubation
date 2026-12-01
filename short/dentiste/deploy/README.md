@@ -25,3 +25,13 @@ Pour que les timers tournent sans session ouverte : `loginctl enable-linger $USE
 Après une modification des fichiers de `deploy/`, recopier puis `systemctl --user daemon-reload`.
 
 Alternative : le service `worker` de `docker-compose.yml` fait le même travail dans un conteneur (voir le README principal). N'activer qu'une des deux méthodes.
+
+# Sauvegarde de data/ (systemd, utilisateur)
+
+`prospection-sauvegarde.timer` lance `deploy/sauvegarde.sh` chaque jour à 22 h 30 (restic : dépôt local et Google Drive par rclone). Mise en place et restauration : README principal, section « Sauvegarde et restauration ». Indépendant de la méthode d'archivage (timers ci-dessus ou worker Docker).
+
+```bash
+cp deploy/prospection-sauvegarde.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now prospection-sauvegarde.timer
+```
