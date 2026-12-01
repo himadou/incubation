@@ -30,10 +30,12 @@ def executer(con, t: dict) -> None:
         log.error("Tâche %s : échec\n%s", t["id"], traceback.format_exc())
         store.finir_tache(con, t["id"], erreur=f"{type(exc).__name__} : {exc}")
         return
-    store.finir_tache(con, t["id"], resultat=resultat)
-    log.info("Tâche %s : terminée", t["id"])
+    # suites déposées avant de terminer la tâche : un bouton qui vérifie entre les deux ne voit jamais un
+    # moment sans tâche en cours, et ne lance pas une reconstruction en double
     for suite in taches.SUITES.get(t["type"], []):
         store.ajouter_tache(con, suite)
+    store.finir_tache(con, t["id"], resultat=resultat)
+    log.info("Tâche %s : terminée", t["id"])
 
 
 def couverture(con) -> dict | None:

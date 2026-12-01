@@ -399,9 +399,13 @@ ouvre Recrutement autour d’eux. Événements (apparitions, nouveaux
 praticiens, déménagements, contacts modifiés, successions,
 rattachements, détachements, disparitions) avec filtres, tri par date
 (défaut) ou par lieu (communes qui ont le plus d’événements d’abord,
-avec leur nombre), jours bloqués, alertes, export XLSX ; signification
-dans <a href="#ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut
-dire un événement</a></td>
+avec leur nombre), jours bloqués, alertes, bouton « Mettre à jour »
+(vérifie d’abord : tâche déjà en cours, extraction archivée absente de
+l’historique, reconstruction en échec, nouvelle publication de l’ANS sur
+data.gouv.fr ; ne lance que ce qui est nécessaire, sinon dit pourquoi),
+export XLSX ; signification dans <a
+href="#ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire un
+événement</a></td>
 </tr>
 <tr class="odd">
 <td><strong>Oppositions</strong></td>
@@ -706,12 +710,17 @@ extraction archivée depuis 5 jours, calculée à chaque lecture ; l’ANS ne
 publie pas tous les jours, jusqu’à 3 jours de trou observés ;
 <code>echec_publication</code> quand les reconstructions ont échoué
 depuis la dernière réussite : la page montre alors une version ancienne,
-avec une alerte rouge) et <code>GET /v1/evenements</code> (filtres par
-type, dates, départements ; <code>tri=date</code>, par défaut, plus
-récents d’abord, ou <code>tri=lieu</code> : communes qui ont le plus
-d’événements d’abord, puis les plus récents ; lieu = code INSEE de la
-commune, sinon code postal ; <code>nb_evenements_lieu</code> compte les
-événements du lieu sous les mêmes filtres, avant la limite) ;
+avec une alerte rouge) ; <code>POST /v1/historique/mise-a-jour</code>
+fait les mêmes vérifications que le bouton et renvoie
+<code>action</code> (<code>suivre</code>, <code>historique</code>,
+<code>archive</code>, <code>aucune</code>), <code>raison</code>,
+<code>avertissement</code> et la <code>tache_id</code> à suivre ; et
+<code>GET /v1/evenements</code> (filtres par type, dates, départements ;
+<code>tri=date</code>, par défaut, plus récents d’abord, ou
+<code>tri=lieu</code> : communes qui ont le plus d’événements d’abord,
+puis les plus récents ; lieu = code INSEE de la commune, sinon code
+postal ; <code>nb_evenements_lieu</code> compte les événements du lieu
+sous les mêmes filtres, avant la limite) ;
 <code>GET /v1/evenements/export</code> renvoie les mêmes événements
 filtrés dans le même ordre, sans limite, en classeur XLSX (feuille
 Lisez-moi + une ligne par événement avec adresse, téléphone RPPS et

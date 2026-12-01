@@ -193,6 +193,15 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             etat = {**etat, "echec_publication": historique.echec_publication(c)}
         return etat
 
+    @app.post("/v1/historique/mise-a-jour", response_model=s.MiseAJourHistorique, tags=["historique"])
+    def mise_a_jour_historique(c: sqlite3.Connection = Depends(con)):
+        """Bouton « Mettre à jour » : vérifie si c'est nécessaire (tâche déjà en cours, extraction archivée non
+        publiée, reconstruction en échec, nouvelle publication de l'ANS sur data.gouv.fr) et ne lance que la
+        tâche utile ; sinon ``action`` = aucune et ``raison`` dit pourquoi. Jamais deux tâches en double."""
+        from .. import historique
+
+        return historique.lancer_mise_a_jour(c)
+
     @app.get("/v1/evenements", response_model=list[s.Evenement], tags=["historique"])
     def liste_evenements(type: list[str] | None = Query(None, description="apparu, succession, praticien_nouveau, demenage, "
                                                                             "contact_modifie, disparu, reapparu"),

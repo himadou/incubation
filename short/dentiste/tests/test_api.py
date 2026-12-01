@@ -500,6 +500,55 @@ def test_historique_signale_les_reconstructions_en_echec(v4env, client, db, monk
     assert client.get("/v1/historique").json()["echec_publication"] is None
 
 
+def test_historique_mise_a_jour_a_la_demande(v4env, client, db, monkeypatch):  # noqa: F811
+    """Bouton « Mettre à jour » : vérifie d'abord, ne lance que la tâche utile, jamais en double."""
+    from test_v4 import NEW, write_snapshot
+
+    monkeypatch.setattr(historique, "DATA_DIR", v4env)
+    historique.publier()                                             # extractions 2026-11-01 et 2026-12-01
+    con = store.connect(db)
+
+    def finir(t):
+        store.finir_tache(con, t, resultat={})
+
+    # à jour : la dernière publication de l'ANS est déjà dans l'historique, rien n'est lancé
+    b = historique.lancer_mise_a_jour(con, amont=lambda: "2026-12-01")
+    assert b["action"] == "aucune" and "À jour" in b["raison"] and b["tache_id"] is None
+    assert con.execute("SELECT count(*) FROM tache").fetchone()[0] == 0
+    # data.gouv.fr injoignable : rien n'est lancé, la raison le dit
+    def panne():
+        raise ConnectionError("réseau")
+    b = historique.lancer_mise_a_jour(con, amont=panne)
+    assert b["action"] == "aucune" and "non vérifiées" in b["raison"]
+    # nouvelle publication de l'ANS : archivage (le worker enchaîne la reconstruction) ; un 2e clic suit la même tâche
+    b = historique.lancer_mise_a_jour(con, amont=lambda: "2026-12-03")
+    assert b["action"] == "archive" and "2026-12-03" in b["raison"]
+    assert store.tache(con, b["tache_id"])["type"] == "archive"
+    b2 = historique.lancer_mise_a_jour(con, amont=lambda: "2026-12-03")
+    assert b2["action"] == "suivre" and b2["tache_id"] == b["tache_id"]
+    finir(b["tache_id"])
+    # extraction archivée mais pas publiée : reconstruction, sans interroger data.gouv.fr
+    write_snapshot(v4env / "raw" / "rpps", "2026-12-03", NEW)
+    b = historique.lancer_mise_a_jour(con, amont=panne)
+    assert b["action"] == "historique" and "2026-12-03" in b["raison"] and b["avertissement"] is None
+    t = b["tache_id"]
+    store.finir_tache(con, t, erreur="InternalException : INTERNAL Error: x")
+    t = historique.lancer_mise_a_jour(con, amont=panne)["tache_id"]
+    store.finir_tache(con, t, erreur="InternalException : INTERNAL Error: x")
+    # deux échecs d'affilée : nouvel essai, avec un avertissement
+    b = historique.lancer_mise_a_jour(con, amont=panne)
+    assert b["action"] == "historique" and "2 derniers essais" in b["avertissement"]
+    finir(b["tache_id"])
+    # par l'API (data.gouv.fr remplacé)
+    historique.publier()
+    monkeypatch.setattr(historique, "publication_amont", lambda: "2026-12-03")
+    r = client.post("/v1/historique/mise-a-jour")
+    assert r.status_code == 200 and r.json()["action"] == "aucune"
+    monkeypatch.setattr(historique, "publication_amont", lambda: "2026-12-09")
+    r = client.post("/v1/historique/mise-a-jour").json()
+    assert r["action"] == "archive" and client.get(f"/v1/taches/{r['tache_id']}").json()["type"] == "archive"
+
+
 def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     from prospection.api import cache as api_cache
     api_cache.vider()

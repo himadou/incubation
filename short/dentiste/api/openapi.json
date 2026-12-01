@@ -439,6 +439,28 @@
         }
       }
     },
+    "/v1/historique/mise-a-jour": {
+      "post": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Mise A Jour Historique",
+        "description": "Bouton « Mettre à jour » : vérifie si c'est nécessaire (tâche déjà en cours, extraction archivée non\npubliée, reconstruction en échec, nouvelle publication de l'ANS sur data.gouv.fr) et ne lance que la\ntâche utile ; sinon ``action`` = aucune et ``raison`` dit pourquoi. Jamais deux tâches en double.",
+        "operationId": "mise_a_jour_historique_v1_historique_mise_a_jour_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MiseAJourHistorique"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/evenements": {
       "get": {
         "tags": [
@@ -6155,6 +6177,55 @@
           "prospect_id"
         ],
         "title": "MessagesProspect"
+      },
+      "MiseAJourHistorique": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "suivre",
+              "historique",
+              "archive",
+              "aucune"
+            ],
+            "title": "Action",
+            "description": "suivre : tâche déjà en file ou en cours ; historique : reconstruction lancée ; archive : archivage puis reconstruction lancés ; aucune : rien à faire ou vérification impossible"
+          },
+          "raison": {
+            "type": "string",
+            "title": "Raison"
+          },
+          "avertissement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avertissement",
+            "description": "par exemple : plusieurs reconstructions en échec d'affilée"
+          },
+          "tache_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tache Id",
+            "description": "tâche à suivre par /v1/taches/{id}"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "raison"
+        ],
+        "title": "MiseAJourHistorique"
       },
       "Mode": {
         "properties": {

@@ -140,6 +140,15 @@ class EchecPublication(BaseModel):
     erreur: str = Field(description="première ligne de l'erreur du dernier essai")
 
 
+class MiseAJourHistorique(BaseModel):
+    action: Literal["suivre", "historique", "archive", "aucune"] = Field(
+        description="suivre : tâche déjà en file ou en cours ; historique : reconstruction lancée ; archive : "
+                    "archivage puis reconstruction lancés ; aucune : rien à faire ou vérification impossible")
+    raison: str
+    avertissement: str | None = Field(None, description="par exemple : plusieurs reconstructions en échec d'affilée")
+    tache_id: int | None = Field(None, description="tâche à suivre par /v1/taches/{id}")
+
+
 class EtatHistorique(BaseModel):
     version: str
     publiee_le: str

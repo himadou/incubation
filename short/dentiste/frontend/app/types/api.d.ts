@@ -180,6 +180,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/historique/mise-a-jour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mise A Jour Historique
+         * @description Bouton « Mettre à jour » : vérifie si c'est nécessaire (tâche déjà en cours, extraction archivée non
+         *     publiée, reconstruction en échec, nouvelle publication de l'ANS sur data.gouv.fr) et ne lance que la
+         *     tâche utile ; sinon ``action`` = aucune et ``raison`` dit pourquoi. Jamais deux tâches en double.
+         */
+        post: operations["mise_a_jour_historique_v1_historique_mise_a_jour_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evenements": {
         parameters: {
             query?: never;
@@ -1661,6 +1683,27 @@ export interface components {
              */
             remarque: string;
         };
+        /** MiseAJourHistorique */
+        MiseAJourHistorique: {
+            /**
+             * Action
+             * @description suivre : tâche déjà en file ou en cours ; historique : reconstruction lancée ; archive : archivage puis reconstruction lancés ; aucune : rien à faire ou vérification impossible
+             * @enum {string}
+             */
+            action: "suivre" | "historique" | "archive" | "aucune";
+            /** Raison */
+            raison: string;
+            /**
+             * Avertissement
+             * @description par exemple : plusieurs reconstructions en échec d'affilée
+             */
+            avertissement?: string | null;
+            /**
+             * Tache Id
+             * @description tâche à suivre par /v1/taches/{id}
+             */
+            tache_id?: number | null;
+        };
         /** Mode */
         Mode: {
             /**
@@ -2817,6 +2860,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EtatHistorique"] | null;
+                };
+            };
+        };
+    };
+    mise_a_jour_historique_v1_historique_mise_a_jour_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MiseAJourHistorique"];
                 };
             };
         };

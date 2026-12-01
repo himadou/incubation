@@ -74,6 +74,7 @@ import shutil
 import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import Callable
 
 import duckdb
 
@@ -682,6 +683,70 @@ def echec_publication(con: sqlite3.Connection) -> dict | None:
         return None
     erreur = next((l for l in (lignes[-1][2] or "").splitlines() if l.strip()), "erreur inconnue")
     return {"depuis": lignes[0][1], "fin": lignes[-1][1], "essais": len(lignes), "erreur": erreur[:300]}
+
+
+# --- mise à jour à la demande (bouton « Mettre à jour » de la page Historique) --------------------------------
+
+def publication_amont() -> str:
+    """Date (AAAA-MM-JJ) de la dernière publication RPPS de l'ANS sur data.gouv.fr : un seul appel à l'API du
+    jeu de données, rien n'est téléchargé. C'est aussi le nom du dossier où l'archivage la rangera."""
+    from .datagouv import find_resource, list_resources
+
+    return find_resource(list_resources(rpps.DATASET), rpps.FILES[rpps.MAIN_FILE]).date
+
+
+def besoin_mise_a_jour(con: sqlite3.Connection, *, amont: Callable[[], str] | None = None) -> dict:
+    """Ce que le bouton doit faire, vérifié dans l'ordre : {action, raison, avertissement, tache_id}.
+
+    ``action`` : « suivre » (archivage ou reconstruction déjà en file ou en cours : jamais doublé),
+    « historique » (une extraction archivée n'est pas publiée, ou la dernière reconstruction a échoué),
+    « archive » (l'ANS a publié une extraction que nous n'avons pas : archivage puis reconstruction, comme le
+    worker), « aucune » (à jour, ou data.gouv.fr injoignable : rien n'est lancé, la raison le dit)."""
+    t = con.execute("SELECT id, type FROM tache WHERE type IN ('archive', 'historique') "
+                    "AND statut IN ('en_attente', 'en_cours') ORDER BY id LIMIT 1").fetchone()
+    if t:
+        quoi = "un archivage" if t[1] == "archive" else "une reconstruction de l'historique"
+        return {"action": "suivre", "raison": f"{quoi.capitalize()} est déjà en file ou en cours (tâche {t[0]}).",
+                "avertissement": None, "tache_id": t[0]}
+    etat = etat_courant() or {}
+    publiees = set(etat.get("extractions", []))
+    bloquees = _lire_json(racine() / "journal.json", {"bloques": {}}).get("bloques", {})
+    archivees = [p.name for p in rpps.snapshots()]
+    a_publier = [j for j in archivees if j not in publiees and j not in bloquees]
+    echec = echec_publication(con)
+    if a_publier or echec:
+        if a_publier:
+            raison = (f"Extraction{'s' if len(a_publier) > 1 else ''} archivée{'s' if len(a_publier) > 1 else ''} "
+                      f"pas encore dans l'historique : {', '.join(a_publier)}.")
+        else:
+            raison = f"La dernière reconstruction a échoué ({echec['essais']} essai{'s' if echec['essais'] > 1 else ''})."
+        avert = None
+        if echec and echec["essais"] >= 2:
+            avert = (f"Les {echec['essais']} derniers essais ont échoué ({echec['erreur']}) : un nouvel essai ne "
+                     "réussira que si la cause a été corrigée entre-temps.")
+        return {"action": "historique", "raison": raison, "avertissement": avert, "tache_id": None}
+    try:
+        jour = (amont or publication_amont)()
+    except Exception as exc:  # réseau, API data.gouv.fr : rien n'est lancé
+        return {"action": "aucune", "raison": f"Publications de l'ANS non vérifiées (data.gouv.fr : "
+                f"{type(exc).__name__}). Le worker réessaie lors de son prochain passage.",
+                "avertissement": None, "tache_id": None}
+    if jour not in archivees and (not archivees or jour > archivees[-1]):
+        return {"action": "archive", "raison": f"L'ANS a publié l'extraction du {jour}, pas encore archivée : "
+                "archivage puis reconstruction de l'historique.", "avertissement": None, "tache_id": None}
+    return {"action": "aucune", "raison": f"À jour : la dernière publication de l'ANS ({jour}) est déjà dans "
+            f"l'historique (dernière extraction : {etat.get('derniere') or '—'}).", "avertissement": None,
+            "tache_id": None}
+
+
+def lancer_mise_a_jour(con: sqlite3.Connection, *, amont: Callable[[], str] | None = None) -> dict:
+    """Vérifie (``besoin_mise_a_jour``) puis met en file la tâche nécessaire ; ``tache_id`` = la tâche à suivre."""
+    from . import store
+
+    b = besoin_mise_a_jour(con, amont=amont)
+    if b["action"] in ("historique", "archive"):
+        b["tache_id"] = store.ajouter_tache(con, b["action"])
+    return b
 
 
 def etat_courant(aujourd_hui: date | None = None) -> dict | None:

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { EtatHistorique, Evenement } from '~/types'
+import type { EtatHistorique, Evenement, Tache } from '~/types'
 
 const api = useApi()
 const { zones, charger: chargerZones } = useReferentiels()
@@ -39,6 +39,36 @@ onMounted(async () => {
 })
 watch([types, departements, du, au, tri], charger, { deep: true })
 
+// « Mettre à jour » : l'API vérifie d'abord si c'est nécessaire et ne lance que la tâche utile (jamais en double) ;
+// un archivage est suivi de la reconstruction que le worker enchaîne
+const majEnCours = ref<Tache>()
+const LIBELLE_TACHE: Record<string, string> = { archive: 'Archivage des extractions', historique: "Reconstruction de l'historique" }
+async function mettreAJour() {
+  let r = await appel(api.POST('/v1/historique/mise-a-jour'))
+  if (!r) return
+  if (r.avertissement) notifier({ title: 'Attention', description: r.avertissement, color: 'warning' })
+  if (!r.tache_id) {
+    notifier({ title: r.action === 'aucune' && r.raison.startsWith('À jour') ? 'Historique à jour' : 'Rien de lancé', description: r.raison, color: 'neutral' })
+    return
+  }
+  notifier({ title: 'Mise à jour lancée', description: r.raison, color: 'info' })
+  let fin: Tache | undefined
+  while (r?.tache_id) {
+    fin = await suivreTache(r.tache_id, x => (majEnCours.value = x))
+    if (fin?.statut !== 'termine' || fin.type !== 'archive') break
+    r = await appel(api.POST('/v1/historique/mise-a-jour'))   // la reconstruction enchaînée par le worker
+    if (r?.action !== 'suivre') break
+  }
+  majEnCours.value = undefined
+  etat.value = await appel(api.GET('/v1/historique'))
+  await charger()
+  if (fin?.statut === 'echec') {
+    notifier({ title: `${LIBELLE_TACHE[fin.type] ?? 'Tâche'} en échec`, description: fin.erreur?.split('\n')[0] ?? '', color: 'error' })
+  } else if (fin) {
+    notifier({ title: 'Historique mis à jour', description: `Dernière extraction : ${dateFr(etat.value?.derniere)}`, color: 'success' })
+  }
+}
+
 // export XLSX : mêmes filtres que la liste, sans limite
 const lienExport = computed(() => {
   const q = new URLSearchParams()
@@ -67,6 +97,14 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
 
 <template>
   <Panneau id="historique" titre="Historique RPPS">
+    <template #actions>
+      <UTooltip :text="majEnCours ? `${LIBELLE_TACHE[majEnCours.type] ?? 'Tâche'} : ${majEnCours.progression || 'en attente du worker…'}` : 'Vérifie si l\'ANS a publié une nouvelle extraction ou si une extraction archivée manque à l\'historique, et ne lance que ce qui est nécessaire. Le worker le fait aussi de lui-même, régulièrement.'">
+        <UButton
+          size="xs" variant="outline" color="neutral" icon="i-lucide-refresh-cw" :loading="!!majEnCours"
+          :label="majEnCours ? 'Mise à jour…' : 'Mettre à jour'" :disabled="!!majEnCours" @click="mettreAJour"
+        />
+      </UTooltip>
+    </template>
     <div v-if="etat" class="grid gap-4 sm:grid-cols-4 mb-6">
       <Stat label="Extractions acceptées" :valeur="etat.extractions.length" :detail="`du ${dateFr(etat.premiere)} au ${dateFr(etat.derniere)}`" />
       <Stat label="Structures présentes" :valeur="etat.structures_presentes.toLocaleString('fr-FR')" />
