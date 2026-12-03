@@ -249,14 +249,16 @@ est construite et mesurée (<code>plans/phaseA-mesures.md</code>). Selon
 <code>plans/plan-v5-local.md</code>, le backend complet (API, worker,
 base SQLite) et une interface web (Nuxt 4 + Nuxt UI 4) tournent
 désormais <strong>en local uniquement</strong> (étapes L1 à L4 faites ;
-reste L5). Le dossier v4.12 (29/11/2026) ajoute une page
-<strong>Recrutement</strong> pour trouver, à partir de la base Sirene,
-les labos dentaires à contacter autour d’un cabinet (<a
-href="#la-page-recrutement-labos-dentaires">La page Recrutement</a>). Le
-GO dépend toujours de vraies préventes : au moins 3 sur 30
-conversations. Avant le GO et l’avis de l’avocat : pas de déploiement
-public, Stripe en mode test seulement, pas de comptes clients en
-ligne.</p>
+reste L5). Le dossier v4.13 (03/12/2026) prévoit des catégories
+d’événements plus fines dans le fichier client
+(<code>plans/plan-classification-prospection.md</code>). Le dossier
+v4.12 (29/11/2026) a ajouté une page <strong>Recrutement</strong> pour
+trouver, à partir de la base Sirene, les labos dentaires à contacter
+autour d’un cabinet (<a href="#la-page-recrutement-labos-dentaires">La
+page Recrutement</a>). Le GO dépend toujours de vraies préventes : au
+moins 3 sur 30 conversations. Avant le GO et l’avis de l’avocat : pas de
+déploiement public, Stripe en mode test seulement, pas de comptes
+clients en ligne.</p>
 <h2 id="démarrage-rapide">Démarrage rapide</h2>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> templates/vendeur.example.toml data/vendeur.toml   <span class="co"># une fois : renseigner vos coordonnées et vos prix</span></span>
@@ -539,6 +541,15 @@ seulement)</td>
 main)</td>
 </tr>
 <tr class="even">
+<td>Mesures de la classification (plan, K0)</td>
+<td><code>uv run prospection mesure-classification</code></td>
+<td><code>plans/mesure-classification.md</code> (comptages seulement :
+reconnaissance d’adresse, événements par labo et par mois, arrivées de
+praticiens, Ameli d’une semaine à l’autre) +
+<code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
+à vérifier à la main)</td>
+</tr>
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -547,7 +558,7 @@ main)</td>
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

@@ -212,6 +212,13 @@ def cmd_mesure(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mesure_classification(args: argparse.Namespace) -> int:
+    from . import mesure_classification
+
+    log.info("Note : %s", mesure_classification.run())
+    return 0
+
+
 def cmd_a_completer(args: argparse.Namespace) -> int:
     from . import completer, fichier
 
@@ -420,6 +427,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
     p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
     p.set_defaults(func=cmd_mesure)
+
+    p = sub.add_parser("mesure-classification",
+                       help="Classification (plan K0) : adresses, volume par labo, arrivées, Ameli -> plans/mesure-classification.md")
+    p.set_defaults(func=cmd_mesure_classification)
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)

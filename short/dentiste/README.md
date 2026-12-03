@@ -4,7 +4,7 @@
 
 These tools produce what the business sells under dossier **v4.7** (`projet.md`, 23/11/2026; product defined in v4.1): a **file of dental practices** for a chosen zone (départements, région, or a radius around a postal code; national only under licence), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises), the CNAM's Annuaire santé Ameli (phones) and BODACC.
 
-**Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). Dossier v4.12 (29/11/2026) adds a **Recrutement** page to find the dental labs to contact around a practice, from the Sirene base ([The Recrutement page](#the-recrutement-page-dental-labs)). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
+**Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). Dossier v4.13 (03/12/2026) plans finer event categories for the client file (`plans/plan-classification-prospection.md`). Dossier v4.12 (29/11/2026) added a **Recrutement** page to find the dental labs to contact around a practice, from the Sirene base ([The Recrutement page](#the-recrutement-page-dental-labs)). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
 
 ## Quick start
 
@@ -86,6 +86,7 @@ The CLI calls the same functions as the API and remains available for every outp
 | Offer sheet (1 page) | `uv run prospection fiche-offre` | `data/out/fiche-offre.pdf` |
 | Sites still without a phone (manual check) | `uv run prospection a-completer --national \| --depts 21 [--centres]` | `data/out/a-completer/<date>/a-completer-<zone>.xlsx` (+ CSV) |
 | Phase A measurement | `uv run prospection mesure --depts 21,23,69` | `plans/phaseA-mesures.md` (counts only) + `data/out/mesure/<date>/` (samples to check by hand) |
+| Classification measurements (plan K0) | `uv run prospection mesure-classification` | `plans/mesure-classification.md` (counts only: address matching, events per lab and per month, practitioner arrivals, Ameli week to week) + `data/out/mesure/classification/<date>/` (samples to check by hand) |
 | Dental labs (Recrutement page) | `uv run prospection labos import --departements 21` or `--tout-france`; `uv run prospection labos stats [--departements 21]` | rows in `data/app.sqlite` (tables `labo*`); answers cached for the day in `data/cache/recherche-entreprises-labos/<date>/` |
 | Import prospects | `uv run prospection import` (`--suivi X.xlsx`: one-off import of a sheet) | rows in `data/app.sqlite` |
 

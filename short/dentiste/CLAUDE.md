@@ -10,6 +10,7 @@ The decision recorded in the dossier is **"ADAPTER ; GO sous conditions"**: Phas
 
 - `projet.md` is the source of truth: the verified, versioned dossier (currently v4.7, 23/11/2026: two more Ameli matching rules, national list to complete with hand-confirmed proposals; v4.6 added the FINESS daily feed, centre operator switchboard in a separate column, sourced manual corrections; v4.5 added Annuaire santé Ameli as a phone source, reuse to be validated by the lawyer; v4.4 decided the local build of backend + frontend before the GO; v4.3 added the value-first first contact and the Sirene lab list; v4.2 added the Phase A measurements and the resulting recadrage). Earlier versions (v2 "pack + suivi mensuel") are in the git history.
 - `projet.html` is a pandoc render of `projet.md`. It goes stale whenever `projet.md` is edited.
+- `plans/plan-classification-prospection.md` (03/12/2026, dossier v4.13) integrates the author's classification proposal (same folder) in steps K0–K6; decisions D1–D6 taken: full perimeter kept plus a « Changements » sheet, priorities per sub-type, contact out of the client file, RPPS number not delivered before the lawyer. `mesure_classification.py` (K0) writes `plans/mesure-classification.md` (counts only) and samples to check by hand in `data/out/mesure/classification/`.
 - `plans/plan-v5-local.md` is the current implementation plan (local backend + Nuxt frontend, steps L0–L5). `plans/plan-v4.md` is the v4.1 plan; its Phase A is done and its Phases B/C are superseded by plan v5. `plans/implementation-plan.md` is the superseded v2 plan.
 
 Sibling projects live in `../` (e.g. `ValiWaste AI`), and a related dentist-lab idea is in `../../quick/dentist/`. Do not touch them unless asked.
@@ -51,6 +52,7 @@ uv run prospection a-completer --national | --depts 21 [--centres]   # sites wit
 uv run prospection a-completer --importer <liste.xlsx> [--auteur X]   # append filled rows to data/contacts-manuels.csv
 uv run prospection fichier --depts 21 | --rayon 21000:40 [--periode A:B] [--commande ID] [--sans-reseau]
 uv run prospection mesure --depts 21,23,69   # Phase A measurement -> plans/phaseA-mesures.md
+uv run prospection mesure-classification     # plan K0 (classification) -> plans/mesure-classification.md
 uv run prospection gratuit --dept 21 | contenus | devis-fichier <client.toml> --numero X --depts 21 | fiche-offre | suivi-conversations | messages-linkedin <prospects.csv> | relances-courriel | relances-telephone | relances-sms
 docker compose build && docker compose run --rm worker fichier --depts 21   # same CLI in the container
 uv run prospection api | worker [--une-fois --sans-archive] | import | openapi   # plan v5 local backend

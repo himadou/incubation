@@ -249,7 +249,9 @@ measured (<code>plans/phaseA-mesures.md</code>). Following
 <code>plans/plan-v5-local.md</code>, the full backend (API, worker,
 SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run
 <strong>locally only</strong> (steps L1–L4 done; L5 remains). Dossier
-v4.12 (29/11/2026) adds a <strong>Recrutement</strong> page to find the
+v4.13 (03/12/2026) plans finer event categories for the client file
+(<code>plans/plan-classification-prospection.md</code>). Dossier v4.12
+(29/11/2026) added a <strong>Recrutement</strong> page to find the
 dental labs to contact around a practice, from the Sirene base (<a
 href="#the-recrutement-page-dental-labs">The Recrutement page</a>). The
 GO still comes from real pre-sales: at least 3 out of 30 conversations.
@@ -522,6 +524,15 @@ CSV: opening line, answers, voicemail, what to record</td>
 hand)</td>
 </tr>
 <tr class="even">
+<td>Classification measurements (plan K0)</td>
+<td><code>uv run prospection mesure-classification</code></td>
+<td><code>plans/mesure-classification.md</code> (counts only: address
+matching, events per lab and per month, practitioner arrivals, Ameli
+week to week) +
+<code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
+check by hand)</td>
+</tr>
+<tr class="odd">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -530,7 +541,7 @@ hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>
