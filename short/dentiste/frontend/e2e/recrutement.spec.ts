@@ -121,6 +121,24 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   await page.getByRole('combobox', { name: 'Tri' }).click()
   await page.getByRole('option', { name: 'Trier par lieu' }).click()
   await expect(page.getByRole('link', { name: 'Export XLSX' })).toHaveAttribute('href', /tri=lieu/)
+  // événements utiles au labo par défaut : l'administratif est masqué, l'export suit
+  await expect(page.getByRole('link', { name: 'Export XLSX' })).toHaveAttribute('href', /categorie=installation/)
+  await expect(page.getByRole('link', { name: 'Export XLSX' })).not.toHaveAttribute('href', /categorie=administratif/)
+  // aide : une fenêtre qu'on lit puis qu'on ferme (plus de tooltip qui déborde)
+  const aideMaj = page.getByRole('button', { name: 'Aide : Mettre à jour' })
+  await aideMaj.click()
+  const fenetre = page.getByRole('dialog')
+  await expect(fenetre.getByText(/nouvelle extraction/)).toBeVisible()
+  await fenetre.getByRole('button', { name: 'Fermer' }).click()
+  await expect(fenetre).toBeHidden()
+  const aideInstallation = page.getByRole('button', { name: 'Aide : Installation' }).first()
+  if (await aideInstallation.count()) {
+    await aideInstallation.click()
+    await expect(page.getByRole('dialog').getByText('Que faire', { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('À vérifier', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
 
   // alias du brief : « ?evenement=<id>&rayon=… » (le point d'un événement est sa structure RPPS)
   const evenements = await (await page.request.get('http://127.0.0.1:8001/v1/evenements?type=apparu&limite=1')).json()

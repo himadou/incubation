@@ -46,7 +46,7 @@ from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from . import DATA_DIR, geo, store
+from . import DATA_DIR, categories, geo, store
 from .enrich.siret import Client, _plain
 
 log = logging.getLogger(__name__)
@@ -540,8 +540,10 @@ PREREGLAGES = [
      "filtres": {"cooperative_gie": True}},
 ]
 TRIS = ("score", "distance", "zone_active", "nom", "effectif", "date_creation")
-# Zone active (brief §5, mode inverse) : cabinets nouveaux, déménagés (structure d'arrivée) ou repris autour du labo
-TYPES_ZONE_ACTIVE = {"apparu": "Nouveau cabinet", "demenage": "Déménagement", "succession": "Succession"}
+# Zone active (brief §5, mode inverse) : installations, reprises et nouveaux lieux autour du labo, d'après les
+# catégories pour un labo (``categories.py`` ; 01/12/2026 : plus les types techniques, dont les successions,
+# presque toutes administratives)
+TYPES_ZONE_ACTIVE = {c: categories.PAR_CODE[c].libelle for c in ("installation", "reprise", "nouveau_lieu")}
 PERIODE_DEFAUT, PERIODE_MIN, PERIODE_MAX = 365, 7, 3650
 CELLULE_DEG = 0.5                  # grille des événements (pré-filtre avant haversine)
 TENDANCES = {"hausse": "Effectif en hausse", "baisse": "Effectif en baisse", "stable": "Effectif stable",
@@ -790,14 +792,14 @@ def _dans_boite(labo: dict, ref: dict, rayon: float) -> bool:
 
 
 def charger_evenements(du: date, au: date) -> tuple[list[dict], tuple[str, str]] | None:
-    """Événements de cabinets (types ``TYPES_ZONE_ACTIVE``) de l'historique courant entre deux dates, et la
+    """Événements de cabinets (catégories ``TYPES_ZONE_ACTIVE``) de l'historique courant entre deux dates, et la
     période que l'historique couvre vraiment ; None sans historique publié. Remplacé dans les tests."""
     from . import historique
 
     couvert = historique.couverture()
     if couvert is None:
         return None
-    return historique.evenements(types=list(TYPES_ZONE_ACTIVE), du=du, au=au, limite=None), couvert
+    return historique.evenements(categories_=list(TYPES_ZONE_ACTIVE), du=du, au=au, limite=None), couvert
 
 
 class ZoneActive:
@@ -823,7 +825,7 @@ class ZoneActive:
                                     "n": 0, "types": {}})
             pt = self.points[i]
             pt["n"] += 1
-            pt["types"][e["type"]] = pt["types"].get(e["type"], 0) + 1
+            pt["types"][e["categorie"]] = pt["types"].get(e["categorie"], 0) + 1
         self.cellules: dict[tuple[int, int], list[int]] = {}
         for i, pt in enumerate(self.points):
             self.cellules.setdefault(self._cellule(pt["lat"], pt["lon"]), []).append(i)

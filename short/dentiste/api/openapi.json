@@ -600,6 +600,38 @@
               "title": "Categorie"
             },
             "description": "catégories pour un labo (GET /v1/referentiels : categories_evenement)"
+          },
+          {
+            "name": "sous_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "installation",
+                      "reprise",
+                      "passage_titulaire",
+                      "deuxieme_site",
+                      "demenage",
+                      "nouveau_praticien",
+                      "depart",
+                      "contact",
+                      "administratif"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "sous-types (v4.13, categories_evenement[].sous_types)",
+              "title": "Sous Type"
+            },
+            "description": "sous-types (v4.13, categories_evenement[].sous_types)"
           }
         ],
         "responses": {
@@ -751,6 +783,36 @@
                 }
               ],
               "title": "Categorie"
+            }
+          },
+          {
+            "name": "sous_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "installation",
+                      "reprise",
+                      "passage_titulaire",
+                      "deuxieme_site",
+                      "demenage",
+                      "nouveau_praticien",
+                      "depart",
+                      "contact",
+                      "administratif"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sous Type"
             }
           }
         ],
@@ -3552,7 +3614,7 @@
               }
             ],
             "title": "Priorite",
-            "description": "1 = à appeler d'abord ; vide = rien à prospecter"
+            "description": "la plus forte de ses sous-types (1 = à appeler d'abord ; vide = rien à prospecter)"
           },
           "definition": {
             "type": "string",
@@ -3578,6 +3640,25 @@
             "type": "boolean",
             "title": "Dans Fichier"
           },
+          "ce_que_montre_le_rpps": {
+            "type": "string",
+            "title": "Ce Que Montre Le Rpps"
+          },
+          "causes_possibles": {
+            "type": "string",
+            "title": "Causes Possibles"
+          },
+          "a_verifier": {
+            "type": "string",
+            "title": "A Verifier"
+          },
+          "sous_types": {
+            "items": {
+              "$ref": "#/components/schemas/SousTypeLabo"
+            },
+            "type": "array",
+            "title": "Sous Types"
+          },
           "par_defaut": {
             "type": "boolean",
             "title": "Par Defaut",
@@ -3594,6 +3675,10 @@
           "exemple",
           "origine",
           "dans_fichier",
+          "ce_que_montre_le_rpps",
+          "causes_possibles",
+          "a_verifier",
+          "sous_types",
           "par_defaut"
         ],
         "title": "CategorieLabo",
@@ -4735,7 +4820,16 @@
               "type": "integer"
             },
             "type": "object",
-            "title": "Evenements"
+            "title": "Evenements",
+            "description": "par changement RPPS (type technique)"
+          },
+          "par_categorie": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Par Categorie",
+            "description": "par événement pour un labo (categories.py)"
           },
           "delai_disparu": {
             "type": "integer",
@@ -4903,7 +4997,7 @@
               }
             ],
             "title": "Id Precedent",
-            "description": "succession ou déménagement lié : structure reprise"
+            "description": "succession ou déménagement lié : structure reprise ; nouveau cabinet : structure d'origine du titulaire (v4.13)"
           },
           "raison_sociale": {
             "anyOf": [
@@ -5004,6 +5098,28 @@
             "title": "Categorie Libelle",
             "default": ""
           },
+          "sous_type": {
+            "type": "string",
+            "enum": [
+              "installation",
+              "reprise",
+              "passage_titulaire",
+              "deuxieme_site",
+              "demenage",
+              "nouveau_praticien",
+              "depart",
+              "contact",
+              "administratif"
+            ],
+            "title": "Sous Type",
+            "description": "sous-type (v4.13), lu sur la catégorie et le statut de la structure d'origine",
+            "default": "administratif"
+          },
+          "sous_type_libelle": {
+            "type": "string",
+            "title": "Sous Type Libelle",
+            "default": ""
+          },
           "priorite": {
             "anyOf": [
               {
@@ -5013,7 +5129,8 @@
                 "type": "null"
               }
             ],
-            "title": "Priorite"
+            "title": "Priorite",
+            "description": "priorité du sous-type : 1 forte, 2 moyenne, 3 faible"
           },
           "que_faire": {
             "type": "string",
@@ -7757,6 +7874,49 @@
           "libelle"
         ],
         "title": "SourceLabos"
+      },
+      "SousTypeLabo": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "priorite": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priorite",
+            "description": "1 forte, 2 moyenne, 3 faible ; vide = rien à prospecter"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition",
+            "description": "vide : celle de la catégorie",
+            "default": ""
+          },
+          "exemple": {
+            "type": "string",
+            "title": "Exemple",
+            "description": "vide : celui de la catégorie",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "libelle"
+        ],
+        "title": "SousTypeLabo",
+        "description": "Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe."
       },
       "SpecV1": {
         "properties": {

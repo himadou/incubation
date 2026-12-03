@@ -384,22 +384,23 @@ the file (paid orders only), delivery log with downloads</td>
 </tr>
 <tr class="even">
 <td><strong>Historique</strong></td>
-<td>Events grouped into <a
-href="#categories-for-a-dental-lab">categories for a dental lab</a>
-(filter, badge; administrative ones hidden by default). « Labos à
-proximité » on new, moved or taken-over practices opens Recrutement
-around them. Events (appearances, new practitioners, moves, contact
-changes, successions, attachments, detachments, disappearances) with
-filters, sort by date (default) or by place (communes with the most
-events first, with their count), « En établissement » badge (the RPPS
-address names a clinic or hospital: often sessions or an operating
-theatre rather than a practice, and the switchboard may not know the
-practitioner, so call their main practice), blocked days, alerts, «
-Mettre à jour » button (checks first: a task already running, an
-archived extraction not yet in the history, a failed rebuild, a new ANS
-publication on data.gouv.fr; launches only what is needed, otherwise
-says why), XLSX export; meanings in <a
-href="#what-a-history-event-means">What a history event means</a></td>
+<td>Events for a dental lab(#events-for-a-dental-lab): the « Événement »
+column and filter show them (administrative ones hidden by default), one
+figure card each; the RPPS change they come from is shown small under
+the badge and filterable in « Filtres avancés ». « Labos à proximité »
+on new, moved or taken-over practices opens Recrutement around them.
+Events (appearances, new practitioners, moves, contact changes,
+successions, attachments, detachments, disappearances) with filters,
+sort by date (default) or by place (communes with the most events first,
+with their count), « En établissement » badge (the RPPS address names a
+clinic or hospital: often sessions or an operating theatre rather than a
+practice, and the switchboard may not know the practitioner, so call
+their main practice), blocked days, alerts, « Mettre à jour » button
+(checks first: a task already running, an archived extraction not yet in
+the history, a failed rebuild, a new ANS publication on data.gouv.fr;
+launches only what is needed, otherwise says why), XLSX export; meanings
+in <a href="#what-a-history-event-means">What a history event
+means</a></td>
 </tr>
 <tr class="odd">
 <td><strong>Oppositions</strong></td>
@@ -815,17 +816,20 @@ years ago, zone active (1 point per event, capped at 4), active
 prospecting signal entered by hand (free trial offer, sales recruitment;
 capped), positive net result. The fiche and the tooltip show each
 criterion and its points.</p>
-<p><strong>Zone active.</strong> For each lab, the number of new
-practices (<code>apparu</code>), moves (<code>demenage</code>, arrival
-structure) and takeovers (<code>succession</code>) of the published RPPS
-history within the radius of one of its establishments, over the last
-<code>periode_jours</code> (default 365). Practices are placed at their
-commune centroid; events are grouped in a 0.5° grid before the haversine
-check. The fiche shows counts by type and commune names only. The
-history starts at its first archived extraction (19/11/2026): before
-that nothing is known, and the page says so when the period starts
-earlier. With a short history, almost every lab of a département gets
-the same count, so the criterion does not separate them yet.</p>
+<p><strong>Zone active.</strong> For each lab, the number of
+Installation, Reprise d’un cabinet and Nouveau lieu events (<a
+href="#events-for-a-dental-lab">events for a dental lab</a>; before
+01/12/2026: the technical types <code>apparu</code>,
+<code>demenage</code>, <code>succession</code>, but most successions are
+paperwork) of the published RPPS history within the radius of one of its
+establishments, over the last <code>periode_jours</code> (default 365).
+Practices are placed at their commune centroid; events are grouped in a
+0.5° grid before the haversine check. The fiche shows counts by type and
+commune names only. The history starts at its first archived extraction
+(19/11/2026): before that nothing is known, and the page says so when
+the period starts earlier. With a short history, almost every lab of a
+département gets the same count, so the criterion does not separate them
+yet.</p>
 <p><strong>Headcount trend.</strong> The headcount band of the last two
 imports: hausse, baisse, stable, or inconnue after a single import
 (<code>NN</code>, non-employer, counts as 0 employees). Sirene updates
@@ -886,7 +890,7 @@ automatically; the page and the API run locally only. - Prospecting labs
 from Sirene data (B2B, legitimate interest, information at first
 contact) is a point for the lawyer
 (<code>docs/questions-avocat.md</code>, question 23).</p>
-<h2 id="categories-for-a-dental-lab">Categories for a dental lab</h2>
+<h2 id="events-for-a-dental-lab">Events for a dental lab</h2>
 <p>A lab manager asks one question: « is this dentist choosing, or
 reviewing, their suppliers? ». More than half of the history events have
 no reality on the ground (an identifier changed by the ANS, a company
@@ -926,7 +930,7 @@ holder at <strong>another</strong> address</td>
 </tr>
 <tr class="even">
 <td>Reprise d’un cabinet</td>
-<td>1</td>
+<td>2</td>
 <td>A new holder in an existing practice: its collaborator or employee
 becomes holder or partner at the <strong>same</strong> address (same
 postal code and street number, read at the end of the
@@ -945,7 +949,7 @@ practice, clinic sessions)</td>
 </tr>
 <tr class="even">
 <td>Équipe qui s’agrandit</td>
-<td>2</td>
+<td>3</td>
 <td>One more practitioner in an existing practice</td>
 <td>Nouveau praticien</td>
 <td>9</td>
@@ -975,27 +979,76 @@ move from an empty address</td>
 </tr>
 </tbody>
 </table>
-<p>The Historique page has a « Catégories » filter (all but
-Administratif by default) and a coloured badge whose tooltip gives the
-definition and what to do; <code>GET /v1/evenements</code> and
-<code>/export</code> take <code>categorie</code> (repeatable), each
-event carries <code>categorie</code>, <code>categorie_libelle</code>,
+<p>These categories <strong>are</strong> the events of the interface and
+of the files: the Historique page shows them in an « Événement » column
+and filter (all but Administratif by default), as a coloured badge, and
+as one figure card each; a help icon next to each badge and on each card
+opens a window (read, then close) with the definition, what the lab can
+do, what to do, the invented example, what the RPPS shows and what to
+check (the « En établissement » badge and the « Mettre à jour » button
+have one too) (<code>par_categorie</code> in
+<code>GET /v1/historique</code>); the technical type is the « changement
+RPPS », shown small under the badge, filterable in « Filtres avancés »,
+and the <code>changement_rpps</code> column of the history export (whose
+<code>evenement</code> column is the category). In the API the names
+stay <code>categorie</code> and <code>type</code>:
+<code>GET /v1/evenements</code> and <code>/export</code> take
+<code>categorie</code> (repeatable), each event carries
+<code>categorie</code>, <code>categorie_libelle</code>,
 <code>priorite</code>, <code>que_faire</code>;
 <code>GET /v1/referentiels</code> → <code>categories_evenement</code>
-lists them with definitions and examples. In the client file, the first
-columns <code>categorie</code>, <code>priorite</code>,
+lists them with definitions, examples,
+<code>ce_que_montre_le_rpps</code>, <code>causes_possibles</code> and
+<code>a_verifier</code>. The « Signification » sheet of the history
+export gives, for each of these events, the RPPS changes it groups, what
+the RPPS shows, its possible causes and what to check
+(<code>categories.ajouter_signification</code>). In the client file, the
+first columns <code>evenement</code>, <code>priorite</code>,
 <code>que_faire</code> give each structure its highest-priority category
 among the events of the period (default: the 90 days before the
 extraction, <code>fichier.RECENT_JOURS</code>), the most recent one on a
 tie; without a published history, <code>statut</code>
 <code>nouveau</code> gives Installation and <code>déménagé</code>
-Nouveau lieu; otherwise « Établi ». Départ and Administratif are never
-in the file.</p>
+Nouveau lieu; otherwise « Établi ». Départ, Contact mis à jour (decision
+D3, v4.13: the new number is already in <code>telephone</code>) and
+Administratif are never in the file.</p>
+<p><strong>Sub-types (v4.13, plan
+<code>plans/plan-classification-prospection.md</code>, step
+K1).</strong> The priority of an event is now that of its sub-type
+(decision D2, scale of the author’s proposal: 1 strong, 2 medium, 3
+weak; still a judgement <strong>hypothesis</strong>); a category’s
+priority (table above) is the strongest of its sub-types. Reprise d’un
+cabinet splits into <strong>Reprise</strong> (the structure where the
+new holder was a collaborator has left the RPPS: disappeared, replaced
+or detached) and <strong>Passage au statut de titulaire</strong> (it is
+still registered), both 2; Nouveau lieu into <strong>Deuxième
+site</strong> (2: the holder’s first practice is still registered) and
+<strong>Déménagement</strong> (3: address change, or the first practice
+has left the RPPS); Équipe is <strong>Nouveau praticien</strong> (3).
+Computed on read from the current status of the origin structure, which
+<code>historique.construire</code> now keeps in
+<code>id_precedent</code> of a « Nouveau cabinet » (history versions
+published before 04/12/2026 have none: Passage au statut de titulaire
+and Deuxième site by default). The RPPS never says whether the previous
+holder leaves: <strong>hypothesis</strong>. The « Guide » sheet has one
+row per sub-type; the history export has a <code>sous_type</code>
+column; <code>GET /v1/evenements</code> and <code>/export</code> take
+<code>sous_type</code> (repeatable), each event carries
+<code>sous_type</code>, <code>sous_type_libelle</code>, and
+<code>priorite</code> is the sub-type’s;
+<code>categories_evenement[].sous_types</code> in
+<code>GET /v1/referentiels</code>. On the Historique page, a «
+Sous-types » filter (Reprise d’un cabinet and Nouveau lieu), the
+sub-type under the badge, and the help window of the row’s sub-type.
+Count on 19/11–03/12/2026: Installation 18, Reprise 4, Passage au statut
+de titulaire 9, Deuxième site 10, Déménagement 48, Nouveau praticien
+10.</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be
-checked. The same table is the « Signification » sheet of the XLSX
-export (<code>historique.SIGNIFICATION</code>).</p>
+checked. This table documents the technical types (« changement RPPS »,
+Filtres avancés); the « Signification » sheet of the XLSX export
+describes the events for a lab instead (see above).</p>
 <table>
 <colgroup>
 <col style="width: 25%" />

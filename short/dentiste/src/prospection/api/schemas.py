@@ -159,26 +159,43 @@ class EtatHistorique(BaseModel):
     alertes: list[str]
     structures_presentes: int
     structures_detachees: int = 0     # versions publiées avant la v4.10 : absent
-    evenements: dict[str, int]
+    evenements: dict[str, int] = Field(description="par changement RPPS (type technique)")
+    par_categorie: dict[str, int] = Field(default_factory=dict, description="par événement pour un labo (categories.py)")
     delai_disparu: int
     echec_publication: EchecPublication | None = Field(
         None, description="reconstructions en échec depuis la dernière réussite : la page montre une version ancienne")
 
 
 CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe", "depart", "contact", "administratif"]
+SousTypeEvenement = Literal["installation", "reprise", "passage_titulaire", "deuxieme_site", "demenage",
+                            "nouveau_praticien", "depart", "contact", "administratif"]
+
+
+class SousTypeLabo(BaseModel):
+    """Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe."""
+    code: str
+    libelle: str
+    priorite: int | None = Field(None, description="1 forte, 2 moyenne, 3 faible ; vide = rien à prospecter")
+    definition: str = Field("", description="vide : celle de la catégorie")
+    exemple: str = Field("", description="vide : celui de la catégorie")
 
 
 class CategorieLabo(BaseModel):
     """Catégorie d'événement pour un labo (``categories.py``) : définition et exemple inventé."""
     code: str
     libelle: str
-    priorite: int | None = Field(None, description="1 = à appeler d'abord ; vide = rien à prospecter")
+    priorite: int | None = Field(None, description="la plus forte de ses sous-types (1 = à appeler d'abord ; vide = "
+                                                    "rien à prospecter)")
     definition: str
     pour_le_labo: str
     que_faire: str
     exemple: str
     origine: str
     dans_fichier: bool
+    ce_que_montre_le_rpps: str
+    causes_possibles: str
+    a_verifier: str
+    sous_types: list[SousTypeLabo]
     par_defaut: bool = Field(description="affichée par défaut dans l'historique (l'administratif est masqué)")
 
 
@@ -191,7 +208,8 @@ class Evenement(BaseModel):
     departement: str | None = None
     code_postal: str | None = None
     detail: str = ""
-    id_precedent: str | None = Field(None, description="succession ou déménagement lié : structure reprise")
+    id_precedent: str | None = Field(None, description="succession ou déménagement lié : structure reprise ; nouveau "
+                                     "cabinet : structure d'origine du titulaire (v4.13)")
     raison_sociale: str | None = None
     enseigne: str | None = None
     commune: str | None = None
@@ -201,7 +219,10 @@ class Evenement(BaseModel):
     complement_adresse: str | None = None
     categorie: CategorieEvenement = Field("administratif", description="catégorie pour un labo")
     categorie_libelle: str = ""
-    priorite: int | None = None
+    sous_type: SousTypeEvenement = Field("administratif", description="sous-type (v4.13), lu sur la catégorie et le "
+                                         "statut de la structure d'origine")
+    sous_type_libelle: str = ""
+    priorite: int | None = Field(None, description="priorité du sous-type : 1 forte, 2 moyenne, 3 faible")
     que_faire: str = ""
     etablissement: str | None = Field(None, description="établissement de santé (clinique, hôpital) d'après l'adresse "
                                       "RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat")

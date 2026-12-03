@@ -44,7 +44,7 @@ Entre deux extractions consécutives : **456** arrivées (424 praticiens), dont 
 | Avait une autre ligne RPPS hors périmètre (salarié, hôpital…) | 8 | 1,8 % | 2 | 0 |
 | Absent du RPPS à l'extraction précédente | 56 | 12,3 % | 10 | 32 |
 
-Échantillon à vérifier à la main : 30 arrivées (`k0-3-arrivees.xlsx` ; verdict : vraie arrivée, réorganisation ANS, remplaçant, salarié de centre, autre).
+Échantillon à vérifier à la main : 30 arrivées (`k0-3-arrivees.xlsx` ; verdict : vraie arrivée, réorganisation ANS, remplaçant, salarié de centre, autre). Résultat (04/12/2026, partiel) : 14 tranchées par l'annuaire Ameli archivé (6 vraies arrivées, 3 réorganisations ANS, 5 salariés de centre), 16 incertaines ; détail dans `plans/plan-classification-prospection.md` (K0.3).
 
 ## K0.5 Annuaire santé Ameli d'un fichier à l'autre
 

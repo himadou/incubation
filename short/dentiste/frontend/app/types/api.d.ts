@@ -835,7 +835,7 @@ export interface components {
             libelle: string;
             /**
              * Priorite
-             * @description 1 = à appeler d'abord ; vide = rien à prospecter
+             * @description la plus forte de ses sous-types (1 = à appeler d'abord ; vide = rien à prospecter)
              */
             priorite?: number | null;
             /** Definition */
@@ -850,6 +850,14 @@ export interface components {
             origine: string;
             /** Dans Fichier */
             dans_fichier: boolean;
+            /** Ce Que Montre Le Rpps */
+            ce_que_montre_le_rpps: string;
+            /** Causes Possibles */
+            causes_possibles: string;
+            /** A Verifier */
+            a_verifier: string;
+            /** Sous Types */
+            sous_types: components["schemas"]["SousTypeLabo"][];
             /**
              * Par Defaut
              * @description affichée par défaut dans l'historique (l'administratif est masqué)
@@ -1277,8 +1285,18 @@ export interface components {
              * @default 0
              */
             structures_detachees: number;
-            /** Evenements */
+            /**
+             * Evenements
+             * @description par changement RPPS (type technique)
+             */
             evenements: {
+                [key: string]: number;
+            };
+            /**
+             * Par Categorie
+             * @description par événement pour un labo (categories.py)
+             */
+            par_categorie?: {
                 [key: string]: number;
             };
             /** Delai Disparu */
@@ -1332,7 +1350,7 @@ export interface components {
             detail: string;
             /**
              * Id Precedent
-             * @description succession ou déménagement lié : structure reprise
+             * @description succession ou déménagement lié : structure reprise ; nouveau cabinet : structure d'origine du titulaire (v4.13)
              */
             id_precedent?: string | null;
             /** Raison Sociale */
@@ -1367,7 +1385,22 @@ export interface components {
              * @default
              */
             categorie_libelle: string;
-            /** Priorite */
+            /**
+             * Sous Type
+             * @description sous-type (v4.13), lu sur la catégorie et le statut de la structure d'origine
+             * @default administratif
+             * @enum {string}
+             */
+            sous_type: "installation" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "depart" | "contact" | "administratif";
+            /**
+             * Sous Type Libelle
+             * @default
+             */
+            sous_type_libelle: string;
+            /**
+             * Priorite
+             * @description priorité du sous-type : 1 forte, 2 moyenne, 3 faible
+             */
             priorite?: number | null;
             /**
              * Que Faire
@@ -2294,6 +2327,33 @@ export interface components {
              */
             date?: string | null;
         };
+        /**
+         * SousTypeLabo
+         * @description Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe.
+         */
+        SousTypeLabo: {
+            /** Code */
+            code: string;
+            /** Libelle */
+            libelle: string;
+            /**
+             * Priorite
+             * @description 1 forte, 2 moyenne, 3 faible ; vide = rien à prospecter
+             */
+            priorite?: number | null;
+            /**
+             * Definition
+             * @description vide : celle de la catégorie
+             * @default
+             */
+            definition: string;
+            /**
+             * Exemple
+             * @description vide : celui de la catégorie
+             * @default
+             */
+            exemple: string;
+        };
         /** SpecV1 */
         SpecV1: {
             /**
@@ -2957,6 +3017,8 @@ export interface operations {
                 tri?: "date" | "lieu";
                 /** @description catégories pour un labo (GET /v1/referentiels : categories_evenement) */
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
+                /** @description sous-types (v4.13, categories_evenement[].sous_types) */
+                sous_type?: ("installation" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "depart" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;
@@ -2993,6 +3055,7 @@ export interface operations {
                 departement?: string[] | null;
                 tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
+                sous_type?: ("installation" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "depart" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;

@@ -437,6 +437,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert len(list((v4env / "historique" / "versions").iterdir())) == 2
     r = client.get("/v1/historique").json()
     assert r["derniere"] == "2026-12-01"
+    assert sum(r["par_categorie"].values()) == sum(r["evenements"].values()) and r["par_categorie"]
     ev = client.get("/v1/evenements", params={"type": "apparu"}).json()
     assert ev and all(e["type"] == "apparu" for e in ev)
     assert client.get("/v1/evenements", params={"type": "inconnu"}).status_code == 422
@@ -449,12 +450,14 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     lignes = list(wb["Événements"].iter_rows(values_only=True))
     assert lignes[0] == tuple(c for c, _ in historique.COLONNES_EXPORT)
     attendus = [e for e in ev if e["departement"] == "21"]
-    i_ev = lignes[0].index("evenement")
+    i_ev = lignes[0].index("changement_rpps")
     assert len(lignes) - 1 == len(attendus) > 0 and all(l[i_ev] == "Nouveau cabinet" for l in lignes[1:])
-    assert wb.sheetnames[0] == "Guide" and lignes[0][:3] == ("categorie", "priorite", "que_faire")
+    assert wb.sheetnames[0] == "Guide" and lignes[0][:4] == ("evenement", "sous_type", "priorite", "que_faire")
     guide = list(wb["Guide"].iter_rows(values_only=True))
-    assert [l[0] for l in guide[1:]] == [c.libelle for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)]
-    assert all(all(l) for l in guide[1:])                               # définition, exemple… toujours remplis
+    # une ligne par sous-type (v4.13)
+    assert [l[0] for l in guide[1:]] == [c.libelle for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)
+                                         for _ in c.sous_types]
+    assert all(all(v for i, v in enumerate(l) if i != 1) for l in guide[1:])   # définition, exemple… remplis
     # catégories : filtre, et l'export suit le filtre
     cats = client.get("/v1/evenements", params={"limite": 5000}).json()
     assert all(e["categorie_libelle"] == categories.PAR_CODE[e["categorie"]].libelle for e in cats)
@@ -471,8 +474,11 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert "clinique" in garde["etablissement"] and "etablissement" in lignes[0]
     assert all("etablissement" in e and "complement_adresse" in e for e in ev)
     sens = list(wb["Signification"].iter_rows(values_only=True))
-    assert [l[0] for l in sens[1:]] == [historique.LIBELLES[t] for t in historique.TYPES_EVENEMENT]
-    assert all(all(l) for l in sens[1:]) and "retraite" in dict((l[0], l[2]) for l in sens)["Disparu"]
+    assert sens[0] == ("evenement", "changements_rpps_regroupes", "ce_que_montre_le_rpps", "causes_possibles",
+                       "a_verifier")
+    assert [l[0] for l in sens[1:]] == [c.libelle for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)]
+    assert all(all(l) for l in sens[1:]) and "retraite" in dict((l[0], l[3]) for l in sens)["Départ d'un dentiste"]
+    assert not {historique.LIBELLES[t] for t in historique.TYPES_EVENEMENT} & {l[0] for l in sens[1:]}
     assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
 
     # tri par lieu : communes qui ont le plus d'événements d'abord ; compteurs sur tous les événements filtrés
@@ -1018,3 +1024,57 @@ def test_historique_categories_pour_un_labo(tmp_path, monkeypatch):
     assert cat == {"R": "reprise", "I": "installation", "N": "nouveau_lieu", "D": "administratif",
                    "A": "administratif", "P": "equipe", "Z": "depart", "C": "contact"}
     assert {e["id_structure"] for e in historique.evenements(limite=None, categories_=["reprise", "installation"])} == {"R", "I"}
+
+
+def test_historique_sous_types(tmp_path, monkeypatch):
+    """v4.13 (plan de classification, K1) : la structure d'origine d'un nouveau cabinet est gardée dans
+    ``id_precedent`` ; à la lecture, son statut actuel donne le sous-type. Origine toujours inscrite : passage au
+    statut de titulaire, deuxième site ; origine disparue : reprise, déménagement. Priorité = celle du sous-type."""
+    O1 = ("O1", "1 rue o", "21000", None, ["r1"], ["r1", "r2"])     # r2 collaborateur, devient titulaire sur place
+    P1 = ("P1", "1 rue o", "21000", None, ["r2"], ["r2"])
+    O2 = ("O2", "5 rue q", "21000", None, ["r3"], ["r3", "r4"])     # r4 collaborateur ; O2 disparaît ensuite
+    P2 = ("P2", "5 rue q", "21000", None, ["r4"], ["r4"])
+    D1 = ("D1", "7 rue d", "21000", None, ["r5"], ["r5"])           # r5 ouvre un second cabinet, garde le premier
+    N1 = ("N1", "8 rue e", "21000", None, ["r5"], ["r5"])
+    D2 = ("D2", "9 rue f", "21000", None, ["r6"], ["r6"])           # r6 ouvre ailleurs, le premier disparaît
+    N2 = ("N2", "10 rue g", "21000", None, ["r6"], ["r6"])
+    jours = {"2026-11-01": [O1, O2, D1, D2], "2026-11-02": [O1, O2, D1, D2, P1, P2, N1, N2],
+             "2026-11-03": [O1, D1, P1, P2, N1, N2], "2026-11-04": [O1, D1, P1, P2, N1, N2],
+             "2026-11-05": [O1, D1, P1, P2, N1, N2], "2026-11-06": [O1, D1, P1, P2, N1, N2]}
+    con = duckdb.connect()
+    historique.construire(con, _snapshots(tmp_path / "snap", jours))
+    d = tmp_path / "historique" / "versions" / "v1"
+    d.mkdir(parents=True)
+    (tmp_path / "historique" / "COURANT").write_text("v1")
+    con.execute(f"COPY evenement TO '{d / 'evenement.parquet'}' (FORMAT parquet)")
+    cols = {c[0] for c in con.execute("DESCRIBE structure").fetchall()}
+    manque = [c for c in ("raison_sociale", "enseigne", "commune", "code_commune", "type_structure", "telephone_rpps")
+              if c not in cols]                                     # absentes des instantanés fictifs
+    con.execute(f"COPY (SELECT *{''.join(f', NULL::VARCHAR AS {c}' for c in manque)} FROM structure) "
+                f"TO '{d / 'structure.parquet'}' (FORMAT parquet)")
+    statut = dict(con.execute("SELECT id_structure, statut FROM structure").fetchall())
+    assert statut["O2"] == "remplacée" and statut["D2"] == "disparue"     # O2 : fusion avec P2, même adresse
+    monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
+    ev = {e["id_structure"]: e for e in historique.evenements(limite=None, types=["apparu"])}
+    assert {i: (e["id_precedent"], e["categorie"], e["sous_type"], e["priorite"]) for i, e in ev.items()} == {
+        "P1": ("O1", "reprise", "passage_titulaire", 2), "P2": ("O2", "reprise", "reprise", 2),
+        "N1": ("D1", "nouveau_lieu", "deuxieme_site", 2), "N2": ("D2", "nouveau_lieu", "demenage", 3)}
+    assert ev["N2"]["sous_type_libelle"] == "Déménagement"
+    filtre = historique.evenements(limite=None, sous_types=["reprise", "deuxieme_site"])
+    assert {e["id_structure"] for e in filtre} == {"P2", "N1"}
+    with pytest.raises(ValueError):
+        historique.evenements(sous_types=["inconnu"])
+
+
+def test_sous_types_coherents():
+    """Chaque catégorie d'événement a au moins un sous-type ; sa priorité est la plus forte de ses sous-types ;
+    le contact n'est plus dans le fichier client (D3) ; l'API connaît les mêmes codes."""
+    from typing import get_args
+
+    from prospection.api.schemas import SousTypeEvenement
+    for c in (*categories.CATEGORIES, categories.ADMINISTRATIF):
+        assert c.sous_types
+        prios = [s.priorite for s in c.sous_types if s.priorite is not None]
+        assert c.priorite == (min(prios) if prios else None)
+    assert not categories.PAR_CODE["contact"].dans_fichier
+    assert set(get_args(SousTypeEvenement)) == set(categories.CODES_SOUS_TYPE)

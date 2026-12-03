@@ -401,8 +401,13 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                       AND list_contains(o.rpps_decideurs, d.rpps) AND {meme_d}) AS meme_site,
                    (SELECT min(o.libelle) FROM o WHERE o.rang = d.rang - 1 AND o.id_structure <> d.id_structure
                       AND list_contains(o.rpps_decideurs, d.rpps)) AS decideur_ailleurs,
+                   (SELECT arg_min(o.id_structure, o.libelle) FROM o WHERE o.rang = d.rang - 1
+                      AND o.id_structure <> d.id_structure AND list_contains(o.rpps_decideurs, d.rpps)) AS id_ailleurs,
                    (SELECT min(o.libelle) FROM o WHERE o.rang = d.rang - 1 AND list_contains(o.rpps_praticiens, d.rpps)
                       AND NOT list_contains(coalesce(o.rpps_decideurs, []), d.rpps)) AS collaborateur,
+                   (SELECT arg_min(o.id_structure, o.libelle) FROM o WHERE o.rang = d.rang - 1
+                      AND list_contains(o.rpps_praticiens, d.rpps)
+                      AND NOT list_contains(coalesce(o.rpps_decideurs, []), d.rpps)) AS id_collaborateur,
                    EXISTS (SELECT 1 FROM act a WHERE a.rang = d.rang - 1) AS act_connue,
                    EXISTS (SELECT 1 FROM act a WHERE a.rang = d.rang - 1 AND a.rpps = d.rpps) AS au_rpps
             FROM d LEFT JOIN sans s0 ON s0.rpps = d.rpps AND s0.rang = d.rang - 1
@@ -415,14 +420,20 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                 WHEN act_connue AND NOT au_rpps THEN 'première installation : ' || rpps || ' absent du RPPS à l''extraction précédente'
                 WHEN act_connue THEN 'première structure libérale : ' || rpps
                      || ' n''était décideur ni collaborateur d''aucune structure du périmètre'
-                ELSE '' END AS texte
+                ELSE '' END AS texte,
+                   -- structure d'origine du parcours cité dans le texte (v4.13, sous-types : deuxième site ou
+                   -- déménagement, reprise ou passage au statut de titulaire)
+                   CASE WHEN decideur_ailleurs IS NOT NULL THEN id_ailleurs
+                        WHEN collaborateur IS NOT NULL THEN id_collaborateur END AS id_origine
             FROM r
         )
         SELECT id_structure, rang,
                CASE WHEN bool_or(rattache) THEN 'rattachement'
                     WHEN bool_or(meme_site IS NOT NULL) THEN 'administratif' ELSE 'nouveau' END AS nature,
                CASE WHEN bool_or(rattache) THEN min(rpps) FILTER (WHERE rattache) END AS rpps,
-               CASE WHEN NOT bool_or(rattache) THEN min(meme_site) END AS id_precedent,
+               CASE WHEN bool_or(rattache) THEN NULL
+                    WHEN bool_or(meme_site IS NOT NULL) THEN min(meme_site)
+                    ELSE arg_min(id_origine, rpps) FILTER (WHERE id_origine IS NOT NULL) END AS id_precedent,
                CASE WHEN bool_or(rattache)
                       THEN 'le décideur ' || min(rpps) FILTER (WHERE rattache) || ' était inscrit en libéral sans structure '
                            || 'à l''extraction précédente : activité existante rattachée à une structure par l''ANS'
@@ -815,21 +826,37 @@ _CATEGORIE = f"""CASE
     WHEN e.type = 'disparu' THEN 'depart'
     WHEN e.type = 'contact_modifie' THEN 'contact'
     ELSE 'administratif' END"""
+# Sous-type (v4.13, ``categories.SOUS_TYPES``), lu sur la catégorie et sur le statut actuel de la structure d'origine
+# (``id_precedent`` de l'apparition : cabinet où le titulaire était collaborateur, ou dont il était déjà décideur).
+# Origine retirée (disparue, remplacée, détachée) : reprise, déménagement ; encore inscrite, absente depuis moins de
+# DELAI_DISPARU extractions ou inconnue (versions publiées avant le 04/12/2026) : passage au statut de titulaire,
+# deuxième site. **Hypothèse** : le RPPS ne dit pas si le précédent titulaire part.
+_ORIGINE_RETIREE = "statut_origine IN ('disparue', 'remplacée', 'détachée')"
+_SOUS_TYPE = f"""CASE categorie
+    WHEN 'reprise' THEN CASE WHEN {_ORIGINE_RETIREE} THEN 'reprise' ELSE 'passage_titulaire' END
+    WHEN 'nouveau_lieu' THEN CASE WHEN type = 'demenage' OR {_ORIGINE_RETIREE} THEN 'demenage' ELSE 'deuxieme_site' END
+    WHEN 'equipe' THEN 'nouveau_praticien'
+    ELSE categorie END"""
 
 
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
                departements: list[str] | None = None, limite: int | None = 500, tri: str = "date",
-               categories_: list[str] | None = None) -> list[dict]:
+               categories_: list[str] | None = None, sous_types: list[str] | None = None) -> list[dict]:
     """Événements de la version courante (``limite`` None : tous). ``tri`` « date » : les plus récents d'abord ;
     « lieu » : les communes qui ont le plus d'événements d'abord, puis les plus récents. ``nb_evenements_lieu``
     compte les événements de la même commune sous les mêmes filtres, avant la limite. ``categories_`` :
     catégories pour un labo à garder (``categories.CODES_EVENEMENT``) ; chaque ligne porte ``categorie``,
-    ``categorie_libelle``, ``priorite`` et ``que_faire``."""
+    ``categorie_libelle``, ``priorite`` et ``que_faire``. ``sous_types`` : sous-types à garder
+    (``categories.CODES_SOUS_TYPE``) ; chaque ligne porte ``sous_type`` et ``sous_type_libelle``, et sa ``priorite``
+    est celle du sous-type (v4.13)."""
     if tri not in TRIS_EVENEMENT:
         raise ValueError(f"tri inconnu : {tri}")
     inconnues = set(categories_ or []) - set(categories.CODES_EVENEMENT)
     if inconnues:
         raise ValueError(f"catégorie inconnue : {', '.join(sorted(inconnues))}")
+    inconnus = set(sous_types or []) - set(categories.CODES_SOUS_TYPE)
+    if inconnus:
+        raise ValueError(f"sous-type inconnu : {', '.join(sorted(inconnus))}")
     d = courant()
     if not d:
         return []
@@ -846,10 +873,14 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     if departements:
         where.append(f"e.departement IN ({', '.join('?' * len(departements))})")
         params += departements
-    filtre_cat = ""
+    filtres = []
     if categories_:
-        filtre_cat = f"WHERE categorie IN ({', '.join('?' * len(categories_))})"
+        filtres.append(f"categorie IN ({', '.join('?' * len(categories_))})")
         params += list(categories_)
+    if sous_types:
+        filtres.append(f"sous_type IN ({', '.join('?' * len(sous_types))})")
+        params += list(sous_types)
+    filtre_cat = "WHERE " + " AND ".join(filtres) if filtres else ""
     con = duckdb.connect()
     colonnes = {c[0] for c in con.execute(
         f"DESCRIBE SELECT * FROM read_parquet('{d / 'structure.parquet'}')").fetchall()}
@@ -857,11 +888,14 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     sql = (f"WITH b AS (SELECT e.*, s.raison_sociale, s.enseigne, s.commune, s.code_commune, s.type_structure, "
            f"s.adresse, {complement} AS complement_adresse, "
            f"{_etablissement_sql(complement, 's.adresse')} AS etablissement, "
-           f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, {_CATEGORIE} AS categorie "
+           f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, {_CATEGORIE} AS categorie, "
+           f"o.statut AS statut_origine "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
-           + ("WHERE " + " AND ".join(where) if where else "") + ") "
-           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b {filtre_cat}"
+           f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') o ON o.id_structure = e.id_precedent "
+           + ("WHERE " + " AND ".join(where) if where else "") + "), "
+           f"b2 AS (SELECT * EXCLUDE (statut_origine), {_SOUS_TYPE} AS sous_type FROM b) "
+           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b2 {filtre_cat}"
            + (" ORDER BY nb_evenements_lieu DESC, commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
               else " ORDER BY jour DESC, type, id_structure") + (f" LIMIT {int(limite)}" if limite else ""))
     try:
@@ -871,8 +905,8 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     finally:
         con.close()
     for e in lignes:
-        c = categories.PAR_CODE[e["categorie"]]
-        e.update(categorie_libelle=c.libelle, priorite=c.priorite, que_faire=c.que_faire)
+        c, s = categories.SOUS_TYPES[e["sous_type"]]
+        e.update(categorie_libelle=c.libelle, sous_type_libelle=s.libelle, priorite=s.priorite, que_faire=c.que_faire)
     return lignes
 
 
@@ -883,110 +917,10 @@ LIBELLES = {"apparu": "Nouveau cabinet", "rattachee": "Rattachée", "administrat
             "demenage": "Déménagement", "contact_modifie": "Contact modifié", "detachee": "Détachée",
             "disparu": "Disparu",
             "reapparu": "Réapparu"}
-# Ce que chaque événement veut dire. Le RPPS ne donne jamais la raison d'un changement : les causes
-# sont des possibilités à vérifier, pas des constats. Repris dans la feuille « Signification » de
-# l'export et dans le README (§ « Ce que veut dire un événement »).
-SIGNIFICATION = {
-    "apparu": (
-        "Un cabinet nouveau (v4.11) : une structure jamais vue dans notre archive dont un décideur devient "
-        "décideur libéral à une adresse où il ne l'était pas. « detail » dit lequel : première installation "
-        "(absent du RPPS ou seulement salarié avant), collaborateur ou salarié devenu décideur, nouveau site "
-        "d'un praticien déjà décideur ailleurs. Les rattachements et changements administratifs n'en sont pas.",
-        "Ouverture d'un cabinet ou d'un centre de santé ; installation d'un jeune praticien ; collaborateur "
-        "qui devient titulaire ; second site ; déménagement dont l'ancien site reste ouvert ; reprise par un "
-        "confrère qui n'y exerçait pas (l'ancienne structure est alors « Disparu », souvent à la même adresse).",
-        "Le RPPS n'a aucune date d'ouverture : la date est celle de notre première extraction qui la "
-        "contient. Le RPPS enregistre une société 2 semaines à plusieurs mois après sa création à l'Insee "
-        "(mesuré le 26/11/2026). Annuaire des entreprises : date de création du SIREN (pour un cabinet en nom "
-        "propre, c'est la date de la première installation du praticien, pas celle du cabinet).",
-    ),
-    "rattachee": (
-        "Une structure jamais vue dans notre archive, dont un décideur était inscrit en libéral sans "
-        "structure à l'extraction précédente (« rpps ») : cette ligne sans structure a disparu à sa place.",
-        "L'ANS rattache à une structure un praticien qui exerçait déjà : structure ancienne (souvent une "
-        "société créée il y a des années) ou fiche de structure créée pour un cabinet existant. C'est "
-        "l'inverse de « Détachée ». Mesure du 26/11/2026 : environ 3 890 praticiens libéraux sont sans structure.",
-        "Pas un cabinet nouveau : la date d'apparition livrée est « stock » et le statut « existant ». "
-        "Annuaire des entreprises : la date du SIREN est souvent ancienne.",
-    ),
-    "administratif": (
-        "Une structure jamais vue dans notre archive dont un décideur était déjà décideur d'une autre "
-        "structure à la même adresse (« id_precedent »), qui peut rester inscrite.",
-        "Cabinet individuel transformé en société d'exercice (SELARL, SELAS), nouvelle société pour le même "
-        "cabinet, nouvel identifiant RPPS donné par l'ANS. Rien ne change sur place.",
-        "Pas un cabinet nouveau : statut « existant » et date d'apparition de « id_precedent ». Si "
-        "l'ancienne structure disparaît ensuite, cela devient une « Succession ».",
-    ),
-    "praticien_nouveau": (
-        "Un décideur (titulaire ou associé libéral) dont le numéro RPPS n'apparaissait dans aucune ligne "
-        "du RPPS auparavant (v4.11 : ni salarié, ni sans structure, ni hors périmètre).",
-        "Première inscription au RPPS (jeune diplômé installé directement), arrivée de l'étranger, retour "
-        "après une radiation. Un salarié ou un collaborateur qui devient décideur n'est pas « nouveau » : "
-        "voir « Nouveau cabinet ».",
-        "Signal fort mais rare. L'archive ne remonte qu'à sa première extraction : un praticien inscrit "
-        "avant n'est jamais « nouveau ».",
-    ),
-    "demenage": (
-        "L'adresse (numéro, voie) ou le code postal de la structure a changé ; ou, avec une succession, "
-        "la structure qui reprend est à une autre adresse (« detail » donne l'adresse précédente).",
-        "Déménagement réel du cabinet ; correction ou complément d'adresse (numéro ajouté, voie "
-        "réécrite) par le praticien ou l'Ordre ; réorganisation d'un groupe sur un autre site.",
-        "Comparer avec « detail » : une simple réécriture de la même adresse n'est pas un déménagement.",
-    ),
-    "contact_modifie": (
-        "Le téléphone ou l'e-mail inscrit au RPPS pour la structure a changé (ajout, suppression ou "
-        "nouvelle valeur).",
-        "Nouveau numéro ou nouvelle ligne ; passage par un secrétariat ou une plateforme de rendez-vous ; "
-        "correction d'une erreur ; numéro retiré par le praticien.",
-        "Ne dit rien sur l'activité du cabinet. La valeur actuelle est dans « telephone_rpps ».",
-    ),
-    "succession": (
-        "La structure reprend « id_precedent », retirée peu avant : elles partagent au moins un praticien "
-        "(décideur d'un côté ou de l'autre).",
-        "Le plus souvent administratif, sans changement sur place : nouvel identifiant RPPS, cabinet "
-        "individuel transformé en société d'exercice, groupe scindé en une structure par praticien, "
-        "praticien rattaché à la structure d'un confrère à la même adresse, fusion. Une vente à un "
-        "confrère qui n'y exerçait pas n'est pas une succession (pas de praticien commun).",
-        "« detail » : même adresse, autre adresse ou fusion. L'ancienne structure prend le statut "
-        "« remplacée » ; la nouvelle garde sa date d'apparition.",
-    ),
-    "detachee": (
-        f"Structure absente de {DELAI_DISPARU} extractions consécutives, mais un de ses décideurs "
-        "(colonne « rpps ») reste inscrit en libéral avec une activité sans structure, apparue à sa place.",
-        "L'ANS a retiré la structure alors que le praticien exerce toujours : mise à jour administrative "
-        "en cours (changement de société, transfert, radiation de l'ancienne société). Cas réels : "
-        "SELARL MAUD COTRET (Reims) et SELARL DOCTEUR AMELIE REIBEL DOMERGUE (Paris), toujours sur "
-        "l'annuaire santé Ameli.",
-        "Annuaire santé Ameli ou annuaire.sante.fr (numéro RPPS). Si le praticien est rattaché plus tard à "
-        "une nouvelle structure, cela devient une « Succession » ; si son activité sans structure prend "
-        "fin sans rattachement, un « Disparu ». Livrée avec l'adresse de sa dernière présence.",
-    ),
-    "disparu": (
-        f"Structure absente de {DELAI_DISPARU} extractions consécutives, sans structure qui la reprenne "
-        "et sans décideur resté inscrit sans structure (ou à la fin d'un détachement).",
-        "Fermeture du cabinet ; départ à la retraite ; décès ; cessation ou suspension d'activité ; "
-        "départ à l'étranger ; passage au salariat (centre de santé, hôpital) ; cabinet vendu à un confrère "
-        "qui n'y exerçait pas (le repreneur apparaît en « Nouveau cabinet », souvent à la même adresse) ; "
-        "regroupement dans une structure sans praticien commun ; retard ou erreur de l'ANS.",
-        "Le RPPS ne dit pas laquelle, mais « detail » dit ce que deviennent les décideurs à cette "
-        "extraction : « toujours libéral » ailleurs (un des sites fermé, ou changement de lieu), « désormais "
-        "salarié seulement » (passage au salariat), « plus aucune activité » (retraite, décès, radiation, "
-        "départ). Un « Nouveau cabinet » à la même adresse au même moment fait penser à une reprise. "
-        "L'annuaire santé Ameli peut garder l'ancienne adresse quelque temps. Les structures disparues ne "
-        "sont pas livrées.",
-    ),
-    "reapparu": (
-        "Structure de nouveau présente après avoir été déclarée disparue (« detail » : nombre "
-        "d'extractions d'absence).",
-        "Retrait temporaire ou erreur de publication de l'ANS ; correction après signalement ; reprise "
-        "d'activité après une interruption (congé, maladie, suspension).",
-        "Un retour n'est jamais compté comme un nouveau cabinet. Un « Disparu » récent peut donc encore "
-        "s'annuler de fait.",
-    ),
-}
 COLONNES_EXPORT = [
-    ("categorie", "categorie_libelle"), ("priorite", "priorite"), ("que_faire", "que_faire"),
-    ("entre_le", "jour_precedent"), ("et_le", "jour"), ("evenement", "type"), ("type_evenement", "type"),
+    ("evenement", "categorie_libelle"), ("sous_type", "sous_type_libelle"), ("priorite", "priorite"),
+    ("que_faire", "que_faire"),
+    ("entre_le", "jour_precedent"), ("et_le", "jour"), ("changement_rpps", "type"), ("code_changement_rpps", "type"),
     ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
     ("type_structure", "type_structure"), ("adresse", "adresse"), ("complement_adresse", "complement_adresse"),
     ("etablissement", "etablissement"), ("code_postal", "code_postal"),
@@ -997,12 +931,12 @@ COLONNES_EXPORT = [
 ]
 
 
-_I_EVENEMENT = [c for c, _ in COLONNES_EXPORT].index("evenement")
+_I_EVENEMENT = [c for c, _ in COLONNES_EXPORT].index("changement_rpps")
 
 
 def exporter(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
              departements: list[str] | None = None, path: Path | None = None, tri: str = "date",
-             categories_: list[str] | None = None) -> Path:
+             categories_: list[str] | None = None, sous_types: list[str] | None = None) -> Path:
     """Classeur XLSX des événements filtrés (tous, sans limite) : feuilles « Guide » (catégories pour un labo,
     définitions, exemples), « Lisez-moi », « Événements », « Signification ».
     Adresse, téléphone RPPS et statut sont ceux de la dernière présence de la structure."""
@@ -1011,13 +945,14 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
     from .export import add_cover_sheet, add_table_sheet, date_courte
 
     lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None, tri=tri,
-                        categories_=categories_)
+                        categories_=categories_, sous_types=sous_types)
     etat = etat_courant() or {}
     path = path or DATA_DIR / "out" / "historique" / f"historique-evenements-{date.today().isoformat()}.xlsx"
     path.parent.mkdir(parents=True, exist_ok=True)
     filtres = "; ".join(x for x in (
-        "catégories : " + ", ".join(categories.PAR_CODE[c].libelle for c in categories_) if categories_ else "",
-        "événements : " + ", ".join(LIBELLES.get(t, t) for t in types) if types else "",
+        "événements : " + ", ".join(categories.PAR_CODE[c].libelle for c in categories_) if categories_ else "",
+        "sous-types : " + ", ".join(categories.SOUS_TYPES[s][1].libelle for s in sous_types) if sous_types else "",
+        "changements RPPS : " + ", ".join(LIBELLES.get(t, t) for t in types) if types else "",
         "départements : " + ", ".join(departements) if departements else "",
         f"du {date_courte(du.isoformat())}" if du else "", f"au {date_courte(au.isoformat())}" if au else "",
     ) if x) or "aucun (tous les événements)"
@@ -1029,21 +964,23 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
                         f"{date_courte(etat['derniere'])}" if etat.get("premiere") else "aucune"),
         ("Filtres", filtres),
         ("Lignes", str(len(lignes))),
-        ("Catégories", "Feuille « Guide » : les 6 catégories utiles à un labo (Installation, Reprise d'un "
-                       "cabinet, Nouveau lieu, Équipe qui s'agrandit, Départ d'un dentiste, Contact mis à jour), "
-                       "avec leur définition, ce que le labo peut en faire et un exemple inventé ; « Administratif » "
-                       "regroupe les changements d'écriture sans réalité sur le terrain. Priorité 1 : à appeler "
-                       "d'abord (hypothèse de jugement, pas une mesure)."),
+        ("evenement", "Feuille « Guide » : les 6 événements utiles à un labo (Installation, Reprise d'un "
+                      "cabinet, Nouveau lieu, Équipe qui s'agrandit, Départ d'un dentiste, Contact mis à jour), "
+                      "avec leur définition, ce que le labo peut en faire et un exemple inventé ; « Administratif » "
+                      "regroupe les changements d'écriture sans réalité sur le terrain. Priorité 1 : à appeler "
+                      "d'abord (hypothèse de jugement, pas une mesure)."),
+        ("changement_rpps", "Ce que le RPPS montre (Nouveau cabinet, Déménagement, Succession…), d'où l'événement "
+                            "est déduit ; à garder pour vérifier."),
         ("Tri", "par lieu : les communes qui ont le plus d'événements d'abord, puis les plus récents" if tri == "lieu"
                 else "par date : les plus récents d'abord"),
         ("nb_evenements_lieu", "Événements de la même commune (sinon du même code postal) sous les mêmes filtres."),
         ("etablissement", ETABLISSEMENT_TEXTE),
         ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
                              "tous les jours)."),
-        ("Événements", "Feuille « Signification » : pour chaque événement, ce que le RPPS montre, ses causes "
-                       "possibles et ce qu'il faut vérifier. Le RPPS ne donne jamais la raison d'un "
-                       "changement : un « Disparu » peut être une fermeture, une retraite, une vente, un "
-                       "passage au salariat ou un retard de l'ANS."),
+        ("Signification", "Feuille « Signification » : pour chaque événement, ce que le RPPS montre, ses causes "
+                          "possibles et ce qu'il faut vérifier. Le RPPS ne donne jamais la raison d'un "
+                          "changement : un « Départ d'un dentiste » peut être une fermeture, une retraite, une "
+                          "vente, un passage au salariat ou un retard de l'ANS."),
         ("adresse, telephone_rpps, statut_structure", "Dernière présence connue de la structure dans "
                                                       "l'archive (présente, absente, détachée, disparue, "
                                                       "remplacée)."),
@@ -1055,16 +992,9 @@ def exporter(*, types: list[str] | None = None, du: date | None = None, au: date
         r[_I_EVENEMENT] = LIBELLES.get(r[_I_EVENEMENT], r[_I_EVENEMENT])
         rows.append([v.isoformat() if isinstance(v, date) else v for v in r])
     add_table_sheet(wb, "Événements", [c for c, _ in COLONNES_EXPORT], rows,
-                    widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 18, "categorie": 22,
-                            "que_faire": 50})
-    sig = add_table_sheet(wb, "Signification", ["evenement", "ce_que_montre_le_rpps", "causes_possibles", "a_verifier"],
-                    [[LIBELLES[t], *SIGNIFICATION[t]] for t in TYPES_EVENEMENT],
-                    widths={"evenement": 18, "ce_que_montre_le_rpps": 50, "causes_possibles": 70,
-                            "a_verifier": 60})
-    from openpyxl.styles import Alignment
-    for ligne in sig.iter_rows(min_row=2):
-        for cell in ligne:
-            cell.alignment = Alignment(wrap_text=True, vertical="top")
+                    widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 22,
+                            "changement_rpps": 18, "que_faire": 50})
+    categories.ajouter_signification(wb)
     categories.ajouter_guide(wb)
     wb.save(path)
     return path

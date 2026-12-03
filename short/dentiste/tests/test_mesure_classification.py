@@ -48,3 +48,18 @@ def test_ecrire_echantillon_xlsx_avec_liste_deroulante(tmp_path):
     assert [c.value for c in ws[1]] == ["adresse", "n", "verdict", "remarque"]
     assert [c.value for c in ws[2]][:2] == ["17 ROUTE DE LAUZERVILLE, 31650", 3]
     assert [str(r) for dv in ws.data_validations.dataValidation for r in dv.sqref.ranges] == ["C2:C200"]
+
+
+def test_indice_arrivee_ameli():
+    js = ("2026-11-09", "2026-11-30")
+    a = {"adresse": "4 rue des Grands Prés", "code_postal": "01170", "est_centre": False, "mode": "L",
+         "reste_ailleurs": False}
+    assert mc.indice_arrivee(a, [("4 ZA DES GRANDS PRES", "01170")], [], js)["proposition"] == "reorganisation_ans"
+    i = mc.indice_arrivee({**a, "reste_ailleurs": True}, [("17 ROUTE X", "31650")],
+                          [("17 ROUTE X", "31650"), ("4 GRANDS PRES", "01170")], js)
+    assert i["proposition"] == "vraie_arrivee" and "second lieu" in i["indice"]
+    assert i["ameli_09_11"] == "17 ROUTE X 31650"
+    assert mc.indice_arrivee(a, [("5 RUE DES GRANDS PRES", "01170")], [], js)["proposition"] == ""
+    assert mc.indice_arrivee({**a, "est_centre": True, "mode": "S"}, [], [], js)["proposition"] == "salarie_centre"
+    assert mc.indice_arrivee({**a, "adresse": "RUE JULIEN HAPIOT", "code_postal": "62160"},
+                             [("RUE JULIEN HAPIOT", "62160")], [], js)["proposition"] == "reorganisation_ans"

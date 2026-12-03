@@ -33,7 +33,7 @@ SPEC_VERSION = "fichier-v1 (Phase A)"
 
 COLUMNS = [
     # pour le labo : pourquoi appeler maintenant (feuille « Guide »)
-    "categorie", "priorite", "que_faire",
+    "evenement", "priorite", "que_faire",
     # identité et lieu
     "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
     "code_postal", "commune", "code_commune", "departement",
@@ -50,7 +50,7 @@ COLUMNS = [
     "est_groupe", "est_centre", "a_decideur_liberal", "a_telephone", "a_email", "nb_structures_site",
     "distance_km", "geocode_ok", "geocode_niveau",
 ]
-WIDTHS = {"categorie": 22, "que_faire": 50, "praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
+WIDTHS = {"evenement": 22, "que_faire": 50, "praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
           "source_email": 30, "source_siret": 30, "source_et_date": 34, "specialites": 30, "email": 30}
 METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "finess": "FINESS",
             "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli",
@@ -60,7 +60,7 @@ METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "
 RECENT_JOURS = 90
 
 DEFINITIONS = [
-    ("categorie, priorite, que_faire", "Pourquoi appeler ce cabinet maintenant, d'après les changements vus dans "
+    ("evenement, priorite, que_faire", "Pourquoi appeler ce cabinet maintenant, d'après les changements vus dans "
                                        "le RPPS : Installation, Reprise d'un cabinet, Nouveau lieu, Équipe qui "
                                        "s'agrandit, Contact mis à jour, sinon Établi. Définitions et exemples : "
                                        "feuille « Guide ». Priorité 1 = à appeler d'abord (hypothèse de jugement). "
@@ -205,23 +205,24 @@ def _cell(value):
 
 
 # sans événement dans l'historique publié (historique absent ou plus ancien) : d'après le statut
-_CATEGORIE_STATUT = {"nouveau": "installation", "déménagé": "nouveau_lieu"}
+_SOUS_TYPE_STATUT = {"nouveau": "installation", "déménagé": "demenage"}
 
 
 def categories_structures(pr: Perimetre, periode: tuple[date, date] | None = None) -> dict[str, str]:
-    """Catégorie pour un labo de chaque structure qui a un événement utile dans l'historique publié, pendant
-    ``periode`` (sinon les ``RECENT_JOURS`` jours avant l'extraction) : la plus prioritaire, puis la plus
-    récente. Les catégories absentes du fichier (administratif, départ) ne comptent pas."""
+    """Sous-type (``categories.SOUS_TYPES``) de chaque structure qui a un événement utile dans l'historique publié,
+    pendant ``periode`` (sinon les ``RECENT_JOURS`` jours avant l'extraction) : le plus prioritaire (priorité du
+    sous-type, v4.13), puis le plus récent. Les catégories absentes du fichier (administratif, départ, contact)
+    ne comptent pas."""
     from . import historique
 
     du, au = periode or (date.fromisoformat(pr.snapshot) - timedelta(days=RECENT_JOURS), None)
     garder = [c.code for c in categories.CATEGORIES if c.dans_fichier]
-    meilleure: dict[str, str] = {}
+    meilleur: dict[str, str] = {}
     for e in historique.evenements(du=du, au=au, limite=None, categories_=garder):   # plus récents d'abord
-        i, c = e["id_structure"], categories.PAR_CODE[e["categorie"]]
-        if i not in meilleure or c.priorite < categories.PAR_CODE[meilleure[i]].priorite:
-            meilleure[i] = c.code
-    return meilleure
+        i, s = e["id_structure"], e["sous_type"]
+        if i not in meilleur or e["priorite"] < categories.SOUS_TYPES[meilleur[i]][1].priorite:
+            meilleur[i] = s
+    return meilleur
 
 
 def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tuple[list[list], dict]:
@@ -239,7 +240,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                        .replace("01/01/2000", "' || strftime(s.derniere_presence_rpps, '%d/%m/%Y') || '"))
     source_detachee += " (structure retirée depuis, décideur toujours inscrit en libéral)"
     rel = con.sql(f"""
-        SELECT NULL::VARCHAR AS categorie, NULL::VARCHAR AS priorite, NULL::VARCHAR AS que_faire,
+        SELECT NULL::VARCHAR AS evenement, NULL::VARCHAR AS priorite, NULL::VARCHAR AS que_faire,
                s.id_structure, g.groupe_id, s.type_structure, s.raison_sociale, s.enseigne, s.adresse,
                s.complement_adresse, s.code_postal, s.commune, s.code_commune, s.departement,
                c.siret, c.source_siret, s.siret_rpps, s.finess_site,
@@ -269,13 +270,19 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
     """)
     assert rel.columns == COLUMNS, rel.columns
     par_structure = categories_structures(pr, periode)
-    i_cat, i_id, i_statut = COLUMNS.index("categorie"), COLUMNS.index("id_structure"), COLUMNS.index("statut")
+    i_cat, i_id, i_statut = COLUMNS.index("evenement"), COLUMNS.index("id_structure"), COLUMNS.index("statut")
     rows = []
     for r in rel.fetchall():
         r = list(r)
         r[COLUMNS.index("praticiens")] = ", ".join(sorted(_nom(p) for p in r[COLUMNS.index("praticiens")] or []))
-        c = categories.PAR_CODE[par_structure.get(r[i_id]) or _CATEGORIE_STATUT.get(r[i_statut], "etabli")]
-        r[i_cat:i_cat + 3] = [c.libelle, c.priorite if c.priorite is not None else "", c.que_faire]
+        s = par_structure.get(r[i_id]) or _SOUS_TYPE_STATUT.get(r[i_statut])
+        if s:
+            c, st = categories.SOUS_TYPES[s]
+            prio = st.priorite
+        else:
+            c = categories.ETABLI
+            prio = c.priorite
+        r[i_cat:i_cat + 3] = [c.libelle, prio if prio is not None else "", c.que_faire]
         rows.append([_cell(v) for v in r])
     stats = {
         "structures": len(rows),
@@ -458,7 +465,7 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     ])
     add_table_sheet(wb, "Cabinets", cols, livrees, widths=WIDTHS)
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
-    if "categorie" in cols:
+    if "evenement" in cols:
         categories.ajouter_guide(wb, fichier_client=True)
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")

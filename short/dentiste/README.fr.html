@@ -396,10 +396,11 @@ téléchargements</td>
 </tr>
 <tr class="even">
 <td><strong>Historique</strong></td>
-<td>Événements regroupés en <a
-href="#catégories-pour-un-labo-de-prothèse">catégories pour un labo</a>
-(filtre, badge ; l’administratif est masqué par défaut). « Labos à
-proximité » sur les cabinets nouveaux, déménagés ou repris ouvre
+<td><a href="#événements-pour-un-labo-de-prothèse">Événements pour un
+labo</a> : colonne et filtre « Événement » (l’administratif est masqué
+par défaut), une carte de chiffres chacun ; le changement RPPS d’origine
+apparaît en petit sous le badge et se filtre dans « Filtres avancés ». «
+Labos à proximité » sur les cabinets nouveaux, déménagés ou repris ouvre
 Recrutement autour d’eux. Événements (apparitions, nouveaux praticiens,
 déménagements, contacts modifiés, successions, rattachements,
 détachements, disparitions) avec filtres, tri par date (défaut) ou par
@@ -855,18 +856,21 @@ ans, zone active (1 point par événement, plafonné à 4), signal de
 prospection active saisi à la main (offre d’essai, recrutement
 commercial ; plafonné), résultat net positif. La fiche et l’infobulle
 montrent chaque critère et ses points.</p>
-<p><strong>Zone active.</strong> Pour chaque labo, le nombre de cabinets
-nouveaux (<code>apparu</code>), de déménagements (<code>demenage</code>,
-structure d’arrivée) et de successions (<code>succession</code>) de
-l’historique RPPS publié, à moins du rayon d’un de ses établissements,
-sur les <code>periode_jours</code> derniers jours (365 par défaut). Les
-cabinets sont placés au centre de leur commune ; les événements sont
-rangés dans une grille de 0,5° avant le calcul de distance. La fiche ne
-montre que des nombres par type et des noms de communes. L’historique
-commence à sa première extraction archivée (19/11/2026) : avant, rien
-n’est connu, et la page le dit quand la période commence plus tôt. Avec
-un historique court, presque tous les labos d’un département ont le même
-nombre : le critère ne les départage pas encore.</p>
+<p><strong>Zone active.</strong> Pour chaque labo, le nombre
+d’événements Installation, Reprise d’un cabinet et Nouveau lieu (<a
+href="#événements-pour-un-labo-de-prothèse">événements pour un labo</a>
+; avant le 01/12/2026 : les types techniques <code>apparu</code>,
+<code>demenage</code>, <code>succession</code>, mais les successions
+sont presque toutes administratives) de l’historique RPPS publié, à
+moins du rayon d’un de ses établissements, sur les
+<code>periode_jours</code> derniers jours (365 par défaut). Les cabinets
+sont placés au centre de leur commune ; les événements sont rangés dans
+une grille de 0,5° avant le calcul de distance. La fiche ne montre que
+des nombres par type et des noms de communes. L’historique commence à sa
+première extraction archivée (19/11/2026) : avant, rien n’est connu, et
+la page le dit quand la période commence plus tôt. Avec un historique
+court, presque tous les labos d’un département ont le même nombre : le
+critère ne les départage pas encore.</p>
 <p><strong>Tendance de l’effectif.</strong> La tranche d’effectif des
 deux derniers imports : hausse, baisse, stable, ou inconnue après un
 seul import (<code>NN</code>, non employeur, compte comme 0 salarié).
@@ -930,7 +934,7 @@ automatiquement ; la page et l’API tournent en local uniquement. -
 Prospecter des labos à partir de Sirene (B2B, intérêt légitime,
 information au premier contact) est un point à faire valider par un
 avocat (<code>docs/questions-avocat.md</code>, question 23).</p>
-<h2 id="catégories-pour-un-labo-de-prothèse">Catégories pour un labo de
+<h2 id="événements-pour-un-labo-de-prothèse">Événements pour un labo de
 prothèse</h2>
 <p>Un gérant de labo se pose une question : « ce dentiste choisit-il, ou
 revoit-il, ses fournisseurs ? ». Plus de la moitié des événements de
@@ -973,7 +977,7 @@ devenu titulaire à une <strong>autre</strong> adresse</td>
 </tr>
 <tr class="even">
 <td>Reprise d’un cabinet</td>
-<td>1</td>
+<td>2</td>
 <td>Un nouveau titulaire dans un cabinet existant : son collaborateur ou
 salarié en devient titulaire ou associé, à la <strong>même</strong>
 adresse (même code postal et même numéro de voie, lus à la fin du
@@ -992,7 +996,7 @@ cabinet, vacations en clinique)</td>
 </tr>
 <tr class="even">
 <td>Équipe qui s’agrandit</td>
-<td>2</td>
+<td>3</td>
 <td>Un praticien de plus dans un cabinet existant</td>
 <td>Nouveau praticien</td>
 <td>9</td>
@@ -1022,29 +1026,81 @@ déménagement depuis une adresse vide</td>
 </tr>
 </tbody>
 </table>
-<p>La page Historique a un filtre « Catégories » (toutes sauf
-Administratif par défaut) et un badge coloré dont l’infobulle donne la
-définition et quoi faire ; <code>GET /v1/evenements</code> et
-<code>/export</code> prennent <code>categorie</code> (répétable), chaque
-événement porte <code>categorie</code>, <code>categorie_libelle</code>,
+<p>Ces catégories <strong>sont</strong> les événements de l’interface et
+des fichiers : la page Historique les montre dans une colonne et un
+filtre « Événement » (toutes sauf Administratif par défaut), en badge
+coloré, et en une carte de chiffres chacune ; une icône d’aide à côté de
+chaque badge et sur chaque carte ouvre une fenêtre (à lire, puis fermer)
+avec la définition, ce que le labo peut en faire, quoi faire, l’exemple
+inventé, ce que montre le RPPS et ce qu’il faut vérifier (le badge « En
+établissement » et le bouton « Mettre à jour » en ont une aussi)
+(<code>par_categorie</code> dans <code>GET /v1/historique</code>) ; le
+type technique est le « changement RPPS », en petit sous le badge,
+filtrable dans « Filtres avancés », et la colonne
+<code>changement_rpps</code> de l’export de l’historique (dont la
+colonne <code>evenement</code> est la catégorie). Dans l’API, les noms
+restent <code>categorie</code> et <code>type</code> :
+<code>GET /v1/evenements</code> et <code>/export</code> prennent
+<code>categorie</code> (répétable), chaque événement porte
+<code>categorie</code>, <code>categorie_libelle</code>,
 <code>priorite</code>, <code>que_faire</code> ;
 <code>GET /v1/referentiels</code> → <code>categories_evenement</code>
-les liste avec définitions et exemples. Dans le fichier client, les
-premières colonnes <code>categorie</code>, <code>priorite</code>,
-<code>que_faire</code> donnent à chaque structure sa catégorie la plus
-prioritaire parmi les événements de la période (par défaut : les 90
-jours avant l’extraction, <code>fichier.RECENT_JOURS</code>), la plus
-récente à égalité ; sans historique publié, <code>statut</code>
-<code>nouveau</code> donne Installation et <code>déménagé</code> Nouveau
-lieu ; sinon « Établi ». Départ et Administratif ne sont jamais dans le
-fichier.</p>
+les liste avec définitions, exemples,
+<code>ce_que_montre_le_rpps</code>, <code>causes_possibles</code> et
+<code>a_verifier</code>. La feuille « Signification » de l’export de
+l’historique donne, pour chacun de ces événements, les changements RPPS
+qu’il regroupe, ce que le RPPS montre, ses causes possibles et ce qu’il
+faut vérifier (<code>categories.ajouter_signification</code>). Dans le
+fichier client, les premières colonnes <code>evenement</code>,
+<code>priorite</code>, <code>que_faire</code> donnent à chaque structure
+sa catégorie la plus prioritaire parmi les événements de la période (par
+défaut : les 90 jours avant l’extraction,
+<code>fichier.RECENT_JOURS</code>), la plus récente à égalité ; sans
+historique publié, <code>statut</code> <code>nouveau</code> donne
+Installation et <code>déménagé</code> Nouveau lieu ; sinon « Établi ».
+Départ, Contact mis à jour (décision D3, v4.13 : le nouveau numéro est
+déjà dans <code>telephone</code>) et Administratif ne sont jamais dans
+le fichier.</p>
+<p><strong>Sous-types (v4.13, plan
+<code>plans/plan-classification-prospection.md</code>, étape
+K1).</strong> La priorité d’un événement est désormais celle de son
+sous-type (décision D2, échelle de la proposition de l’auteur : 1 forte,
+2 moyenne, 3 faible ; toujours une <strong>hypothèse</strong> de
+jugement) ; celle d’une catégorie (tableau ci-dessus) est la plus forte
+de ses sous-types. Reprise d’un cabinet se divise en
+<strong>Reprise</strong> (la structure où le nouveau titulaire était
+collaborateur a quitté le RPPS : disparue, remplacée ou détachée) et
+<strong>Passage au statut de titulaire</strong> (elle est toujours
+inscrite), tous deux 2 ; Nouveau lieu en <strong>Deuxième site</strong>
+(2 : le premier cabinet du titulaire est toujours inscrit) et
+<strong>Déménagement</strong> (3 : changement d’adresse, ou le premier
+cabinet a quitté le RPPS) ; Équipe est <strong>Nouveau
+praticien</strong> (3). Calculé à la lecture d’après le statut actuel de
+la structure d’origine, que <code>historique.construire</code> garde
+désormais dans <code>id_precedent</code> d’un « Nouveau cabinet » (les
+versions publiées avant le 04/12/2026 n’en ont pas : Passage au statut
+de titulaire et Deuxième site par défaut). Le RPPS ne dit jamais si le
+précédent titulaire part : <strong>hypothèse</strong>. La feuille «
+Guide » a une ligne par sous-type ; l’export de l’historique a une
+colonne <code>sous_type</code> ; <code>GET /v1/evenements</code> et
+<code>/export</code> prennent <code>sous_type</code> (répétable), chaque
+événement porte <code>sous_type</code>, <code>sous_type_libelle</code>,
+et <code>priorite</code> est celle du sous-type ;
+<code>categories_evenement[].sous_types</code> dans
+<code>GET /v1/referentiels</code>. Sur la page Historique, un filtre «
+Sous-types » (Reprise d’un cabinet et Nouveau lieu), le sous-type sous
+le badge et la fenêtre d’aide du sous-type de la ligne. Nombre du 19/11
+au 03/12/2026 : Installation 18, Reprise 4, Passage au statut de
+titulaire 9, Deuxième site 10, Déménagement 48, Nouveau praticien
+10.</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un
 événement constate ce qui a changé entre deux extractions, et sa cause
-réelle reste à vérifier. Le même tableau forme la feuille «
-Signification » de l’export XLSX
-(<code>historique.SIGNIFICATION</code>).</p>
+réelle reste à vérifier. Ce tableau documente les types techniques («
+changement RPPS », Filtres avancés) ; la feuille « Signification » de
+l’export XLSX décrit plutôt les événements pour un labo (voir plus
+haut).</p>
 <table>
 <colgroup>
 <col style="width: 25%" />

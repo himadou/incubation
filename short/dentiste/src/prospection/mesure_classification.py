@@ -15,6 +15,7 @@ Sortie : ``plans/mesure-classification.md`` (comptages seulement, aucune donnée
 from __future__ import annotations
 
 import random
+import re
 import sqlite3
 import statistics
 from datetime import date
@@ -48,10 +49,12 @@ def _num(x: float) -> str:
 def ecrire_echantillon(path: Path, colonnes: list[str], lignes: list[list], *, a_remplir: dict[str, list[str]]) -> Path:
     """Échantillon à vérifier à la main, en XLSX (une feuille, en-tête figé, filtres).
 
-    ``a_remplir`` : colonnes ajoutées vides à droite, avec leur liste déroulante (liste vide = texte libre). Un CSV
-    obligeait à choisir les séparateurs à l'ouverture : les adresses avec une virgule décalaient les colonnes."""
+    ``a_remplir`` : colonnes ajoutées à droite, avec leur liste déroulante (liste vide = texte libre) ; vides, sauf
+    si une ligne porte déjà des valeurs au-delà de ``colonnes`` (pré-remplissage). Un CSV obligeait à choisir les
+    séparateurs à l'ouverture : les adresses avec une virgule décalaient les colonnes."""
+    n = len(colonnes) + len(a_remplir)
     wb = Workbook()
-    add_table_sheet(wb, "a_verifier", colonnes + list(a_remplir), [ligne + [""] * len(a_remplir) for ligne in lignes],
+    add_table_sheet(wb, "a_verifier", colonnes + list(a_remplir), [ligne + [""] * (n - len(ligne)) for ligne in lignes],
                     choices={c: v for c, v in a_remplir.items() if v})
     wb.remove(wb["Sheet"])   # feuille vide créée par Workbook()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,6 +200,71 @@ def _ameli_ps(jour: str) -> str:
             "all_varchar=true, header=true)")
 
 
+def _meme_lieu(adresse: str, cp: str, voie: str, cp_ameli: str) -> bool:
+    """Même code postal et même numéro de voie ; sans numéro d'un côté, mêmes deux derniers mots de la voie."""
+    if (cp or "").strip() != (cp_ameli or "").strip():
+        return False
+    norm = [re.sub(r"[^A-Z0-9 ]", " ", (s or "").upper()).split() for s in (adresse, voie)]
+    nums = [re.match(r"\d+", " ".join(w)) for w in norm]
+    if all(nums):
+        return nums[0].group() == nums[1].group()
+    return norm[0][-2:] == norm[1][-2:] and bool(norm[0])
+
+
+def indice_arrivee(a: dict, avant: list[tuple[str, str]], apres: list[tuple[str, str]], jours: tuple[str, str]) -> dict:
+    """Indice Ameli pour une arrivée de l'échantillon K0.3 : adresses (voie, code postal) du praticien dans le fichier
+    Ameli d'avant l'historique et dans le dernier, et une proposition de verdict quand elles tranchent.
+
+    Déjà à cette adresse avant l'arrivée RPPS → réorganisation ; absent avant et présent après → vraie arrivée ;
+    salarié d'un centre de santé → salarie_centre. Sinon pas de proposition : la ligne reste à vérifier à la main."""
+    d_av, d_ap = (f"{j[8:10]}/{j[5:7]}" for j in jours)
+    ici_av = any(_meme_lieu(a["adresse"], a["code_postal"], v, c) for v, c in avant)
+    ici_ap = any(_meme_lieu(a["adresse"], a["code_postal"], v, c) for v, c in apres)
+    if a["est_centre"] and a["mode"] == "S":
+        prop, txt = "salarie_centre", "Salarié d'un centre de santé (RPPS)."
+    elif ici_av:
+        prop, txt = "reorganisation_ans", f"Ameli le montrait déjà à cette adresse le {d_av}, avant le changement RPPS."
+    elif ici_ap:
+        prop, txt = "vraie_arrivee", f"Absent de cette adresse dans Ameli le {d_av}, présent le {d_ap}."
+        if a["reste_ailleurs"]:
+            txt += " Garde aussi son ancien cabinet (second lieu)."
+    else:
+        prop = ""
+        txt = (f"Ameli ne le montre pas à cette adresse ({d_av} ni {d_ap}) : à vérifier à la main."
+               + ("" if avant or apres else " Absent d'Ameli (collaborateur ou salarié souvent non listés)."))
+    return {f"ameli_{d_av.replace('/', '_')}": " ; ".join(f"{v} {c}" for v, c in avant),
+            f"ameli_{d_ap.replace('/', '_')}": " ; ".join(f"{v} {c}" for v, c in apres),
+            "indice": txt, "proposition": prop}
+
+
+def indices_ameli(arr: list[dict], premier_jour: str) -> list[dict] | None:
+    """``indice_arrivee`` pour chaque arrivée, avec le dernier fichier Ameli d'avant ``premier_jour`` (début de
+    l'historique) et le dernier archivé ; None s'il n'y a pas deux tels fichiers. Rapprochement par prénom + nom
+    (aucun numéro RPPS dans Ameli) : un indice, pas une identité."""
+    jours = ameli_jours()
+    avant = [j for j in jours if j < premier_jour]
+    if not avant or jours[-1] == avant[-1]:
+        return None
+    js = (avant[-1], jours[-1])
+    con = duckdb.connect()
+    try:
+        adr = []
+        for j in js:
+            rows = con.execute(f"""
+                SELECT upper(strip_accents(trim(ps_activite_prenom))) || ' ' || upper(strip_accents(trim(ps_activite_nom))),
+                       coalesce(coordonnees_voie, ''), coalesce(coordonnees_code_postal, '')
+                FROM {_ameli_ps(j)} WHERE type_ps_code = '5'""").fetchall()
+            par_nom: dict[str, list] = {}
+            for n, v, c in rows:
+                if (v, c) not in par_nom.setdefault(n, []):
+                    par_nom[n].append((v, c))
+            adr.append(par_nom)
+        noms = {a["nom"]: con.execute("SELECT upper(strip_accents(trim(?)))", [a["nom"]]).fetchall()[0][0] for a in arr}
+    finally:
+        con.close()
+    return [indice_arrivee(a, adr[0].get(noms[a["nom"]], []), adr[1].get(noms[a["nom"]], []), js) for a in arr]
+
+
 def ameli_jours() -> list[str]:
     racine = DATA_DIR / "raw" / "ameli"
     return sorted(p.name for p in racine.glob("*") if (p / "liste-ps.csv.gz").exists()) if racine.exists() else []
@@ -336,12 +404,22 @@ def run(db: Path | None = None) -> Path:
     ech3 = rng.sample(prioritaires, min(20, len(prioritaires)))
     reste = [a for a in arr if a not in ech3]
     ech3 += rng.sample(reste, min(TAILLE_ECHANTILLON - len(ech3), len(reste)))
-    cols3 = ["jour", "origine", "rpps", "nom", "decideur", "mode", "id_structure", "raison_sociale", "adresse",
-             "code_postal", "est_centre", "nb_praticiens", "ancienne", "ancienne_adresse", "reste_ailleurs"]
-    ecrire_echantillon(out / "k0-3-arrivees.xlsx", cols3, [[a[c] for c in cols3] for a in ech3],
+    # colonnes utiles à la vérification d'abord, l'indice Ameli juste avant les colonnes à remplir
+    cols3 = ["nom", "raison_sociale", "adresse", "code_postal", "ancienne_adresse", "reste_ailleurs", "origine",
+             "est_centre", "mode", "decideur", "nb_praticiens", "jour", "rpps", "id_structure", "ancienne"]
+    lignes3 = [[a[c] for c in cols3] for a in ech3]
+    indices = indices_ameli(ech3, _jours(version)[0])
+    if indices:
+        cols3 += [k for k in indices[0] if k != "proposition"]
+        lignes3 = [ligne + [v for k, v in i.items() if k != "proposition"]
+                   + ([i["proposition"], "Annuaire santé Ameli (fichiers archivés)"] if i["proposition"] else [])
+                   for ligne, i in zip(lignes3, indices)]
+    ecrire_echantillon(out / "k0-3-arrivees.xlsx", cols3, lignes3,
                        a_remplir={"verdict": VERDICTS_ARRIVEE, "source_verification": [], "remarque": []})
     L += ["", f"Échantillon à vérifier à la main : {len(ech3)} arrivées (`k0-3-arrivees.xlsx` ; verdict : vraie "
-          "arrivée, réorganisation ANS, remplaçant, salarié de centre, autre).", ""]
+          "arrivée, réorganisation ANS, remplaçant, salarié de centre, autre). Le verdict est pré-rempli quand "
+          "l'annuaire Ameli archivé tranche (`indice_arrivee`) ; les autres lignes sont à vérifier à la main. Résultats "
+          "des vérifications : `plans/plan-classification-prospection.md` (K0.3).", ""]
 
     # K0.5
     aj = ameli_jours()

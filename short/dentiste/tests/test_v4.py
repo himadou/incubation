@@ -318,11 +318,11 @@ def test_fichier_end_to_end(v4env):
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
     # catégorie pour un labo : sans historique publié, d'après le statut (nouveau = Installation)
     guide = [l[0] for l in wb["Guide"].iter_rows(min_row=2, values_only=True)]
-    assert guide == [c.libelle for c in categories.CATEGORIES if c.dans_fichier] + ["Établi"]
+    assert guide == [c.libelle for c in categories.CATEGORIES if c.dans_fichier for _ in c.sous_types] + ["Établi"]
     for r in rows.values():
         attendu = {"nouveau": "Installation", "déménagé": "Nouveau lieu"}.get(r["statut"], "Établi")
-        assert r["categorie"] == attendu and r["que_faire"]
-    assert any(r["categorie"] == "Installation" for r in rows.values())
+        assert r["evenement"] == attendu and r["que_faire"]
+    assert any(r["evenement"] == "Installation" for r in rows.values())
     assert "S2" not in rows and stats["retirees_opposition"] == 1        # opposition appliquée
     assert "S8" not in rows                                              # hors zone
     assert rows["S1B"]["telephone"] == "+33380000001"
@@ -848,18 +848,24 @@ def test_ameli_regles_seul_fixe_et_adresse_vide():
 
 
 def test_categorie_par_structure_la_plus_prioritaire(monkeypatch):
-    """Fichier client : une structure prend la catégorie la plus prioritaire de ses événements de la période,
-    à égalité la plus récente ; l'administratif et les départs ne comptent pas (filtrés par l'historique)."""
+    """Fichier client : une structure prend le sous-type le plus prioritaire de ses événements de la période
+    (priorité du sous-type, v4.13), à égalité le plus récent ; l'administratif, les départs et les contacts ne
+    comptent pas (filtrés par l'historique)."""
     from types import SimpleNamespace
 
     vus = {}
 
+    def ev(i, s):
+        return {"id_structure": i, "sous_type": s, "priorite": categories.SOUS_TYPES[s][1].priorite}
+
     def evenements(**kw):
         vus.update(kw)
-        return [{"id_structure": "A", "categorie": "contact"}, {"id_structure": "A", "categorie": "reprise"},
-                {"id_structure": "B", "categorie": "equipe"}, {"id_structure": "B", "categorie": "nouveau_lieu"}]
+        return [ev("A", "deuxieme_site"), ev("A", "installation"),          # plus récents d'abord
+                ev("B", "nouveau_praticien"), ev("B", "demenage"),           # égalité (3) : le plus récent
+                ev("C", "demenage"), ev("C", "passage_titulaire")]
     monkeypatch.setattr(historique, "evenements", evenements)
     pr = SimpleNamespace(snapshot="2026-12-01")
-    assert fichier.categories_structures(pr) == {"A": "reprise", "B": "equipe"}
-    assert str(vus["du"]) == "2026-09-02" and "administratif" not in vus["categories_"]
-    assert "depart" not in vus["categories_"]
+    assert fichier.categories_structures(pr) == {"A": "installation", "B": "nouveau_praticien",
+                                                 "C": "passage_titulaire"}
+    assert str(vus["du"]) == "2026-09-02"
+    assert not {"administratif", "depart", "contact"} & set(vus["categories_"])

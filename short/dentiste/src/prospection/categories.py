@@ -8,12 +8,24 @@ qui répondent à la question du labo : « ce dentiste choisit-il ou revoit-il s
 
 Une seule source pour l'historique (export, API, page) et le fichier client : libellés, priorités,
 définitions et exemples. Les exemples sont inventés (aucun vrai nom : le fichier circule chez les clients).
-Les priorités sont une **hypothèse** de jugement, pas une mesure.
+Les priorités sont une **hypothèse** de jugement, pas une mesure. Depuis la v4.13 (plan de classification, étape
+K1, décision D2), la priorité d'un événement est celle de son **sous-type** (échelle de la proposition de l'auteur :
+1 forte, 2 moyenne, 3 faible) ; celle d'une catégorie est la plus forte de ses sous-types.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class SousType:
+    """Sous-type d'une catégorie (v4.13). ``definition`` et ``exemple`` vides : ceux de la catégorie."""
+    code: str
+    libelle: str
+    priorite: int | None
+    definition: str = ""
+    exemple: str = ""
 
 
 @dataclass(frozen=True)
@@ -27,6 +39,12 @@ class Categorie:
     exemple: str
     origine: str                  # événements RPPS regroupés (historique)
     dans_fichier: bool = True     # présente dans le fichier client (une ligne = une structure présente)
+    # feuille « Signification » de l'export de l'historique : le RPPS ne donne jamais la raison d'un
+    # changement, les causes sont des possibilités à vérifier, pas des constats
+    ce_que_montre_le_rpps: str = ""
+    causes_possibles: str = ""
+    a_verifier: str = ""
+    sous_types: tuple[SousType, ...] = ()
 
     def dict(self) -> dict:
         return asdict(self)
@@ -41,16 +59,45 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Se présenter vite, avant qu'il ait choisi son labo. Si le numéro manque, appeler le cabinet où il "
         "exerçait (cité dans le détail).",
         "La Dr A était collaboratrice au cabinet du Dr B à Nîmes ; elle ouvre son cabinet à Alès.",
-        "Nouveau cabinet : première installation, collaborateur ou salarié devenu titulaire à une autre adresse"),
+        "Nouveau cabinet : première installation, collaborateur ou salarié devenu titulaire à une autre adresse",
+        sous_types=(SousType("installation", "Installation", 1),),
+        ce_que_montre_le_rpps="Une structure jamais vue dans notre archive dont un décideur devient décideur libéral "
+            "à une adresse où il ne l'était pas, et n'était décideur nulle part ailleurs : absent du RPPS ou seulement "
+            "salarié avant, ou collaborateur ou salarié d'un cabinet situé à une autre adresse (« detail » dit "
+            "lequel).",
+        causes_possibles="Installation d'un jeune praticien ; collaborateur ou salarié (y compris d'un centre de "
+            "santé) qui s'installe à son compte ; ouverture d'un centre de santé ; reprise d'un cabinet par un "
+            "confrère qui n'y exerçait pas (l'ancienne structure part alors en « Départ d'un dentiste », souvent à la "
+            "même adresse).",
+        a_verifier="Le RPPS n'a aucune date d'ouverture : la date est celle de notre première extraction qui "
+            "contient la structure. Le RPPS enregistre une société 2 semaines à plusieurs mois après sa création à "
+            "l'Insee (mesuré le 26/11/2026). Annuaire des entreprises : date de création du SIREN (pour un cabinet en "
+            "nom propre, c'est la première installation du praticien, pas celle du cabinet)."),
     Categorie(
-        "reprise", "Reprise d'un cabinet", 1,
+        "reprise", "Reprise d'un cabinet", 2,
         "Un nouveau titulaire dans un cabinet qui existe déjà : le collaborateur ou salarié du cabinet en "
         "devient titulaire ou associé, à la même adresse.",
         "Un nouveau décideur revoit souvent les fournisseurs de son prédécesseur.",
         "Appeler le cabinet et demander le nouveau titulaire ; vérifier si l'ancien titulaire part (retraite).",
         "Le Dr C, collaborateur du Dr D depuis trois ans, devient titulaire du cabinet ; le Dr D prépare sa "
         "retraite.",
-        "Nouveau cabinet : collaborateur ou salarié devenu titulaire à la même adresse"),
+        "Nouveau cabinet : collaborateur ou salarié devenu titulaire à la même adresse",
+        sous_types=(
+            SousType("reprise", "Reprise", 2,
+                     "Le collaborateur ou salarié devient titulaire et la structure où il exerçait a quitté le RPPS "
+                     "(disparue, remplacée ou détachée) : le précédent titulaire est probablement parti.",
+                     "Le Dr C reprend le cabinet du Dr D, parti à la retraite."),
+            SousType("passage_titulaire", "Passage au statut de titulaire", 2,
+                     "Le collaborateur ou salarié devient titulaire à la même adresse et la structure où il exerçait "
+                     "est toujours inscrite : le précédent titulaire reste, au moins pour l'instant.",
+                     "Le Dr C, collaborateur du Dr D, s'associe avec lui ; le Dr D continue d'exercer.")),
+        ce_que_montre_le_rpps="Une structure jamais vue dans notre archive dont un décideur était collaborateur ou "
+            "salarié d'un cabinet au même code postal et au même numéro de rue (lus à la fin du « detail »).",
+        causes_possibles="Collaborateur qui succède au titulaire (retraite, vente) ; association ; nouvelle société "
+            "créée par le collaborateur dans les murs du cabinet.",
+        a_verifier="L'ancien titulaire reste-t-il ? Un « Départ d'un dentiste » à la même adresse au même moment "
+            "fait penser à une retraite ou une vente. Une adresse réécrite autrement dans le RPPS peut faire classer "
+            "une reprise en Installation."),
     Categorie(
         "nouveau_lieu", "Nouveau lieu", 2,
         "Un dentiste déjà installé change d'adresse ou ouvre un second lieu d'exercice (second cabinet, "
@@ -60,14 +107,38 @@ CATEGORIES: tuple[Categorie, ...] = (
         "liés à l'installation.",
         "Le Dr E quitte le 10 rue des Lilas pour le 2 avenue de la Gare ; ou il ouvre un second cabinet à "
         "20 km du premier.",
-        "Déménagement ; Nouveau cabinet d'un praticien déjà titulaire ailleurs (nouveau site)"),
+        "Déménagement ; Nouveau cabinet d'un praticien déjà titulaire ailleurs (nouveau site)",
+        sous_types=(
+            SousType("deuxieme_site", "Deuxième site", 2,
+                     "Un dentiste déjà titulaire ouvre un cabinet à une autre adresse ; son premier cabinet est "
+                     "toujours inscrit au RPPS.",
+                     "Le Dr E, installé à Dijon, ouvre un second cabinet à Beaune."),
+            SousType("demenage", "Déménagement", 3,
+                     "L'adresse du cabinet change ; ou un titulaire ouvre un cabinet ailleurs et son premier cabinet "
+                     "a quitté le RPPS (disparu, remplacé ou détaché).",
+                     "Le Dr E quitte le 10 rue des Lilas pour le 2 avenue de la Gare.")),
+        ce_que_montre_le_rpps="Le numéro, la voie ou le code postal de la structure a changé (« detail » donne "
+            "l'adresse précédente) ; ou une structure jamais vue dont un décideur est déjà décideur d'un autre cabinet "
+            "(nouveau site).",
+        causes_possibles="Déménagement réel ; second cabinet ; vacations en clinique ou à l'hôpital ; déménagement "
+            "dont l'ancien site reste ouvert ; correction ou complément d'adresse par le praticien ou l'Ordre.",
+        a_verifier="Comparer avec « detail » : une simple réécriture de la même adresse n'est pas un déménagement "
+            "(un ancien numéro vide est classé Administratif). Un site « en établissement » (clinique, hôpital) est "
+            "souvent un lieu de vacations : appeler le cabinet principal."),
     Categorie(
-        "equipe", "Équipe qui s'agrandit", 2,
+        "equipe", "Équipe qui s'agrandit", 3,
         "Un praticien de plus dans un cabinet existant (associé, collaborateur ou salarié).",
         "Un prescripteur de plus ; il arrive parfois avec son propre labo.",
         "Pour un cabinet client : se présenter au nouveau praticien. Sinon : occasion d'appeler le cabinet.",
         "La SELARL F (deux dentistes) accueille une troisième praticienne.",
-        "Nouveau praticien"),
+        "Nouveau praticien",
+        sous_types=(SousType("nouveau_praticien", "Nouveau praticien", 3),),
+        ce_que_montre_le_rpps="Un décideur (titulaire ou associé libéral) dont le numéro RPPS n'apparaissait dans "
+            "aucune ligne du RPPS auparavant (ni salarié, ni sans structure, ni hors périmètre).",
+        causes_possibles="Première inscription au RPPS (jeune diplômé qui s'associe directement) ; arrivée de "
+            "l'étranger ; retour après une radiation.",
+        a_verifier="Signal fort mais rare. L'archive ne remonte qu'à sa première extraction : un praticien inscrit "
+            "avant n'est jamais « nouveau »."),
     Categorie(
         "depart", "Départ d'un dentiste", 3,
         "Une structure a quitté le RPPS depuis trois extractions : fermeture, retraite, vente, passage au "
@@ -76,14 +147,29 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Si c'est un client : le détail dit ce qu'il devient (toujours libéral ailleurs, salarié, plus "
         "d'activité). Le suivre à sa nouvelle adresse.",
         "Le Dr G ferme son cabinet de Lyon ; il exerce désormais dans un cabinet de Villeurbanne.",
-        "Disparu", dans_fichier=False),
+        "Disparu", dans_fichier=False,
+        sous_types=(SousType("depart", "Départ", 3),),
+        ce_que_montre_le_rpps="Structure absente de 3 extractions consécutives, sans structure qui la reprenne et "
+            "sans décideur resté inscrit sans structure.",
+        causes_possibles="Fermeture ; retraite ; décès ; cessation ou suspension d'activité ; départ à l'étranger ; "
+            "passage au salariat (centre de santé, hôpital) ; cabinet vendu à un confrère qui n'y exerçait pas (le "
+            "repreneur apparaît en « Installation », souvent à la même adresse) ; retard ou erreur de l'ANS.",
+        a_verifier="Le RPPS ne dit pas laquelle, mais « detail » dit ce que deviennent les décideurs : « toujours "
+            "libéral » ailleurs, « désormais salarié seulement », « plus aucune activité » (retraite, décès, "
+            "radiation, départ). L'annuaire santé Ameli peut garder l'ancienne adresse quelque temps."),
     Categorie(
         "contact", "Contact mis à jour", 3,
         "Le téléphone ou l'e-mail du cabinet a changé dans le RPPS.",
         "Rien à prospecter, mais le carnet d'adresses est à corriger.",
         "Mettre à jour le numéro dans votre fichier.",
         "Le cabinet H remplace son ancien numéro par une ligne mobile.",
-        "Contact modifié"),
+        "Contact modifié", dans_fichier=False,   # D3 (v4.13) : le nouveau numéro est déjà dans « telephone »
+        sous_types=(SousType("contact", "Contact mis à jour", 3),),
+        ce_que_montre_le_rpps="Le téléphone ou l'e-mail inscrit au RPPS pour la structure a changé (ajout, "
+            "suppression ou nouvelle valeur).",
+        causes_possibles="Nouveau numéro ou nouvelle ligne ; secrétariat ou plateforme de rendez-vous ; correction "
+            "d'une erreur ; numéro retiré par le praticien.",
+        a_verifier="Ne dit rien sur l'activité du cabinet. La valeur actuelle est dans « telephone_rpps »."),
 )
 ADMINISTRATIF = Categorie(
     "administratif", "Administratif", None,
@@ -94,7 +180,17 @@ ADMINISTRATIF = Categorie(
     "Rien.",
     "Le Dr I crée sa SELARL au même endroit, avec la même équipe : le RPPS lui donne un nouvel identifiant.",
     "Rattachée, Détachée, Succession, Changement administratif, Réapparu, déménagement d'une adresse vide",
-    dans_fichier=False)
+    dans_fichier=False,
+    sous_types=(SousType("administratif", "Administratif", None),),
+    ce_que_montre_le_rpps="Une structure nouvelle dont un décideur l'était déjà à la même adresse, ou exerçait sans "
+        "structure ; une structure qui en reprend une autre avec un praticien commun ; une structure retirée dont le "
+        "décideur exerce toujours sans structure ; un retour après une absence ; une adresse complétée là où le numéro "
+        "était vide.",
+    causes_possibles="Nouvel identifiant RPPS donné par l'ANS ; cabinet individuel transformé en société d'exercice "
+        "(SELARL, SELAS) ; groupe scindé en une structure par praticien ; activité existante rattachée à une structure "
+        "; retrait temporaire ou erreur de publication de l'ANS. Rien ne change sur place.",
+    a_verifier="Rien à vérifier pour prospecter. Le type exact (Rattachée, Détachée, Succession, Changement "
+        "administratif, Réapparu) est dans la colonne « changement_rpps ».")
 ETABLI = Categorie(
     "etabli", "Établi", None,
     "Aucun changement utile au labo dans la période : le cabinet existe et exerce comme avant.",
@@ -104,6 +200,10 @@ ETABLI = Categorie(
     "aucun événement (ou seulement administratif)")
 
 PAR_CODE = {c.code: c for c in (*CATEGORIES, ADMINISTRATIF, ETABLI)}
+# sous-types de toutes les catégories d'événement : code -> (catégorie, sous-type) ; les codes sont uniques
+SOUS_TYPES: dict[str, tuple[Categorie, SousType]] = {s.code: (c, s) for c in (*CATEGORIES, ADMINISTRATIF)
+                                                      for s in c.sous_types}
+CODES_SOUS_TYPE = tuple(SOUS_TYPES)
 CODES_EVENEMENT = tuple(c.code for c in (*CATEGORIES, ADMINISTRATIF))
 # catégories affichées par défaut dans l'historique (l'administratif est masqué)
 CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES)
@@ -111,19 +211,22 @@ CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES)
 
 def guide(*, fichier_client: bool = False) -> tuple[list[str], list[list]]:
     """Feuille « Guide » d'un classeur : en-têtes et une ligne par catégorie."""
-    entetes = ["categorie", "priorite", "definition", "pour_le_labo", "que_faire", "exemple_invente"]
+    entetes = ["evenement", "sous_type", "priorite", "definition", "pour_le_labo", "que_faire", "exemple_invente"]
     if fichier_client:
         liste = [c for c in CATEGORIES if c.dans_fichier] + [ETABLI]
     else:
-        entetes.append("evenements_rpps_regroupes")
+        entetes.append("changements_rpps_regroupes")
         liste = [*CATEGORIES, ADMINISTRATIF]
     lignes = []
     for c in liste:
-        l = [c.libelle, c.priorite if c.priorite is not None else "—", c.definition, c.pour_le_labo, c.que_faire,
-             c.exemple]
-        if not fichier_client:
-            l.append(c.origine)
-        lignes.append(l)
+        # une ligne par sous-type (v4.13) ; le sous-type unique qui porte le nom de la catégorie reste vide
+        for s in c.sous_types or (SousType("", "", c.priorite),):
+            p = s.priorite
+            l = [c.libelle, s.libelle if len(c.sous_types) > 1 else "", p if p is not None else "—",
+                 s.definition or c.definition, c.pour_le_labo, c.que_faire, s.exemple or c.exemple]
+            if not fichier_client:
+                l.append(c.origine)
+            lignes.append(l)
     return entetes, lignes
 
 
@@ -135,11 +238,29 @@ def ajouter_guide(wb, *, fichier_client: bool = False, index: int = 0):
     from .export import add_table_sheet
     entetes, lignes = guide(fichier_client=fichier_client)
     ws = add_table_sheet(wb, "Guide", entetes, lignes,
-                         widths={"categorie": 22, "priorite": 9, "definition": 55, "pour_le_labo": 45,
-                                 "que_faire": 50, "exemple_invente": 50, "evenements_rpps_regroupes": 45})
+                         widths={"evenement": 22, "sous_type": 22, "priorite": 9, "definition": 55, "pour_le_labo": 45,
+                                 "que_faire": 50, "exemple_invente": 50, "changements_rpps_regroupes": 45})
     for ligne in ws.iter_rows(min_row=2):
         for cell in ligne:
             cell.alignment = Alignment(wrap_text=True, vertical="top")
     wb.move_sheet(ws, offset=index - wb.index(ws))
     wb.active = wb.index(ws)
+    return ws
+
+
+def ajouter_signification(wb):
+    """Feuille « Signification » de l'export de l'historique : pour chaque événement (catégorie), ce que le RPPS
+    montre, ses causes possibles et ce qu'il faut vérifier."""
+    from openpyxl.styles import Alignment
+
+    from .export import add_table_sheet
+    entetes = ["evenement", "changements_rpps_regroupes", "ce_que_montre_le_rpps", "causes_possibles", "a_verifier"]
+    lignes = [[c.libelle, c.origine, c.ce_que_montre_le_rpps, c.causes_possibles, c.a_verifier]
+              for c in (*CATEGORIES, ADMINISTRATIF)]
+    ws = add_table_sheet(wb, "Signification", entetes, lignes,
+                         widths={"evenement": 22, "changements_rpps_regroupes": 35, "ce_que_montre_le_rpps": 55,
+                                 "causes_possibles": 65, "a_verifier": 60})
+    for ligne in ws.iter_rows(min_row=2):
+        for cell in ligne:
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
     return ws

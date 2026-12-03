@@ -7,12 +7,21 @@ const { zones, referentiels, charger: chargerZones } = useReferentiels()
 const etat = ref<EtatHistorique | null>()
 const evenements = ref<Evenement[]>([])
 const types = ref<string[]>([])
-// catégories pour un labo (backend : categories.py) ; l'administratif est masqué par défaut
+// « événements » = catégories pour un labo (backend : categories.py) ; l'administratif est masqué par défaut.
+// Les types techniques du RPPS (« changements RPPS ») restent visibles en petit et filtrables dans « Filtres avancés ».
 type CodeCategorie = NonNullable<Evenement['categorie']>
 const categories = ref<CodeCategorie[]>([])
 const CATEGORIES = computed(() => referentiels.value?.categories_evenement ?? [])
 const CATEGORIE = computed(() => Object.fromEntries(CATEGORIES.value.map(c => [c.code, c])))
 const COULEUR_PRIORITE: Record<number, 'error' | 'warning' | 'info'> = { 1: 'error', 2: 'warning', 3: 'info' }
+// sous-types (v4.13) : la priorité d'un événement est celle de son sous-type ; filtre proposé seulement pour les
+// catégories qui en ont plusieurs (Reprise d'un cabinet, Nouveau lieu)
+type CodeSousType = NonNullable<Evenement['sous_type']>
+const sousTypes = ref<CodeSousType[]>([])
+const SOUS_TYPES_FILTRE = computed(() => CATEGORIES.value.filter(c => c.sous_types.length > 1)
+  .flatMap(c => c.sous_types.map(s => ({ value: s.code as CodeSousType, label: `${c.libelle} : ${s.libelle}` }))))
+const plusieursSousTypes = (code?: string | null) => (CATEGORIE.value[code ?? '']?.sous_types.length ?? 0) > 1
+const avances = ref(false)
 const departements = ref<string[]>([])
 const du = ref('')
 const au = ref('')
@@ -34,7 +43,8 @@ async function charger() {
       type: types.value.length ? types.value : undefined,
       departement: departements.value.length ? departements.value : undefined,
       du: du.value || undefined, au: au.value || undefined, limite: LIMITE, tri: tri.value,
-      categorie: categories.value.length ? categories.value : undefined
+      categorie: categories.value.length ? categories.value : undefined,
+      sous_type: sousTypes.value.length ? sousTypes.value : undefined
     } }
   }))) ?? []
   chargement.value = false
@@ -45,7 +55,7 @@ onMounted(async () => {
   etat.value = await appel(api.GET('/v1/historique'))
   await charger()
 })
-watch([types, categories, departements, du, au, tri], charger, { deep: true })
+watch([types, categories, sousTypes, departements, du, au, tri], charger, { deep: true })
 
 // « Mettre à jour » : l'API vérifie d'abord si c'est nécessaire et ne lance que la tâche utile (jamais en double) ;
 // un archivage est suivi de la reconstruction que le worker enchaîne
@@ -81,6 +91,7 @@ async function mettreAJour() {
 const lienExport = computed(() => {
   const q = new URLSearchParams()
   categories.value.forEach(c => q.append('categorie', c))
+  sousTypes.value.forEach(s => q.append('sous_type', s))
   types.value.forEach(t => q.append('type', t))
   departements.value.forEach(d => q.append('departement', d))
   if (du.value) q.set('du', du.value)
@@ -92,8 +103,7 @@ const lienExport = computed(() => {
 
 const colonnes: TableColumn<Evenement>[] = [
   { accessorKey: 'jour', header: 'Jour' },
-  { accessorKey: 'categorie', header: 'Catégorie' },
-  { accessorKey: 'type', header: 'Événement' },
+  { accessorKey: 'categorie', header: 'Événement' },
   { id: 'structure', header: 'Structure' },
   { id: 'lieu', header: 'Lieu' },
   { accessorKey: 'detail', header: 'Détail' },
@@ -102,24 +112,72 @@ const colonnes: TableColumn<Evenement>[] = [
 // Un cabinet qui apparaît, déménage ou change de mains : les labos à contacter autour de lui (page Recrutement)
 // tri par lieu : un filet au-dessus de la première ligne de chaque lieu
 const debutLieu = (i: number) => tri.value === 'lieu' && i > 0 && evenements.value[i]?.lieu !== evenements.value[i - 1]?.lieu
-const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien_nouveau', 'reapparu'])
+const POUR_RECRUTEMENT = new Set(['installation', 'reprise', 'nouveau_lieu', 'equipe'])
+// cartes de chiffres : une par événement utile au labo
+const CARTES = computed(() => CATEGORIES.value.filter(c => c.par_defaut))
+
+// Aide : une fenêtre qu'on lit puis qu'on ferme (un tooltip long débordait de l'écran)
+type Aide = { titre: string, sections: { titre?: string, texte: string }[] }
+const aide = ref<Aide>()
+const aideOuverte = computed({ get: () => !!aide.value, set: (v) => { if (!v) aide.value = undefined } })
+function aideCategorie(code?: string | null, sousType?: string | null) {
+  const c = CATEGORIE.value[code ?? '']
+  if (!c) return
+  const s = c.sous_types.length > 1 ? c.sous_types.find(x => x.code === sousType) : undefined
+  const priorite = s ? s.priorite : c.priorite
+  aide.value = {
+    titre: (s ? `${c.libelle} : ${s.libelle}` : c.libelle) + (priorite ? ` (priorité ${priorite})` : ''),
+    sections: [
+      { titre: 'Ce cas', texte: s ? `${s.definition}${s.exemple ? ` Exemple (inventé) : ${s.exemple}` : ''}` : '' },
+      { titre: 'Sous-types', texte: !s && c.sous_types.length > 1 ? c.sous_types.map(x => `${x.libelle} (priorité ${x.priorite}) : ${x.definition}`).join(' ') : '' },
+      { titre: 'Définition', texte: c.definition },
+      { titre: 'Pour le labo', texte: c.pour_le_labo },
+      { titre: 'Que faire', texte: c.que_faire },
+      { titre: 'Exemple (inventé)', texte: c.exemple },
+      { titre: 'Ce que montre le RPPS', texte: c.ce_que_montre_le_rpps },
+      { titre: 'À vérifier', texte: c.a_verifier }
+    ].filter(x => x.texte)
+  }
+}
+function aideEtablissement(e: Evenement) {
+  aide.value = {
+    titre: 'En établissement',
+    sections: [{
+      texte: `${e.etablissement} : site dans un établissement de santé, souvent des vacations ou un bloc opératoire plutôt qu'un cabinet. Le standard ne connaît pas toujours le praticien : appelez plutôt son cabinet principal.`
+    }]
+  }
+}
+function aideMiseAJour() {
+  aide.value = {
+    titre: 'Mettre à jour',
+    sections: [{ texte: 'Vérifie si l\'ANS a publié une nouvelle extraction ou si une extraction archivée manque à l\'historique, et ne lance que ce qui est nécessaire. Le worker le fait aussi de lui-même, régulièrement.' }]
+  }
+}
 </script>
 
 <template>
   <Panneau id="historique" titre="Historique RPPS">
     <template #actions>
-      <UTooltip :text="majEnCours ? `${LIBELLE_TACHE[majEnCours.type] ?? 'Tâche'} : ${majEnCours.progression || 'en attente du worker…'}` : 'Vérifie si l\'ANS a publié une nouvelle extraction ou si une extraction archivée manque à l\'historique, et ne lance que ce qui est nécessaire. Le worker le fait aussi de lui-même, régulièrement.'">
-        <UButton
-          size="xs" variant="outline" color="neutral" icon="i-lucide-refresh-cw" :loading="!!majEnCours"
-          :label="majEnCours ? 'Mise à jour…' : 'Mettre à jour'" :disabled="!!majEnCours" @click="mettreAJour"
-        />
-      </UTooltip>
+      <span v-if="majEnCours" class="text-xs text-muted">
+        {{ LIBELLE_TACHE[majEnCours.type] ?? 'Tâche' }} : {{ majEnCours.progression || 'en attente du worker…' }}
+      </span>
+      <UButton
+        size="xs" variant="outline" color="neutral" icon="i-lucide-refresh-cw" :loading="!!majEnCours"
+        :label="majEnCours ? 'Mise à jour…' : 'Mettre à jour'" :disabled="!!majEnCours" @click="mettreAJour"
+      />
+      <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-circle-help" aria-label="Aide : Mettre à jour" @click="aideMiseAJour" />
     </template>
-    <div v-if="etat" class="grid gap-4 sm:grid-cols-4 mb-6">
+    <div v-if="etat" class="grid gap-4 sm:grid-cols-3 mb-4">
       <Stat label="Extractions acceptées" :valeur="etat.extractions.length" :detail="`du ${dateFr(etat.premiere)} au ${dateFr(etat.derniere)}`" />
       <Stat label="Structures présentes" :valeur="etat.structures_presentes.toLocaleString('fr-FR')" />
-      <Stat label="Nouveaux cabinets" :valeur="etat.evenements.apparu ?? 0" :detail="`${etat.evenements.praticien_nouveau ?? 0} nouveaux praticiens ; ${etat.evenements.rattachee ?? 0} rattachées et ${etat.evenements.administratif ?? 0} changements administratifs (pas nouveaux)`" />
-      <Stat label="Disparus" :valeur="etat.evenements.disparu ?? 0" :detail="`après ${etat.delai_disparu} extractions d'absence ; ${etat.structures_detachees ?? 0} détachées (toujours livrées) ; ${etat.evenements.succession ?? 0} successions`" />
+      <Stat label="Changements administratifs" :valeur="etat.par_categorie?.administratif ?? 0" detail="masqués par défaut : écritures du RPPS sans changement sur le terrain" />
+    </div>
+    <div v-if="etat" class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-6">
+      <Stat v-for="c in CARTES" :key="c.code" :label="c.libelle" :valeur="etat.par_categorie?.[c.code] ?? 0" :detail="c.priorite ? `priorité ${c.priorite}` : ''">
+        <template #action>
+          <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-circle-help" :aria-label="`Aide : ${c.libelle}`" class="-mt-1 -mr-1" @click="aideCategorie(c.code)" />
+        </template>
+      </Stat>
     </div>
     <UAlert
       v-if="etat?.echec_publication" color="error" variant="subtle" icon="i-lucide-triangle-alert" class="mb-3"
@@ -134,12 +192,12 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
 
     <div class="flex flex-wrap gap-3 mb-4">
       <USelectMenu
-        v-model="categories" multiple class="w-72" placeholder="Toutes les catégories" value-key="value" aria-label="Catégories"
+        v-model="categories" multiple class="w-72" placeholder="Tous les événements" value-key="value" aria-label="Événements"
         :items="CATEGORIES.map(c => ({ value: c.code as CodeCategorie, label: c.libelle }))"
       />
       <USelectMenu
-        v-model="types" multiple class="w-72" placeholder="Tous les événements" value-key="value"
-        :items="Object.entries(LIBELLES).map(([value, label]) => ({ value, label }))"
+        v-model="sousTypes" multiple class="w-72" placeholder="Tous les sous-types" value-key="value" aria-label="Sous-types"
+        :items="SOUS_TYPES_FILTRE"
       />
       <USelectMenu
         v-model="departements" multiple class="w-72" placeholder="Tous les départements" value-key="value"
@@ -148,28 +206,49 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
       <UInput v-model="du" type="date" />
       <UInput v-model="au" type="date" />
       <USelect v-model="tri" :items="TRIS" class="w-44" aria-label="Tri" />
+      <UButton
+        size="sm" variant="ghost" color="neutral" :icon="avances ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'"
+        :label="types.length ? `Filtres avancés (${types.length})` : 'Filtres avancés'" @click="avances = !avances"
+      />
       <span class="text-sm text-muted self-center">{{ evenements.length }} événement(s)</span>
       <UButton :href="lienExport" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export XLSX" class="ml-auto" />
+    </div>
+    <div v-if="avances" class="flex flex-wrap items-center gap-3 mb-4">
+      <USelectMenu
+        v-model="types" multiple class="w-80" placeholder="Tous les changements RPPS" value-key="value" aria-label="Changements RPPS"
+        :items="Object.entries(LIBELLES).map(([value, label]) => ({ value, label }))"
+      />
+      <span class="text-xs text-muted">Ce que le RPPS montre, d'où l'événement est déduit : utile pour vérifier un cas.</span>
     </div>
     <p v-if="tri === 'lieu' && evenements.length >= LIMITE" class="text-xs text-muted mb-2">
       Seuls les {{ LIMITE }} premiers événements sont affichés ; les compteurs par lieu portent sur tous les événements filtrés, et l'export XLSX les contient tous.
     </p>
     <UTable
-      :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement."
+      :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement." class="shrink-0"
+      :ui="{ td: 'align-top whitespace-normal' }"
       :meta="{ class: { tr: (row: { index: number }) => debutLieu(row.index) ? 'border-t-2 border-accented' : '' } }"
     >
       <template #jour-cell="{ row }">{{ periodeFr(row.original.jour, row.original.jour_precedent) }}</template>
+      <!-- le détail est long : retour à la ligne, sinon il pousse les colonnes hors de l'écran -->
+      <template #detail-cell="{ row }">
+        <span class="block min-w-64 max-w-xl break-words">{{ row.original.detail }}</span>
+      </template>
       <template #categorie-cell="{ row }">
-        <UTooltip :text="`${CATEGORIE[row.original.categorie ?? '']?.definition ?? ''} Que faire : ${row.original.que_faire}`">
+        <div class="flex items-center gap-0.5">
           <UBadge
             :color="row.original.priorite ? COULEUR_PRIORITE[row.original.priorite] : 'neutral'"
-            :variant="row.original.priorite === 1 ? 'solid' : 'subtle'"
+            :variant="row.original.priorite === 1 ? 'solid' : 'subtle'" class="whitespace-nowrap"
           >
             {{ row.original.categorie_libelle }}
           </UBadge>
-        </UTooltip>
+          <UButton
+            size="xs" variant="link" color="neutral" icon="i-lucide-circle-help" :aria-label="`Aide : ${row.original.categorie_libelle}`"
+            @click="aideCategorie(row.original.categorie, row.original.sous_type)"
+          />
+        </div>
+        <span v-if="plusieursSousTypes(row.original.categorie)" class="text-xs block mt-1">{{ row.original.sous_type_libelle }}</span>
+        <span class="text-xs text-muted block mt-1">RPPS : {{ LIBELLES[row.original.type] ?? row.original.type }}</span>
       </template>
-      <template #type-cell="{ row }"><UBadge variant="outline" color="neutral">{{ LIBELLES[row.original.type] ?? row.original.type }}</UBadge></template>
       <template #structure-cell="{ row }">
         {{ row.original.enseigne || row.original.raison_sociale || row.original.id_structure }}
         <span class="text-xs text-muted block">{{ row.original.type_structure }}{{ row.original.rpps ? ` · RPPS ${row.original.rpps}` : '' }}</span>
@@ -177,23 +256,37 @@ const POUR_RECRUTEMENT = new Set(['apparu', 'demenage', 'succession', 'praticien
       <template #lieu-cell="{ row }">
         {{ row.original.code_postal }} {{ row.original.commune }}
         <span v-if="row.original.complement_adresse" class="text-xs text-muted block">{{ row.original.complement_adresse }}</span>
-        <UTooltip
-          v-if="row.original.etablissement"
-          :text="`${row.original.etablissement} : site dans un établissement de santé, souvent des vacations ou un bloc opératoire plutôt qu'un cabinet. Le standard ne connaît pas toujours le praticien : appelez plutôt son cabinet principal.`"
-        >
-          <UBadge size="sm" color="warning" variant="subtle" icon="i-lucide-hospital" class="mr-1">En établissement</UBadge>
-        </UTooltip>
+        <span v-if="row.original.etablissement" class="inline-flex items-center mr-1">
+          <UBadge size="sm" color="warning" variant="subtle" icon="i-lucide-hospital" class="whitespace-nowrap">En établissement</UBadge>
+          <UButton
+            size="xs" variant="link" color="neutral" icon="i-lucide-circle-help" aria-label="Aide : En établissement"
+            @click="aideEtablissement(row.original)"
+          />
+        </span>
         <UBadge v-if="tri === 'lieu' && row.original.nb_evenements_lieu" size="sm" color="neutral" variant="subtle" class="ml-1 tabular-nums">
           {{ row.original.nb_evenements_lieu }} événement{{ row.original.nb_evenements_lieu > 1 ? 's' : '' }}
         </UBadge>
       </template>
       <template #labos-cell="{ row }">
         <UButton
-          v-if="POUR_RECRUTEMENT.has(row.original.type)" size="xs" variant="outline" icon="i-lucide-radar" label="Labos à proximité"
+          v-if="POUR_RECRUTEMENT.has(row.original.categorie ?? '')" size="xs" variant="outline" icon="i-lucide-radar" label="Labos à proximité"
           :to="{ path: '/recrutement', query: { ref_structure: row.original.id_structure } }"
         />
       </template>
     </UTable>
+    <UModal v-model:open="aideOuverte" :title="aide?.titre ?? ''" :ui="{ content: 'max-w-xl' }">
+      <template #body>
+        <div class="space-y-3 text-sm">
+          <div v-for="(x, i) in aide?.sections ?? []" :key="i">
+            <p v-if="x.titre" class="font-medium">{{ x.titre }}</p>
+            <p class="text-muted">{{ x.texte }}</p>
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <UButton label="Fermer" color="neutral" variant="outline" class="ml-auto" @click="aide = undefined" />
+      </template>
+    </UModal>
     <p class="text-xs text-muted mt-4">Source : RPPS – Annuaire Santé. Différentiel calculé sur les extractions archivées ; usage interne.</p>
   </Panneau>
 </template>

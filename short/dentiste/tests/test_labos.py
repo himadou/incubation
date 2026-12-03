@@ -237,10 +237,10 @@ AUJOURDHUI = date(2026, 11, 29)
 PLACER = labos.Placement(COMMUNES)
 
 
-EVENEMENTS = [   # historique fictif : (jour, type, commune, code postal)
-    ("2026-11-20", "apparu", "21231", "21000"), ("2026-11-25", "succession", "21231", "21000"),
-    ("2026-11-22", "demenage", "71270", "71000"), ("2025-06-01", "apparu", "21231", "21000"),   # hors 1 an
-    ("2026-11-21", "apparu", "", "99999"),                                                        # non placé
+EVENEMENTS = [   # historique fictif : (jour, catégorie pour un labo, commune, code postal)
+    ("2026-11-20", "installation", "21231", "21000"), ("2026-11-25", "reprise", "21231", "21000"),
+    ("2026-11-22", "nouveau_lieu", "71270", "71000"), ("2025-06-01", "installation", "21231", "21000"),   # hors 1 an
+    ("2026-11-21", "installation", "", "99999"),                                                        # non placé
 ]
 
 
@@ -251,7 +251,7 @@ def historique_fictif(monkeypatch):
         def charger(du, au):
             if evenements is None:
                 return None
-            return ([{"jour": j, "type": t, "code_commune": c, "code_postal": cp, "commune": COMMUNES.get(c, {}).get("nom")}
+            return ([{"jour": j, "categorie": t, "code_commune": c, "code_postal": cp, "commune": COMMUNES.get(c, {}).get("nom")}
                      for j, t, c, cp in evenements if du.isoformat() <= j <= au.isoformat()],
                     ("2025-01-01", "2026-11-28"))
         monkeypatch.setattr(labos, "charger_evenements", charger)
@@ -556,7 +556,7 @@ def test_zone_active_fiche(base, historique_fictif):
     f = labos.fiche(base, "111111111", placer=PLACER, aujourd_hui=AUJOURDHUI)
     z = f["zone_active"]
     assert f["nb_evenements_proches"] == 3
-    assert {t["valeur"]: t["nombre"] for t in z["par_type"]} == {"apparu": 1, "demenage": 1, "succession": 1}
+    assert {t["valeur"]: t["nombre"] for t in z["par_type"]} == {"installation": 1, "reprise": 1, "nouveau_lieu": 1}
     assert z["communes"] == [{"commune": "Dijon", "nombre": 2}, {"commune": "Mâcon", "nombre": 1}]
 
 
@@ -566,7 +566,7 @@ def test_zone_active_grille_egale_au_calcul_brut():
     rnd = random.Random(7)
     communes = {f"C{i}": {"nom": f"C{i}", "lat": rnd.uniform(42.5, 50.5), "lon": rnd.uniform(-4.5, 7.5),
                           "codes_postaux": []} for i in range(400)}
-    evs = [{"type": "apparu", "code_commune": rnd.choice(list(communes)), "code_postal": "", "commune": None}
+    evs = [{"categorie": "installation", "code_commune": rnd.choice(list(communes)), "code_postal": "", "commune": None}
            for _ in range(1500)]
     zone = labos.ZoneActive(evs, labos.Placement(communes), rayon_km=37, du=AUJOURDHUI, au=AUJOURDHUI,
                             couvert=("x", "y"))

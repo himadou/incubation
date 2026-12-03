@@ -26,7 +26,7 @@ from ..worker import alertes as alertes_donnees
 from ..worker import couverture as couverture_rpps
 from . import cache, metier
 from . import schemas as s
-from .schemas import CategorieEvenement
+from .schemas import CategorieEvenement, SousTypeEvenement
 
 VERSION = "1.0.0"
 PROBLEM = "application/problem+json"
@@ -191,7 +191,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
         etat = historique.etat_courant()
         if etat is not None:
-            etat = {**etat, "echec_publication": historique.echec_publication(c)}
+            from collections import Counter
+
+            par_categorie = Counter(e["categorie"] for e in historique.evenements(limite=None))
+            etat = {**etat, "echec_publication": historique.echec_publication(c), "par_categorie": dict(par_categorie)}
         return etat
 
     @app.post("/v1/historique/mise-a-jour", response_model=s.MiseAJourHistorique, tags=["historique"])
@@ -211,26 +214,30 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                          tri: Literal["date", "lieu"] = Query("date", description="date : plus récents d'abord ; lieu : "
                                                                                     "communes qui ont le plus d'événements d'abord"),
                          categorie: list[CategorieEvenement] | None = Query(None, description="catégories pour un labo "
-                                                                            "(GET /v1/referentiels : categories_evenement)")):
+                                                                            "(GET /v1/referentiels : categories_evenement)"),
+                         sous_type: list[SousTypeEvenement] | None = Query(None, description="sous-types (v4.13, "
+                                                                             "categories_evenement[].sous_types)")):
         from .. import historique
 
         inconnus = [t for t in type or [] if t not in historique.TYPES_EVENEMENT]
         if inconnus:
             raise HTTPException(422, f"Type d'événement inconnu : {', '.join(inconnus)}")
         return historique.evenements(types=type, du=du, au=au, departements=departement, limite=limite, tri=tri,
-                                     categories_=categorie)
+                                     categories_=categorie, sous_types=sous_type)
 
     @app.get("/v1/evenements/export", tags=["historique"], response_class=FileResponse)
     def export_evenements(type: list[str] | None = Query(None), du: date | None = None, au: date | None = None,
                           departement: list[str] | None = Query(None), tri: Literal["date", "lieu"] = Query("date"),
-                          categorie: list[CategorieEvenement] | None = Query(None)):
+                          categorie: list[CategorieEvenement] | None = Query(None),
+                          sous_type: list[SousTypeEvenement] | None = Query(None)):
         """Classeur XLSX de tous les événements filtrés (mêmes filtres et tri que la liste, sans limite)."""
         from .. import historique
 
         inconnus = [t for t in type or [] if t not in historique.TYPES_EVENEMENT]
         if inconnus:
             raise HTTPException(422, f"Type d'événement inconnu : {', '.join(inconnus)}")
-        path = historique.exporter(types=type, du=du, au=au, departements=departement, tri=tri, categories_=categorie)
+        path = historique.exporter(types=type, du=du, au=au, departements=departement, tri=tri, categories_=categorie,
+                                     sous_types=sous_type)
         return FileResponse(path, filename=path.name,
                             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
