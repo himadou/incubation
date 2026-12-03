@@ -1089,10 +1089,31 @@ et <code>priorite</code> est celle du sous-type ;
 <code>categories_evenement[].sous_types</code> dans
 <code>GET /v1/referentiels</code>. Sur la page Historique, un filtre «
 Sous-types » (Reprise d’un cabinet et Nouveau lieu), le sous-type sous
-le badge et la fenêtre d’aide du sous-type de la ligne. Nombre du 19/11
-au 03/12/2026 : Installation 18, Reprise 4, Passage au statut de
-titulaire 9, Deuxième site 10, Déménagement 48, Nouveau praticien
-10.</p>
+le badge et la fenêtre d’aide du sous-type de la ligne.</p>
+<p><strong>Adresse déjà occupée, événements liés, fiabilité (v4.13,
+étape K2).</strong> Chaque version de l’historique a deux tables de plus
+: <code>adresse_avant</code> (pour chaque nouveau cabinet, les autres
+structures à la même adresse à l’extraction précédente) et
+<code>lien_evenement</code> (une arrivée et un « Disparu » à la même
+adresse à moins de <code>DELAI_DISPARU</code> extractions ; « Détachée »
+est écartée, le titulaire exerce toujours). Installation se divise en
+<strong>Nouvelle adresse</strong> (1 : aucune autre structure à cette
+adresse dans notre archive, qui commence le 19/11/2026) et
+<strong>Adresse déjà occupée</strong> (2) ; une installation liée à un
+départ devient une <strong>Reprise</strong> (un confrère venu d’ailleurs
+reprend) ; Départ se divise en <strong>Avec successeur</strong> et
+<strong>Sans successeur</strong> (3). Chaque événement porte
+<code>id_evenement</code> (commun à l’arrivée et au départ liés, stable
+d’une reconstruction à l’autre), <code>id_ancien_cabinet</code>,
+<code>nb_structures_adresse_avant</code> et <code>fiabilite</code> :
+<code>certaine</code> quand tout est lu dans le RPPS sur une structure,
+<code>deduite</code> dès qu’un rapprochement passe par l’adresse ou une
+fenêtre de temps (affiché « déduit (adresse) » sur la page Historique).
+Nombre du 19/11 au 03/12/2026 : Nouvelle adresse 9, Adresse déjà occupée
+9, Reprise 4, Passage au statut de titulaire 9, Avec successeur 2, Sans
+successeur 20. Nombre du 19/11 au 03/12/2026 avant l’étape K2 :
+Installation 18, Reprise 4, Passage au statut de titulaire 9, Deuxième
+site 10, Déménagement 48, Nouveau praticien 10.</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un

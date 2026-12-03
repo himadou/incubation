@@ -611,13 +611,15 @@
                   "type": "array",
                   "items": {
                     "enum": [
-                      "installation",
+                      "nouvelle_adresse",
+                      "adresse_occupee",
                       "reprise",
                       "passage_titulaire",
                       "deuxieme_site",
                       "demenage",
                       "nouveau_praticien",
-                      "depart",
+                      "avec_successeur",
+                      "sans_successeur",
                       "contact",
                       "administratif"
                     ],
@@ -795,13 +797,15 @@
                   "type": "array",
                   "items": {
                     "enum": [
-                      "installation",
+                      "nouvelle_adresse",
+                      "adresse_occupee",
                       "reprise",
                       "passage_titulaire",
                       "deuxieme_site",
                       "demenage",
                       "nouveau_praticien",
-                      "depart",
+                      "avec_successeur",
+                      "sans_successeur",
                       "contact",
                       "administratif"
                     ],
@@ -5101,13 +5105,15 @@
           "sous_type": {
             "type": "string",
             "enum": [
-              "installation",
+              "nouvelle_adresse",
+              "adresse_occupee",
               "reprise",
               "passage_titulaire",
               "deuxieme_site",
               "demenage",
               "nouveau_praticien",
-              "depart",
+              "avec_successeur",
+              "sans_successeur",
               "contact",
               "administratif"
             ],
@@ -5119,6 +5125,52 @@
             "type": "string",
             "title": "Sous Type Libelle",
             "default": ""
+          },
+          "id_evenement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Evenement",
+            "description": "v4.13 : même événement sur le terrain (arrivée et départ à la même adresse) ; stable d'une reconstruction à l'autre"
+          },
+          "id_ancien_cabinet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Ancien Cabinet",
+            "description": "cabinet précédent : départ lié, structure d'origine du titulaire ou structure reprise"
+          },
+          "fiabilite": {
+            "type": "string",
+            "enum": [
+              "certaine",
+              "deduite"
+            ],
+            "title": "Fiabilite",
+            "description": "deduite : rapprochement par l'adresse ou une fenêtre de temps (categories.FIABILITES)",
+            "default": "certaine"
+          },
+          "nb_structures_adresse_avant": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Structures Adresse Avant",
+            "description": "nouveau cabinet : autres structures à la même adresse à l'extraction précédente"
           },
           "priorite": {
             "anyOf": [

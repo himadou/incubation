@@ -205,7 +205,7 @@ def _cell(value):
 
 
 # sans événement dans l'historique publié (historique absent ou plus ancien) : d'après le statut
-_SOUS_TYPE_STATUT = {"nouveau": "installation", "déménagé": "demenage"}
+_SOUS_TYPE_STATUT = {"nouveau": "nouvelle_adresse", "déménagé": "demenage"}
 
 
 def categories_structures(pr: Perimetre, periode: tuple[date, date] | None = None) -> dict[str, str]:

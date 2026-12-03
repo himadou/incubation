@@ -167,8 +167,9 @@ class EtatHistorique(BaseModel):
 
 
 CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe", "depart", "contact", "administratif"]
-SousTypeEvenement = Literal["installation", "reprise", "passage_titulaire", "deuxieme_site", "demenage",
-                            "nouveau_praticien", "depart", "contact", "administratif"]
+SousTypeEvenement = Literal["nouvelle_adresse", "adresse_occupee", "reprise", "passage_titulaire", "deuxieme_site",
+                            "demenage", "nouveau_praticien", "avec_successeur", "sans_successeur", "contact",
+                            "administratif"]
 
 
 class SousTypeLabo(BaseModel):
@@ -222,6 +223,14 @@ class Evenement(BaseModel):
     sous_type: SousTypeEvenement = Field("administratif", description="sous-type (v4.13), lu sur la catégorie et le "
                                          "statut de la structure d'origine")
     sous_type_libelle: str = ""
+    id_evenement: str | None = Field(None, description="v4.13 : même événement sur le terrain (arrivée et départ à la "
+                                     "même adresse) ; stable d'une reconstruction à l'autre")
+    id_ancien_cabinet: str | None = Field(None, description="cabinet précédent : départ lié, structure d'origine du "
+                                          "titulaire ou structure reprise")
+    fiabilite: Literal["certaine", "deduite"] = Field("certaine", description="deduite : rapprochement par l'adresse "
+                                                       "ou une fenêtre de temps (categories.FIABILITES)")
+    nb_structures_adresse_avant: int | None = Field(None, description="nouveau cabinet : autres structures à la même "
+                                                    "adresse à l'extraction précédente")
     priorite: int | None = Field(None, description="priorité du sous-type : 1 forte, 2 moyenne, 3 faible")
     que_faire: str = ""
     etablissement: str | None = Field(None, description="établissement de santé (clinique, hôpital) d'après l'adresse "

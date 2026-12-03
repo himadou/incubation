@@ -1039,10 +1039,31 @@ column; <code>GET /v1/evenements</code> and <code>/export</code> take
 <code>categories_evenement[].sous_types</code> in
 <code>GET /v1/referentiels</code>. On the Historique page, a «
 Sous-types » filter (Reprise d’un cabinet and Nouveau lieu), the
-sub-type under the badge, and the help window of the row’s sub-type.
-Count on 19/11–03/12/2026: Installation 18, Reprise 4, Passage au statut
-de titulaire 9, Deuxième site 10, Déménagement 48, Nouveau praticien
-10.</p>
+sub-type under the badge, and the help window of the row’s sub-type.</p>
+<p><strong>Occupied address, linked events, reliability (v4.13, step
+K2).</strong> Each history version has two more tables:
+<code>adresse_avant</code> (for each new practice, the other structures
+at the same address at the previous extraction) and
+<code>lien_evenement</code> (an arrival and a « Disparu » at the same
+address within <code>DELAI_DISPARU</code> extractions; « Détachée » is
+left out because the holder still practises). Installation splits into
+<strong>Nouvelle adresse</strong> (1: no other structure at this address
+in our archive, which starts on 19/11/2026) and <strong>Adresse déjà
+occupée</strong> (2); an installation linked to a departure becomes a
+<strong>Reprise</strong> (a colleague from elsewhere takes over); Départ
+splits into <strong>Avec successeur</strong> and <strong>Sans
+successeur</strong> (3). Each event carries <code>id_evenement</code>
+(shared by the linked arrival and departure, stable across rebuilds),
+<code>id_ancien_cabinet</code>, <code>nb_structures_adresse_avant</code>
+and <code>fiabilite</code>: <code>certaine</code> when everything is
+read in the RPPS on one structure, <code>deduite</code> as soon as a
+match goes through the address or a time window (shown « déduit
+(adresse) » on the Historique page). Count on 19/11–03/12/2026: Nouvelle
+adresse 9, Adresse déjà occupée 9, Reprise 4, Passage au statut de
+titulaire 9, Avec successeur 2, Sans successeur 20. Count on
+19/11–03/12/2026 before step K2: Installation 18, Reprise 4, Passage au
+statut de titulaire 9, Deuxième site 10, Déménagement 48, Nouveau
+praticien 10.</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be

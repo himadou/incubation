@@ -1078,3 +1078,61 @@ def test_sous_types_coherents():
         assert c.priorite == (min(prios) if prios else None)
     assert not categories.PAR_CODE["contact"].dans_fichier
     assert set(get_args(SousTypeEvenement)) == set(categories.CODES_SOUS_TYPE)
+
+
+def _publier_fictif(con, tmp_path):
+    """Écrit les tables de ``con`` comme version courante d'un historique fictif sous ``tmp_path``."""
+    d = tmp_path / "historique" / "versions" / "v1"
+    d.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "historique" / "COURANT").write_text("v1")
+    for t in historique.TABLES:
+        if t != "structure":
+            con.execute(f"COPY {t} TO '{d / (t + '.parquet')}' (FORMAT parquet)")
+    cols = {c[0] for c in con.execute("DESCRIBE structure").fetchall()}
+    manque = [c for c in ("raison_sociale", "enseigne", "commune", "code_commune", "type_structure", "telephone_rpps")
+              if c not in cols]
+    con.execute(f"COPY (SELECT *{''.join(f', NULL::VARCHAR AS {c}' for c in manque)} FROM structure) "
+                f"TO '{d / 'structure.parquet'}' (FORMAT parquet)")
+
+
+def test_historique_k2_adresse_occupee_et_evenement_lie(tmp_path, monkeypatch):
+    """v4.13 (K2) : un confrère venu d'ailleurs s'installe à l'adresse d'un cabinet qui quitte le RPPS : une reprise
+    et un départ « avec successeur », un même ``id_evenement`` stable d'une reconstruction à l'autre ; une
+    installation parmi d'autres dentistes est « adresse déjà occupée » ; seul, « nouvelle adresse » ; un départ sans
+    arrivée à son adresse est « sans successeur »."""
+    O = ("O", "1 rue a", "21000", None, ["r1"], ["r1"])        # part : repris par r9, venu d'ailleurs
+    N = ("N", "1 Rue A", "21000", None, ["r9"], ["r9"])
+    G = ("G", "5 rue g", "21000", None, ["r2"], ["r2"])        # reste ; r3 s'installe à son compte à côté de lui
+    H = ("H", "5 rue g", "21000", None, ["r3"], ["r3"])
+    K = ("K", "9 rue k", "21000", None, ["r4"], ["r4"])        # seul à son adresse
+    Z = ("Z", "7 rue z", "21000", None, ["r5"], ["r5"])        # ferme
+    jours = {"2026-11-01": [O, G, Z], "2026-11-02": [O, G, Z, N, H, K]}
+    for j in ("2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"):
+        jours[j] = [G, N, H, K]
+    snaps = _snapshots(tmp_path / "snap", jours)
+    con = duckdb.connect()
+    historique.construire(con, snaps)
+    lien = con.execute("SELECT id_evenement, id_structure, role, id_lie FROM lien_evenement ORDER BY role").fetchall()
+    assert [(i, r, l) for _, i, r, l in lien] == [("N", "arrivee", "O"), ("O", "depart", "N")]
+    assert lien[0][0] == lien[1][0]
+    con2 = duckdb.connect()
+    historique.construire(con2, snaps)
+    assert con2.execute("SELECT id_evenement FROM lien_evenement").fetchall()[0][0] == lien[0][0]   # stable
+    _publier_fictif(con, tmp_path)
+    monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
+    ev = {(e["id_structure"], e["type"]): e for e in historique.evenements(limite=None)}
+    vu = {k: (e["categorie"], e["sous_type"], e["fiabilite"], e["id_ancien_cabinet"])
+          for k, e in ev.items() if k[1] in ("apparu", "disparu")}
+    assert vu == {("N", "apparu"): ("reprise", "reprise", "deduite", "O"),
+                  ("O", "disparu"): ("depart", "avec_successeur", "deduite", "N"),
+                  ("H", "apparu"): ("installation", "adresse_occupee", "deduite", None),
+                  ("K", "apparu"): ("installation", "nouvelle_adresse", "certaine", None),
+                  ("Z", "disparu"): ("depart", "sans_successeur", "certaine", None)}
+    assert ev[("N", "apparu")]["id_evenement"] == ev[("O", "disparu")]["id_evenement"] == lien[0][0]
+    assert ev[("H", "apparu")]["nb_structures_adresse_avant"] == 1 and ev[("K", "apparu")]["nb_structures_adresse_avant"] == 0
+    assert ev[("N", "apparu")]["priorite"] == 2 and ev[("K", "apparu")]["priorite"] == 1
+    # une version publiée avant K2 (sans les nouvelles tables) se lit encore
+    for t in ("lien_evenement", "adresse_avant"):
+        (tmp_path / "historique" / "versions" / "v1" / f"{t}.parquet").unlink()
+    e = {(x["id_structure"], x["type"]): x for x in historique.evenements(limite=None)}
+    assert e[("N", "apparu")]["sous_type"] == "nouvelle_adresse" and e[("O", "disparu")]["sous_type"] == "sans_successeur"

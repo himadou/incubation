@@ -15,7 +15,7 @@ const CATEGORIES = computed(() => referentiels.value?.categories_evenement ?? []
 const CATEGORIE = computed(() => Object.fromEntries(CATEGORIES.value.map(c => [c.code, c])))
 const COULEUR_PRIORITE: Record<number, 'error' | 'warning' | 'info'> = { 1: 'error', 2: 'warning', 3: 'info' }
 // sous-types (v4.13) : la priorité d'un événement est celle de son sous-type ; filtre proposé seulement pour les
-// catégories qui en ont plusieurs (Reprise d'un cabinet, Nouveau lieu)
+// catégories qui en ont plusieurs (Installation, Reprise d'un cabinet, Nouveau lieu, Départ)
 type CodeSousType = NonNullable<Evenement['sous_type']>
 const sousTypes = ref<CodeSousType[]>([])
 const SOUS_TYPES_FILTRE = computed(() => CATEGORIES.value.filter(c => c.sous_types.length > 1)
@@ -247,6 +247,7 @@ function aideMiseAJour() {
           />
         </div>
         <span v-if="plusieursSousTypes(row.original.categorie)" class="text-xs block mt-1">{{ row.original.sous_type_libelle }}</span>
+        <span v-if="row.original.fiabilite === 'deduite'" class="text-xs text-warning block" title="Rapprochement par l'adresse ou par une fenêtre de temps : à vérifier">déduit (adresse)</span>
         <span class="text-xs text-muted block mt-1">RPPS : {{ LIBELLES[row.original.type] ?? row.original.type }}</span>
       </template>
       <template #structure-cell="{ row }">

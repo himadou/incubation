@@ -60,7 +60,16 @@ CATEGORIES: tuple[Categorie, ...] = (
         "exerçait (cité dans le détail).",
         "La Dr A était collaboratrice au cabinet du Dr B à Nîmes ; elle ouvre son cabinet à Alès.",
         "Nouveau cabinet : première installation, collaborateur ou salarié devenu titulaire à une autre adresse",
-        sous_types=(SousType("installation", "Installation", 1),),
+        sous_types=(
+            SousType("nouvelle_adresse", "Nouvelle adresse", 1,
+                     "Aucune autre structure n'était inscrite à cette adresse à l'extraction précédente (dans notre "
+                     "archive seulement : elle commence le 19/11/2026).",
+                     "La Dr A ouvre son cabinet dans un local commercial neuf à Alès."),
+            SousType("adresse_occupee", "Adresse déjà occupée", 2,
+                     "D'autres dentistes étaient déjà inscrits à cette adresse (cabinet de groupe, maison de santé, "
+                     "immeuble médical) : il s'installe à son compte parmi eux. Une reprise par un confrère venu "
+                     "d'ailleurs, quand l'ancien cabinet quitte le RPPS, est classée en Reprise.",
+                     "La Dr A crée sa société dans le cabinet de groupe où exercent déjà deux confrères.")),
         ce_que_montre_le_rpps="Une structure jamais vue dans notre archive dont un décideur devient décideur libéral "
             "à une adresse où il ne l'était pas, et n'était décideur nulle part ailleurs : absent du RPPS ou seulement "
             "salarié avant, ou collaborateur ou salarié d'un cabinet situé à une autre adresse (« detail » dit "
@@ -84,8 +93,10 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Nouveau cabinet : collaborateur ou salarié devenu titulaire à la même adresse",
         sous_types=(
             SousType("reprise", "Reprise", 2,
-                     "Le collaborateur ou salarié devient titulaire et la structure où il exerçait a quitté le RPPS "
-                     "(disparue, remplacée ou détachée) : le précédent titulaire est probablement parti.",
+                     "Un titulaire part, un autre arrive à la même adresse : le collaborateur ou salarié devient "
+                     "titulaire et la structure où il exerçait a quitté le RPPS ; ou un confrère venu d'ailleurs "
+                     "s'installe à l'adresse d'un cabinet qui quitte le RPPS au même moment (même événement, "
+                     "« id_evenement »).",
                      "Le Dr C reprend le cabinet du Dr D, parti à la retraite."),
             SousType("passage_titulaire", "Passage au statut de titulaire", 2,
                      "Le collaborateur ou salarié devient titulaire à la même adresse et la structure où il exerçait "
@@ -148,7 +159,15 @@ CATEGORIES: tuple[Categorie, ...] = (
         "d'activité). Le suivre à sa nouvelle adresse.",
         "Le Dr G ferme son cabinet de Lyon ; il exerce désormais dans un cabinet de Villeurbanne.",
         "Disparu", dans_fichier=False,
-        sous_types=(SousType("depart", "Départ", 3),),
+        sous_types=(
+            SousType("avec_successeur", "Avec successeur", 3,
+                     "Un nouveau cabinet apparaît à la même adresse au même moment (même « id_evenement ») : "
+                     "retraite ou vente probable.",
+                     "Le Dr G part à la retraite ; la Dr H s'installe dans ses locaux."),
+            SousType("sans_successeur", "Sans successeur", 3,
+                     "Aucun nouveau cabinet à cette adresse au même moment : fermeture, passage au salariat, "
+                     "départ ou retard de l'ANS.",
+                     "Le Dr G ferme son cabinet de Lyon ; il exerce désormais dans un cabinet de Villeurbanne.")),
         ce_que_montre_le_rpps="Structure absente de 3 extractions consécutives, sans structure qui la reprenne et "
             "sans décideur resté inscrit sans structure.",
         causes_possibles="Fermeture ; retraite ; décès ; cessation ou suspension d'activité ; départ à l'étranger ; "
@@ -204,6 +223,15 @@ PAR_CODE = {c.code: c for c in (*CATEGORIES, ADMINISTRATIF, ETABLI)}
 SOUS_TYPES: dict[str, tuple[Categorie, SousType]] = {s.code: (c, s) for c in (*CATEGORIES, ADMINISTRATIF)
                                                       for s in c.sous_types}
 CODES_SOUS_TYPE = tuple(SOUS_TYPES)
+
+# Fiabilité d'un événement (v4.13, K2.3) : « certaine » quand tout est lu dans le RPPS sur une même structure
+# (rôle, identifiant, praticien) ; « deduite » dès qu'un rapprochement passe par l'adresse (même code postal et même
+# numéro, lus parfois dans le « detail ») ou par une fenêtre de temps. Ne pas confondre avec ``confiance_contact``
+# (A/B/C, contacts). La règle elle-même est dans ``historique._FIABILITE``.
+FIABILITES = {
+    "certaine": "Lu tel quel dans le RPPS, sur une seule structure (rôle, identifiant, praticien).",
+    "deduite": "Rapprochement par l'adresse ou par une fenêtre de temps : à vérifier avant d'en faire un argument.",
+}
 CODES_EVENEMENT = tuple(c.code for c in (*CATEGORIES, ADMINISTRATIF))
 # catégories affichées par défaut dans l'historique (l'administratif est masqué)
 CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES)

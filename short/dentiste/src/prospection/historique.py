@@ -94,7 +94,8 @@ VERSIONS_GARDEES = 3
 TYPES_EVENEMENT = ("apparu", "rattachee", "administratif", "succession", "praticien_nouveau", "demenage",
                    "contact_modifie", "detachee",
                    "disparu", "reapparu")
-TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus", "succession")
+TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus", "succession",
+          "adresse_avant", "lien_evenement")
 SANS_STRUCTURE = "sans-structure.parquet"   # absent : snapshot d'avant la v4.10, à refaire
 ACTIVITES = "activites.parquet"             # toutes les lignes de dentistes ; absent : snapshot à refaire
 FICHIERS_JOUR = (SANS_STRUCTURE, ACTIVITES)
@@ -553,6 +554,56 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         CREATE OR REPLACE TABLE snapshot AS
         SELECT jour, count(*) AS nb_structures FROM pres GROUP BY jour ORDER BY jour
     """)
+    # v4.13 (plan de classification, K2.1) : adresse déjà occupée. Pour chaque « Nouveau cabinet », les autres
+    # structures présentes à l'extraction précédente à la même adresse (même code postal et même numéro), hors
+    # celles d'un de ses décideurs (déjà « administratif »). « Aucun dentiste » ne vaut que pour notre archive.
+    meme_n = meme_adresse_sql('o', 'n')
+    con.execute(f"""
+        CREATE OR REPLACE TABLE adresse_avant AS
+        SELECT e.id_structure, e.jour,
+               count(DISTINCT o.id_structure) AS nb_structures_adresse_avant,
+               count(DISTINCT pr.rpps) AS nb_praticiens_adresse_avant
+        FROM evenement e JOIN jours j ON j.jour = e.jour
+        JOIN pres n ON n.id_structure = e.id_structure AND n.rang = j.rang
+        LEFT JOIN pres o ON o.rang = j.rang - 1 AND o.id_structure <> n.id_structure AND {meme_n}
+             AND NOT list_has_any(coalesce(o.rpps_decideurs, []), coalesce(n.rpps_decideurs, []))
+        LEFT JOIN (SELECT rang, id_structure, unnest(rpps_praticiens) AS rpps FROM pres) pr
+             ON pr.rang = o.rang AND pr.id_structure = o.id_structure
+        WHERE e.type = 'apparu'
+        GROUP BY 1, 2
+    """)
+    # K2.2 : un même événement sur le terrain. Une arrivée (« Nouveau cabinet ») et un départ (« Disparu ») à la
+    # même adresse, l'arrivée entre {delai} extractions avant la dernière présence du partant
+    # et {delai} + 1 après. Un départ lié à plusieurs arrivées garde la première (identifiant le plus petit) ;
+    # identifiant d'événement = empreinte de l'arrivée et de son jour : stable d'une reconstruction à l'autre.
+    meme_a = meme_adresse_sql('o', 'n')
+    con.execute(f"""
+        CREATE OR REPLACE TABLE lien_evenement AS
+        WITH arr AS (
+            SELECT e.id_structure, e.jour, e.type, j.rang FROM evenement e JOIN jours j ON j.jour = e.jour
+            WHERE e.type = 'apparu'
+        ), dep AS (
+            SELECT e.id_structure, e.jour, e.type, j.rang AS rang_dernier
+            FROM evenement e JOIN jours j ON j.jour = e.jour_precedent      -- jour_precedent = dernière présence
+            WHERE e.type = 'disparu'      -- « Détachée » : le décideur exerce toujours, pas un départ
+        ), paires AS (
+            SELECT d.id_structure AS id_depart, d.jour AS jour_depart, d.type AS type_depart,
+                   arg_min(a.id_structure, a.id_structure) AS id_arrivee,
+                   arg_min(a.jour, a.id_structure) AS jour_arrivee
+            FROM dep d JOIN pres o ON o.id_structure = d.id_structure AND o.rang = d.rang_dernier
+            JOIN arr a ON a.rang BETWEEN d.rang_dernier - {delai} AND d.rang_dernier + 1 + {delai}
+            JOIN pres n ON n.id_structure = a.id_structure AND n.rang = a.rang
+            WHERE {meme_a}
+            GROUP BY 1, 2, 3
+        ), ids AS (
+            SELECT *, substr(md5(id_arrivee || '|' || jour_arrivee::VARCHAR), 1, 16) AS id_evenement FROM paires
+        )
+        SELECT id_evenement, id_arrivee AS id_structure, jour_arrivee AS jour, 'apparu' AS type, 'arrivee' AS role,
+               min(id_depart) AS id_lie, count(*) AS nb_lies
+        FROM ids GROUP BY 1, 2, 3
+        UNION ALL
+        SELECT id_evenement, id_depart, jour_depart, type_depart, 'depart', id_arrivee, 1 FROM ids
+    """)
 
 
 def publier(progres=lambda _: None) -> dict:
@@ -831,12 +882,40 @@ _CATEGORIE = f"""CASE
 # Origine retirée (disparue, remplacée, détachée) : reprise, déménagement ; encore inscrite, absente depuis moins de
 # DELAI_DISPARU extractions ou inconnue (versions publiées avant le 04/12/2026) : passage au statut de titulaire,
 # deuxième site. **Hypothèse** : le RPPS ne dit pas si le précédent titulaire part.
+# K2 (04/12/2026) : un « Nouveau cabinet » lié à un départ à la même adresse (``lien_evenement``) est une reprise,
+# même par un confrère venu d'ailleurs ; une installation à une adresse où d'autres structures étaient inscrites
+# (``adresse_avant``) est « adresse déjà occupée » ; un départ lié a un successeur.
 _ORIGINE_RETIREE = "statut_origine IN ('disparue', 'remplacée', 'détachée')"
+_CATEGORIE_LIEE = "CASE WHEN categorie = 'installation' AND role_lien = 'arrivee' THEN 'reprise' ELSE categorie END"
 _SOUS_TYPE = f"""CASE categorie
-    WHEN 'reprise' THEN CASE WHEN {_ORIGINE_RETIREE} THEN 'reprise' ELSE 'passage_titulaire' END
+    WHEN 'installation' THEN CASE WHEN coalesce(nb_structures_adresse_avant, 0) > 0 THEN 'adresse_occupee'
+                                  ELSE 'nouvelle_adresse' END
+    WHEN 'reprise' THEN CASE WHEN role_lien = 'arrivee' OR {_ORIGINE_RETIREE} THEN 'reprise' ELSE 'passage_titulaire' END
     WHEN 'nouveau_lieu' THEN CASE WHEN type = 'demenage' OR {_ORIGINE_RETIREE} THEN 'demenage' ELSE 'deuxieme_site' END
     WHEN 'equipe' THEN 'nouveau_praticien'
+    WHEN 'depart' THEN CASE WHEN role_lien = 'depart' THEN 'avec_successeur' ELSE 'sans_successeur' END
     ELSE categorie END"""
+# fiabilité (``categories.FIABILITES``) : déduite dès qu'il y a rapprochement par l'adresse ou par une fenêtre de temps
+_FIABILITE = """CASE
+    WHEN id_evenement IS NOT NULL THEN 'deduite'
+    WHEN sous_type IN ('reprise', 'passage_titulaire', 'adresse_occupee') THEN 'deduite'
+    WHEN sous_type = 'nouvelle_adresse' AND detail LIKE 'collaborateur%' THEN 'deduite'
+    WHEN type = 'apparu' AND sous_type = 'demenage' THEN 'deduite'
+    ELSE 'certaine' END"""
+
+
+# tables ajoutées par la v4.13 (K2) : absentes des versions publiées avant et des historiques fictifs des tests
+_VIDES = {
+    "lien_evenement": "SELECT NULL::VARCHAR id_evenement, NULL::VARCHAR id_structure, NULL::DATE jour, "
+                      "NULL::VARCHAR type, NULL::VARCHAR role, NULL::VARCHAR id_lie WHERE false",
+    "adresse_avant": "SELECT NULL::VARCHAR id_structure, NULL::DATE jour, NULL::BIGINT nb_structures_adresse_avant, "
+                     "NULL::BIGINT nb_praticiens_adresse_avant WHERE false",
+}
+
+
+def _table_ou_vide(d: Path, table: str) -> str:
+    p = d / f"{table}.parquet"
+    return f"read_parquet('{p}')" if p.exists() else f"({_VIDES[table]})"
 
 
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
@@ -889,13 +968,22 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
            f"s.adresse, {complement} AS complement_adresse, "
            f"{_etablissement_sql(complement, 's.adresse')} AS etablissement, "
            f"s.telephone_rpps, s.statut AS statut_structure, {_LIEU} AS lieu, {_CATEGORIE} AS categorie, "
-           f"o.statut AS statut_origine "
+           f"o.statut AS statut_origine, l.id_evenement, l.role AS role_lien, l.id_lie, "
+           f"aa.nb_structures_adresse_avant, aa.nb_praticiens_adresse_avant "
            f"FROM read_parquet('{d / 'evenement.parquet'}') e "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') o ON o.id_structure = e.id_precedent "
+           f"LEFT JOIN {_table_ou_vide(d, 'lien_evenement')} l "
+           f"ON l.id_structure = e.id_structure AND l.jour = e.jour AND l.type = e.type "
+           f"LEFT JOIN {_table_ou_vide(d, 'adresse_avant')} aa "
+           f"ON aa.id_structure = e.id_structure AND aa.jour = e.jour AND e.type = 'apparu' "
            + ("WHERE " + " AND ".join(where) if where else "") + "), "
-           f"b2 AS (SELECT * EXCLUDE (statut_origine), {_SOUS_TYPE} AS sous_type FROM b) "
-           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b2 {filtre_cat}"
+           f"b1 AS (SELECT * REPLACE ({_CATEGORIE_LIEE} AS categorie) FROM b), "
+           f"b2 AS (SELECT * EXCLUDE (statut_origine, role_lien, id_lie), {_SOUS_TYPE} AS sous_type, "
+           f"coalesce(id_lie, CASE WHEN type IN ('apparu', 'demenage', 'succession') THEN id_precedent END) "
+           f"AS id_ancien_cabinet FROM b1), "
+           f"b3 AS (SELECT *, {_FIABILITE} AS fiabilite FROM b2) "
+           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b3 {filtre_cat}"
            + (" ORDER BY nb_evenements_lieu DESC, commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
               else " ORDER BY jour DESC, type, id_structure") + (f" LIMIT {int(limite)}" if limite else ""))
     try:

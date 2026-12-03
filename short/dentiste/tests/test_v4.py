@@ -860,12 +860,12 @@ def test_categorie_par_structure_la_plus_prioritaire(monkeypatch):
 
     def evenements(**kw):
         vus.update(kw)
-        return [ev("A", "deuxieme_site"), ev("A", "installation"),          # plus récents d'abord
+        return [ev("A", "deuxieme_site"), ev("A", "nouvelle_adresse"),          # plus récents d'abord
                 ev("B", "nouveau_praticien"), ev("B", "demenage"),           # égalité (3) : le plus récent
                 ev("C", "demenage"), ev("C", "passage_titulaire")]
     monkeypatch.setattr(historique, "evenements", evenements)
     pr = SimpleNamespace(snapshot="2026-12-01")
-    assert fichier.categories_structures(pr) == {"A": "installation", "B": "nouveau_praticien",
+    assert fichier.categories_structures(pr) == {"A": "nouvelle_adresse", "B": "nouveau_praticien",
                                                  "C": "passage_titulaire"}
     assert str(vus["du"]) == "2026-09-02"
     assert not {"administratif", "depart", "contact"} & set(vus["categories_"])

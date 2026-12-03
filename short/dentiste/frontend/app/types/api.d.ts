@@ -1391,12 +1391,34 @@ export interface components {
              * @default administratif
              * @enum {string}
              */
-            sous_type: "installation" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "depart" | "contact" | "administratif";
+            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "avec_successeur" | "sans_successeur" | "contact" | "administratif";
             /**
              * Sous Type Libelle
              * @default
              */
             sous_type_libelle: string;
+            /**
+             * Id Evenement
+             * @description v4.13 : même événement sur le terrain (arrivée et départ à la même adresse) ; stable d'une reconstruction à l'autre
+             */
+            id_evenement?: string | null;
+            /**
+             * Id Ancien Cabinet
+             * @description cabinet précédent : départ lié, structure d'origine du titulaire ou structure reprise
+             */
+            id_ancien_cabinet?: string | null;
+            /**
+             * Fiabilite
+             * @description deduite : rapprochement par l'adresse ou une fenêtre de temps (categories.FIABILITES)
+             * @default certaine
+             * @enum {string}
+             */
+            fiabilite: "certaine" | "deduite";
+            /**
+             * Nb Structures Adresse Avant
+             * @description nouveau cabinet : autres structures à la même adresse à l'extraction précédente
+             */
+            nb_structures_adresse_avant?: number | null;
             /**
              * Priorite
              * @description priorité du sous-type : 1 forte, 2 moyenne, 3 faible
@@ -3018,7 +3040,7 @@ export interface operations {
                 /** @description catégories pour un labo (GET /v1/referentiels : categories_evenement) */
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
                 /** @description sous-types (v4.13, categories_evenement[].sous_types) */
-                sous_type?: ("installation" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "depart" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;
@@ -3055,7 +3077,7 @@ export interface operations {
                 departement?: string[] | null;
                 tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
-                sous_type?: ("installation" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "depart" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;
