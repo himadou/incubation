@@ -272,8 +272,8 @@ def run(db: Path | None = None) -> Path:
           f"jugées même adresse : **{n_meme}** ; jugées différentes au même code postal : **{n_cp}** ; "
           f"autre code postal : {len(paires) - n_meme - n_cp}.", "",
           f"Échantillon à vérifier à la main : {len(ech)} paires (`k0-1-adresses.csv`, colonnes "
-          "`meme_adresse_verifiee`, `source_verification`). **Taux d'erreur : non mesuré tant que la vérification "
-          "n'est pas faite.**", ""]
+          "`meme_adresse_verifiee`, `source_verification`). Taux d'erreur : résultat des vérifications à la main "
+          "dans `plans/plan-classification-prospection.md` (K0.1).", ""]
 
     # K0.2
     con = sqlite3.connect(db or DATA_DIR / "app.sqlite")

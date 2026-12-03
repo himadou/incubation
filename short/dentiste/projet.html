@@ -536,8 +536,13 @@ adresse ; 138 gardent leur structure précédente (second lieu). Un
 catégorie « Équipe » élargie.</li>
 <li><strong>Reconnaissance d’adresse</strong> : 60 successions avec
 adresses ; la règle actuelle (même code postal, même numéro) en juge 38
-à la même adresse et 15 différentes au même code postal. Taux d’erreur
-<strong>non mesuré</strong> : 45 paires à vérifier à la main.</li>
+à la même adresse et 15 différentes au même code postal. Vérification à
+la main du 03/12/2026 (45 paires, <strong>provisoire</strong> : source
+unique, des résumés IA de Google, à recouper sur la Base Adresse
+Nationale ou l’annuaire santé Ameli) : 0 faux positif sur 30 paires
+jugées même adresse ; 2 ou 3 faux négatifs sur 15 jugées différentes (un
+cabinet scindé au numéro voisin, un lieu-dit réécrit en rue). La règle
+ne change pas avant l’étape K2.</li>
 <li><strong>Annuaire santé Ameli d’un fichier à l’autre</strong> (09/11
 → 30/11/2026, dentistes) : 446 entrées nouvelles et 329 disparues (clé
 nom, prénom, code postal, voie) ; 15 à 20 % sont le même praticien au
@@ -3542,14 +3547,16 @@ score de priorité (<strong>hypothèse</strong>) ; ordres de grandeur hors
 Côte-d’Or (import national non lancé) ; date de mise à jour réelle des
 tranches d’effectif (année 2024 dans les réponses).</li>
 <li><strong>Classification des changements (v4.13) :</strong> taux
-d’erreur de la reconnaissance d’adresse (45 paires à vérifier) ; nature
-réelle des 456 arrivées de praticiens dans des structures existantes (30
-à vérifier) ; volume par labo sur un mois et plus (13 jours d’archive) ;
-délai entre la première apparition dans le RPPS et l’ouverture réelle du
-cabinet ; part des reprises déclarées dans les liens de succession
-Sirene ; dates de mise à jour de l’API FHIR Annuaire Santé ; colonnes du
-fichier RPPS des diplômes (<code>dipl-autexerc</code>, jamais archivé) ;
-zonage ARS des dentistes en données ouvertes (non trouvé).</li>
+d’erreur de la reconnaissance d’adresse (45 paires vérifiées le
+03/12/2026 à partir de résumés IA, à recouper sur une source primaire) ;
+nature réelle des 456 arrivées de praticiens dans des structures
+existantes (30 à vérifier) ; volume par labo sur un mois et plus (13
+jours d’archive) ; délai entre la première apparition dans le RPPS et
+l’ouverture réelle du cabinet ; part des reprises déclarées dans les
+liens de succession Sirene ; dates de mise à jour de l’API FHIR Annuaire
+Santé ; colonnes du fichier RPPS des diplômes
+(<code>dipl-autexerc</code>, jamais archivé) ; zonage ARS des dentistes
+en données ouvertes (non trouvé).</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>

@@ -6,7 +6,7 @@ Généré le 03/12/2026 par `prospection mesure-classification` (`src/prospectio
 
 Paires de successions (ancienne → nouvelle structure, adresses renseignées) : **60** ; jugées même adresse : **38** ; jugées différentes au même code postal : **15** ; autre code postal : 7.
 
-Échantillon à vérifier à la main : 45 paires (`k0-1-adresses.csv`, colonnes `meme_adresse_verifiee`, `source_verification`). **Taux d'erreur : non mesuré tant que la vérification n'est pas faite.**
+Échantillon à vérifier à la main : 45 paires (`k0-1-adresses.csv`, colonnes `meme_adresse_verifiee`, `source_verification`). **Vérification à la main du 03/12/2026 (provisoire)** : sur les 30 paires jugées même adresse, 30 confirmées (0 faux positif ; borne haute à 95 % ≈ 10 %, règle de trois sur 30). Sur les 15 jugées différentes au même code postal, 12 confirmées différentes, 3 jugées même lieu : 2 lignes pour un même ancien cabinet scindé en deux structures au numéro voisin (23 → 21 de la même rue ; la Base Adresse Nationale place les deux numéros à quelques mètres l'un de l'autre), 1 ligne incertaine (lieu-dit réécrit en rue ; la BAN place les deux adresses à ≈ 100 m, géocodage approché). Source unique de la vérification : résumés IA de Google, **pas une source primaire** ; à confirmer sur la BAN ou l'annuaire santé Ameli avant d'en faire un chiffre du dossier.
 
 ## K0.2 Événements par labo et par mois
 
