@@ -24,13 +24,16 @@ import duckdb
 
 from . import DATA_DIR, PROJECT_ROOT, categories, historique, labos
 from .diff import meme_adresse_sql
-from .export import write_csv
+from openpyxl import Workbook
+
+from .export import add_table_sheet
 
 NOTE = PROJECT_ROOT / "plans" / "mesure-classification.md"
 RAYONS_KM = (40, 50)
 TAILLE_ECHANTILLON = 30
 GRAINE = 20261203
 # catégories comptées autour des labos (l'administratif et le contact ne sont pas des signaux de prospection)
+VERDICTS_ARRIVEE = ["vraie_arrivee", "reorganisation_ans", "remplacant", "salarie_centre", "autre", "incertain"]
 CATEGORIES_VOLUME = ("installation", "reprise", "nouveau_lieu", "equipe", "depart")
 
 
@@ -40,6 +43,20 @@ def _pct(a: int, n: int) -> str:
 
 def _num(x: float) -> str:
     return f"{x:.1f}".replace(".", ",")
+
+
+def ecrire_echantillon(path: Path, colonnes: list[str], lignes: list[list], *, a_remplir: dict[str, list[str]]) -> Path:
+    """Échantillon à vérifier à la main, en XLSX (une feuille, en-tête figé, filtres).
+
+    ``a_remplir`` : colonnes ajoutées vides à droite, avec leur liste déroulante (liste vide = texte libre). Un CSV
+    obligeait à choisir les séparateurs à l'ouverture : les adresses avec une virgule décalaient les colonnes."""
+    wb = Workbook()
+    add_table_sheet(wb, "a_verifier", colonnes + list(a_remplir), [ligne + [""] * len(a_remplir) for ligne in lignes],
+                    choices={c: v for c, v in a_remplir.items() if v})
+    wb.remove(wb["Sheet"])   # feuille vide créée par Workbook()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+    return path
 
 
 def _jours(version: Path) -> list[str]:
@@ -154,7 +171,7 @@ def arrivees(version: Path, snapshots: Path) -> list[dict]:
                          WHERE act.rpps = n.rpps AND act.id_structure = n.id_structure) AS mode,
                        (SELECT min(a.id_structure) FROM avant a WHERE a.rpps = n.rpps AND {meme_adresse_sql('a', 'n')}) AS ancienne_meme,
                        (SELECT min(a.id_structure) FROM avant a WHERE a.rpps = n.rpps) AS ancienne,
-                       (SELECT min(a.adresse || ', ' || a.code_postal) FROM avant a WHERE a.rpps = n.rpps) AS ancienne_adresse,
+                       (SELECT min(a.adresse || ' ' || a.code_postal) FROM avant a WHERE a.rpps = n.rpps) AS ancienne_adresse,
                        EXISTS (SELECT 1 FROM apres x JOIN avant a ON a.id_structure = x.id_structure AND a.rpps = x.rpps
                                WHERE x.rpps = n.rpps AND x.id_structure <> n.id_structure) AS reste_ailleurs,
                        EXISTS (SELECT 1 FROM {snap(p, 'sans-structure.parquet')} s WHERE s.rpps = n.rpps) AS sans_structure,
@@ -263,15 +280,16 @@ def run(db: Path | None = None) -> Path:
     ech = echantillon_adresses(paires, rng)
     cols = ["id_ancien", "id_nouveau", "jour_nouveau", "rs_ancienne", "adresse_ancienne", "cp_ancien", "rs_nouvelle",
             "adresse_nouvelle", "cp_nouveau", "meme_adresse_regle"]
-    write_csv(out / "k0-1-adresses.csv", cols + ["meme_adresse_verifiee", "source_verification", "remarque"],
-              [[p[c] for c in cols] + ["", "", ""] for p in ech])
+    ecrire_echantillon(out / "k0-1-adresses.xlsx", cols, [[p[c] for c in cols] for p in ech],
+                       a_remplir={"meme_adresse_verifiee": ["oui", "non", "incertain"], "source_verification": [],
+                                  "remarque": []})
     n_meme = sum(1 for p in paires if p["meme_adresse_regle"])
     n_cp = sum(1 for p in paires if not p["meme_adresse_regle"] and p["cp_ancien"] == p["cp_nouveau"])
     L += ["## K0.1 Reconnaissance d'adresse (`diff.meme_adresse_sql`)", "",
           f"Paires de successions (ancienne → nouvelle structure, adresses renseignées) : **{len(paires)}** ; "
           f"jugées même adresse : **{n_meme}** ; jugées différentes au même code postal : **{n_cp}** ; "
           f"autre code postal : {len(paires) - n_meme - n_cp}.", "",
-          f"Échantillon à vérifier à la main : {len(ech)} paires (`k0-1-adresses.csv`, colonnes "
+          f"Échantillon à vérifier à la main : {len(ech)} paires (`k0-1-adresses.xlsx`, colonnes "
           "`meme_adresse_verifiee`, `source_verification`). Taux d'erreur : résultat des vérifications à la main "
           "dans `plans/plan-classification-prospection.md` (K0.1).", ""]
 
@@ -320,9 +338,9 @@ def run(db: Path | None = None) -> Path:
     ech3 += rng.sample(reste, min(TAILLE_ECHANTILLON - len(ech3), len(reste)))
     cols3 = ["jour", "origine", "rpps", "nom", "decideur", "mode", "id_structure", "raison_sociale", "adresse",
              "code_postal", "est_centre", "nb_praticiens", "ancienne", "ancienne_adresse", "reste_ailleurs"]
-    write_csv(out / "k0-3-arrivees.csv", cols3 + ["verdict", "source_verification", "remarque"],
-              [[a[c] for c in cols3] + ["", "", ""] for a in ech3])
-    L += ["", f"Échantillon à vérifier à la main : {len(ech3)} arrivées (`k0-3-arrivees.csv` ; verdict : vraie "
+    ecrire_echantillon(out / "k0-3-arrivees.xlsx", cols3, [[a[c] for c in cols3] for a in ech3],
+                       a_remplir={"verdict": VERDICTS_ARRIVEE, "source_verification": [], "remarque": []})
+    L += ["", f"Échantillon à vérifier à la main : {len(ech3)} arrivées (`k0-3-arrivees.xlsx` ; verdict : vraie "
           "arrivée, réorganisation ANS, remplaçant, salarié de centre, autre).", ""]
 
     # K0.5

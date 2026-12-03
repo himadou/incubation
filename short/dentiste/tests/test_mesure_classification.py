@@ -35,3 +35,16 @@ def test_echantillon_adresses_garde_les_differentes_au_meme_code_postal():
     assert [p for p in ech if not p["meme_adresse_regle"]] == [p for p in ech if not p["meme_adresse_regle"]
                                                                and p["cp_nouveau"] == "21000"]
     assert len(ech) == mc.TAILLE_ECHANTILLON + 5
+
+
+
+def test_ecrire_echantillon_xlsx_avec_liste_deroulante(tmp_path):
+    from openpyxl import load_workbook
+    chemin = mc.ecrire_echantillon(tmp_path / "e.xlsx", ["adresse", "n"], [["17 ROUTE DE LAUZERVILLE, 31650", 3]],
+                                   a_remplir={"verdict": mc.VERDICTS_ARRIVEE, "remarque": []})
+    wb = load_workbook(chemin)
+    assert wb.sheetnames == ["a_verifier"]
+    ws = wb["a_verifier"]
+    assert [c.value for c in ws[1]] == ["adresse", "n", "verdict", "remarque"]
+    assert [c.value for c in ws[2]][:2] == ["17 ROUTE DE LAUZERVILLE, 31650", 3]
+    assert [str(r) for dv in ws.data_validations.dataValidation for r in dv.sqref.ranges] == ["C2:C200"]
