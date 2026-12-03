@@ -1136,3 +1136,55 @@ def test_historique_k2_adresse_occupee_et_evenement_lie(tmp_path, monkeypatch):
         (tmp_path / "historique" / "versions" / "v1" / f"{t}.parquet").unlink()
     e = {(x["id_structure"], x["type"]): x for x in historique.evenements(limite=None)}
     assert e[("N", "apparu")]["sous_type"] == "nouvelle_adresse" and e[("O", "disparu")]["sous_type"] == "sans_successeur"
+
+
+def test_historique_k3_arrivees_filtre_prudent(tmp_path, monkeypatch):
+    """v4.13 (K3) : un praticien qui rejoint une structure déjà présente est une « Arrivée » s'il vient d'un cabinet à
+    une autre adresse ou s'il est nouveau au RPPS ; inscrit sans structure la veille, venu d'un autre cabinet à la
+    même adresse ou salarié d'un centre : Administratif (filtre prudent). Un décideur absent du RPPS reste
+    « praticien_nouveau ». Catégorie masquée par défaut et hors fichier client."""
+    #         id     adresse      dec      praticiens                         centre
+    veille = [("E", "1 rue e", ["r1"], ["r1"], False), ("F", "9 rue f", ["r2"], ["r2"], False),
+              ("M", "1 rue e", ["r4"], ["r4"], False), ("C", "3 rue c", ["r8"], ["r8"], True),
+              ("G", "5 rue g", ["r7"], ["r7"], False)]
+    jour = [("E", "1 rue e", ["r1", "r6"], ["r1", "r2", "r3", "r4", "r5", "r6"], False),
+            ("F", "9 rue f", ["r2"], ["r2"], False), ("M", "1 rue e", ["r4"], ["r4"], False),
+            ("C", "3 rue c", ["r8"], ["r8", "r7"], True), ("G", "5 rue g", ["r7"], ["r7"], False)]
+    modes = {("C", "r7"): "S"}
+    snaps = {}
+    for j, lignes, sans in (("2026-11-01", veille, ["r3"]), ("2026-11-02", jour, [])):
+        dj = tmp_path / "snap" / j
+        dj.mkdir(parents=True)
+        con = duckdb.connect()
+        con.execute("CREATE TABLE t (id_structure VARCHAR, departement VARCHAR, adresse VARCHAR, code_postal VARCHAR, "
+                    "telephone_rpps VARCHAR, email_rpps VARCHAR, raison_sociale VARCHAR, rpps_decideurs VARCHAR[], "
+                    "rpps_praticiens VARCHAR[], est_centre BOOLEAN)")
+        con.execute("CREATE TABLE a (rpps VARCHAR, nom VARCHAR, mode VARCHAR, secteur VARCHAR, id_structure VARCHAR, "
+                    "raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, commune VARCHAR)")
+        for i, adr, dec, prat, centre in lignes:
+            con.execute("INSERT INTO t VALUES (?, '21', ?, '21000', NULL, NULL, ?, ?, ?, ?)", [i, adr, i, dec, prat, centre])
+            for r in prat:
+                con.execute("INSERT INTO a VALUES (?, ?, ?, 'SA07', ?, ?, ?, '21000', 'DIJON')",
+                            [r, r, modes.get((i, r), "L"), i, i, adr])
+        con.execute("CREATE TABLE s (rpps VARCHAR, n BIGINT)")
+        for r in sans:
+            con.execute("INSERT INTO s VALUES (?, 1)", [r])
+            con.execute("INSERT INTO a VALUES (?, ?, 'L', 'SA07', NULL, NULL, NULL, '21000', 'DIJON')", [r, r])
+        con.execute(f"COPY t TO '{dj / 'structures.parquet'}' (FORMAT parquet)")
+        con.execute(f"COPY a TO '{dj / historique.ACTIVITES}' (FORMAT parquet)")
+        con.execute(f"COPY s TO '{dj / historique.SANS_STRUCTURE}' (FORMAT parquet)")
+        snaps[j] = dj / "structures.parquet"
+    con = duckdb.connect()
+    historique.construire(con, snaps)
+    origines = dict(con.execute("SELECT rpps, origine FROM arrivee").fetchall())
+    assert origines == {"r2": "autre_adresse", "r3": "sans_structure", "r4": "meme_adresse", "r5": "nouveau_rpps",
+                        "r7": "autre_adresse"}                    # r6 : décideur nouveau au RPPS, praticien_nouveau
+    _publier_fictif(con, tmp_path)
+    monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
+    ev = {e["rpps"]: e for e in historique.evenements(limite=None) if e["type"] in ("arrivee", "praticien_nouveau")}
+    assert {r: (e["type"], e["categorie"]) for r, e in ev.items()} == {
+        "r2": ("arrivee", "arrivee"), "r5": ("arrivee", "arrivee"), "r3": ("arrivee", "administratif"),
+        "r4": ("arrivee", "administratif"), "r7": ("arrivee", "administratif"), "r6": ("praticien_nouveau", "equipe")}
+    assert ev["r2"]["fiabilite"] == "deduite" and ev["r2"]["id_ancien_cabinet"] == "F"
+    assert "second lieu" in ev["r2"]["detail"] and ev["r2"]["priorite"] == 3
+    assert "arrivee" not in categories.CODES_PAR_DEFAUT and not categories.PAR_CODE["arrivee"].dans_fichier

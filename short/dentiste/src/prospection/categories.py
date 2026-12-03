@@ -39,6 +39,7 @@ class Categorie:
     exemple: str
     origine: str                  # événements RPPS regroupés (historique)
     dans_fichier: bool = True     # présente dans le fichier client (une ligne = une structure présente)
+    par_defaut: bool = True       # affichée par défaut dans l'historique (filtre « Événement », cartes)
     # feuille « Signification » de l'export de l'historique : le RPPS ne donne jamais la raison d'un
     # changement, les causes sont des possibilités à vérifier, pas des constats
     ce_que_montre_le_rpps: str = ""
@@ -151,6 +152,25 @@ CATEGORIES: tuple[Categorie, ...] = (
         a_verifier="Signal fort mais rare. L'archive ne remonte qu'à sa première extraction : un praticien inscrit "
             "avant n'est jamais « nouveau »."),
     Categorie(
+        "arrivee", "Arrivée dans une équipe (à confirmer)", 3,
+        "Un praticien déjà inscrit au RPPS rejoint un cabinet qui existait à l'extraction précédente (collaborateur, "
+        "associé ou salarié) : il venait d'un cabinet à une autre adresse, d'une autre activité (salarié, hôpital) ou "
+        "n'était pas inscrit. Filtre prudent (v4.13, K3) : sont écartés, en Administratif, les praticiens inscrits "
+        "sans structure la veille (rattachement par l'ANS probable), ceux qui étaient dans un autre cabinet à la même "
+        "adresse (réorganisation) et les salariés de centre de santé.",
+        "Un prescripteur de plus dans un cabinet connu ; il arrive parfois avec son propre labo.",
+        "À confirmer avant d'appeler (site du cabinet, annuaire santé Ameli) : sur 30 cas vérifiés le 04/12/2026, "
+        "plus de la moitié n'ont pas pu l'être par des sources publiques.",
+        "Le Dr K, collaborateur dans un cabinet de Mâcon, rejoint la SELARL L à Chalon-sur-Saône.",
+        "Arrivée (praticien qui rejoint une structure existante)", dans_fichier=False, par_defaut=False,
+        ce_que_montre_le_rpps="Le numéro RPPS du praticien apparaît dans une structure déjà présente à l'extraction "
+            "précédente, où il n'était pas ; « detail » donne son rôle, son mode d'exercice et d'où il vient.",
+        causes_possibles="Nouveau collaborateur ou associé ; jeune diplômé ; changement de cabinet ; second lieu "
+            "d'exercice ; mise à jour tardive de l'ANS pour un praticien déjà là.",
+        a_verifier="Le filtre n'est pas encore validé (vérification K0.3 partielle) : hors fichier client et masqué "
+            "par défaut. L'annuaire santé Ameli le montre-t-il à cette adresse depuis peu ?",
+        sous_types=(SousType("arrivee", "Arrivée", 3),)),
+    Categorie(
         "depart", "Départ d'un dentiste", 3,
         "Une structure a quitté le RPPS depuis trois extractions : fermeture, retraite, vente, passage au "
         "salariat ou exercice ailleurs.",
@@ -234,7 +254,7 @@ FIABILITES = {
 }
 CODES_EVENEMENT = tuple(c.code for c in (*CATEGORIES, ADMINISTRATIF))
 # catégories affichées par défaut dans l'historique (l'administratif est masqué)
-CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES)
+CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES if c.par_defaut)
 
 
 def guide(*, fichier_client: bool = False) -> tuple[list[str], list[list]]:

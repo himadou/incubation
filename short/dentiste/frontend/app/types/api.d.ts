@@ -1379,7 +1379,7 @@ export interface components {
              * @default administratif
              * @enum {string}
              */
-            categorie: "installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif";
+            categorie: "installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif";
             /**
              * Categorie Libelle
              * @default
@@ -1391,7 +1391,7 @@ export interface components {
              * @default administratif
              * @enum {string}
              */
-            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "avec_successeur" | "sans_successeur" | "contact" | "administratif";
+            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif";
             /**
              * Sous Type Libelle
              * @default
@@ -3038,9 +3038,9 @@ export interface operations {
                 /** @description date : plus récents d'abord ; lieu : communes qui ont le plus d'événements d'abord */
                 tri?: "date" | "lieu";
                 /** @description catégories pour un labo (GET /v1/referentiels : categories_evenement) */
-                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
+                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
                 /** @description sous-types (v4.13, categories_evenement[].sous_types) */
-                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;
@@ -3076,8 +3076,8 @@ export interface operations {
                 au?: string | null;
                 departement?: string[] | null;
                 tri?: "date" | "lieu";
-                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "depart" | "contact" | "administratif")[] | null;
-                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;

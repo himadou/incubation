@@ -1060,10 +1060,24 @@ read in the RPPS on one structure, <code>deduite</code> as soon as a
 match goes through the address or a time window (shown « déduit
 (adresse) » on the Historique page). Count on 19/11–03/12/2026: Nouvelle
 adresse 9, Adresse déjà occupée 9, Reprise 4, Passage au statut de
-titulaire 9, Avec successeur 2, Sans successeur 20. Count on
-19/11–03/12/2026 before step K2: Installation 18, Reprise 4, Passage au
-statut de titulaire 9, Deuxième site 10, Déménagement 48, Nouveau
-praticien 10.</p>
+titulaire 9, Avec successeur 2, Sans successeur 20.</p>
+<p><strong>Arrivals in a team (v4.13, step K3, prudent filter).</strong>
+A practitioner who joins a structure already present at the previous
+extraction is an <code>arrivee</code> event (table <code>arrivee</code>
+in each version: origin, role, mode, health centre, second place). It is
+a separate category, « Arrivée dans une équipe (à confirmer) » (priority
+3, reliability <code>deduite</code>), <strong>hidden by default</strong>
+on the Historique page and <strong>out of the client file</strong> until
+its filter is validated. Filter applied on read
+(<code>historique._ARRIVEE_RETENUE</code>, a
+<strong>hypothesis</strong>): arrivals of a practitioner registered
+without a structure the day before (likely an ANS attachment), from
+another structure at the same address, of unknown origin, or as an
+employee of a health centre go to Administratif. A decision-maker new to
+the RPPS stays « Nouveau praticien ». Count on 19/11–03/12/2026: 480
+arrivals, 107 kept. Count on 19/11–03/12/2026 before step K2:
+Installation 18, Reprise 4, Passage au statut de titulaire 9, Deuxième
+site 10, Déménagement 48, Nouveau praticien 10.</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be

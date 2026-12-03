@@ -91,11 +91,11 @@ SEUIL_CHUTE = 0.10           # chute du nombre de structures qui bloque un jour 
 # un tel trou, la dernière extraction a 4 jours. 5 jours = un trou jamais observé (hypothèse).
 SEUIL_SILENCE_JOURS = 5
 VERSIONS_GARDEES = 3
-TYPES_EVENEMENT = ("apparu", "rattachee", "administratif", "succession", "praticien_nouveau", "demenage",
+TYPES_EVENEMENT = ("arrivee", "apparu", "rattachee", "administratif", "succession", "praticien_nouveau", "demenage",
                    "contact_modifie", "detachee",
                    "disparu", "reapparu")
 TABLES = ("snapshot", "structure", "praticien_structure", "evenement", "ids_vus", "succession",
-          "adresse_avant", "lien_evenement")
+          "adresse_avant", "lien_evenement", "arrivee")
 SANS_STRUCTURE = "sans-structure.parquet"   # absent : snapshot d'avant la v4.10, à refaire
 ACTIVITES = "activites.parquet"             # toutes les lignes de dentistes ; absent : snapshot à refaire
 FICHIERS_JOUR = (SANS_STRUCTURE, ACTIVITES)
@@ -554,6 +554,62 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         CREATE OR REPLACE TABLE snapshot AS
         SELECT jour, count(*) AS nb_structures FROM pres GROUP BY jour ORDER BY jour
     """)
+    # v4.13 (K3) : arrivée d'un praticien dans une structure présente à l'extraction précédente, où il n'était pas ;
+    # hors structures qui en reprennent une autre ce jour-là (succession, fusion) et hors décideurs absents du RPPS
+    # (déjà « praticien_nouveau »). Toutes les arrivées sont gardées avec leur origine ; le filtre est appliqué à la
+    # lecture (``_ARRIVEE_RETENUE``), pour être recalibré sans reconstruction.
+    meme_x = meme_adresse_sql('o', 'n')
+    centre = ("p.est_centre" if "est_centre" in {c[0] for c in con.execute("DESCRIBE pres").fetchall()}
+              else "NULL::BOOLEAN AS est_centre")              # snapshots anciens ou fictifs
+    con.execute(f"""
+        CREATE OR REPLACE TABLE arrivee AS
+        WITH n AS (
+            SELECT p.jour, p.rang, p.precedent, p.id_structure, p.departement, p.code_postal, p.adresse, {centre},
+                   p.rpps_decideurs, unnest(p.rpps_praticiens) AS rpps
+            FROM pres p JOIN pres a ON a.id_structure = p.id_structure AND a.rang = p.rang - 1
+            WHERE NOT EXISTS (SELECT 1 FROM succession s WHERE s.id_nouveau = p.id_structure AND s.rang_nouveau = p.rang)
+        ), x AS (
+            SELECT n.*, list_contains(coalesce(n.rpps_decideurs, []), n.rpps) AS decideur,
+                   (SELECT string_agg(DISTINCT a.mode, '') FROM act a
+                     WHERE a.rang = n.rang AND a.rpps = n.rpps AND a.id_structure = n.id_structure) AS mode,
+                   (SELECT min(o.id_structure) FROM pres o WHERE o.rang = n.rang - 1 AND list_contains(o.rpps_praticiens, n.rpps)
+                      AND {meme_x}) AS id_meme_adresse,
+                   (SELECT arg_min(o.id_structure, o.id_structure) FROM pres o WHERE o.rang = n.rang - 1
+                      AND list_contains(o.rpps_praticiens, n.rpps)) AS id_origine,
+                   EXISTS (SELECT 1 FROM sans s WHERE s.rang = n.rang - 1 AND s.rpps = n.rpps) AS sans_structure,
+                   EXISTS (SELECT 1 FROM act a WHERE a.rang = n.rang - 1) AS act_connue,
+                   EXISTS (SELECT 1 FROM act a WHERE a.rang = n.rang - 1 AND a.rpps = n.rpps) AS au_rpps,
+                   EXISTS (SELECT 1 FROM pres o WHERE o.rang = n.rang AND o.id_structure <> n.id_structure
+                           AND list_contains(o.rpps_praticiens, n.rpps)
+                           AND EXISTS (SELECT 1 FROM pres v WHERE v.rang = n.rang - 1 AND v.id_structure = o.id_structure
+                                       AND list_contains(v.rpps_praticiens, n.rpps))) AS reste_ailleurs
+            FROM n
+            WHERE NOT EXISTS (SELECT 1 FROM pres a WHERE a.id_structure = n.id_structure AND a.rang = n.rang - 1
+                              AND list_contains(a.rpps_praticiens, n.rpps))
+        )
+        SELECT jour, rang, precedent, id_structure, departement, code_postal, rpps, decideur, mode, est_centre,
+               reste_ailleurs, id_origine,
+               CASE WHEN id_meme_adresse IS NOT NULL THEN 'meme_adresse' WHEN id_origine IS NOT NULL THEN 'autre_adresse'
+                    WHEN sans_structure THEN 'sans_structure' WHEN NOT act_connue THEN 'inconnue'
+                    WHEN au_rpps THEN 'autre_activite' ELSE 'nouveau_rpps' END AS origine
+        FROM x
+        WHERE NOT (decideur AND act_connue AND NOT au_rpps AND NOT sans_structure AND id_origine IS NULL)
+    """)
+    con.execute("""
+        INSERT INTO evenement
+        SELECT a.jour, 'arrivee', a.id_structure, a.rpps, a.precedent, a.departement, a.code_postal,
+               'arrivée de ' || a.rpps || ' (' || CASE WHEN a.decideur THEN 'décideur' ELSE 'collaborateur ou salarié' END
+               || coalesce(', mode ' || a.mode, '') || ') ; ' || CASE a.origine
+                   WHEN 'meme_adresse' THEN 'était dans une autre structure à la même adresse (' || a.id_origine || ')'
+                   WHEN 'autre_adresse' THEN 'venait de ' || a.id_origine
+                        || CASE WHEN a.reste_ailleurs THEN ', où il reste (second lieu)' ELSE '' END
+                   WHEN 'sans_structure' THEN 'était inscrit en libéral sans structure'
+                   WHEN 'autre_activite' THEN 'avait une autre activité RPPS hors périmètre (salarié, hôpital…)'
+                   WHEN 'nouveau_rpps' THEN 'absent du RPPS à l''extraction précédente'
+                   ELSE 'origine inconnue (activités non archivées ce jour-là)' END,
+               a.id_origine
+        FROM arrivee a
+    """)
     # v4.13 (plan de classification, K2.1) : adresse déjà occupée. Pour chaque « Nouveau cabinet », les autres
     # structures présentes à l'extraction précédente à la même adresse (même code postal et même numéro), hors
     # celles d'un de ses décideurs (déjà « administratif »). « Aucun dentiste » ne vaut que pour notre archive.
@@ -867,6 +923,12 @@ _MEME_ADRESSE_COLLABORATEUR = (
     f"WHEN {_numero(_ANCIEN.format(1))} <> '' AND {_numero('s.adresse')} <> '' "
     f"THEN {_numero(_ANCIEN.format(1))} = {_numero('s.adresse')} "
     f"ELSE {_voie(_ANCIEN.format(1))} = {_voie('s.adresse')} END)")
+# K3 : filtre prudent des arrivées (04/12/2026), à recalibrer sur la vérification K0.3 complétée par les fichiers
+# Ameli suivants : écartées (administratif) les arrivées d'un praticien inscrit sans structure la veille
+# (rattachement par l'ANS probable), d'un autre cabinet à la même adresse (réorganisation), d'origine inconnue, et
+# les salariés de centre de santé. **Hypothèse** : non mesuré.
+_ARRIVEE_RETENUE = ("(ar.origine IN ('autre_adresse', 'autre_activite', 'nouveau_rpps') "
+                    "AND NOT (coalesce(ar.est_centre, false) AND coalesce(ar.mode, '') = 'S'))")
 _CATEGORIE = f"""CASE
     WHEN e.type = 'apparu' AND e.detail LIKE 'nouveau site%' THEN 'nouveau_lieu'
     WHEN e.type = 'apparu' AND e.detail LIKE 'collaborateur%' AND {_MEME_ADRESSE_COLLABORATEUR} THEN 'reprise'
@@ -874,6 +936,7 @@ _CATEGORIE = f"""CASE
     WHEN e.type = 'demenage' AND e.detail LIKE 'adresse précédente : |%' THEN 'administratif'
     WHEN e.type = 'demenage' THEN 'nouveau_lieu'
     WHEN e.type = 'praticien_nouveau' THEN 'equipe'
+    WHEN e.type = 'arrivee' THEN CASE WHEN {_ARRIVEE_RETENUE} THEN 'arrivee' ELSE 'administratif' END
     WHEN e.type = 'disparu' THEN 'depart'
     WHEN e.type = 'contact_modifie' THEN 'contact'
     ELSE 'administratif' END"""
@@ -893,6 +956,7 @@ _SOUS_TYPE = f"""CASE categorie
     WHEN 'reprise' THEN CASE WHEN role_lien = 'arrivee' OR {_ORIGINE_RETIREE} THEN 'reprise' ELSE 'passage_titulaire' END
     WHEN 'nouveau_lieu' THEN CASE WHEN type = 'demenage' OR {_ORIGINE_RETIREE} THEN 'demenage' ELSE 'deuxieme_site' END
     WHEN 'equipe' THEN 'nouveau_praticien'
+    WHEN 'arrivee' THEN 'arrivee'
     WHEN 'depart' THEN CASE WHEN role_lien = 'depart' THEN 'avec_successeur' ELSE 'sans_successeur' END
     ELSE categorie END"""
 # fiabilité (``categories.FIABILITES``) : déduite dès qu'il y a rapprochement par l'adresse ou par une fenêtre de temps
@@ -901,6 +965,7 @@ _FIABILITE = """CASE
     WHEN sous_type IN ('reprise', 'passage_titulaire', 'adresse_occupee') THEN 'deduite'
     WHEN sous_type = 'nouvelle_adresse' AND detail LIKE 'collaborateur%' THEN 'deduite'
     WHEN type = 'apparu' AND sous_type = 'demenage' THEN 'deduite'
+    WHEN type = 'arrivee' THEN 'deduite'
     ELSE 'certaine' END"""
 
 
@@ -908,6 +973,8 @@ _FIABILITE = """CASE
 _VIDES = {
     "lien_evenement": "SELECT NULL::VARCHAR id_evenement, NULL::VARCHAR id_structure, NULL::DATE jour, "
                       "NULL::VARCHAR type, NULL::VARCHAR role, NULL::VARCHAR id_lie WHERE false",
+    "arrivee": "SELECT NULL::VARCHAR id_structure, NULL::DATE jour, NULL::VARCHAR rpps, NULL::VARCHAR origine, "
+               "NULL::BOOLEAN est_centre, NULL::VARCHAR mode WHERE false",
     "adresse_avant": "SELECT NULL::VARCHAR id_structure, NULL::DATE jour, NULL::BIGINT nb_structures_adresse_avant, "
                      "NULL::BIGINT nb_praticiens_adresse_avant WHERE false",
 }
@@ -975,12 +1042,14 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
            f"LEFT JOIN read_parquet('{d / 'structure.parquet'}') o ON o.id_structure = e.id_precedent "
            f"LEFT JOIN {_table_ou_vide(d, 'lien_evenement')} l "
            f"ON l.id_structure = e.id_structure AND l.jour = e.jour AND l.type = e.type "
+           f"LEFT JOIN {_table_ou_vide(d, 'arrivee')} ar "
+           f"ON ar.id_structure = e.id_structure AND ar.jour = e.jour AND ar.rpps = e.rpps AND e.type = 'arrivee' "
            f"LEFT JOIN {_table_ou_vide(d, 'adresse_avant')} aa "
            f"ON aa.id_structure = e.id_structure AND aa.jour = e.jour AND e.type = 'apparu' "
            + ("WHERE " + " AND ".join(where) if where else "") + "), "
            f"b1 AS (SELECT * REPLACE ({_CATEGORIE_LIEE} AS categorie) FROM b), "
            f"b2 AS (SELECT * EXCLUDE (statut_origine, role_lien, id_lie), {_SOUS_TYPE} AS sous_type, "
-           f"coalesce(id_lie, CASE WHEN type IN ('apparu', 'demenage', 'succession') THEN id_precedent END) "
+           f"coalesce(id_lie, CASE WHEN type IN ('apparu', 'demenage', 'succession', 'arrivee') THEN id_precedent END) "
            f"AS id_ancien_cabinet FROM b1), "
            f"b3 AS (SELECT *, {_FIABILITE} AS fiabilite FROM b2) "
            f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b3 {filtre_cat}"
@@ -1000,7 +1069,7 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
 
 # --- export XLSX (vérification à la main) -----------------------------------------------------------
 
-LIBELLES = {"apparu": "Nouveau cabinet", "rattachee": "Rattachée", "administratif": "Changement administratif",
+LIBELLES = {"arrivee": "Arrivée", "apparu": "Nouveau cabinet", "rattachee": "Rattachée", "administratif": "Changement administratif",
             "succession": "Succession", "praticien_nouveau": "Nouveau praticien",
             "demenage": "Déménagement", "contact_modifie": "Contact modifié", "detachee": "Détachée",
             "disparu": "Disparu",

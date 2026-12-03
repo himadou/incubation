@@ -1111,9 +1111,25 @@ d’une reconstruction à l’autre), <code>id_ancien_cabinet</code>,
 fenêtre de temps (affiché « déduit (adresse) » sur la page Historique).
 Nombre du 19/11 au 03/12/2026 : Nouvelle adresse 9, Adresse déjà occupée
 9, Reprise 4, Passage au statut de titulaire 9, Avec successeur 2, Sans
-successeur 20. Nombre du 19/11 au 03/12/2026 avant l’étape K2 :
-Installation 18, Reprise 4, Passage au statut de titulaire 9, Deuxième
-site 10, Déménagement 48, Nouveau praticien 10.</p>
+successeur 20.</p>
+<p><strong>Arrivées dans une équipe (v4.13, étape K3, filtre
+prudent).</strong> Un praticien qui rejoint une structure présente à
+l’extraction précédente est un événement <code>arrivee</code> (table
+<code>arrivee</code> dans chaque version : origine, rôle, mode, centre
+de santé, second lieu). C’est une catégorie à part, « Arrivée dans une
+équipe (à confirmer) » (priorité 3, fiabilité <code>deduite</code>),
+<strong>masquée par défaut</strong> sur la page Historique et
+<strong>hors fichier client</strong> tant que son filtre n’est pas
+validé. Filtre appliqué à la lecture
+(<code>historique._ARRIVEE_RETENUE</code>, une
+<strong>hypothèse</strong>) : les arrivées d’un praticien inscrit sans
+structure la veille (rattachement par l’ANS probable), venu d’une autre
+structure à la même adresse, d’origine inconnue, ou salarié d’un centre
+de santé vont en Administratif. Un décideur nouveau au RPPS reste «
+Nouveau praticien ». Nombre du 19/11 au 03/12/2026 : 480 arrivées, 107
+retenues. Nombre du 19/11 au 03/12/2026 avant l’étape K2 : Installation
+18, Reprise 4, Passage au statut de titulaire 9, Deuxième site 10,
+Déménagement 48, Nouveau praticien 10.</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un

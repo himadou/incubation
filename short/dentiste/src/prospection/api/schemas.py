@@ -166,9 +166,10 @@ class EtatHistorique(BaseModel):
         None, description="reconstructions en échec depuis la dernière réussite : la page montre une version ancienne")
 
 
-CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe", "depart", "contact", "administratif"]
+CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe", "arrivee", "depart", "contact",
+                             "administratif"]
 SousTypeEvenement = Literal["nouvelle_adresse", "adresse_occupee", "reprise", "passage_titulaire", "deuxieme_site",
-                            "demenage", "nouveau_praticien", "avec_successeur", "sans_successeur", "contact",
+                            "demenage", "nouveau_praticien", "arrivee", "avec_successeur", "sans_successeur", "contact",
                             "administratif"]
 
 
