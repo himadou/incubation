@@ -614,6 +614,28 @@ cabinet à la même adresse et les salariés de centre de santé :
 <strong>hypothèse</strong> non mesurée, à recalibrer avec les fichiers
 Ameli d’après le 19/12/2026. Du 19/11 au 03/12/2026 : 480 arrivées, 107
 retenues.</li>
+<li><strong>Fichier client détaillé (04/12/2026, étape K4)</strong> :
+chaque structure porte, après <code>que_faire</code>, le
+<strong>sous-type</strong> de son événement retenu,
+l’<strong>identifiant d’événement</strong>, le <strong>nom du praticien
+concerné</strong> (jamais son numéro RPPS, décision D6),
+l’<strong>ancien cabinet</strong> et son téléphone (celui livré s’il est
+encore au périmètre, sinon celui du RPPS à sa dernière présence), le
+<strong>contexte d’exercice</strong> (seul ou nombre de praticiens ;
+adresse déjà occupée), la <strong>fiabilité</strong> et la <strong>date
+de fin de validité</strong>. Durées de validité par sous-type
+(<strong>hypothèse</strong>) : 180 jours pour une installation, une
+reprise ou un passage au statut de titulaire, 120 pour un deuxième site
+ou un nouveau praticien, 90 pour un déménagement ; au-delà, la structure
+redevient « Établi ». Une feuille <strong>« Changements »</strong> donne
+une ligne par événement valide de la zone (priorité puis date, contacts
+de la structure). La spécification de segment passe en
+<strong>v2</strong> (filtres <code>evenements</code>,
+<code>sous_types</code>, <code>seulement_changements</code> ; une
+spécification v1 reste lisible). L’extrait gratuit montre d’abord les
+événements de priorité forte et moyenne ; la page Recrutement compte une
+reprise liée à un départ comme un seul événement. Le prix reste calculé
+sur les sites distincts livrés.</li>
 </ol>
 <p>Le reste de la v4.12 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.11">Ce qui change par rapport
@@ -2008,7 +2030,14 @@ cette extraction (<code>derniere_presence_rpps</code>). Les structures
 disparues ne sont pas livrées ; elles sont suivies dans l’historique.
 Indicateurs : <code>est_groupe</code>, <code>est_centre</code>,
 <code>a_telephone</code>, <code>a_email</code>, <code>distance_km</code>
-(si rayon), <code>geocode_ok</code>.</p>
+(si rayon), <code>geocode_ok</code>. Événement (v4.13, en tête du
+fichier) : <code>evenement</code>, <code>priorite</code>,
+<code>que_faire</code>, <code>sous_type</code>,
+<code>id_evenement</code>, <code>praticien_concerne</code> (nom
+seulement), <code>ancien_cabinet</code>,
+<code>telephone_ancien_cabinet</code>, <code>contexte_exercice</code>,
+<code>fiabilite</code>, <code>valide_jusqu_au</code> ; feuille «
+Changements » (une ligne par événement).</p>
 <h4 id="compléments-à-produire">Compléments à produire</h4>
 <table>
 <colgroup>

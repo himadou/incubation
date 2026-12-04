@@ -1130,6 +1130,28 @@ Nouveau praticien ». Nombre du 19/11 au 03/12/2026 : 480 arrivées, 107
 retenues. Nombre du 19/11 au 03/12/2026 avant l’étape K2 : Installation
 18, Reprise 4, Passage au statut de titulaire 9, Deuxième site 10,
 Déménagement 48, Nouveau praticien 10.</p>
+<p><strong>Détail du fichier client (v4.13, étape K4).</strong> Après
+<code>que_faire</code>, chaque structure porte son événement retenu :
+<code>sous_type</code>, <code>id_evenement</code>,
+<code>praticien_concerne</code> (nom seulement, jamais le numéro RPPS),
+<code>ancien_cabinet</code> et <code>telephone_ancien_cabinet</code> (le
+téléphone livré si l’ancien cabinet est encore au périmètre, sinon son
+téléphone RPPS à sa dernière présence), <code>contexte_exercice</code>,
+<code>fiabilite</code>, <code>valide_jusqu_au</code>. Un événement
+compte tant qu’il est valide (<code>categories.VALIDITE_JOURS</code>,
+une <strong>hypothèse</strong> : 180 jours pour une installation, une
+reprise ou un passage au statut de titulaire, 120 pour un deuxième site
+ou un nouveau praticien, 90 pour un déménagement) ; avec une période,
+tous les événements de la période comptent. Une feuille « Changements »
+donne une ligne par événement valide de la zone, par priorité puis date,
+avec les contacts de la structure ; « Cabinets » reste le périmètre
+complet. La spécification de segment passe en <strong>v2</strong>
+(filtres <code>evenements</code>, <code>sous_types</code>,
+<code>seulement_changements</code> ; une spécification v1 est montée à
+la lecture) ; le configurateur a une case « Seulement les cabinets avec
+un changement ». L’extrait gratuit montre d’abord les priorités 1 et 2 ;
+la zone active de la page Recrutement compte une fois une reprise liée à
+un départ (<code>id_evenement</code>).</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un

@@ -15,7 +15,7 @@ EXTRAIT_LIGNES = 20
 # Colonnes de l'extrait : ce qu'un labo lit pour juger le fichier. Le fichier payant a toutes les
 # colonnes (valeurs RPPS d'origine, identifiants, indicateurs, gestionnaire des centres…).
 EXTRAIT_COLONNES = [
-    "evenement", "priorite", "que_faire", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse", "code_postal", "commune",
+    "evenement", "sous_type", "priorite", "que_faire", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse", "code_postal", "commune",
     "departement", "siret", "praticiens", "nb_praticiens", "telephone", "source_telephone", "email",
     "source_email", "statut", "apparu_le", "distance_km",
 ]
@@ -66,7 +66,12 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
 
     pr, tout, stats = fichier.compute(zone, network=network, siret=siret)
     idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
-    rows = sorted(tout, key=lambda r: (STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
+    # v4.13 (K4) : d'abord les événements de priorité forte et moyenne (installation, reprise, deuxième site…),
+    # puis le stock comme avant
+    def prio(r):
+        p = r[idx["priorite"]]
+        return p if isinstance(p, int) and p <= 2 else 9
+    rows = sorted(tout, key=lambda r: (prio(r), STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
                                        r[idx["a_telephone"]] != "oui", r[idx["a_email"]] != "oui",
                                        r[idx["id_structure"]]))[:EXTRAIT_LIGNES]
     racine = "apercu-extrait" if apercu else "gratuit"

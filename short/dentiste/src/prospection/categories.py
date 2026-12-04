@@ -18,6 +18,13 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 
+# Durée pendant laquelle un événement justifie un appel (v4.13, K4) : au-delà, la structure redevient « Établi » dans
+# le fichier client. **Hypothèse** de jugement, comme les priorités. Absent : jamais dans le fichier client.
+VALIDITE_JOURS = {"nouvelle_adresse": 180, "adresse_occupee": 180, "reprise": 180, "passage_titulaire": 180,
+                  "deuxieme_site": 120, "demenage": 90, "nouveau_praticien": 120, "arrivee": 90,
+                  "avec_successeur": 90, "sans_successeur": 90, "contact": 30}
+
+
 @dataclass(frozen=True)
 class SousType:
     """Sous-type d'une catégorie (v4.13). ``definition`` et ``exemple`` vides : ceux de la catégorie."""
@@ -26,6 +33,13 @@ class SousType:
     priorite: int | None
     definition: str = ""
     exemple: str = ""
+
+    @property
+    def validite_jours(self) -> int | None:
+        return VALIDITE_JOURS.get(self.code)
+
+    def dict(self) -> dict:
+        return {**asdict(self), "validite_jours": self.validite_jours}
 
 
 @dataclass(frozen=True)
@@ -48,7 +62,7 @@ class Categorie:
     sous_types: tuple[SousType, ...] = ()
 
     def dict(self) -> dict:
-        return asdict(self)
+        return {**asdict(self), "sous_types": [s.dict() for s in self.sous_types]}
 
 
 CATEGORIES: tuple[Categorie, ...] = (
@@ -58,7 +72,7 @@ CATEGORIES: tuple[Categorie, ...] = (
         "ou salarié (y compris d'un centre de santé) qui s'installe à son compte.",
         "Il choisit ses fournisseurs maintenant : c'est le meilleur moment pour se présenter.",
         "Se présenter vite, avant qu'il ait choisi son labo. Si le numéro manque, appeler le cabinet où il "
-        "exerçait (cité dans le détail).",
+        "exerçait (colonne « ancien_cabinet » du fichier, « detail » de l'historique).",
         "La Dr A était collaboratrice au cabinet du Dr B à Nîmes ; elle ouvre son cabinet à Alès.",
         "Nouveau cabinet : première installation, collaborateur ou salarié devenu titulaire à une autre adresse",
         sous_types=(
@@ -115,7 +129,7 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Un dentiste déjà installé change d'adresse ou ouvre un second lieu d'exercice (second cabinet, "
         "vacations en clinique).",
         "Il s'équipe souvent à cette occasion (empreinte numérique, par exemple) ; il garde parfois son labo.",
-        "Appeler l'ancien cabinet (cité dans le détail) pour avoir le nouveau numéro ; proposer les services "
+        "Appeler l'ancien cabinet (colonne « ancien_cabinet » du fichier, « detail » de l'historique) pour avoir le nouveau numéro ; proposer les services "
         "liés à l'installation.",
         "Le Dr E quitte le 10 rue des Lilas pour le 2 avenue de la Gare ; ou il ouvre un second cabinet à "
         "20 km du premier.",

@@ -215,7 +215,8 @@ from prospection import historique, segment  # noqa: E402
 
 def test_spec_validation_et_derives():
     s = segment.charger({"zone": {"type": "region", "code": "27"}, "mode": {"type": "alerte"}})
-    assert s.version == 1 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
+    assert s.version == 2 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
+    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 2      # montée v1 -> v2
     assert s.libelle_zone() == "région Bourgogne-Franche-Comté" and not s.licence_requise
     assert segment.charger({"zone": {"type": "national"}}).licence_requise
     assert segment.charger({"zone": {"type": "departements", "codes": ["2a", "21", "21"]}}).zone.codes == ["2A", "21"]
@@ -270,7 +271,7 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
     entete = next(wb["Cabinets"].iter_rows(values_only=True))
     assert list(entete) == segment.COLONNES_ESSENTIELLES
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert garde["Spécification"] == "segment v1" and garde["Commande"] == "C-TEST"
+    assert garde["Spécification"] == "segment v2" and garde["Commande"] == "C-TEST"
     assert "centre de santé" in garde["Filtres"]
 
 
@@ -585,7 +586,7 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True
     r = client.post("/v1/segments/valider", json={"zone": {"type": "region", "code": "00"}})
     assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
-    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 1
+    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 2
 
 
 def test_apercu_reutilise_la_correction(v4env, tmp_path, monkeypatch):  # noqa: F811
@@ -1188,3 +1189,31 @@ def test_historique_k3_arrivees_filtre_prudent(tmp_path, monkeypatch):
     assert ev["r2"]["fiabilite"] == "deduite" and ev["r2"]["id_ancien_cabinet"] == "F"
     assert "second lieu" in ev["r2"]["detail"] and ev["r2"]["priorite"] == 3
     assert "arrivee" not in categories.CODES_PAR_DEFAUT and not categories.PAR_CODE["arrivee"].dans_fichier
+
+
+def test_spec_v2_filtres_evenement():
+    """v4.13 (K4, D1) : la spécification v2 filtre sur l'événement de la structure ; le périmètre complet reste le
+    défaut ; « seulement_changements » retire les structures « Établi »."""
+    from prospection import fichier
+    idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
+
+    def ligne(ev, st):
+        r = [None] * len(fichier.COLUMNS)
+        r[idx["evenement"]], r[idx["sous_type"]], r[idx["specialites"]] = ev, st, ""
+        return r
+    rows = {"I": ligne("Installation", "Nouvelle adresse"), "R": ligne("Reprise d'un cabinet", "Passage au statut de titulaire"),
+            "E": ligne("Établi", ""), "N": ligne("Nouveau lieu", "Déménagement")}
+
+    def garde(filtres):
+        s = segment.charger({"zone": {"type": "national"}, "filtres": filtres})
+        ok = segment._garder(s, idx)
+        return {k for k, r in rows.items() if ok(r)}
+    assert garde({}) == set(rows)
+    assert garde({"seulement_changements": True}) == {"I", "R", "N"}
+    assert garde({"evenements": ["installation", "etabli"]}) == {"I", "E"}
+    assert garde({"sous_types": ["passage_titulaire", "demenage"]}) == {"R", "N"}
+    assert "seulement les structures avec un changement" in segment.resume_filtres(
+        segment.charger({"zone": {"type": "national"}, "filtres": {"seulement_changements": True}}))
+    for invalide in ({"evenements": ["depart"]}, {"sous_types": ["arrivee"]}):     # hors fichier client
+        with pytest.raises(ValueError):
+            segment.charger({"zone": {"type": "national"}, "filtres": invalide})

@@ -726,6 +726,26 @@ def structure(id_structure: str) -> dict | None:
         con.close()
 
 
+def structures(ids: list[str]) -> dict[str, dict]:
+    """Plusieurs structures de la version courante (dernière présence) : raison sociale, adresse, téléphone RPPS,
+    statut et dernière présence. Pour l'ancien cabinet du fichier client (K4)."""
+    d = courant()
+    if not ids or not d or not (d / "structure.parquet").exists():
+        return {}
+    con = duckdb.connect()
+    try:
+        cols = {c[0] for c in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{d / 'structure.parquet'}')").fetchall()}
+        tel = "telephone_rpps" if "telephone_rpps" in cols else "NULL::VARCHAR AS telephone_rpps"
+        rs = "raison_sociale" if "raison_sociale" in cols else "NULL::VARCHAR AS raison_sociale"
+        cur = con.execute(f"SELECT id_structure, {rs}, adresse, code_postal, {tel}, statut, last_seen "
+                          f"FROM read_parquet('{d / 'structure.parquet'}') WHERE list_contains(?, id_structure)",
+                          [list(ids)])
+        noms = [c[0] for c in cur.description]
+        return {r[0]: dict(zip(noms, r)) for r in cur.fetchall()}
+    finally:
+        con.close()
+
+
 def couverture() -> tuple[str, str] | None:
     """(première, dernière) extraction de la version courante (AAAA-MM-JJ) : la période que les événements
     couvrent vraiment. None sans version publiée."""
@@ -980,6 +1000,20 @@ _VIDES = {
 }
 
 
+# praticien concerné (K4) : le RPPS de l'événement, sinon le premier cité dans le « detail » d'un nouveau cabinet
+_RPPS_CONCERNE = (r"coalesce(rpps, CASE WHEN type = 'apparu' THEN nullif(regexp_extract(detail, '^[^:;]*: (\S+)', 1), '') END)")
+
+
+def _noms() -> str:
+    """Nom (« PRÉNOM NOM ») de chaque RPPS d'après les activités des extractions archivées ; relation vide sans
+    archive (tests). Un nom est livré au client, jamais le numéro RPPS (décision D6)."""
+    fichiers = sorted((racine() / "snapshots").glob(f"*/{ACTIVITES}"))
+    if not fichiers:
+        return "(SELECT NULL::VARCHAR rpps, NULL::VARCHAR nom WHERE false)"
+    liste = ", ".join(f"'{p}'" for p in fichiers)
+    return f"(SELECT rpps, max(nom) AS nom FROM read_parquet([{liste}], union_by_name = true) GROUP BY rpps)"
+
+
 def _table_ou_vide(d: Path, table: str) -> str:
     p = d / f"{table}.parquet"
     return f"read_parquet('{p}')" if p.exists() else f"({_VIDES[table]})"
@@ -1051,8 +1085,10 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
            f"b2 AS (SELECT * EXCLUDE (statut_origine, role_lien, id_lie), {_SOUS_TYPE} AS sous_type, "
            f"coalesce(id_lie, CASE WHEN type IN ('apparu', 'demenage', 'succession', 'arrivee') THEN id_precedent END) "
            f"AS id_ancien_cabinet FROM b1), "
-           f"b3 AS (SELECT *, {_FIABILITE} AS fiabilite FROM b2) "
-           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b3 {filtre_cat}"
+           f"b3 AS (SELECT *, {_FIABILITE} AS fiabilite, {_RPPS_CONCERNE} AS rpps_concerne FROM b2), "
+           f"b4 AS (SELECT b3.*, nm.nom AS praticien_concerne FROM b3 LEFT JOIN {_noms()} nm "
+           f"ON nm.rpps = b3.rpps_concerne) "
+           f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b4 {filtre_cat}"
            + (" ORDER BY nb_evenements_lieu DESC, commune, lieu, jour DESC, type, id_structure" if tri == "lieu"
               else " ORDER BY jour DESC, type, id_structure") + (f" LIMIT {int(limite)}" if limite else ""))
     try:

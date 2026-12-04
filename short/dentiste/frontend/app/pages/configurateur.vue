@@ -22,6 +22,8 @@ const tailleMin = ref<number | null>(null)
 const avecTelephone = ref(false)
 const avecEmail = ref(false)
 const avecSiret = ref(false)
+// v4.13 (D1) : le fichier reste le périmètre complet ; option : seulement les cabinets avec un changement
+const seulementChangements = ref(false)
 const colonnes = ref<'standard' | 'essentielles' | 'liste'>('standard')
 const colonnesListe = ref<string[]>([])
 const format = ref<'xlsx' | 'csv'>('xlsx')
@@ -43,8 +45,9 @@ const spec = computed(() => {
   if (avecTelephone.value) filtres.avec_telephone = true
   if (avecEmail.value) filtres.avec_email = true
   if (avecSiret.value) filtres.avec_siret = true
+  if (seulementChangements.value) filtres.seulement_changements = true
   return {
-    version: 1,
+    version: 2,
     zone,
     ...(avecPeriode.value && du.value && au.value ? { periode: { type: 'apparus_entre', du: du.value, au: au.value } } : {}),
     filtres,
@@ -161,6 +164,7 @@ async function commander() {
           <div class="space-y-4">
             <div class="flex flex-wrap items-end gap-4">
               <UCheckbox v-model="avecPeriode" label="Seulement les cabinets apparus dans nos données entre deux dates" />
+              <UCheckbox v-model="seulementChangements" label="Seulement les cabinets avec un changement (installation, reprise, nouveau lieu, équipe)" />
               <template v-if="avecPeriode">
                 <UFormField label="Du"><UInput v-model="du" type="date" /></UFormField>
                 <UFormField label="Au"><UInput v-model="au" type="date" /></UFormField>

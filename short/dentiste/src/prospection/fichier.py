@@ -32,8 +32,10 @@ log = logging.getLogger(__name__)
 SPEC_VERSION = "fichier-v1 (Phase A)"
 
 COLUMNS = [
-    # pour le labo : pourquoi appeler maintenant (feuille « Guide »)
+    # pour le labo : pourquoi appeler maintenant (feuille « Guide ») ; détail de l'événement (v4.13, K4)
     "evenement", "priorite", "que_faire",
+    "sous_type", "id_evenement", "praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet",
+    "contexte_exercice", "fiabilite", "valide_jusqu_au",
     # identité et lieu
     "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
     "code_postal", "commune", "code_commune", "departement",
@@ -50,14 +52,22 @@ COLUMNS = [
     "est_groupe", "est_centre", "a_decideur_liberal", "a_telephone", "a_email", "nb_structures_site",
     "distance_km", "geocode_ok", "geocode_niveau",
 ]
-WIDTHS = {"evenement": 22, "que_faire": 50, "praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
+WIDTHS = {"evenement": 22, "sous_type": 22, "praticien_concerne": 24, "ancien_cabinet": 40, "contexte_exercice": 26,
+          "que_faire": 50, "praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
           "source_email": 30, "source_siret": 30, "source_et_date": 34, "specialites": 30, "email": 30}
 METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "finess": "FINESS",
             "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli",
             "manuel": "Vérification manuelle"}
 
-# sans période demandée, la catégorie porte sur les événements des RECENT_JOURS derniers jours (hypothèse)
-RECENT_JOURS = 90
+# sans période demandée, un événement compte tant qu'il est valide (``categories.VALIDITE_JOURS``, v4.13 ; avant :
+# les RECENT_JOURS derniers jours) ; avec une période, tous les événements de la période
+RECENT_JOURS = max(v for v in categories.VALIDITE_JOURS.values())
+COLONNES_CHANGEMENTS = [
+    "evenement", "sous_type", "priorite", "que_faire", "jour", "valide_jusqu_au", "fiabilite", "id_evenement",
+    "praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet",
+    "id_structure", "raison_sociale", "adresse", "code_postal", "commune", "praticiens", "nb_praticiens",
+    "telephone", "source_telephone", "email", "source_email",
+]
 
 DEFINITIONS = [
     ("evenement, priorite, que_faire", "Pourquoi appeler ce cabinet maintenant, d'après les changements vus dans "
@@ -66,6 +76,26 @@ DEFINITIONS = [
                                        "feuille « Guide ». Priorité 1 = à appeler d'abord (hypothèse de jugement). "
                                        "Les changements d'écriture sans réalité sur le terrain (identifiant changé "
                                        "par l'ANS, société créée par le même dentiste) ne comptent pas."),
+    ("sous_type", "Précision de l'événement (v4.13) : nouvelle adresse ou adresse déjà occupée, reprise ou passage "
+                  "au statut de titulaire, deuxième site ou déménagement… Sa priorité est celle de la ligne. Feuille "
+                  "« Guide »."),
+    ("id_evenement", "Identifiant d'un même événement sur le terrain : une arrivée et un départ à la même adresse au "
+                     "même moment (reprise) portent le même. Stable d'une livraison à l'autre."),
+    ("praticien_concerne", "Nom du praticien concerné par l'événement (titulaire du nouveau cabinet, praticien "
+                           "arrivé), tel qu'inscrit au RPPS. Son numéro RPPS n'est pas livré."),
+    ("ancien_cabinet, telephone_ancien_cabinet", "Cabinet où le praticien exerçait avant (structure d'origine, cabinet "
+                                                "repris) et son téléphone : celui livré pour ce cabinet s'il est encore "
+                                                "inscrit, sinon celui du RPPS à sa dernière présence. Utile quand le "
+                                                "nouveau cabinet n'a pas encore de numéro."),
+    ("contexte_exercice", "Seul ou nombre de praticiens de la structure ; pour un nouveau cabinet, s'il s'installe à "
+                          "une adresse où d'autres structures étaient déjà inscrites."),
+    ("fiabilite", "certaine : lu tel quel dans le RPPS sur une structure ; deduite : rapprochement par l'adresse ou "
+                  "par une fenêtre de temps, à vérifier avant d'en faire un argument."),
+    ("valide_jusqu_au", "Date jusqu'à laquelle l'événement justifie un appel (durée par sous-type : hypothèse). "
+                        "Au-delà, la structure redevient « Établi »."),
+    ("Changements", "Feuille « Changements » : une ligne par événement utile au labo dans la zone et la période "
+                    "(une structure peut en avoir plusieurs), triée par priorité puis date, avec les contacts de "
+                    "la structure. La feuille « Cabinets » reste le périmètre complet."),
     ("Unité", "Une ligne = une structure RPPS (cabinet individuel, cabinet de groupe, société d'exercice, "
               "centre de santé). « groupe_id » regroupe les structures d'un même site physique (même SIRET, "
               "ou même adresse avec numéro de voie) ; le prix et les comptages portent sur les sites distincts."),
@@ -208,21 +238,65 @@ def _cell(value):
 _SOUS_TYPE_STATUT = {"nouveau": "nouvelle_adresse", "déménagé": "demenage"}
 
 
-def categories_structures(pr: Perimetre, periode: tuple[date, date] | None = None) -> dict[str, str]:
-    """Sous-type (``categories.SOUS_TYPES``) de chaque structure qui a un événement utile dans l'historique publié,
-    pendant ``periode`` (sinon les ``RECENT_JOURS`` jours avant l'extraction) : le plus prioritaire (priorité du
-    sous-type, v4.13), puis le plus récent. Les catégories absentes du fichier (administratif, départ, contact)
-    ne comptent pas."""
+def evenements_fichier(pr: Perimetre, periode: tuple[date, date] | None = None) -> list[dict]:
+    """Événements de l'historique publié utiles au fichier client (catégories ``dans_fichier``), plus récents
+    d'abord, chacun avec ``valide_jusqu_au``. Sans ``periode`` : ceux encore valides à la date de l'extraction
+    (durée par sous-type, ``categories.VALIDITE_JOURS``) ; avec : tous ceux de la période."""
     from . import historique
 
-    du, au = periode or (date.fromisoformat(pr.snapshot) - timedelta(days=RECENT_JOURS), None)
+    jour_ref = date.fromisoformat(pr.snapshot)
+    du, au = periode or (jour_ref - timedelta(days=RECENT_JOURS), None)
     garder = [c.code for c in categories.CATEGORIES if c.dans_fichier]
-    meilleur: dict[str, str] = {}
+    out = []
     for e in historique.evenements(du=du, au=au, limite=None, categories_=garder):   # plus récents d'abord
-        i, s = e["id_structure"], e["sous_type"]
-        if i not in meilleur or e["priorite"] < categories.SOUS_TYPES[meilleur[i]][1].priorite:
-            meilleur[i] = s
+        v = categories.SOUS_TYPES[e["sous_type"]][1].validite_jours
+        jour = e["jour"] if isinstance(e["jour"], date) else date.fromisoformat(str(e["jour"]))
+        fin = jour + timedelta(days=v) if v is not None else None
+        if periode is None and (fin is None or fin < jour_ref):
+            continue
+        out.append({**e, "jour": jour, "valide_jusqu_au": fin})
+    return out
+
+
+def categories_structures(pr: Perimetre, periode: tuple[date, date] | None = None,
+                          evenements: list[dict] | None = None) -> dict[str, dict]:
+    """Événement retenu pour chaque structure (``evenements_fichier``) : le plus prioritaire (priorité du sous-type,
+    v4.13), puis le plus récent. Les catégories absentes du fichier (administratif, départ, contact, arrivée à
+    confirmer) ne comptent pas."""
+    meilleur: dict[str, dict] = {}
+    for e in evenements if evenements is not None else evenements_fichier(pr, periode):
+        i = e["id_structure"]
+        if i not in meilleur or e["priorite"] < meilleur[i]["priorite"]:
+            meilleur[i] = e
     return meilleur
+
+
+def _anciens_cabinets(pr: Perimetre, ids: set[str]) -> dict[str, tuple[str, str | None]]:
+    """(libellé, téléphone) de chaque ancien cabinet : téléphone livré s'il est encore au périmètre, sinon celui du
+    RPPS à sa dernière présence (normalisé)."""
+    from . import historique
+    from .enrich.phones import normalise
+
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    livres = dict(pr.con.execute("SELECT id_structure, telephone FROM contacts WHERE list_contains(?, id_structure)",
+                                 [list(ids)]).fetchall())
+    out = {}
+    for i, s in historique.structures(list(ids)).items():
+        libelle = ", ".join(x for x in (s.get("raison_sociale"), s.get("adresse"), s.get("code_postal")) if x)
+        tel = livres.get(i) or normalise(s.get("telephone_rpps"))[0]
+        out[i] = (libelle, tel)
+    return out
+
+
+def _contexte(nb_praticiens, e: dict | None) -> str:
+    n = nb_praticiens or 0
+    txt = "seul" if n <= 1 else f"{n} praticiens"
+    if e and (e.get("nb_structures_adresse_avant") or 0) > 0:
+        k = e["nb_structures_adresse_avant"]
+        txt += f" ; adresse déjà occupée ({k} autre{'s' if k > 1 else ''} structure{'s' if k > 1 else ''})"
+    return txt
 
 
 def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tuple[list[list], dict]:
@@ -241,6 +315,9 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
     source_detachee += " (structure retirée depuis, décideur toujours inscrit en libéral)"
     rel = con.sql(f"""
         SELECT NULL::VARCHAR AS evenement, NULL::VARCHAR AS priorite, NULL::VARCHAR AS que_faire,
+               NULL::VARCHAR AS sous_type, NULL::VARCHAR AS id_evenement, NULL::VARCHAR AS praticien_concerne,
+               NULL::VARCHAR AS ancien_cabinet, NULL::VARCHAR AS telephone_ancien_cabinet,
+               NULL::VARCHAR AS contexte_exercice, NULL::VARCHAR AS fiabilite, NULL::VARCHAR AS valide_jusqu_au,
                s.id_structure, g.groupe_id, s.type_structure, s.raison_sociale, s.enseigne, s.adresse,
                s.complement_adresse, s.code_postal, s.commune, s.code_commune, s.departement,
                c.siret, c.source_siret, s.siret_rpps, s.finess_site,
@@ -269,22 +346,46 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         ORDER BY s.departement, s.code_postal, s.commune, g.groupe_id, s.id_structure
     """)
     assert rel.columns == COLUMNS, rel.columns
-    par_structure = categories_structures(pr, periode)
-    i_cat, i_id, i_statut = COLUMNS.index("evenement"), COLUMNS.index("id_structure"), COLUMNS.index("statut")
+    tous = evenements_fichier(pr, periode)
+    par_structure = categories_structures(pr, periode, evenements=tous)
+    anciens = _anciens_cabinets(pr, {e.get("id_ancien_cabinet") for e in tous})
+    idx = {c: i for i, c in enumerate(COLUMNS)}
+    i_cat = idx["evenement"]
     rows = []
     for r in rel.fetchall():
         r = list(r)
-        r[COLUMNS.index("praticiens")] = ", ".join(sorted(_nom(p) for p in r[COLUMNS.index("praticiens")] or []))
-        s = par_structure.get(r[i_id]) or _SOUS_TYPE_STATUT.get(r[i_statut])
+        r[idx["praticiens"]] = ", ".join(sorted(_nom(p) for p in r[idx["praticiens"]] or []))
+        e = par_structure.get(r[idx["id_structure"]])
+        s = e["sous_type"] if e else _SOUS_TYPE_STATUT.get(r[idx["statut"]])
         if s:
             c, st = categories.SOUS_TYPES[s]
             prio = st.priorite
         else:
-            c = categories.ETABLI
+            c, st = categories.ETABLI, None
             prio = c.priorite
-        r[i_cat:i_cat + 3] = [c.libelle, prio if prio is not None else "", c.que_faire]
+        ancien = anciens.get(e.get("id_ancien_cabinet")) if e else None
+        r[i_cat:i_cat + 11] = [
+            c.libelle, prio if prio is not None else "", c.que_faire,
+            st.libelle if st else "", (e or {}).get("id_evenement"), (e or {}).get("praticien_concerne"),
+            ancien[0] if ancien else None, ancien[1] if ancien else None,
+            _contexte(r[idx["nb_praticiens"]], e), (e or {}).get("fiabilite"), (e or {}).get("valide_jusqu_au")]
         rows.append([_cell(v) for v in r])
+    par_id = {r[idx["id_structure"]]: r for r in rows}
+    changements = []
+    for e in sorted(tous, key=lambda e: (e["priorite"], -e["jour"].toordinal())):
+        r = par_id.get(e["id_structure"])
+        if r is None:                                   # hors zone ou retirée (opposition)
+            continue
+        c, st = categories.SOUS_TYPES[e["sous_type"]]
+        ancien = anciens.get(e.get("id_ancien_cabinet"))
+        valeurs = {"evenement": c.libelle, "sous_type": st.libelle, "priorite": st.priorite, "que_faire": c.que_faire,
+                   "jour": e["jour"], "valide_jusqu_au": e["valide_jusqu_au"], "fiabilite": e["fiabilite"],
+                   "id_evenement": e.get("id_evenement"), "praticien_concerne": e.get("praticien_concerne"),
+                   "ancien_cabinet": ancien[0] if ancien else None,
+                   "telephone_ancien_cabinet": ancien[1] if ancien else None}
+        changements.append([_cell(valeurs[k]) if k in valeurs else r[idx[k]] for k in COLONNES_CHANGEMENTS])
     stats = {
+        "changements": changements,
         "structures": len(rows),
         "sites": len({r[COLUMNS.index("groupe_id")] for r in rows}),
         "retirees_opposition": con.execute(
@@ -464,6 +565,11 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         *CONFORMITE,
     ])
     add_table_sheet(wb, "Cabinets", cols, livrees, widths=WIDTHS)
+    if "evenement" in cols and stats.get("changements") is not None:      # D1 (v4.13) : une ligne par événement
+        garder = {r[COLUMNS.index("id_structure")] for r in rows}
+        add_table_sheet(wb, "Changements", COLONNES_CHANGEMENTS,
+                        [c for c in stats["changements"] if c[COLONNES_CHANGEMENTS.index("id_structure")] in garder],
+                        widths=WIDTHS)
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     if "evenement" in cols:
         categories.ajouter_guide(wb, fichier_client=True)

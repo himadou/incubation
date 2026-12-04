@@ -15,7 +15,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -243,16 +243,17 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     # --- segments : validation et aperçu (L2) ------------------------------------------------------
 
-    @app.post("/v1/segments/valider", response_model=segment.SpecV1, tags=["segments"])
+    @app.post("/v1/segments/valider", response_model=segment.SpecV2, tags=["segments"])
     def valider(spec: dict[str, Any]):
         """Normalise une spécification (montée de version comprise) ; 422 si elle est invalide."""
         return _charger_spec(spec)
 
     @app.post("/v1/apercu", response_model=s.Apercu, tags=["segments"])
-    def apercu(sp: segment.SpecV1):
+    def apercu(spec: dict[str, Any] = Body(..., description="spécification de segment (SpecV2 ; une version "
+                                                               "antérieure est montée, voir /v1/segments/valider)")):
         """Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,
-        sans appel réseau (quelques secondes). Une spécification d'une version antérieure passe d'abord
-        par ``/v1/segments/valider``."""
+        sans appel réseau (quelques secondes)."""
+        sp = _charger_spec(spec)
         with cache.VERROU:
             return segment.apercu(sp, pr=cache.perimetre(), opposition=cache.oppositions(app.state.db_path))
 
@@ -260,7 +261,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     return app
 
 
-def _charger_spec(spec: dict[str, Any]) -> segment.SpecV1:
+def _charger_spec(spec: dict[str, Any]) -> segment.SpecV2:
     from pydantic import ValidationError
 
     try:

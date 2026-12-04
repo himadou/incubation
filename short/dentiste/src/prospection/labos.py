@@ -799,7 +799,20 @@ def charger_evenements(du: date, au: date) -> tuple[list[dict], tuple[str, str]]
     couvert = historique.couverture()
     if couvert is None:
         return None
-    return historique.evenements(categories_=list(TYPES_ZONE_ACTIVE), du=du, au=au, limite=None), couvert
+    return uniques(historique.evenements(categories_=list(TYPES_ZONE_ACTIVE), du=du, au=au, limite=None)), couvert
+
+
+def uniques(evenements: list[dict]) -> list[dict]:
+    """Un même événement de terrain compté une fois (v4.13, K4) : lignes de même ``id_evenement`` réduites à la
+    première ; une ligne sans identifiant reste."""
+    vus, out = set(), []
+    for e in evenements:
+        i = e.get("id_evenement")
+        if i and i in vus:
+            continue
+        vus.add(i)
+        out.append(e)
+    return out
 
 
 class ZoneActive:

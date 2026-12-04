@@ -767,3 +767,9 @@ def test_api_export(api, tmp_path, monkeypatch):
     assert api.get("/v1/labos/export", params={"ref_code_postal": "99999"}).status_code == 404
     assert api.get("/v1/labos/export", params={"tri": "distance"}).status_code == 422
     assert list((tmp_path / "out" / "labos").glob("*.xlsx"))
+
+
+def test_zone_active_un_evenement_compte_une_fois():
+    """v4.13 (K4) : deux lignes de même id_evenement (arrivée et départ liés) comptent pour un événement."""
+    ev = [{"id_evenement": "a"}, {"id_evenement": "a"}, {"id_evenement": None}, {"id_evenement": None}, {"id_evenement": "b"}]
+    assert len(labos.uniques(ev)) == 4

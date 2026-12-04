@@ -311,7 +311,8 @@ def test_fichier_end_to_end(v4env):
     csv_text = (out / "cabinets-dentaires-dept-21.csv").read_text(encoding="utf-8-sig")
     assert "Source : RPPS" in csv_text
     wb = load_workbook(out / "cabinets-dentaires-dept-21.xlsx")
-    assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Remplissage"]
+    assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Changements", "Remplissage"]   # D1 (v4.13)
+    assert [c.value for c in wb["Changements"][1]] == fichier.COLONNES_CHANGEMENTS
     ws = wb["Cabinets"]
     hdr = [c.value for c in ws[1]]
     assert hdr == fichier.COLUMNS
@@ -848,24 +849,72 @@ def test_ameli_regles_seul_fixe_et_adresse_vide():
 
 
 def test_categorie_par_structure_la_plus_prioritaire(monkeypatch):
-    """Fichier client : une structure prend le sous-type le plus prioritaire de ses événements de la période
-    (priorité du sous-type, v4.13), à égalité le plus récent ; l'administratif, les départs et les contacts ne
-    comptent pas (filtrés par l'historique)."""
+    """Fichier client : une structure prend le sous-type le plus prioritaire de ses événements encore valides
+    (priorité et durée de validité du sous-type, v4.13), à égalité le plus récent ; l'administratif, les départs,
+    les contacts et les arrivées à confirmer ne comptent pas (filtrés par l'historique)."""
+    from datetime import date
     from types import SimpleNamespace
 
     vus = {}
 
-    def ev(i, s):
-        return {"id_structure": i, "sous_type": s, "priorite": categories.SOUS_TYPES[s][1].priorite}
+    def ev(i, s, jour="2026-11-20"):
+        return {"id_structure": i, "sous_type": s, "priorite": categories.SOUS_TYPES[s][1].priorite,
+                "jour": date.fromisoformat(jour)}
 
     def evenements(**kw):
         vus.update(kw)
         return [ev("A", "deuxieme_site"), ev("A", "nouvelle_adresse"),          # plus récents d'abord
                 ev("B", "nouveau_praticien"), ev("B", "demenage"),           # égalité (3) : le plus récent
-                ev("C", "demenage"), ev("C", "passage_titulaire")]
+                ev("C", "demenage"), ev("C", "passage_titulaire"),
+                ev("D", "demenage", "2026-08-01"),                             # 90 jours : périmé le 30/10
+                ev("E", "demenage", "2026-11-01"), ev("E", "nouvelle_adresse", "2026-05-01")]   # 180 jours : périmé
     monkeypatch.setattr(historique, "evenements", evenements)
     pr = SimpleNamespace(snapshot="2026-12-01")
-    assert fichier.categories_structures(pr) == {"A": "nouvelle_adresse", "B": "nouveau_praticien",
-                                                 "C": "passage_titulaire"}
-    assert str(vus["du"]) == "2026-09-02"
-    assert not {"administratif", "depart", "contact"} & set(vus["categories_"])
+    choix = fichier.categories_structures(pr)
+    assert {i: e["sous_type"] for i, e in choix.items()} == {"A": "nouvelle_adresse", "B": "nouveau_praticien",
+                                                             "C": "passage_titulaire", "E": "demenage"}
+    assert choix["A"]["valide_jusqu_au"] == date(2027, 5, 19)
+    assert str(vus["du"]) == "2026-06-04"                                     # plus longue validité : 180 jours
+    assert not {"administratif", "depart", "contact", "arrivee"} & set(vus["categories_"])
+    # avec une période : tous les événements de la période, même périmés
+    assert "D" in fichier.categories_structures(pr, (date(2026, 7, 1), date(2026, 12, 1)))
+
+
+def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch):
+    """v4.13 (K4) : la structure porte le détail de son événement retenu (sous-type, praticien concerné, ancien
+    cabinet et son téléphone livré, fiabilité, date de validité) ; la feuille « Changements » a une ligne par
+    événement valide de la zone, par priorité puis date ; hors zone et périmés exclus. Jamais de numéro RPPS."""
+    from datetime import date
+
+    def ev(i, s, jour, **kw):
+        c, st = categories.SOUS_TYPES[s]
+        return {"id_structure": i, "categorie": c.code, "sous_type": s, "priorite": st.priorite,
+                "jour": date.fromisoformat(jour), "fiabilite": "certaine", "id_evenement": None,
+                "praticien_concerne": None, "id_ancien_cabinet": None, **kw}
+
+    def evenements(**kw):
+        return [ev("S1", "demenage", "2026-11-28"),
+                ev("S2B", "nouvelle_adresse", "2026-11-25", praticien_concerne="ANNE TEST", id_ancien_cabinet="S1",
+                   fiabilite="deduite", id_evenement="abc"),
+                ev("S8", "nouvelle_adresse", "2026-11-25"),                       # hors zone
+                ev("S4", "demenage", "2026-08-01")]                               # périmé (90 jours)
+    monkeypatch.setattr(historique, "evenements", evenements)
+    monkeypatch.setattr(historique, "structures", lambda ids: {
+        "S1": {"raison_sociale": "CABINET UN", "adresse": "1 rue a", "code_postal": "21000", "telephone_rpps": None}})
+    out, _ = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out")
+    wb = load_workbook(out / "cabinets-dentaires-dept-21.xlsx")
+    hdr = [c.value for c in wb["Cabinets"][1]]
+    rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in wb["Cabinets"].iter_rows(min_row=2, values_only=True)}
+    s = rows["S2B"]
+    assert (s["evenement"], s["sous_type"], s["priorite"]) == ("Installation", "Nouvelle adresse", 1)
+    assert s["praticien_concerne"] == "ANNE TEST" and s["id_evenement"] == "abc" and s["fiabilite"] == "deduite"
+    assert s["ancien_cabinet"] == "CABINET UN, 1 rue a, 21000"
+    assert s["telephone_ancien_cabinet"] == rows["S1"]["telephone"] == "+33380000001"   # téléphone livré, pas RPPS
+    assert s["valide_jusqu_au"] == "2027-05-24" and s["contexte_exercice"]
+    assert rows["S4"]["valide_jusqu_au"] is None                  # événement périmé : classement d'après le statut
+    ch = list(wb["Changements"].iter_rows(values_only=True))
+    assert ch[0] == tuple(fichier.COLONNES_CHANGEMENTS)
+    assert [(r[ch[0].index("id_structure")], r[ch[0].index("sous_type")]) for r in ch[1:]] == [
+        ("S2B", "Nouvelle adresse"), ("S1", "Déménagement")]
+    assert ch[1][ch[0].index("telephone")] == s["telephone"]
+    assert not any("rpps" in c for c in fichier.COLONNES_CHANGEMENTS)

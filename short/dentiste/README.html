@@ -1078,6 +1078,27 @@ the RPPS stays « Nouveau praticien ». Count on 19/11–03/12/2026: 480
 arrivals, 107 kept. Count on 19/11–03/12/2026 before step K2:
 Installation 18, Reprise 4, Passage au statut de titulaire 9, Deuxième
 site 10, Déménagement 48, Nouveau praticien 10.</p>
+<p><strong>Client file detail (v4.13, step K4).</strong> After
+<code>que_faire</code>, each structure carries its retained event:
+<code>sous_type</code>, <code>id_evenement</code>,
+<code>praticien_concerne</code> (name only, never the RPPS number),
+<code>ancien_cabinet</code> and <code>telephone_ancien_cabinet</code>
+(the delivered phone if the former practice is still in the perimeter,
+else its RPPS phone at its last presence),
+<code>contexte_exercice</code>, <code>fiabilite</code>,
+<code>valide_jusqu_au</code>. An event counts while it is valid
+(<code>categories.VALIDITE_JOURS</code>, a <strong>hypothesis</strong>:
+180 days for installation, reprise and passage au statut de titulaire,
+120 for a second site or a new practitioner, 90 for a move); with a
+period, every event of the period counts. A « Changements » sheet gives
+one row per valid event of the zone, by priority then date, with the
+structure’s contacts; « Cabinets » stays the full perimeter. The segment
+spec is now <strong>v2</strong> (filters <code>evenements</code>,
+<code>sous_types</code>, <code>seulement_changements</code>; a v1 spec
+is upgraded on read); the configurator has a « Seulement les cabinets
+avec un changement » box. The free extract shows priorities 1–2 first;
+the Recrutement active zone counts a reprise linked to a departure once
+(<code>id_evenement</code>).</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be

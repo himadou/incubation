@@ -867,7 +867,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpecV1"
+                  "$ref": "#/components/schemas/SpecV2"
                 }
               }
             }
@@ -891,13 +891,16 @@
           "segments"
         ],
         "summary": "Apercu",
-        "description": "Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,\nsans appel réseau (quelques secondes). Une spécification d'une version antérieure passe d'abord\npar ``/v1/segments/valider``.",
+        "description": "Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,\nsans appel réseau (quelques secondes).",
         "operationId": "apercu_v1_apercu_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SpecV1"
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Spec",
+                "description": "spécification de segment (SpecV2 ; une version antérieure est montée, voir /v1/segments/valider)"
               }
             }
           },
@@ -5741,7 +5744,7 @@
         ],
         "title": "Fichier"
       },
-      "Filtres": {
+      "FiltresV2": {
         "properties": {
           "types_structure": {
             "anyOf": [
@@ -5847,11 +5850,47 @@
                 "Orthopédie dento-faciale"
               ]
             ]
+          },
+          "evenements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evenements",
+            "description": "catégories à garder (installation, reprise, nouveau_lieu, equipe) ; « etabli » : les structures sans événement"
+          },
+          "sous_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sous Types",
+            "description": "sous-types à garder (nouvelle_adresse, adresse_occupee, reprise, passage_titulaire, deuxieme_site, demenage, nouveau_praticien)"
+          },
+          "seulement_changements": {
+            "type": "boolean",
+            "title": "Seulement Changements",
+            "description": "seulement les structures avec un événement utile au labo (sinon le périmètre complet, avec la feuille « Changements »)",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "Filtres"
+        "title": "FiltresV2"
       },
       "HTTPValidationError": {
         "properties": {
@@ -7966,6 +8005,18 @@
             "title": "Exemple",
             "description": "vide : celui de la catégorie",
             "default": ""
+          },
+          "validite_jours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validite Jours",
+            "description": "durée pendant laquelle l'événement justifie un appel (hypothèse) ; vide : jamais dans le fichier client"
           }
         },
         "type": "object",
@@ -7976,13 +8027,13 @@
         "title": "SousTypeLabo",
         "description": "Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe."
       },
-      "SpecV1": {
+      "SpecV2": {
         "properties": {
           "version": {
             "type": "integer",
-            "const": 1,
+            "const": 2,
             "title": "Version",
-            "default": 1
+            "default": 2
           },
           "zone": {
             "oneOf": [
@@ -8021,7 +8072,7 @@
             ]
           },
           "filtres": {
-            "$ref": "#/components/schemas/Filtres"
+            "$ref": "#/components/schemas/FiltresV2"
           },
           "colonnes": {
             "anyOf": [
@@ -8060,7 +8111,7 @@
         "required": [
           "zone"
         ],
-        "title": "SpecV1"
+        "title": "SpecV2"
       },
       "StatsLabos": {
         "properties": {

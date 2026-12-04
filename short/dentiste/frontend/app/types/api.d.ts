@@ -271,8 +271,7 @@ export interface paths {
         /**
          * Apercu
          * @description Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,
-         *     sans appel réseau (quelques secondes). Une spécification d'une version antérieure passe d'abord
-         *     par ``/v1/segments/valider``.
+         *     sans appel réseau (quelques secondes).
          */
         post: operations["apercu_v1_apercu_post"];
         delete?: never;
@@ -1575,8 +1574,8 @@ export interface components {
             /** Fichier */
             fichier: string;
         };
-        /** Filtres */
-        Filtres: {
+        /** FiltresV2 */
+        FiltresV2: {
             /** Types Structure */
             types_structure?: ("individuel" | "groupe" | "societe" | "centre")[] | null;
             /**
@@ -1599,6 +1598,22 @@ export interface components {
              *     ]
              */
             exclure_specialites?: string[] | null;
+            /**
+             * Evenements
+             * @description catégories à garder (installation, reprise, nouveau_lieu, equipe) ; « etabli » : les structures sans événement
+             */
+            evenements?: string[] | null;
+            /**
+             * Sous Types
+             * @description sous-types à garder (nouvelle_adresse, adresse_occupee, reprise, passage_titulaire, deuxieme_site, demenage, nouveau_praticien)
+             */
+            sous_types?: string[] | null;
+            /**
+             * Seulement Changements
+             * @description seulement les structures avec un événement utile au labo (sinon le périmètre complet, avec la feuille « Changements »)
+             * @default false
+             */
+            seulement_changements: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2375,19 +2390,24 @@ export interface components {
              * @default
              */
             exemple: string;
+            /**
+             * Validite Jours
+             * @description durée pendant laquelle l'événement justifie un appel (hypothèse) ; vide : jamais dans le fichier client
+             */
+            validite_jours?: number | null;
         };
-        /** SpecV1 */
-        SpecV1: {
+        /** SpecV2 */
+        SpecV2: {
             /**
              * Version
-             * @default 1
+             * @default 2
              * @constant
              */
-            version: 1;
+            version: 2;
             /** Zone */
             zone: components["schemas"]["ZoneDepartements"] | components["schemas"]["ZoneRegion"] | components["schemas"]["ZoneRayon"] | components["schemas"]["ZoneNationale"];
             periode?: components["schemas"]["Periode"] | null;
-            filtres?: components["schemas"]["Filtres"];
+            filtres?: components["schemas"]["FiltresV2"];
             /**
              * Colonnes
              * @default standard
@@ -3124,7 +3144,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpecV1"];
+                    "application/json": components["schemas"]["SpecV2"];
                 };
             };
             /** @description Validation Error */
@@ -3147,7 +3167,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SpecV1"];
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {

@@ -20,10 +20,10 @@ from typing import Annotated, Any, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import fichier
+from . import categories, fichier
 from .geo import DEPARTEMENTS_LOCATIF, REGIONS
 
-VERSION = 1
+VERSION = 2
 TYPES_STRUCTURE = {
     "individuel": "cabinet individuel",
     "groupe": "cabinet de groupe",
@@ -107,6 +107,36 @@ class Filtres(_Base):
     exclure_specialites: list[str] | None = Field(None, examples=[["Orthopédie dento-faciale"]])
 
 
+# v2 (v4.13, plan de classification K4, D1) : filtres sur l'événement de la structure (colonnes « evenement » et
+# « sous_type » du fichier). Le fichier reste le périmètre complet sauf ``seulement_changements``.
+EVENEMENTS_FICHIER = tuple(c.code for c in categories.CATEGORIES if c.dans_fichier)
+SOUS_TYPES_FICHIER = tuple(s.code for c in categories.CATEGORIES if c.dans_fichier for s in c.sous_types)
+
+
+class FiltresV2(Filtres):
+    evenements: list[str] | None = Field(None, description="catégories à garder (" + ", ".join(EVENEMENTS_FICHIER)
+                                         + ") ; « etabli » : les structures sans événement")
+    sous_types: list[str] | None = Field(None, description="sous-types à garder (" + ", ".join(SOUS_TYPES_FICHIER) + ")")
+    seulement_changements: bool = Field(False, description="seulement les structures avec un événement utile au labo "
+                                        "(sinon le périmètre complet, avec la feuille « Changements »)")
+
+    @field_validator("evenements")
+    @classmethod
+    def _evenements(cls, v):
+        inconnus = [x for x in v or [] if x not in (*EVENEMENTS_FICHIER, "etabli")]
+        if inconnus:
+            raise ValueError(f"événements inconnus : {', '.join(inconnus)}")
+        return v
+
+    @field_validator("sous_types")
+    @classmethod
+    def _sous_types(cls, v):
+        inconnus = [x for x in v or [] if x not in SOUS_TYPES_FICHIER]
+        if inconnus:
+            raise ValueError(f"sous-types inconnus : {', '.join(inconnus)}")
+        return v
+
+
 class Mode(_Base):
     type: Literal["ponctuel", "abonnement", "alerte"] = "ponctuel"
     frequence: Literal["quotidienne", "hebdomadaire", "mensuelle"] | None = None
@@ -177,8 +207,14 @@ class SpecV1(_Base):
         return self.zone_fichier().libelle
 
 
-Spec = SpecV1
-MONTEES: dict[int, Callable[[dict], dict]] = {}     # version n -> fonction qui rend la version n+1
+class SpecV2(SpecV1):
+    version: Literal[2] = 2
+    filtres: FiltresV2 = Field(default_factory=FiltresV2)
+
+
+Spec = SpecV2
+# version n -> fonction qui rend la version n+1 ; v1 -> v2 : mêmes champs, nouveaux filtres absents (tout garder)
+MONTEES: dict[int, Callable[[dict], dict]] = {1: lambda d: {**d, "version": 2}}
 
 
 def charger(data: dict[str, Any] | Spec) -> Spec:
@@ -191,7 +227,7 @@ def charger(data: dict[str, Any] | Spec) -> Spec:
         raise ValueError(f"version de spécification inconnue : {v} (courante : {VERSION})")
     while d["version"] < VERSION:
         d = MONTEES[d["version"]](d)
-    return SpecV1.model_validate(d)
+    return SpecV2.model_validate(d)
 
 
 # --- exécution ------------------------------------------------------------------------------------
@@ -201,6 +237,11 @@ def _garder(spec: Spec, idx: dict[str, int]) -> Callable[[list], bool]:
     types = {TYPES_STRUCTURE[t] for t in f.types_structure} if f.types_structure else None
     statuts = {STATUTS[s] for s in f.statuts} if f.statuts else None
     exclus = [x.lower() for x in f.exclure_specialites or []]
+    code_ev = {c.libelle: c.code for c in (*categories.CATEGORIES, categories.ETABLI)}
+    code_st = {s.libelle: s.code for c in categories.CATEGORIES if c.dans_fichier for s in c.sous_types}
+    evs = set(getattr(f, "evenements", None) or [])
+    sts = set(getattr(f, "sous_types", None) or [])
+    seulement = getattr(f, "seulement_changements", False)
 
     def ok(r: list) -> bool:
         if types and r[idx["type_structure"]] not in types:
@@ -213,6 +254,13 @@ def _garder(spec: Spec, idx: dict[str, int]) -> Callable[[list], bool]:
             if voulu is not None and (r[idx[champ]] == "oui") != voulu:
                 return False
         if f.avec_siret is not None and bool(r[idx["siret"]]) != f.avec_siret:
+            return False
+        ev = code_ev.get(r[idx["evenement"]], "etabli")
+        if seulement and ev == "etabli":
+            return False
+        if evs and ev not in evs:
+            return False
+        if sts and code_st.get(r[idx["sous_type"]] or "") not in sts:
             return False
         spe = (r[idx["specialites"]] or "").lower()
         return not any(x in spe for x in exclus)
@@ -257,6 +305,12 @@ def resume_filtres(spec: Spec) -> str:
             out.append(f"{'avec' if v else 'sans'} {nom}")
     if f.exclure_specialites:
         out.append("hors " + ", ".join(f.exclure_specialites))
+    if getattr(f, "seulement_changements", False):
+        out.append("seulement les structures avec un changement")
+    if getattr(f, "evenements", None):
+        out.append("événements : " + ", ".join(categories.PAR_CODE[c].libelle for c in f.evenements))
+    if getattr(f, "sous_types", None):
+        out.append("sous-types : " + ", ".join(categories.SOUS_TYPES[s][1].libelle for s in f.sous_types))
     return " ; ".join(out)
 
 

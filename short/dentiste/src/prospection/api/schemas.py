@@ -180,6 +180,8 @@ class SousTypeLabo(BaseModel):
     priorite: int | None = Field(None, description="1 forte, 2 moyenne, 3 faible ; vide = rien à prospecter")
     definition: str = Field("", description="vide : celle de la catégorie")
     exemple: str = Field("", description="vide : celui de la catégorie")
+    validite_jours: int | None = Field(None, description="durée pendant laquelle l'événement justifie un appel "
+                                       "(hypothèse) ; vide : jamais dans le fichier client")
 
 
 class CategorieLabo(BaseModel):
