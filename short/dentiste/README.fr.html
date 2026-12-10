@@ -1314,40 +1314,41 @@ suspension)</td>
 </table>
 <h2 id="sauvegarde-et-restauration">Sauvegarde et restauration</h2>
 <p>Seul <code>data/</code> est sauvegardé (le code est dans Git).
-<code>deploy/sauvegarde.sh</code> utilise <strong>restic</strong> vers
-deux dépôts : un dépôt local (<code>~/sauvegardes/dentiste-restic</code>
-: erreurs de manipulation, restauration rapide) et <strong>Google
-Drive</strong> par <strong>rclone</strong> (remote <code>gdrive</code> :
-perte de la machine). Tout est chiffré avant de quitter la machine ;
-Google ne garde que des blocs illisibles. Seuls les nouveaux fichiers
-partent (l’archive brute ne change jamais) : quelques Mo par jour. La
-base SQLite est copiée par l’API de sauvegarde de SQLite (cohérente
-pendant que l’API et le worker écrivent) dans
-<code>data/sauvegarde-sqlite/app.sqlite</code> ; les fichiers vivants
-<code>app.sqlite*</code> sont exclus. Rétention : 14 instantanés
-quotidiens, 8 hebdomadaires, 24 mensuels ; nettoyage et contrôle de 5 %
-des données le dimanche.</p>
+<code>deploy/sauvegarde-simple.sh</code> met <code>data/</code> dans une
+archive <code>dentiste-data-AAAA-MM-JJ.tar.gz</code> et l’envoie sur
+<strong>Google Drive</strong> par <strong>rclone</strong> (remote
+<code>gdrive</code>, dossier <code>sauvegardes/dentiste-simple/</code>)
+; rclone vérifie la somme MD5 après l’envoi. Un seul fichier, donc peu
+de requêtes : le quota par minute de Google ne gêne plus. L’archive
+laisse de côté <code>data/cache/</code> (reconstruit à la demande) et
+les fichiers vivants <code>app.sqlite*</code> : la base est copiée par
+l’API de sauvegarde de SQLite (cohérente pendant que l’API et le worker
+écrivent) et rangée sous <code>data/app.sqlite</code> dans l’archive.
+Les 3 dernières archives restent sur Drive (<code>GARDER_DRIVE</code>)
+et la dernière dans <code>~/sauvegardes/dentiste-simple/</code>
+(<code>GARDER_LOCAL</code>). L’archive <strong>n’est pas
+chiffrée</strong> : elle contient des données de praticiens, de
+prospects et de clients, le compte Google doit donc rester privé.</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install restic rclone</span>
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install rclone</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> config                       <span class="co"># nouveau remote « gdrive », type drive, portée drive.file (rclone ne voit que ses fichiers)</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span> init           <span class="co"># mot de passe ~/.config/prospection/restic-password + les deux dépôts</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span>                <span class="co"># une sauvegarde tout de suite</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span>         <span class="co"># une sauvegarde tout de suite</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span> liste   <span class="co"># archives présentes sur Drive</span></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deploy/prospection-sauvegarde.<span class="pp">*</span> ~/.config/systemd/user/ <span class="kw">&amp;&amp;</span> <span class="ex">systemctl</span> <span class="at">--user</span> daemon-reload</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> <span class="at">--user</span> enable <span class="at">--now</span> prospection-sauvegarde.timer      <span class="co"># chaque jour à 22 h 30, rattrapée si la machine était éteinte</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span> snapshots      <span class="co"># liste des instantanés</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
-<p><strong>Copier <code>~/.config/prospection/restic-password</code>
-dans un gestionnaire de mots de passe</strong> : sans lui, les
-sauvegardes sont illisibles.</p>
-<p>Restaurer sur une autre machine : <code>git clone</code>, installer
-restic et rclone, <code>rclone config</code> (même compte Google),
-mettre le mot de passe dans
-<code>~/.config/prospection/restic-password</code>, puis
-<code>deploy/restaurer.sh rclone:gdrive:sauvegardes/dentiste-restic &lt;projet&gt;/data</code>
-(le dossier cible doit être vide ; la copie de la base est remise en
-<code>app.sqlite</code>), <code>uv sync</code>,
-<code>docker compose up -d --build</code>. Tester de temps en temps une
-restauration dans un dossier temporaire.</p>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
+<p>Restaurer sur une autre machine : <code>git clone</code>, puis dans
+le dossier du projet télécharger l’archive (page Drive, ou
+<code>rclone copy gdrive:sauvegardes/dentiste-simple/dentiste-data-AAAA-MM-JJ.tar.gz .</code>),
+<code>tar -xzf dentiste-data-AAAA-MM-JJ.tar.gz</code> (recrée
+<code>data/</code>, base comprise), <code>uv sync</code>,
+<code>docker compose up -d --build</code>.</p>
+<p>Jusqu’au 10/12/2026 la sauvegarde passait par restic
+(<code>deploy/sauvegarde.sh</code>, <code>deploy/restaurer.sh</code>,
+dépôts <code>~/sauvegardes/dentiste-restic</code> et
+<code>gdrive:sauvegardes/dentiste-restic</code>, mot de passe
+<code>~/.config/prospection/restic-password</code>) ; les scripts
+restent pour lire ces dépôts.</p>
 <h2 id="vérifications">Vérifications</h2>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run pytest                               <span class="co"># tests du backend</span></span>

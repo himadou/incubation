@@ -226,22 +226,21 @@ The RPPS never says *why* something changed: an event records what changed betwe
 
 ## Backup and restore
 
-Only `data/` is backed up (the code is in Git). `deploy/sauvegarde.sh` uses **restic** to two repositories: a local one (`~/sauvegardes/dentiste-restic`: handling mistakes, fast restore) and **Google Drive** through **rclone** (remote `gdrive`: loss of the machine). Everything is encrypted before it leaves the machine; Google only stores unreadable blocks. Only new files are sent (the raw archive never changes), so a daily run sends a few MB. The SQLite base is copied with SQLite's backup API (consistent while the API and the worker write) to `data/sauvegarde-sqlite/app.sqlite`; the live `app.sqlite*` files are excluded. Retention: 14 daily, 8 weekly, 24 monthly snapshots; pruning and a 5 % data check on Sundays.
+Only `data/` is backed up (the code is in Git). `deploy/sauvegarde-simple.sh` packs `data/` into one archive `dentiste-data-AAAA-MM-JJ.tar.gz` and sends it to **Google Drive** through **rclone** (remote `gdrive`, folder `sauvegardes/dentiste-simple/`); rclone checks the MD5 sum after the upload. One file means few Drive requests, so Google's per-minute quota is not a problem. The archive leaves out `data/cache/` (rebuilt on demand) and the live `app.sqlite*` files: the base is copied with SQLite's backup API (consistent while the API and the worker write) and stored as `data/app.sqlite` in the archive. The last 3 archives are kept on Drive (`GARDER_DRIVE`) and the last one in `~/sauvegardes/dentiste-simple/` (`GARDER_LOCAL`). The archive is **not encrypted**: it holds practitioner, prospect and client data, so the Google account must stay private.
 
 ```bash
-sudo apt install restic rclone
+sudo apt install rclone
 rclone config                       # new remote « gdrive », type drive, scope drive.file (rclone only sees its own files)
-deploy/sauvegarde.sh init           # password ~/.config/prospection/restic-password + both repositories
-deploy/sauvegarde.sh                # one backup now
+deploy/sauvegarde-simple.sh         # one backup now
+deploy/sauvegarde-simple.sh liste   # archives on Drive
 cp deploy/prospection-sauvegarde.* ~/.config/systemd/user/ && systemctl --user daemon-reload
 systemctl --user enable --now prospection-sauvegarde.timer      # every day at 22:30, catches up if the machine was off
-deploy/sauvegarde.sh snapshots      # list the snapshots
 journalctl --user -u prospection-sauvegarde -n 50
 ```
 
-**Copy `~/.config/prospection/restic-password` into a password manager**: without it, the backups cannot be read.
+Restore on another machine: `git clone`, then in the project folder download the archive (Drive web page, or `rclone copy gdrive:sauvegardes/dentiste-simple/dentiste-data-AAAA-MM-JJ.tar.gz .`), `tar -xzf dentiste-data-AAAA-MM-JJ.tar.gz` (recreates `data/`, base included), `uv sync`, `docker compose up -d --build`.
 
-Restore on another machine: `git clone`, install restic and rclone, `rclone config` (same Google account), put the password in `~/.config/prospection/restic-password`, then `deploy/restaurer.sh rclone:gdrive:sauvegardes/dentiste-restic <project>/data` (the target must be empty; the base copy is put back as `app.sqlite`), `uv sync`, `docker compose up -d --build`. Test a restore into a temporary folder from time to time.
+Until 10/12/2026 the backup used restic (`deploy/sauvegarde.sh`, `deploy/restaurer.sh`, repositories `~/sauvegardes/dentiste-restic` and `gdrive:sauvegardes/dentiste-restic`, password `~/.config/prospection/restic-password`); the scripts are kept to read those repositories.
 
 ## Checks
 

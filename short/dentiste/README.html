@@ -1253,37 +1253,40 @@ report; return after a break (leave, illness, suspension)</td>
 </table>
 <h2 id="backup-and-restore">Backup and restore</h2>
 <p>Only <code>data/</code> is backed up (the code is in Git).
-<code>deploy/sauvegarde.sh</code> uses <strong>restic</strong> to two
-repositories: a local one (<code>~/sauvegardes/dentiste-restic</code>:
-handling mistakes, fast restore) and <strong>Google Drive</strong>
-through <strong>rclone</strong> (remote <code>gdrive</code>: loss of the
-machine). Everything is encrypted before it leaves the machine; Google
-only stores unreadable blocks. Only new files are sent (the raw archive
-never changes), so a daily run sends a few MB. The SQLite base is copied
-with SQLite’s backup API (consistent while the API and the worker write)
-to <code>data/sauvegarde-sqlite/app.sqlite</code>; the live
-<code>app.sqlite*</code> files are excluded. Retention: 14 daily, 8
-weekly, 24 monthly snapshots; pruning and a 5 % data check on
-Sundays.</p>
+<code>deploy/sauvegarde-simple.sh</code> packs <code>data/</code> into
+one archive <code>dentiste-data-AAAA-MM-JJ.tar.gz</code> and sends it to
+<strong>Google Drive</strong> through <strong>rclone</strong> (remote
+<code>gdrive</code>, folder <code>sauvegardes/dentiste-simple/</code>);
+rclone checks the MD5 sum after the upload. One file means few Drive
+requests, so Google’s per-minute quota is not a problem. The archive
+leaves out <code>data/cache/</code> (rebuilt on demand) and the live
+<code>app.sqlite*</code> files: the base is copied with SQLite’s backup
+API (consistent while the API and the worker write) and stored as
+<code>data/app.sqlite</code> in the archive. The last 3 archives are
+kept on Drive (<code>GARDER_DRIVE</code>) and the last one in
+<code>~/sauvegardes/dentiste-simple/</code> (<code>GARDER_LOCAL</code>).
+The archive is <strong>not encrypted</strong>: it holds practitioner,
+prospect and client data, so the Google account must stay private.</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install restic rclone</span>
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install rclone</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> config                       <span class="co"># new remote « gdrive », type drive, scope drive.file (rclone only sees its own files)</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span> init           <span class="co"># password ~/.config/prospection/restic-password + both repositories</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span>                <span class="co"># one backup now</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span>         <span class="co"># one backup now</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span> liste   <span class="co"># archives on Drive</span></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deploy/prospection-sauvegarde.<span class="pp">*</span> ~/.config/systemd/user/ <span class="kw">&amp;&amp;</span> <span class="ex">systemctl</span> <span class="at">--user</span> daemon-reload</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> <span class="at">--user</span> enable <span class="at">--now</span> prospection-sauvegarde.timer      <span class="co"># every day at 22:30, catches up if the machine was off</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde.sh</span> snapshots      <span class="co"># list the snapshots</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
-<p><strong>Copy <code>~/.config/prospection/restic-password</code> into
-a password manager</strong>: without it, the backups cannot be read.</p>
-<p>Restore on another machine: <code>git clone</code>, install restic
-and rclone, <code>rclone config</code> (same Google account), put the
-password in <code>~/.config/prospection/restic-password</code>, then
-<code>deploy/restaurer.sh rclone:gdrive:sauvegardes/dentiste-restic &lt;project&gt;/data</code>
-(the target must be empty; the base copy is put back as
-<code>app.sqlite</code>), <code>uv sync</code>,
-<code>docker compose up -d --build</code>. Test a restore into a
-temporary folder from time to time.</p>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
+<p>Restore on another machine: <code>git clone</code>, then in the
+project folder download the archive (Drive web page, or
+<code>rclone copy gdrive:sauvegardes/dentiste-simple/dentiste-data-AAAA-MM-JJ.tar.gz .</code>),
+<code>tar -xzf dentiste-data-AAAA-MM-JJ.tar.gz</code> (recreates
+<code>data/</code>, base included), <code>uv sync</code>,
+<code>docker compose up -d --build</code>.</p>
+<p>Until 10/12/2026 the backup used restic
+(<code>deploy/sauvegarde.sh</code>, <code>deploy/restaurer.sh</code>,
+repositories <code>~/sauvegardes/dentiste-restic</code> and
+<code>gdrive:sauvegardes/dentiste-restic</code>, password
+<code>~/.config/prospection/restic-password</code>); the scripts are
+kept to read those repositories.</p>
 <h2 id="checks">Checks</h2>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run pytest                               <span class="co"># backend tests</span></span>

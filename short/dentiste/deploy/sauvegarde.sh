@@ -26,7 +26,28 @@ charger_conf() {
   # shellcheck source=/dev/null
   source "$CONF"
   export RESTIC_PASSWORD_FILE
+  # Google Drive limite le nombre de requêtes par minute : rclone (lancé par restic) en envoie moins et
+  # espace davantage ses appels, sinon les erreurs 403 rateLimitExceeded font échouer l'instantané.
+  export RCLONE_TPSLIMIT="${RCLONE_TPSLIMIT:-4}"
+  export RCLONE_TPSLIMIT_BURST="${RCLONE_TPSLIMIT_BURST:-4}"
+  export RCLONE_DRIVE_PACER_MIN_SLEEP="${RCLONE_DRIVE_PACER_MIN_SLEEP:-250ms}"
   command -v restic >/dev/null || { echo "restic n'est pas installé" >&2; exit 1; }
+}
+
+# Options restic propres au dépôt : moins de connexions parallèles vers Google Drive.
+options_depot() {
+  [[ "$1" == rclone:* ]] && printf '%s\n' -o rclone.connections=2
+  return 0
+}
+
+sauvegarde_depot() {
+  local depot="$1" d
+  d="$(basename "$DATA")"
+  local -a opts
+  mapfile -t opts < <(options_depot "$depot")
+  ( cd "$DATA/.." && restic -r "$depot" "${opts[@]}" backup "$d" --host "$HOTE" --tag "$TAG" \
+      --exclude "$d/app.sqlite" --exclude "$d/app.sqlite-wal" --exclude "$d/app.sqlite-shm" \
+      --exclude "$d/sauvegarde-sqlite/*.tmp" )
 }
 
 init() {
@@ -83,17 +104,24 @@ sauvegarder() {
   local echecs=0
   for depot in $DEPOTS; do
     log "Sauvegarde vers $depot"
-    if ! ( cd "$DATA/.." && restic -r "$depot" backup "$(basename "$DATA")" --host "$HOTE" --tag "$TAG" \
-             --exclude "$(basename "$DATA")/app.sqlite" --exclude "$(basename "$DATA")/app.sqlite-wal" \
-             --exclude "$(basename "$DATA")/app.sqlite-shm" --exclude "$(basename "$DATA")/sauvegarde-sqlite/*.tmp" ); then
-      log "ÉCHEC de la sauvegarde vers $depot"; echecs=$((echecs + 1)); continue
+    if ! sauvegarde_depot "$depot"; then
+      if [[ "$depot" == rclone:* ]]; then
+        # Le quota de Google se compte par minute : attendre qu'il se libère, puis un second essai.
+        log "Échec vers $depot, nouvel essai dans ${ATTENTE_REESSAI:-600} s"
+        sleep "${ATTENTE_REESSAI:-600}"
+      fi
+      if [[ "$depot" != rclone:* ]] || ! sauvegarde_depot "$depot"; then
+        log "ÉCHEC de la sauvegarde vers $depot"; echecs=$((echecs + 1)); continue
+      fi
     fi
+    local -a opts
+    mapfile -t opts < <(options_depot "$depot")
     # shellcheck disable=SC2086
     if [[ "$(date +%u)" == 7 ]]; then      # dimanche : nettoyage et contrôle (plus lents sur Drive)
-      restic -r "$depot" forget --host "$HOTE" --tag "$TAG" $RETENTION --prune || echecs=$((echecs + 1))
-      restic -r "$depot" check --read-data-subset=5% || echecs=$((echecs + 1))
+      restic -r "$depot" "${opts[@]}" forget --host "$HOTE" --tag "$TAG" $RETENTION --prune || echecs=$((echecs + 1))
+      restic -r "$depot" "${opts[@]}" check --read-data-subset=5% || echecs=$((echecs + 1))
     else
-      restic -r "$depot" forget --host "$HOTE" --tag "$TAG" $RETENTION || echecs=$((echecs + 1))
+      restic -r "$depot" "${opts[@]}" forget --host "$HOTE" --tag "$TAG" $RETENTION || echecs=$((echecs + 1))
     fi
   done
   [[ $echecs -eq 0 ]] || { log "$echecs étape(s) en échec"; exit 1; }
