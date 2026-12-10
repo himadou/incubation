@@ -42,7 +42,9 @@ sauvegarder() {
   nom="dentiste-data-$(date +%F).tar.gz"
   archive="$LOCAL/$nom"
   etape="$(mktemp -d "$LOCAL/.etape.XXXXXX")"
-  trap 'rm -rf "$etape" "$archive.tmp"' EXIT
+  # Valeurs figées maintenant : à la sortie du script, les variables locales n'existent plus.
+  # shellcheck disable=SC2064
+  trap "rm -rf '$etape' '$archive.tmp'" EXIT
 
   if [[ -f "$DATA/app.sqlite" ]]; then
     log "Copie cohérente de la base SQLite"
