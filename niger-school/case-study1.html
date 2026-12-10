@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>case-study1</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <link href="data:text/css,%0A%2Emarkdown%2Dbody%7B%2D%2Dbase%2Dsize%2D16%3A1rem%3B%2D%2Dbase%2Dsize%2D24%3A1%2E5rem%3B%2D%2Dbase%2Dsize%2D4%3A0%2E25rem%3B%2D%2Dbase%2Dsize%2D40%3A2%2E5rem%3B%2D%2Dbase%2Dsize%2D8%3A0%2E5rem%3B%2D%2Dbase%2Dtext%2Dweight%2Dmedium%3A500%3B%2D%2Dbase%2Dtext%2Dweight%2Dnormal%3A400%3B%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%3A600%3B%2D%2DfontStack%2Dmonospace%3Aui%2Dmonospace%2CSFMono%2DRegular%2CSF%20Mono%2CMenlo%2CConsolas%2CLiberation%20Mono%2Cmonospace%3B%2D%2DfontStack%2DsansSerif%3A%2Dapple%2Dsystem%2CBlinkMacSystemFont%2C%22Segoe%20UI%22%2C%22Noto%20Sans%22%2CHelvetica%2CArial%2Csans%2Dserif%2C%22Apple%20Color%20Emoji%22%2C%22Segoe%20UI%20Emoji%22%3B%2D%2DfgColor%2Daccent%3AHighlight%7D%40media%20%28prefers%2Dcolor%2Dscheme%3Adark%29%7B%2Emarkdown%2Dbody%2C%5Bdata%2Dtheme%3Ddark%5D%7Bcolor%2Dscheme%3Adark%3B%2D%2DfgColor%2Daccent%3A%234493f8%3B%2D%2DbgColor%2Dattention%2Dmuted%3A%23bb800926%3B%2D%2DbgColor%2Ddefault%3A%230d1117%3B%2D%2DbgColor%2Dmuted%3A%23151b23%3B%2D%2DbgColor%2Dneutral%2Dmuted%3A%23656c7633%3B%2D%2DborderColor%2Daccent%2Demphasis%3A%231f6feb%3B%2D%2DborderColor%2Dattention%2Demphasis%3A%239e6a03%3B%2D%2DborderColor%2Ddanger%2Demphasis%3A%23da3633%3B%2D%2DborderColor%2Ddefault%3A%233d444d%3B%2D%2DborderColor%2Ddone%2Demphasis%3A%238957e5%3B%2D%2DborderColor%2Dsuccess%2Demphasis%3A%23238636%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dbrackethighlighter%2Dangle%3A%239198a1%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dbrackethighlighter%2Dunmatched%3A%23f85149%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcarriage%2Dreturn%2Dbg%3A%23b62324%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcarriage%2Dreturn%2Dtext%3A%23f0f6fc%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcomment%3A%239198a1%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dconstant%3A%2379c0ff%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dconstant%2Dother%2Dreference%2Dlink%3A%23a5d6ff%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dentity%3A%23d2a8ff%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dentity%2Dtag%3A%237ee787%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dkeyword%3A%23ff7b72%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dbold%3A%23f0f6fc%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dchanged%2Dbg%3A%235a1e02%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dchanged%2Dtext%3A%23ffdfb6%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ddeleted%2Dbg%3A%2367060c%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ddeleted%2Dtext%3A%23ffdcd7%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dheading%3A%231f6feb%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dignored%2Dbg%3A%231158c7%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dignored%2Dtext%3A%23f0f6fc%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dinserted%2Dbg%3A%23033a16%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dinserted%2Dtext%3A%23aff5b4%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ditalic%3A%23f0f6fc%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dlist%3A%23f2cc60%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmeta%2Ddiff%2Drange%3A%23d2a8ff%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstorage%2Dmodifier%2Dimport%3A%23f0f6fc%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstring%3A%23a5d6ff%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstring%2Dregexp%3A%237ee787%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dsublimelinter%2Dgutter%2Dmark%3A%233d444d%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dvariable%3A%23ffa657%3B%2D%2DfgColor%2Dattention%3A%23d29922%3B%2D%2DfgColor%2Ddanger%3A%23f85149%3B%2D%2DfgColor%2Ddefault%3A%23f0f6fc%3B%2D%2DfgColor%2Ddone%3A%23ab7df8%3B%2D%2DfgColor%2Dmuted%3A%239198a1%3B%2D%2DfgColor%2Dsuccess%3A%233fb950%3B%2D%2DborderColor%2Dmuted%3A%233d444db3%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dinvalid%2Dillegal%2Dbg%3Avar%28%2D%2DbgColor%2Ddanger%2Dmuted%29%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dinvalid%2Dillegal%2Dtext%3Avar%28%2D%2DfgColor%2Ddanger%29%3B%2D%2Dfocus%2DoutlineColor%3Avar%28%2D%2DborderColor%2Daccent%2Demphasis%29%3B%2D%2DborderColor%2Dneutral%2Dmuted%3Avar%28%2D%2DborderColor%2Dmuted%29%7D%7D%40media%20%28prefers%2Dcolor%2Dscheme%3Alight%29%7B%2Emarkdown%2Dbody%2C%5Bdata%2Dtheme%3Dlight%5D%7Bcolor%2Dscheme%3Alight%3B%2D%2DfgColor%2Ddanger%3A%23d1242f%3B%2D%2DbgColor%2Dattention%2Dmuted%3A%23fff8c5%3B%2D%2DbgColor%2Dmuted%3A%23f6f8fa%3B%2D%2DbgColor%2Dneutral%2Dmuted%3A%23818b981f%3B%2D%2DborderColor%2Daccent%2Demphasis%3A%230969da%3B%2D%2DborderColor%2Dattention%2Demphasis%3A%239a6700%3B%2D%2DborderColor%2Ddanger%2Demphasis%3A%23cf222e%3B%2D%2DborderColor%2Ddefault%3A%23d1d9e0%3B%2D%2DborderColor%2Ddone%2Demphasis%3A%238250df%3B%2D%2DborderColor%2Dsuccess%2Demphasis%3A%231a7f37%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dbrackethighlighter%2Dangle%3A%2359636e%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dbrackethighlighter%2Dunmatched%3A%2382071e%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcarriage%2Dreturn%2Dbg%3A%23cf222e%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcarriage%2Dreturn%2Dtext%3A%23f6f8fa%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcomment%3A%2359636e%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dconstant%3A%230550ae%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dconstant%2Dother%2Dreference%2Dlink%3A%230a3069%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dentity%3A%236639ba%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dentity%2Dtag%3A%230550ae%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dinvalid%2Dillegal%2Dtext%3Avar%28%2D%2DfgColor%2Ddanger%29%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dkeyword%3A%23cf222e%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dchanged%2Dbg%3A%23ffd8b5%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dchanged%2Dtext%3A%23953800%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ddeleted%2Dbg%3A%23ffebe9%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ddeleted%2Dtext%3A%2382071e%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dheading%3A%230550ae%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dignored%2Dbg%3A%230550ae%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dignored%2Dtext%3A%23d1d9e0%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dinserted%2Dbg%3A%23dafbe1%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dinserted%2Dtext%3A%23116329%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dlist%3A%233b2300%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmeta%2Ddiff%2Drange%3A%238250df%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstring%3A%230a3069%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstring%2Dregexp%3A%23116329%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dsublimelinter%2Dgutter%2Dmark%3A%23818b98%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dvariable%3A%23953800%3B%2D%2DfgColor%2Daccent%3A%230969da%3B%2D%2DfgColor%2Dattention%3A%239a6700%3B%2D%2DfgColor%2Ddone%3A%238250df%3B%2D%2DfgColor%2Dmuted%3A%2359636e%3B%2D%2DfgColor%2Dsuccess%3A%231a7f37%3B%2D%2DbgColor%2Ddefault%3A%23ffffff%3B%2D%2DborderColor%2Dmuted%3A%23d1d9e0b3%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dinvalid%2Dillegal%2Dbg%3Avar%28%2D%2DbgColor%2Ddanger%2Dmuted%29%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dbold%3A%231f2328%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ditalic%3A%231f2328%3B%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstorage%2Dmodifier%2Dimport%3A%231f2328%3B%2D%2DfgColor%2Ddefault%3A%231f2328%3B%2D%2Dfocus%2DoutlineColor%3Avar%28%2D%2DborderColor%2Daccent%2Demphasis%29%3B%2D%2DborderColor%2Dneutral%2Dmuted%3Avar%28%2D%2DborderColor%2Dmuted%29%7D%7D%2Emarkdown%2Dbody%7B%2Dms%2Dtext%2Dsize%2Dadjust%3A100%25%3B%2Dwebkit%2Dtext%2Dsize%2Dadjust%3A100%25%3Bmargin%3A0%3Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dnormal%2C400%29%3Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%3Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Ddefault%29%3Bfont%2Dfamily%3Avar%28%2D%2DfontStack%2DsansSerif%2C%20%2Dapple%2Dsystem%2C%20BlinkMacSystemFont%2C%20%22Segoe%20UI%22%2C%20%22Noto%20Sans%22%2C%20Helvetica%2C%20Arial%2C%20sans%2Dserif%2C%20%22Apple%20Color%20Emoji%22%2C%20%22Segoe%20UI%20Emoji%22%29%3Bfont%2Dsize%3A16px%3Bline%2Dheight%3A1%2E5%3Bword%2Dwrap%3Abreak%2Dword%7D%2Emarkdown%2Dbody%20a%7Btext%2Ddecoration%3Aunderline%3Btext%2Dunderline%2Doffset%3A%2E2rem%7D%2Emarkdown%2Dbody%20%2Eocticon%7Bdisplay%3Ainline%2Dblock%3Bfill%3AcurrentColor%3Bvertical%2Dalign%3Atext%2Dbottom%7D%2Emarkdown%2Dbody%20h1%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%3Abefore%2C%2Emarkdown%2Dbody%20h2%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%3Abefore%2C%2Emarkdown%2Dbody%20h3%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%3Abefore%2C%2Emarkdown%2Dbody%20h4%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%3Abefore%2C%2Emarkdown%2Dbody%20h5%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%3Abefore%2C%2Emarkdown%2Dbody%20h6%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%3Abefore%7Bwidth%3A16px%3Bheight%3A16px%3Bcontent%3A%27%20%27%3Bdisplay%3Ainline%2Dblock%3Bbackground%2Dcolor%3AcurrentColor%3B%2Dwebkit%2Dmask%2Dimage%3Aurl%28%22data%3Aimage%2Fsvg%2Bxml%2C%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww%2Ew3%2Eorg%2F2000%2Fsvg%27%20viewBox%3D%270%200%2016%2016%27%20version%3D%271%2E1%27%20aria%2Dhidden%3D%27true%27%3E%3Cpath%20fill%2Drule%3D%27evenodd%27%20d%3D%27M7%2E775%203%2E275a%2E75%2E75%200%20001%2E06%201%2E06l1%2E25%2D1%2E25a2%202%200%20112%2E83%202%2E83l%2D2%2E5%202%2E5a2%202%200%2001%2D2%2E83%200%20%2E75%2E75%200%2000%2D1%2E06%201%2E06%203%2E5%203%2E5%200%20004%2E95%200l2%2E5%2D2%2E5a3%2E5%203%2E5%200%2000%2D4%2E95%2D4%2E95l%2D1%2E25%201%2E25zm%2D4%2E69%209%2E64a2%202%200%20010%2D2%2E83l2%2E5%2D2%2E5a2%202%200%20012%2E83%200%20%2E75%2E75%200%20001%2E06%2D1%2E06%203%2E5%203%2E5%200%2000%2D4%2E95%200l%2D2%2E5%202%2E5a3%2E5%203%2E5%200%20004%2E95%204%2E95l1%2E25%2D1%2E25a%2E75%2E75%200%2000%2D1%2E06%2D1%2E06l%2D1%2E25%201%2E25a2%202%200%2001%2D2%2E83%200z%27%3E%3C%2Fpath%3E%3C%2Fsvg%3E%22%29%3Bmask%2Dimage%3Aurl%28%22data%3Aimage%2Fsvg%2Bxml%2C%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww%2Ew3%2Eorg%2F2000%2Fsvg%27%20viewBox%3D%270%200%2016%2016%27%20version%3D%271%2E1%27%20aria%2Dhidden%3D%27true%27%3E%3Cpath%20fill%2Drule%3D%27evenodd%27%20d%3D%27M7%2E775%203%2E275a%2E75%2E75%200%20001%2E06%201%2E06l1%2E25%2D1%2E25a2%202%200%20112%2E83%202%2E83l%2D2%2E5%202%2E5a2%202%200%2001%2D2%2E83%200%20%2E75%2E75%200%2000%2D1%2E06%201%2E06%203%2E5%203%2E5%200%20004%2E95%200l2%2E5%2D2%2E5a3%2E5%203%2E5%200%2000%2D4%2E95%2D4%2E95l%2D1%2E25%201%2E25zm%2D4%2E69%209%2E64a2%202%200%20010%2D2%2E83l2%2E5%2D2%2E5a2%202%200%20012%2E83%200%20%2E75%2E75%200%20001%2E06%2D1%2E06%203%2E5%203%2E5%200%2000%2D4%2E95%200l%2D2%2E5%202%2E5a3%2E5%203%2E5%200%20004%2E95%204%2E95l1%2E25%2D1%2E25a%2E75%2E75%200%2000%2D1%2E06%2D1%2E06l%2D1%2E25%201%2E25a2%202%200%2001%2D2%2E83%200z%27%3E%3C%2Fpath%3E%3C%2Fsvg%3E%22%29%7D%2Emarkdown%2Dbody%20details%2C%2Emarkdown%2Dbody%20figcaption%2C%2Emarkdown%2Dbody%20figure%7Bdisplay%3Ablock%7D%2Emarkdown%2Dbody%20summary%7Bdisplay%3Alist%2Ditem%7D%2Emarkdown%2Dbody%20%5Bhidden%5D%7Bdisplay%3Anone%21important%7D%2Emarkdown%2Dbody%20a%7Bbackground%2Dcolor%3Argba%280%2C0%2C0%2C0%29%3Bcolor%3Avar%28%2D%2DfgColor%2Daccent%29%3Btext%2Ddecoration%3Anone%7D%2Emarkdown%2Dbody%20abbr%5Btitle%5D%7Bborder%2Dbottom%3Anone%3B%2Dwebkit%2Dtext%2Ddecoration%3Aunderline%20dotted%3Btext%2Ddecoration%3Aunderline%20dotted%7D%2Emarkdown%2Dbody%20b%2C%2Emarkdown%2Dbody%20strong%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%7D%2Emarkdown%2Dbody%20dfn%7Bfont%2Dstyle%3Aitalic%7D%2Emarkdown%2Dbody%20h1%7Bmargin%3A%2E67em%200%3Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bpadding%2Dbottom%3A%2E3em%3Bfont%2Dsize%3A2em%3Bborder%2Dbottom%3A1px%20solid%20var%28%2D%2DborderColor%2Dmuted%29%7D%2Emarkdown%2Dbody%20mark%7Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Dattention%2Dmuted%29%3Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20small%7Bfont%2Dsize%3A90%25%7D%2Emarkdown%2Dbody%20sub%2C%2Emarkdown%2Dbody%20sup%7Bfont%2Dsize%3A75%25%3Bline%2Dheight%3A0%3Bposition%3Arelative%3Bvertical%2Dalign%3Abaseline%7D%2Emarkdown%2Dbody%20sub%7Bbottom%3A%2D%2E25em%7D%2Emarkdown%2Dbody%20sup%7Btop%3A%2D%2E5em%7D%2Emarkdown%2Dbody%20img%7Bborder%2Dstyle%3Anone%3Bmax%2Dwidth%3A100%25%3Bbox%2Dsizing%3Acontent%2Dbox%7D%2Emarkdown%2Dbody%20code%2C%2Emarkdown%2Dbody%20kbd%2C%2Emarkdown%2Dbody%20pre%2C%2Emarkdown%2Dbody%20samp%7Bfont%2Dfamily%3Amonospace%3Bfont%2Dsize%3A1em%7D%2Emarkdown%2Dbody%20figure%7Bmargin%3A1em%20var%28%2D%2Dbase%2Dsize%2D40%29%7D%2Emarkdown%2Dbody%20hr%7Bbox%2Dsizing%3Acontent%2Dbox%3Boverflow%3Ahidden%3Bbackground%3Argba%280%2C0%2C0%2C0%29%3Bborder%2Dbottom%3A1px%20solid%20var%28%2D%2DborderColor%2Dmuted%29%3Bheight%3A%2E25em%3Bpadding%3A0%3Bmargin%3Avar%28%2D%2Dbase%2Dsize%2D24%29%200%3Bbackground%2Dcolor%3Avar%28%2D%2DborderColor%2Ddefault%29%3Bborder%3A0%7D%2Emarkdown%2Dbody%20input%7Bfont%3Ainherit%3Bmargin%3A0%3Boverflow%3Avisible%3Bfont%2Dfamily%3Ainherit%3Bfont%2Dsize%3Ainherit%3Bline%2Dheight%3Ainherit%7D%2Emarkdown%2Dbody%20%5Btype%3Dbutton%5D%2C%2Emarkdown%2Dbody%20%5Btype%3Dreset%5D%2C%2Emarkdown%2Dbody%20%5Btype%3Dsubmit%5D%7B%2Dwebkit%2Dappearance%3Abutton%3Bappearance%3Abutton%7D%2Emarkdown%2Dbody%20%5Btype%3Dcheckbox%5D%2C%2Emarkdown%2Dbody%20%5Btype%3Dradio%5D%7Bbox%2Dsizing%3Aborder%2Dbox%3Bpadding%3A0%7D%2Emarkdown%2Dbody%20%5Btype%3Dnumber%5D%3A%3A%2Dwebkit%2Dinner%2Dspin%2Dbutton%2C%2Emarkdown%2Dbody%20%5Btype%3Dnumber%5D%3A%3A%2Dwebkit%2Douter%2Dspin%2Dbutton%7Bheight%3Aauto%7D%2Emarkdown%2Dbody%20%5Btype%3Dsearch%5D%3A%3A%2Dwebkit%2Dsearch%2Dcancel%2Dbutton%2C%2Emarkdown%2Dbody%20%5Btype%3Dsearch%5D%3A%3A%2Dwebkit%2Dsearch%2Ddecoration%7B%2Dwebkit%2Dappearance%3Anone%3Bappearance%3Anone%7D%2Emarkdown%2Dbody%20%3A%3A%2Dwebkit%2Dinput%2Dplaceholder%7Bcolor%3Ainherit%3Bopacity%3A%2E54%7D%2Emarkdown%2Dbody%20%3A%3A%2Dwebkit%2Dfile%2Dupload%2Dbutton%7B%2Dwebkit%2Dappearance%3Abutton%3Bappearance%3Abutton%3Bfont%3Ainherit%7D%2Emarkdown%2Dbody%20a%3Ahover%7Btext%2Ddecoration%3Aunderline%7D%2Emarkdown%2Dbody%20%3A%3Aplaceholder%7Bcolor%3Avar%28%2D%2DfgColor%2Dmuted%29%3Bopacity%3A1%7D%2Emarkdown%2Dbody%20hr%3A%3Abefore%7Bdisplay%3Atable%3Bcontent%3A%22%22%7D%2Emarkdown%2Dbody%20hr%3A%3Aafter%7Bdisplay%3Atable%3Bclear%3Aboth%3Bcontent%3A%22%22%7D%2Emarkdown%2Dbody%20table%7Bborder%2Dspacing%3A0%3Bborder%2Dcollapse%3Acollapse%3Bdisplay%3Ablock%3Bwidth%3Amax%2Dcontent%3Bmax%2Dwidth%3A100%25%3Boverflow%3Aauto%3Bfont%2Dvariant%3Atabular%2Dnums%7D%2Emarkdown%2Dbody%20td%2C%2Emarkdown%2Dbody%20th%7Bpadding%3A0%7D%2Emarkdown%2Dbody%20details%20summary%7Bcursor%3Apointer%7D%2Emarkdown%2Dbody%20%5Brole%3Dbutton%5D%3Afocus%2C%2Emarkdown%2Dbody%20a%3Afocus%2C%2Emarkdown%2Dbody%20input%5Btype%3Dcheckbox%5D%3Afocus%2C%2Emarkdown%2Dbody%20input%5Btype%3Dradio%5D%3Afocus%7Boutline%3A2px%20solid%20var%28%2D%2Dfocus%2DoutlineColor%29%3Boutline%2Doffset%3A%2D2px%3Bbox%2Dshadow%3Anone%7D%2Emarkdown%2Dbody%20%5Brole%3Dbutton%5D%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20a%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20input%5Btype%3Dcheckbox%5D%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20input%5Btype%3Dradio%5D%3Afocus%3Anot%28%3Afocus%2Dvisible%29%7Boutline%3Asolid%201px%20rgba%280%2C0%2C0%2C0%29%7D%2Emarkdown%2Dbody%20%5Brole%3Dbutton%5D%3Afocus%2Dvisible%2C%2Emarkdown%2Dbody%20a%3Afocus%2Dvisible%2C%2Emarkdown%2Dbody%20input%5Btype%3Dcheckbox%5D%3Afocus%2Dvisible%2C%2Emarkdown%2Dbody%20input%5Btype%3Dradio%5D%3Afocus%2Dvisible%7Boutline%3A2px%20solid%20var%28%2D%2Dfocus%2DoutlineColor%29%3Boutline%2Doffset%3A%2D2px%3Bbox%2Dshadow%3Anone%7D%2Emarkdown%2Dbody%20a%3Anot%28%5Bclass%5D%29%3Afocus%2C%2Emarkdown%2Dbody%20a%3Anot%28%5Bclass%5D%29%3Afocus%2Dvisible%2C%2Emarkdown%2Dbody%20input%5Btype%3Dcheckbox%5D%3Afocus%2C%2Emarkdown%2Dbody%20input%5Btype%3Dcheckbox%5D%3Afocus%2Dvisible%2C%2Emarkdown%2Dbody%20input%5Btype%3Dradio%5D%3Afocus%2C%2Emarkdown%2Dbody%20input%5Btype%3Dradio%5D%3Afocus%2Dvisible%7Boutline%2Doffset%3A0%7D%2Emarkdown%2Dbody%20kbd%7Bdisplay%3Ainline%2Dblock%3Bpadding%3Avar%28%2D%2Dbase%2Dsize%2D4%29%3Bfont%3A11px%20var%28%2D%2DfontStack%2Dmonospace%2C%20ui%2Dmonospace%2C%20SFMono%2DRegular%2C%20SF%20Mono%2C%20Menlo%2C%20Consolas%2C%20Liberation%20Mono%2C%20monospace%29%3Bline%2Dheight%3A10px%3Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%3Bvertical%2Dalign%3Amiddle%3Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Dmuted%29%3Bborder%3Asolid%201px%20var%28%2D%2DborderColor%2Dneutral%2Dmuted%29%3Bborder%2Dbottom%2Dcolor%3Avar%28%2D%2DborderColor%2Dneutral%2Dmuted%29%3Bborder%2Dradius%3A6px%3Bbox%2Dshadow%3Ainset%200%20%2D1px%200%20var%28%2D%2DborderColor%2Dneutral%2Dmuted%29%7D%2Emarkdown%2Dbody%20h1%2C%2Emarkdown%2Dbody%20h2%2C%2Emarkdown%2Dbody%20h3%2C%2Emarkdown%2Dbody%20h4%2C%2Emarkdown%2Dbody%20h5%2C%2Emarkdown%2Dbody%20h6%7Bmargin%2Dtop%3Avar%28%2D%2Dbase%2Dsize%2D24%29%3Bmargin%2Dbottom%3Avar%28%2D%2Dbase%2Dsize%2D16%29%3Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bline%2Dheight%3A1%2E25%7D%2Emarkdown%2Dbody%20h2%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bpadding%2Dbottom%3A%2E3em%3Bfont%2Dsize%3A1%2E5em%3Bborder%2Dbottom%3A1px%20solid%20var%28%2D%2DborderColor%2Dmuted%29%7D%2Emarkdown%2Dbody%20h3%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bfont%2Dsize%3A1%2E25em%7D%2Emarkdown%2Dbody%20h4%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bfont%2Dsize%3A1em%7D%2Emarkdown%2Dbody%20h5%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bfont%2Dsize%3A%2E875em%7D%2Emarkdown%2Dbody%20h6%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bfont%2Dsize%3A%2E85em%3Bcolor%3Avar%28%2D%2DfgColor%2Dmuted%29%7D%2Emarkdown%2Dbody%20p%7Bmargin%2Dtop%3A0%3Bmargin%2Dbottom%3A10px%7D%2Emarkdown%2Dbody%20blockquote%7Bmargin%3A0%3Bpadding%3A0%201em%3Bcolor%3Avar%28%2D%2DfgColor%2Dmuted%29%3Bborder%2Dleft%3A%2E25em%20solid%20var%28%2D%2DborderColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20ol%2C%2Emarkdown%2Dbody%20ul%7Bmargin%2Dtop%3A0%3Bmargin%2Dbottom%3A0%3Bpadding%2Dleft%3A2em%7D%2Emarkdown%2Dbody%20ol%20ol%2C%2Emarkdown%2Dbody%20ul%20ol%7Blist%2Dstyle%2Dtype%3Alower%2Droman%7D%2Emarkdown%2Dbody%20ol%20ol%20ol%2C%2Emarkdown%2Dbody%20ol%20ul%20ol%2C%2Emarkdown%2Dbody%20ul%20ol%20ol%2C%2Emarkdown%2Dbody%20ul%20ul%20ol%7Blist%2Dstyle%2Dtype%3Alower%2Dalpha%7D%2Emarkdown%2Dbody%20dd%7Bmargin%2Dleft%3A0%7D%2Emarkdown%2Dbody%20code%2C%2Emarkdown%2Dbody%20samp%2C%2Emarkdown%2Dbody%20tt%7Bfont%2Dfamily%3Avar%28%2D%2DfontStack%2Dmonospace%2C%20ui%2Dmonospace%2C%20SFMono%2DRegular%2C%20SF%20Mono%2C%20Menlo%2C%20Consolas%2C%20Liberation%20Mono%2C%20monospace%29%3Bfont%2Dsize%3A12px%7D%2Emarkdown%2Dbody%20pre%7Bmargin%2Dtop%3A0%3Bmargin%2Dbottom%3A0%3Bfont%2Dfamily%3Avar%28%2D%2DfontStack%2Dmonospace%2C%20ui%2Dmonospace%2C%20SFMono%2DRegular%2C%20SF%20Mono%2C%20Menlo%2C%20Consolas%2C%20Liberation%20Mono%2C%20monospace%29%3Bfont%2Dsize%3A12px%3Bword%2Dwrap%3Anormal%7D%2Emarkdown%2Dbody%20%2Eocticon%7Bdisplay%3Ainline%2Dblock%3Boverflow%3Avisible%21important%3Bvertical%2Dalign%3Atext%2Dbottom%3Bfill%3AcurrentColor%7D%2Emarkdown%2Dbody%20input%3A%3A%2Dwebkit%2Dinner%2Dspin%2Dbutton%2C%2Emarkdown%2Dbody%20input%3A%3A%2Dwebkit%2Douter%2Dspin%2Dbutton%7Bmargin%3A0%3Bappearance%3Anone%7D%2Emarkdown%2Dbody%20%2Emr%2D2%7Bmargin%2Dright%3Avar%28%2D%2Dbase%2Dsize%2D8%2C8px%29%21important%7D%2Emarkdown%2Dbody%3A%3Abefore%7Bdisplay%3Atable%3Bcontent%3A%22%22%7D%2Emarkdown%2Dbody%3A%3Aafter%7Bdisplay%3Atable%3Bclear%3Aboth%3Bcontent%3A%22%22%7D%2Emarkdown%2Dbody%3E%3Afirst%2Dchild%7Bmargin%2Dtop%3A0%21important%7D%2Emarkdown%2Dbody%3E%3Alast%2Dchild%7Bmargin%2Dbottom%3A0%21important%7D%2Emarkdown%2Dbody%20a%3Anot%28%5Bhref%5D%29%7Bcolor%3Ainherit%3Btext%2Ddecoration%3Anone%7D%2Emarkdown%2Dbody%20%2Eabsent%7Bcolor%3Avar%28%2D%2DfgColor%2Ddanger%29%7D%2Emarkdown%2Dbody%20%2Eanchor%7Bfloat%3Aleft%3Bpadding%2Dright%3Avar%28%2D%2Dbase%2Dsize%2D4%29%3Bmargin%2Dleft%3A%2D20px%3Bline%2Dheight%3A1%7D%2Emarkdown%2Dbody%20%2Eanchor%3Afocus%7Boutline%3A0%7D%2Emarkdown%2Dbody%20blockquote%2C%2Emarkdown%2Dbody%20details%2C%2Emarkdown%2Dbody%20dl%2C%2Emarkdown%2Dbody%20ol%2C%2Emarkdown%2Dbody%20p%2C%2Emarkdown%2Dbody%20pre%2C%2Emarkdown%2Dbody%20table%2C%2Emarkdown%2Dbody%20ul%7Bmargin%2Dtop%3A0%3Bmargin%2Dbottom%3Avar%28%2D%2Dbase%2Dsize%2D16%29%7D%2Emarkdown%2Dbody%20blockquote%3E%3Afirst%2Dchild%7Bmargin%2Dtop%3A0%7D%2Emarkdown%2Dbody%20blockquote%3E%3Alast%2Dchild%7Bmargin%2Dbottom%3A0%7D%2Emarkdown%2Dbody%20h1%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h2%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h3%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h4%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h5%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h6%20%2Eocticon%2Dlink%7Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%3Bvertical%2Dalign%3Amiddle%3Bvisibility%3Ahidden%7D%2Emarkdown%2Dbody%20h1%3Ahover%20%2Eanchor%2C%2Emarkdown%2Dbody%20h2%3Ahover%20%2Eanchor%2C%2Emarkdown%2Dbody%20h3%3Ahover%20%2Eanchor%2C%2Emarkdown%2Dbody%20h4%3Ahover%20%2Eanchor%2C%2Emarkdown%2Dbody%20h5%3Ahover%20%2Eanchor%2C%2Emarkdown%2Dbody%20h6%3Ahover%20%2Eanchor%7Btext%2Ddecoration%3Anone%7D%2Emarkdown%2Dbody%20h1%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h2%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h3%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h4%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h5%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%2C%2Emarkdown%2Dbody%20h6%3Ahover%20%2Eanchor%20%2Eocticon%2Dlink%7Bvisibility%3Avisible%7D%2Emarkdown%2Dbody%20h1%20code%2C%2Emarkdown%2Dbody%20h1%20tt%2C%2Emarkdown%2Dbody%20h2%20code%2C%2Emarkdown%2Dbody%20h2%20tt%2C%2Emarkdown%2Dbody%20h3%20code%2C%2Emarkdown%2Dbody%20h3%20tt%2C%2Emarkdown%2Dbody%20h4%20code%2C%2Emarkdown%2Dbody%20h4%20tt%2C%2Emarkdown%2Dbody%20h5%20code%2C%2Emarkdown%2Dbody%20h5%20tt%2C%2Emarkdown%2Dbody%20h6%20code%2C%2Emarkdown%2Dbody%20h6%20tt%7Bpadding%3A0%20%2E2em%3Bfont%2Dsize%3Ainherit%7D%2Emarkdown%2Dbody%20summary%20h1%2C%2Emarkdown%2Dbody%20summary%20h2%2C%2Emarkdown%2Dbody%20summary%20h3%2C%2Emarkdown%2Dbody%20summary%20h4%2C%2Emarkdown%2Dbody%20summary%20h5%2C%2Emarkdown%2Dbody%20summary%20h6%7Bdisplay%3Ainline%2Dblock%7D%2Emarkdown%2Dbody%20summary%20h1%20%2Eanchor%2C%2Emarkdown%2Dbody%20summary%20h2%20%2Eanchor%2C%2Emarkdown%2Dbody%20summary%20h3%20%2Eanchor%2C%2Emarkdown%2Dbody%20summary%20h4%20%2Eanchor%2C%2Emarkdown%2Dbody%20summary%20h5%20%2Eanchor%2C%2Emarkdown%2Dbody%20summary%20h6%20%2Eanchor%7Bmargin%2Dleft%3A%2D40px%7D%2Emarkdown%2Dbody%20summary%20h1%2C%2Emarkdown%2Dbody%20summary%20h2%7Bpadding%2Dbottom%3A0%3Bborder%2Dbottom%3A0%7D%2Emarkdown%2Dbody%20ol%2Eno%2Dlist%2C%2Emarkdown%2Dbody%20ul%2Eno%2Dlist%7Bpadding%3A0%3Blist%2Dstyle%2Dtype%3Anone%7D%2Emarkdown%2Dbody%20ol%5Btype%3D%22a%20s%22%5D%7Blist%2Dstyle%2Dtype%3Alower%2Dalpha%7D%2Emarkdown%2Dbody%20ol%5Btype%3D%22A%20s%22%5D%7Blist%2Dstyle%2Dtype%3Aupper%2Dalpha%7D%2Emarkdown%2Dbody%20ol%5Btype%3D%22i%20s%22%5D%7Blist%2Dstyle%2Dtype%3Alower%2Droman%7D%2Emarkdown%2Dbody%20ol%5Btype%3D%22I%20s%22%5D%7Blist%2Dstyle%2Dtype%3Aupper%2Droman%7D%2Emarkdown%2Dbody%20ol%5Btype%3D%221%22%5D%7Blist%2Dstyle%2Dtype%3Adecimal%7D%2Emarkdown%2Dbody%20div%3Eol%3Anot%28%5Btype%5D%29%7Blist%2Dstyle%2Dtype%3Adecimal%7D%2Emarkdown%2Dbody%20ol%20ol%2C%2Emarkdown%2Dbody%20ol%20ul%2C%2Emarkdown%2Dbody%20ul%20ol%2C%2Emarkdown%2Dbody%20ul%20ul%7Bmargin%2Dtop%3A0%3Bmargin%2Dbottom%3A0%7D%2Emarkdown%2Dbody%20li%3Ep%7Bmargin%2Dtop%3Avar%28%2D%2Dbase%2Dsize%2D16%29%7D%2Emarkdown%2Dbody%20li%2Bli%7Bmargin%2Dtop%3A%2E25em%7D%2Emarkdown%2Dbody%20dl%7Bpadding%3A0%7D%2Emarkdown%2Dbody%20dl%20dt%7Bpadding%3A0%3Bmargin%2Dtop%3Avar%28%2D%2Dbase%2Dsize%2D16%29%3Bfont%2Dsize%3A1em%3Bfont%2Dstyle%3Aitalic%3Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%7D%2Emarkdown%2Dbody%20dl%20dd%7Bpadding%3A0%20var%28%2D%2Dbase%2Dsize%2D16%29%3Bmargin%2Dbottom%3Avar%28%2D%2Dbase%2Dsize%2D16%29%7D%2Emarkdown%2Dbody%20table%20th%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%7D%2Emarkdown%2Dbody%20table%20td%2C%2Emarkdown%2Dbody%20table%20th%7Bpadding%3A6px%2013px%3Bborder%3A1px%20solid%20var%28%2D%2DborderColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20table%20td%3E%3Alast%2Dchild%7Bmargin%2Dbottom%3A0%7D%2Emarkdown%2Dbody%20table%20tr%7Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Ddefault%29%3Bborder%2Dtop%3A1px%20solid%20var%28%2D%2DborderColor%2Dmuted%29%7D%2Emarkdown%2Dbody%20table%20tr%3Anth%2Dchild%282n%29%7Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Dmuted%29%7D%2Emarkdown%2Dbody%20table%20img%7Bbackground%2Dcolor%3Argba%280%2C0%2C0%2C0%29%7D%2Emarkdown%2Dbody%20img%5Balign%3Dright%5D%7Bpadding%2Dleft%3A20px%7D%2Emarkdown%2Dbody%20img%5Balign%3Dleft%5D%7Bpadding%2Dright%3A20px%7D%2Emarkdown%2Dbody%20%2Eemoji%7Bmax%2Dwidth%3Anone%3Bvertical%2Dalign%3Atext%2Dtop%3Bbackground%2Dcolor%3Argba%280%2C0%2C0%2C0%29%7D%2Emarkdown%2Dbody%20span%2Eframe%7Bdisplay%3Ablock%3Boverflow%3Ahidden%7D%2Emarkdown%2Dbody%20span%2Eframe%3Espan%7Bdisplay%3Ablock%3Bfloat%3Aleft%3Bwidth%3Aauto%3Bpadding%3A7px%3Bmargin%3A13px%200%200%3Boverflow%3Ahidden%3Bborder%3A1px%20solid%20var%28%2D%2DborderColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20span%2Eframe%20span%20img%7Bdisplay%3Ablock%3Bfloat%3Aleft%7D%2Emarkdown%2Dbody%20span%2Eframe%20span%20span%7Bdisplay%3Ablock%3Bpadding%3A5px%200%200%3Bclear%3Aboth%3Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20span%2Ealign%2Dcenter%7Bdisplay%3Ablock%3Boverflow%3Ahidden%3Bclear%3Aboth%7D%2Emarkdown%2Dbody%20span%2Ealign%2Dcenter%3Espan%7Bdisplay%3Ablock%3Bmargin%3A13px%20auto%200%3Boverflow%3Ahidden%3Btext%2Dalign%3Acenter%7D%2Emarkdown%2Dbody%20span%2Ealign%2Dcenter%20span%20img%7Bmargin%3A0%20auto%3Btext%2Dalign%3Acenter%7D%2Emarkdown%2Dbody%20span%2Ealign%2Dright%7Bdisplay%3Ablock%3Boverflow%3Ahidden%3Bclear%3Aboth%7D%2Emarkdown%2Dbody%20span%2Ealign%2Dright%3Espan%7Bdisplay%3Ablock%3Bmargin%3A13px%200%200%3Boverflow%3Ahidden%3Btext%2Dalign%3Aright%7D%2Emarkdown%2Dbody%20span%2Ealign%2Dright%20span%20img%7Bmargin%3A0%3Btext%2Dalign%3Aright%7D%2Emarkdown%2Dbody%20span%2Efloat%2Dleft%7Bdisplay%3Ablock%3Bfloat%3Aleft%3Bmargin%2Dright%3A13px%3Boverflow%3Ahidden%7D%2Emarkdown%2Dbody%20span%2Efloat%2Dleft%20span%7Bmargin%3A13px%200%200%7D%2Emarkdown%2Dbody%20span%2Efloat%2Dright%7Bdisplay%3Ablock%3Bfloat%3Aright%3Bmargin%2Dleft%3A13px%3Boverflow%3Ahidden%7D%2Emarkdown%2Dbody%20span%2Efloat%2Dright%3Espan%7Bdisplay%3Ablock%3Bmargin%3A13px%20auto%200%3Boverflow%3Ahidden%3Btext%2Dalign%3Aright%7D%2Emarkdown%2Dbody%20code%2C%2Emarkdown%2Dbody%20tt%7Bpadding%3A%2E2em%20%2E4em%3Bmargin%3A0%3Bfont%2Dsize%3A85%25%3Bwhite%2Dspace%3Abreak%2Dspaces%3Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Dneutral%2Dmuted%29%3Bborder%2Dradius%3A6px%7D%2Emarkdown%2Dbody%20code%20br%2C%2Emarkdown%2Dbody%20tt%20br%7Bdisplay%3Anone%7D%2Emarkdown%2Dbody%20del%20code%7Btext%2Ddecoration%3Ainherit%7D%2Emarkdown%2Dbody%20samp%7Bfont%2Dsize%3A85%25%7D%2Emarkdown%2Dbody%20pre%20code%7Bfont%2Dsize%3A100%25%7D%2Emarkdown%2Dbody%20pre%3Ecode%7Bpadding%3A0%3Bmargin%3A0%3Bword%2Dbreak%3Anormal%3Bwhite%2Dspace%3Apre%3Bbackground%3Argba%280%2C0%2C0%2C0%29%3Bborder%3A0%7D%2Emarkdown%2Dbody%20%2Ehighlight%7Bmargin%2Dbottom%3Avar%28%2D%2Dbase%2Dsize%2D16%29%7D%2Emarkdown%2Dbody%20%2Ehighlight%20pre%7Bmargin%2Dbottom%3A0%3Bword%2Dbreak%3Anormal%7D%2Emarkdown%2Dbody%20%2Ehighlight%20pre%2C%2Emarkdown%2Dbody%20pre%7Bpadding%3Avar%28%2D%2Dbase%2Dsize%2D16%29%3Boverflow%3Aauto%3Bfont%2Dsize%3A85%25%3Bline%2Dheight%3A1%2E45%3Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%3Bbackground%2Dcolor%3Avar%28%2D%2DbgColor%2Dmuted%29%3Bborder%2Dradius%3A6px%7D%2Emarkdown%2Dbody%20pre%20code%2C%2Emarkdown%2Dbody%20pre%20tt%7Bdisplay%3Ainline%3Bpadding%3A0%3Bmargin%3A0%3Boverflow%3Avisible%3Bline%2Dheight%3Ainherit%3Bword%2Dwrap%3Anormal%3Bbackground%2Dcolor%3Argba%280%2C0%2C0%2C0%29%3Bborder%3A0%7D%2Emarkdown%2Dbody%20%2Ecsv%2Ddata%20td%2C%2Emarkdown%2Dbody%20%2Ecsv%2Ddata%20th%7Bpadding%3A5px%3Boverflow%3Ahidden%3Bfont%2Dsize%3A12px%3Bline%2Dheight%3A1%3Btext%2Dalign%3Aleft%3Bwhite%2Dspace%3Anowrap%7D%2Emarkdown%2Dbody%20%2Ecsv%2Ddata%20%2Eblob%2Dnum%7Bpadding%3A10px%20var%28%2D%2Dbase%2Dsize%2D8%29%209px%3Btext%2Dalign%3Aright%3Bbackground%3Avar%28%2D%2DbgColor%2Ddefault%29%3Bborder%3A0%7D%2Emarkdown%2Dbody%20%2Ecsv%2Ddata%20tr%7Bborder%2Dtop%3A0%7D%2Emarkdown%2Dbody%20%2Ecsv%2Ddata%20th%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dsemibold%2C600%29%3Bbackground%3Avar%28%2D%2DbgColor%2Dmuted%29%3Bborder%2Dtop%3A0%7D%2Emarkdown%2Dbody%20%5Bdata%2Dfootnote%2Dref%5D%3A%3Abefore%7Bcontent%3A%22%5B%22%7D%2Emarkdown%2Dbody%20%5Bdata%2Dfootnote%2Dref%5D%3A%3Aafter%7Bcontent%3A%22%5D%22%7D%2Emarkdown%2Dbody%20%2Efootnotes%7Bfont%2Dsize%3A12px%3Bcolor%3Avar%28%2D%2DfgColor%2Dmuted%29%3Bborder%2Dtop%3A1px%20solid%20var%28%2D%2DborderColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20%2Efootnotes%20ol%7Bpadding%2Dleft%3Avar%28%2D%2Dbase%2Dsize%2D16%29%7D%2Emarkdown%2Dbody%20%2Efootnotes%20ol%20ul%7Bdisplay%3Ainline%2Dblock%3Bpadding%2Dleft%3Avar%28%2D%2Dbase%2Dsize%2D16%29%3Bmargin%2Dtop%3Avar%28%2D%2Dbase%2Dsize%2D16%29%7D%2Emarkdown%2Dbody%20%2Efootnotes%20li%7Bposition%3Arelative%7D%2Emarkdown%2Dbody%20%2Efootnotes%20li%3Atarget%3A%3Abefore%7Bposition%3Aabsolute%3Btop%3Acalc%28var%28%2D%2Dbase%2Dsize%2D8%29%2A%2D1%29%3Bright%3Acalc%28var%28%2D%2Dbase%2Dsize%2D8%29%2A%2D1%29%3Bbottom%3Acalc%28var%28%2D%2Dbase%2Dsize%2D8%29%2A%2D1%29%3Bleft%3Acalc%28var%28%2D%2Dbase%2Dsize%2D24%29%2A%2D1%29%3Bpointer%2Devents%3Anone%3Bcontent%3A%22%22%3Bborder%3A2px%20solid%20var%28%2D%2DborderColor%2Daccent%2Demphasis%29%3Bborder%2Dradius%3A6px%7D%2Emarkdown%2Dbody%20%2Efootnotes%20li%3Atarget%7Bcolor%3Avar%28%2D%2DfgColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20%2Efootnotes%20%2Edata%2Dfootnote%2Dbackref%20g%2Demoji%7Bfont%2Dfamily%3Amonospace%7D%2Emarkdown%2Dbody%20%2Epl%2Dc%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcomment%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dc1%2C%2Emarkdown%2Dbody%20%2Epl%2Ds%20%2Epl%2Dv%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dconstant%29%7D%2Emarkdown%2Dbody%20%2Epl%2De%2C%2Emarkdown%2Dbody%20%2Epl%2Den%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dentity%29%7D%2Emarkdown%2Dbody%20%2Epl%2Ds%20%2Epl%2Ds1%2C%2Emarkdown%2Dbody%20%2Epl%2Dsmi%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstorage%2Dmodifier%2Dimport%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dent%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dentity%2Dtag%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dk%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dkeyword%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dpds%2C%2Emarkdown%2Dbody%20%2Epl%2Ds%2C%2Emarkdown%2Dbody%20%2Epl%2Ds%20%2Epl%2Dpse%20%2Epl%2Ds1%2C%2Emarkdown%2Dbody%20%2Epl%2Dsr%2C%2Emarkdown%2Dbody%20%2Epl%2Dsr%20%2Epl%2Dcce%2C%2Emarkdown%2Dbody%20%2Epl%2Dsr%20%2Epl%2Dsra%2C%2Emarkdown%2Dbody%20%2Epl%2Dsr%20%2Epl%2Dsre%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstring%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dsmw%2C%2Emarkdown%2Dbody%20%2Epl%2Dv%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dvariable%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dbu%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dbrackethighlighter%2Dunmatched%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dii%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dinvalid%2Dillegal%2Dtext%29%3Bbackground%2Dcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dinvalid%2Dillegal%2Dbg%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dc2%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcarriage%2Dreturn%2Dtext%29%3Bbackground%2Dcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dcarriage%2Dreturn%2Dbg%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dsr%20%2Epl%2Dcce%7Bfont%2Dweight%3A700%3Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dstring%2Dregexp%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dml%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dlist%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmh%2C%2Emarkdown%2Dbody%20%2Epl%2Dmh%20%2Epl%2Den%2C%2Emarkdown%2Dbody%20%2Epl%2Dms%7Bfont%2Dweight%3A700%3Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dheading%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmi%7Bfont%2Dstyle%3Aitalic%3Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ditalic%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmb%7Bfont%2Dweight%3A700%3Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dbold%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmd%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ddeleted%2Dtext%29%3Bbackground%2Dcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Ddeleted%2Dbg%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmi1%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dinserted%2Dtext%29%3Bbackground%2Dcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dinserted%2Dbg%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmc%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dchanged%2Dtext%29%3Bbackground%2Dcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dchanged%2Dbg%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmi2%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dignored%2Dtext%29%3Bbackground%2Dcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmarkup%2Dignored%2Dbg%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dmdr%7Bfont%2Dweight%3A700%3Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dmeta%2Ddiff%2Drange%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dba%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dbrackethighlighter%2Dangle%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dsg%7Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dsublimelinter%2Dgutter%2Dmark%29%7D%2Emarkdown%2Dbody%20%2Epl%2Dcorl%7Btext%2Ddecoration%3Aunderline%3Bcolor%3Avar%28%2D%2Dcolor%2Dprettylights%2Dsyntax%2Dconstant%2Dother%2Dreference%2Dlink%29%7D%2Emarkdown%2Dbody%20%5Brole%3Dbutton%5D%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20%5Brole%3Dtabpanel%5D%5Btabindex%3D%220%22%5D%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20a%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20button%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20summary%3Afocus%3Anot%28%3Afocus%2Dvisible%29%7Boutline%3A0%3Bbox%2Dshadow%3Anone%7D%2Emarkdown%2Dbody%20%5Btabindex%3D%220%22%5D%3Afocus%3Anot%28%3Afocus%2Dvisible%29%2C%2Emarkdown%2Dbody%20details%2Ddialog%3Afocus%3Anot%28%3Afocus%2Dvisible%29%7Boutline%3A0%7D%2Emarkdown%2Dbody%20g%2Demoji%7Bdisplay%3Ainline%2Dblock%3Bmin%2Dwidth%3A1ch%3Bfont%2Dfamily%3A%22Apple%20Color%20Emoji%22%2C%22Segoe%20UI%20Emoji%22%2C%22Segoe%20UI%20Symbol%22%3Bfont%2Dsize%3A1em%3Bfont%2Dstyle%3Anormal%21important%3Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dnormal%2C400%29%3Bline%2Dheight%3A1%3Bvertical%2Dalign%3A%2D%2E075em%7D%2Emarkdown%2Dbody%20g%2Demoji%20img%7Bwidth%3A1em%3Bheight%3A1em%7D%2Emarkdown%2Dbody%20a%3Ahas%28%3Ep%2C%3Ediv%2C%3Epre%2C%3Eblockquote%29%7Bdisplay%3Ablock%7D%2Emarkdown%2Dbody%20a%3Ahas%28%3Ep%2C%3Ediv%2C%3Epre%2C%3Eblockquote%29%3Anot%28%3Ahas%28%2Esnippet%2Dclipboard%2Dcontent%2C%3Epre%29%29%7Bwidth%3Afit%2Dcontent%7D%2Emarkdown%2Dbody%20a%3Ahas%28%3Ep%2C%3Ediv%2C%3Epre%2C%3Eblockquote%29%3Ahas%28%2Esnippet%2Dclipboard%2Dcontent%2C%3Epre%29%3Afocus%2Dvisible%7Boutline%3A2px%20solid%20var%28%2D%2Dfocus%2DoutlineColor%29%3Boutline%2Doffset%3A2px%7D%2Emarkdown%2Dbody%20%2Etask%2Dlist%2Ditem%7Blist%2Dstyle%2Dtype%3Anone%7D%2Emarkdown%2Dbody%20%2Etask%2Dlist%2Ditem%20label%7Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dnormal%2C400%29%7D%2Emarkdown%2Dbody%20%2Etask%2Dlist%2Ditem%2Eenabled%20label%7Bcursor%3Apointer%7D%2Emarkdown%2Dbody%20%2Etask%2Dlist%2Ditem%2B%2Etask%2Dlist%2Ditem%7Bmargin%2Dtop%3Avar%28%2D%2Dbase%2Dsize%2D4%29%7D%2Emarkdown%2Dbody%20%2Etask%2Dlist%2Ditem%20%2Ehandle%7Bdisplay%3Anone%7D%2Emarkdown%2Dbody%20%2Etask%2Dlist%2Ditem%2Dcheckbox%7Bmargin%3A0%20%2E2em%20%2E25em%20%2D1%2E4em%3Bvertical%2Dalign%3Amiddle%7D%2Emarkdown%2Dbody%20ul%3Adir%28rtl%29%20%2Etask%2Dlist%2Ditem%2Dcheckbox%7Bmargin%3A0%20%2D1%2E6em%20%2E25em%20%2E2em%7D%2Emarkdown%2Dbody%20ol%3Adir%28rtl%29%20%2Etask%2Dlist%2Ditem%2Dcheckbox%7Bmargin%3A0%20%2D1%2E6em%20%2E25em%20%2E2em%7D%2Emarkdown%2Dbody%20%2Econtains%2Dtask%2Dlist%3Afocus%2Dwithin%20%2Etask%2Dlist%2Ditem%2Dconvert%2Dcontainer%2C%2Emarkdown%2Dbody%20%2Econtains%2Dtask%2Dlist%3Ahover%20%2Etask%2Dlist%2Ditem%2Dconvert%2Dcontainer%7Bdisplay%3Ablock%3Bwidth%3Aauto%3Bheight%3A24px%3Boverflow%3Avisible%3Bclip%2Dpath%3Anone%7D%2Emarkdown%2Dbody%20%3A%3A%2Dwebkit%2Dcalendar%2Dpicker%2Dindicator%7Bfilter%3Ainvert%2850%25%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%7Bpadding%3Avar%28%2D%2Dbase%2Dsize%2D8%29%20var%28%2D%2Dbase%2Dsize%2D16%29%3Bmargin%2Dbottom%3Avar%28%2D%2Dbase%2Dsize%2D16%29%3Bcolor%3Ainherit%3Bborder%2Dleft%3A%2E25em%20solid%20var%28%2D%2DborderColor%2Ddefault%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%3E%3Afirst%2Dchild%7Bmargin%2Dtop%3A0%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%3E%3Alast%2Dchild%7Bmargin%2Dbottom%3A0%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%20%2Emarkdown%2Dalert%2Dtitle%7Bdisplay%3Aflex%3Bfont%2Dweight%3Avar%28%2D%2Dbase%2Dtext%2Dweight%2Dmedium%2C500%29%3Balign%2Ditems%3Acenter%3Bline%2Dheight%3A1%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dnote%7Bborder%2Dleft%2Dcolor%3Avar%28%2D%2DborderColor%2Daccent%2Demphasis%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dnote%20%2Emarkdown%2Dalert%2Dtitle%7Bcolor%3Avar%28%2D%2DfgColor%2Daccent%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dimportant%7Bborder%2Dleft%2Dcolor%3Avar%28%2D%2DborderColor%2Ddone%2Demphasis%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dimportant%20%2Emarkdown%2Dalert%2Dtitle%7Bcolor%3Avar%28%2D%2DfgColor%2Ddone%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dwarning%7Bborder%2Dleft%2Dcolor%3Avar%28%2D%2DborderColor%2Dattention%2Demphasis%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dwarning%20%2Emarkdown%2Dalert%2Dtitle%7Bcolor%3Avar%28%2D%2DfgColor%2Dattention%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dtip%7Bborder%2Dleft%2Dcolor%3Avar%28%2D%2DborderColor%2Dsuccess%2Demphasis%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dtip%20%2Emarkdown%2Dalert%2Dtitle%7Bcolor%3Avar%28%2D%2DfgColor%2Dsuccess%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dcaution%7Bborder%2Dleft%2Dcolor%3Avar%28%2D%2DborderColor%2Ddanger%2Demphasis%29%7D%2Emarkdown%2Dbody%20%2Emarkdown%2Dalert%2Emarkdown%2Dalert%2Dcaution%20%2Emarkdown%2Dalert%2Dtitle%7Bcolor%3Avar%28%2D%2DfgColor%2Ddanger%29%7D%2Emarkdown%2Dbody%3E%3Afirst%2Dchild%3E%2Eheading%2Delement%3Afirst%2Dchild%7Bmargin%2Dtop%3A0%21important%7D%2Emarkdown%2Dbody%20%2Ehighlight%20pre%3Ahas%28%2B%2Ezeroclipboard%2Dcontainer%29%7Bmin%2Dheight%3A52px%7D%0A" rel="stylesheet" />
+  <meta name="color-scheme" content="light"><style>
+body { margin: 0; background: #fff; }
+.markdown-body { box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 45px; font-size: 20px; }
+.markdown-body table { display: table; width: auto; }
+@media (max-width: 767px) { .markdown-body { padding: 15px; } }
+</style>
+</head>
+<body>
+<article class="markdown-body" data-theme="light">
+<h1 id="the-augmented-facilitator-an-integrated-blueprint-for-ai-enhanced-hybrid-model-edtech-in-off-grid-african-and-south-asian-schools">The
+Augmented Facilitator: An Integrated Blueprint for AI-Enhanced,
+Hybrid-Model EdTech in Off-Grid African and South Asian Schools</h1>
+<h2 id="comparative-analysis-of-deployment-models-for-holistic-success">Comparative
+Analysis of Deployment Models for Holistic Success</h2>
+<p>The foundational decision in designing a scalable rural education
+system is the choice of deployment model,︈ which dictates the pedagogical
+approach,⁯ total cost of ownership (TCO), and long-term maintainability.‭
+The user&#39;s directive to optimize for holistic project success
+necessitates a comprehensive evaluation that transcends simplistic
+cost-per-device calculations.⁭ It requires a nuanced comparison between
+two primary paradigms: the &quot;Whole-Class Display&quot; model, centered on a
+projector and a central server,︊ and the &quot;Shared Student Tablets&quot; model,
+which distributes individual devices to learners.︋ The analysis reveals
+that neither model is universally superior;‎ however, a hybrid
+architecture strategically combining elements of both offers the most
+robust path towards achieving sustained educational impact in
+resource-constrained environments.︊ This section provides a deep
+comparative analysis of these models,‌ culminating in a recommended
+hybrid blueprint tailored for a 40-student classroom in Sub-Saharan
+Africa or South Asia.⁫</p>
+<p>The Whole-Class Display model,⁯ frequently referred to as a
+teacher-centric approach,‎ leverages a central server to host digital
+content,︄ which is then projected onto a large screen for the entire
+class [<a href="https://voxdev.org/topic/education/using-technology-improve-classroom-experience-primary-education">17</a>].
+This paradigm aligns closely with traditional teaching methodologies,‪
+making it more intuitive for non-specialist facilitators who may lack
+formal training in technology integration [<a href="https://www.tandfonline.com/doi/full/10.1080/01587919.2024.2379831">16</a>,
+<a href="https://mohacafrica.org/digital-challenges-in-african-education/">22</a>].‍
+The ProFuturo program&#39;s &#39;suitcase&#39; model, which bundles tablets,︇ a
+teacher computer,⁡ and a projector,⁮ exemplifies this approach and has
+demonstrated positive effects on teacher motivation and class
+preparation quality in pilot studies [<a href="https://voxdev.org/topic/education/using-technology-improve-classroom-experience-primary-education">17</a>].
+Pedagogically, this model excels at facilitating direct instruction,‎
+group discussions, and collaborative problem-solving around a shared
+piece of content.⁣ The centralization of the server simplifies content
+management,﻿ software updates, and the aggregation of student performance
+data,‭ creating a streamlined administrative backbone [<a href="https://hundred.org/en/innovations/kolibri">1</a>]. However, its
+primary weakness lies in its inherent limitation of scalability and
+personalization.︍ With a class size of 40 students,︉ just one student
+might get to interact with the display at any given time,⁮ leaving the
+majority as passive observers and undermining the potential for
+self-paced learning,﻿ a key feature of effective educational technology
+[<a href="https://hundred.org/en/innovations/kolibri">1</a>].
+Furthermore, the reliance on a single central server creates a
+significant single point of failure;‭ if the server,︅ projector, or
+connecting cables malfunction,‪ the entire classroom loses access to all
+digital resources,︈ potentially halting instruction completely [<a href="https://www.unesco.org/en/dtc-financing-toolkit/kolibri-education-platform">6</a>].</p>
+<p>Conversely, the Shared Student Tablets model promotes a
+learner-centric approach by providing individual devices for students to
+engage with content at their own pace.︅ This model directly addresses the
+need for personalized remedial learning,⁢ allowing students to revisit
+difficult concepts through modular micro-lessons until mastery is
+achieved [<a href="https://hundred.org/en/innovations/kolibri">1</a>].
+The perceived value of this approach is underscored by large-scale
+initiatives such as Algeria&#39;s plan to equip half of its primary schools
+with tablets by September 2025 [<a href="https://www.wearetech.africa/en/fils-uk/news/public-management/algeria-to-equip-half-of-primary-schools-with-tablets-by-next-school-year">27</a>].
+By giving students direct control over their learning,︌ this model can
+increase engagement and confidence [<a href="https://hundred.org/en/innovations/kolibri">1</a>]. However, the
+CAPEX and OPEX associated with providing a tablet for each student are
+substantially higher than a whole-class model.⁭ Scaling this approach
+introduces significant logistical challenges,︋ including device charging,⁪
+repair and replacement,⁭ and managing software versions across dozens of
+devices.⁭ For a facilitator,⁮ especially one without specialized training,⁮
+managing a classroom of students independently interacting with tablets
+can be overwhelming.︊ The risk of underutilization is high,︄ as teachers
+themselves often possess limited basic computer skills,‭ leading to a
+preference for familiar tools like smartphones for material development
+rather than integrating complex new systems into their lessons [<a href="https://www.tandfonline.com/doi/full/10.1080/01587919.2024.2379831">16</a>,
+<a href="https://mohacafrica.org/digital-challenges-in-african-education/">22</a>].⁤
+This model also risks exacerbating the digital divide if not implemented
+carefully,‭ as the facilitator&#39;s ability to guide and support individual
+learning paths is critical yet frequently lacking [<a href="https://mohacafrica.org/digital-challenges-in-african-education/">22</a>].</p>
+<p>To attain holistic success,︄ the optimal solution is a hybrid
+deployment model that synthesizes the strengths of both approaches while
+mitigating their respective weaknesses.⁠ This model proposes a
+three-tiered architecture: a central server and display for
+front-of-class instruction,⁮ supplemented by a smaller set of shared
+tablets for guided,︍ small-group practice. This approach dramatically
+reduces initial CAPEX and ongoing maintenance overhead compared to a
+one-to-one tablet deployment,‍ making it much more scalable.‍ At the same
+time,⁪ it provides the essential individualized learning opportunities
+that a pure display model cannot offer.︍ In this hybrid framework,︅ the
+facilitator makes use of the Whole-Class Display and server to introduce
+a concept to the entire class,︎ present a core video lesson,⁮ and lead a
+discussion.⁯ Following this direct instruction phase,‍ the class breaks
+into tiny groups,⁮ rotating through stations where they use the shared
+tablets to finish interactive exercises,︉ practice problems, and explore
+supplementary materials related to the day&#39;s topic.︋ This blended
+learning environment effectively balances teacher-led instruction with
+personalized,⁡ hands-on practice, catering to diverse learning paces
+within a single lesson structure.⁤ The central server remains the hub for
+all content and data,⁭ ensuring consistency and ease of management.︌ This
+model represents a pragmatic compromise that prioritizes both
+pedagogical effectiveness and financial sustainability.﻿</p>
+<p>The following table presents an itemized Bill of Materials (BOM) and
+a five-year TCO analysis for both the Whole-Class Display model and the
+proposed Shared Tablet model for a 40-student classroom.⁪ The pricing is
+based on realistic unit costs and incorporates factors such as solar
+panel degradation,⁮ battery replacement, and equipment lifespan.⁫ All
+prices are in United States Dollars (USD).</p>
+<table>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Item</th>
+<th style="text-align: left;">Whole-Class Display Model (Per
+Classroom)</th>
+<th style="text-align: left;">Price per Unit (USD)</th>
+<th style="text-align: left;">Qty</th>
+<th style="text-align: left;">Subtotal (USD)</th>
+<th style="text-align: left;">Shared Tablet Model (Per Classroom)</th>
+<th style="text-align: left;">Price per Unit (USD)</th>
+<th style="text-align: left;">Qty</th>
+<th style="text-align: left;">Subtotal (USD)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Solar Power System</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Solar Panels (150W)</td>
+<td style="text-align: left;">150W Monocrystalline Panel</td>
+<td style="text-align: left;">$150</td>
+<td style="text-align: left;">2</td>
+<td style="text-align: left;">$300</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$150</td>
+<td style="text-align: left;">2</td>
+<td style="text-align: left;">$300</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Charge Controller</td>
+<td style="text-align: left;">MPPT 40A Solar Charger</td>
+<td style="text-align: left;">$120</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$120</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$120</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$120</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Battery (Storage)</td>
+<td style="text-align: left;">100Ah LiFePO₄ Deep Cycle</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$400</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Computing &amp;
+Display</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Central Server</td>
+<td style="text-align: left;">Fanless Mini-PC (Intel NUC w/ Core
+Ultra)</td>
+<td style="text-align: left;">$500</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$500</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$500</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$500</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Display / Projector</td>
+<td style="text-align: left;">Commercial LED Display (55&quot;)</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$400</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Tablets (Shared)</strong></td>
+<td style="text-align: left;">Not Applicable</td>
+<td style="text-align: left;">Not Applicable</td>
+<td style="text-align: left;">Not Applicable</td>
+<td style="text-align: left;">Not Applicable</td>
+<td style="text-align: left;">Shared Tablets (Android, 10&quot;)</td>
+<td style="text-align: left;">$120</td>
+<td style="text-align: left;">8</td>
+<td style="text-align: left;">$960</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Networking &amp;
+Peripherals</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Wi-Fi Router</td>
+<td style="text-align: left;">Dual-Band Mesh Wi-Fi 6</td>
+<td style="text-align: left;">$80</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$80</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$80</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$80</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Mounting &amp; Security</td>
+<td style="text-align: left;">Wall Mount, Cable Locks, Enclosure</td>
+<td style="text-align: left;">$150</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$150</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$150</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$150</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Facilitator Tools</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Facilitator Device</td>
+<td style="text-align: left;">Low-end Laptop (Refurbished)</td>
+<td style="text-align: left;">$200</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$200</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$200</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$200</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Total Initial CAPEX</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><strong>$2,150</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><strong>$2,510</strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Five-Year OPEX</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Battery Replacement</td>
+<td style="text-align: left;">1x 100Ah LiFePO₄ @ Year 3</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$400</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">$400</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Maintenance Fund</td>
+<td style="text-align: left;">Estimated annual cost</td>
+<td style="text-align: left;">$100</td>
+<td style="text-align: left;">5</td>
+<td style="text-align: left;">$500</td>
+<td style="text-align: left;">Same</td>
+<td style="text-align: left;">$100</td>
+<td style="text-align: left;">5</td>
+<td style="text-align: left;">$500</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Total Five-Year TCO</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><strong>$2,650</strong></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><strong>$3,010</strong></td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: Prices are estimates based on current market trends
+extrapolated for 2026-2027.‪ The Shared Tablet model assumes a ratio of 1
+tablet for every 5 students,‭ a common practice in low-resource settings
+to balance cost and individual access.︆</em></p>
+<p>This analysis demonstrates that the Whole-Class Display model has a
+lower initial CAPEX and a slightly lower five-year TCO.︈ The primary
+driver of cost in the Shared Tablet model is the purchase of multiple
+devices.︌ However, the pedagogical benefit of individualized practice
+must be weighed against this marginal cost difference.︌ The
+&quot;Human-in-the-Loop&quot; operational model for the facilitator is simpler in
+the Whole-Class Display model,⁯ requiring them to manage a single server
+and projector.︋ In the hybrid model,‎ the facilitator&#39;s role expands to
+include managing the shared tablet rotation schedule,‭ ensuring equitable
+access,︉ and monitoring student progress on both the central coach
+dashboard and the tablet-based activities.︍ While this needs more
+structured training,﻿ it empowers the facilitator to provide targeted
+support during small-group work,‪ moving beyond a purely didactic role.︋
+The utilization of Kolibri,︈ an offline-first learning platform,‍ is
+integral to both models,⁬ providing the necessary tools for content
+delivery,​ progress tracking, and exercise creation [<a href="https://kolibri.readthedocs.io/en/latest/">3</a>, <a href="https://github.com/learningequality/kolibri">4</a>].⁢ The choice
+between the models ultimately depends on the specific pedagogical
+priorities and available budget,︅ but the hybrid model emerges as the
+most balanced and sustainable option for fostering deep learning
+outcomes in a resource-limited context.⁠</p>
+<h2 id="next-generation-low-power-hardware-and-local-edge-ai-architecture">Next-Generation
+Low-Power Hardware and Local Edge AI Architecture</h2>
+<p>The viability of an off-grid rural education system hinges on a
+sophisticated yet resilient hardware and software architecture capable
+of delivering powerful computational capabilities within extreme power
+and environmental constraints.︅ This section details the selection of
+next-generation 2026-2027 hardware,︌ focusing on low-power,​ AI-capable
+processors and efficient power delivery systems.︈ It further outlines a
+complete Local Edge AI software stack designed to augment non-specialist
+facilitators,⁠ enabling them to overcome pedagogical challenges in
+subjects like math and science without relying on scarce internet
+connectivity.︎ The architectural choices prioritise energy efficiency,⁣
+thermal stability in hot (&gt;40°C) environments, and ruggedness to
+withstand dust and physical shocks common in rural classrooms.⁬</p>
+<p>The cornerstone of the system is the central server,︂ which will be a
+fanless mini-computer powered by an Intel Core Ultra Series 3 processor.‍
+This platform represents a significant advancement over previous
+generations and discrete GPU solutions for edge AI applications.⁣ Unlike
+a dedicated NVIDIA RTX 5060 Ti GPU,︄ which consumed 178.⁤0W under load,⁤
+the Intel Core Ultra 7 256V system,‎ featuring an integrated AI Boost
+NPU,⁭ operated at just 14.︋8W for a comparable object detection task,​
+achieving an energy efficiency of 9.⁮00 FPS/W—11.︅1 times more efficient
+than the Nvidia alternative [<a href="https://reefy.ai/benchmarks/ai-video-inference">29</a>]. The
+forthcoming Core Ultra X9 series,︂ built on Intel&#39;s 18A process,︉ is
+projected to deliver up to 50 TOPS (Tera Operations Per Second) of NPU
+performance while being certified for industrial extended temperature
+ranges (-40°C to +105°C),︅ making it exceptionally well-suited for harsh
+environments [<a href="https://www.intc.com/news-events/press-releases/detail/1757/ces-2026-intel-core-ultra-series-3-debuts-as-first-built">37</a>,
+<a href="https://ir.amd.com/news-events/press-releases/detail/1271/amd-introduces-ryzen-ai-embedded-processor-portfolio-powering-ai-driven-immersive-experiences-in-automotive-industrial-and-physical-ai">43</a>].﻿
+Benchmarks show these processors can be up to 4.﻿5x faster in
+vision-language tasks and deliver significantly better performance per
+watt per dollar compared to competitors like the NVIDIA Jetson AGX Orin
+[<a href="https://www.intel.com/content/www/us/en/products/details/processors/core-ultra/edge.html">35</a>,
+<a href="https://www.intc.com/news-events/press-releases/detail/1757/ces-2026-intel-core-ultra-series-3-debuts-as-first-built">37</a>].︈
+For embedded applications,︎ the Ryzen AI Embedded P100 Series from AMD
+presents another formidable option,⁮ offering up to 50 TOPS from its XDNA
+2 NPU and automotive-grade reliability,︈ also targeting extended
+temperature operation [<a href="https://ir.amd.com/news-events/press-releases/detail/1271/amd-introduces-ryzen-ai-embedded-processor-portfolio-powering-ai-driven-immersive-experiences-in-automotive-industrial-and-physical-ai">43</a>].
+While Single Board Computers (SBCs) like the Raspberry Pi 5 are popular,︎
+their utility as a primary server is limited.︇ The Raspberry Pi
+ecosystem,⁭ particularly with a Hailo accelerator,⁡ faces bottlenecks due
+to its PCIe Gen2 x1 bus and RAM limitations,‬ making it less ideal for
+general-purpose LLM inference compared to the more powerful and
+integrated Core Ultra or Ryzen AI platforms [<a href="https://www.raspberrypi.com/news/raspberry-pi-ai-hat/">33</a>, <a href="https://www.cnx-software.com/2024/06/04/70-raspberry-pi-ai-kit-combines-official-m-2-hat-with-hailo-8l-ai-accelerator/">34</a>].︆
+The Rockchip RK3588 SoC,‍ found in boards like the Khadas Edge2,‪ offers
+strong raw performance but suffers from memory contention issues between
+its CPU,⁤ GPU, and NPU, which can severely degrade LLM generation speed
+under concurrent loads [<a href="https://ieeker.com/rk3588-npu-performance-industrial-edge-ai/">45</a>,
+<a href="https://turingpi.com/rk3588-architecture-cpu-gpu-npu-memory/">46</a>].⁠</p>
+<p>To maximize the operational uptime of this hardware,⁢ a direct-DC
+power architecture is not merely an optimization but a necessity.︋
+Traditional setups using AC inverters suffer from significant idle and
+conversion losses,︃ which can consume 10-20% of the battery&#39;s capacity
+even when no power is being drawn by connected devices.︎ A direct-DC
+system eliminates this inefficiency by powering the server,⁭ router, and
+other peripherals directly from the 12V or 24V solar battery bank [<a href="https://arxiv.org/html/2603.23640v1">28</a>, <a href="https://reefy.ai/benchmarks/ai-video-inference">29</a>, <a href="https://woliveiras.com/posts/running-llms-on-single-board-computers-raspberry-pi-orange-pi-and-radxa/">30</a>].︋
+This approach preserves precious stored energy,‬ which is critical for
+running computationally intensive AI tasks throughout the school day.︋ A
+100Wh battery bank can sustainably power a server performing AI queries
+for hours daily without rapid depletion,‭ whereas an inefficient AC-based
+system would drain the same battery much faster [<a href="https://arxiv.org/html/2603.23640v1">28</a>, <a href="https://reefy.ai/benchmarks/ai-video-inference">29</a>, <a href="https://woliveiras.com/posts/running-llms-on-single-board-computers-raspberry-pi-orange-pi-and-radxa/">30</a>].︈
+This architectural choice is fundamental to ensuring the system can
+operate reliably even with modest solar array sizing,︄ a crucial factor
+for minimizing initial CAPEX.⁡</p>
+<p>The true innovation of this blueprint lies in the integration of a
+Local Edge AI software stack,︅ designed to run on this low-power
+hardware.︇ The chosen platform is <strong>Ollama</strong>,‬ a free and
+open-source tool that simplifies the management of local Large Language
+Models (LLMs) [<a href="https://www.omnimes.com/en/blog/ollama-practical-use-of-local-ai-models-exemplified-by-the-omnimes-system">20</a>].
+Ollama supports a wide array of modern,︈ open-weight models, including
+Google&#39;s Gemma 2 series and Meta&#39;s Llama 3.‎2,‎ and can be easily
+integrated with web interfaces for a user-friendly experience [<a href="https://ollama.com/blog">18</a>, <a href="https://www.omnimes.com/en/blog/ollama-practical-use-of-local-ai-models-exemplified-by-the-omnimes-system">20</a>].︇
+The focus is on deploying small,︎ quantized models (typically 4-bit or
+8-bit) that strike a balance between capability and efficiency.⁢ Key
+candidates for this system include:</p>
+<ul>
+<li><strong>Llama-3.2 3B:</strong> A versatile general-purpose model
+with broad ecosystem support,⁤ making it an excellent baseline for
+various tasks [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>].</li>
+<li><strong>Qwen 3.⁬5 3B/2B:</strong> This family of models demonstrates
+exceptional performance in coding and reasoning benchmarks and features
+a massive native context window of 262K tokens,︊ making it highly
+adaptable for complex educational queries [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>,
+<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>].‭</li>
+<li><strong>Gemma 4 E4B (~4.5B):</strong> Google&#39;s latest edge-optimized
+model,⁢ which offers trimodal capabilities (processing text, images, and
+audio), opening possibilities for analyzing diagrams or generating
+descriptions of visual content [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>].</li>
+<li><strong>DeepSeek R1 (1.5B):</strong> Despite its small size,︊ this
+model has shown superior performance in reasoning and coding tasks,︌
+making it ideal for generating logical problem-solving steps or
+structured code examples [<a href="https://medium.com/@atharvsp189/evaluating-llm-performance-deepseek-r1-llama-3-2-qwen-2-5-and-gemma-2b-compared-cde72d26cb8d">25</a>].</li>
+</ul>
+<p>The following table compares several leading 2025-era,⁡ sub-4B
+parameter LLMs suitable for local deployment,⁠ highlighting their key
+characteristics.︍</p>
+<table>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Model Family &amp; Size</th>
+<th style="text-align: left;">General Reasoning (MMLU)</th>
+<th style="text-align: left;">Math Problem Solving (GSM8K)</th>
+<th style="text-align: left;">Coding (HumanEval)</th>
+<th style="text-align: left;">Context Window</th>
+<th style="text-align: left;">Multilingual Support</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Phi-3.5 Mini (3B)</strong></td>
+<td style="text-align: left;">~69% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~86% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~62% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">128K Tokens [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">Strong in English, Chinese, etc.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Qwen 2.5 3B</strong></td>
+<td style="text-align: left;">~65% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~79% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~65% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">128K Tokens [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">Strong in Chinese, Japanese, Korean,
+Arabic [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>]</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Llama 3.2 3B</strong></td>
+<td style="text-align: left;">~63% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~77% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~45% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">128K Tokens [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">Broad ecosystem support [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Gemma 2 2B</strong></td>
+<td style="text-align: left;">~52% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~40% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">~20% [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">8,192 Tokens [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">Optimized for English [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>]</td>
+</tr>
+</tbody>
+</table>
+<p>These models can be deployed alongside other lightweight AI services,︉
+such as Whisper.︇cpp for local speech-to-text transcription,︂ to create a
+comprehensive suite of pedagogical tools.‪ The AI is not intended to
+replace the facilitator but to act as a powerful assistant,⁪ helping to
+bridge knowledge gaps and reduce planning burdens.⁢ The system
+intelligently manages power by balancing real-time classroom assistance
+with asynchronous backend tasks.‭ For instance, generating a localized
+word problem for a live lesson is a latency-sensitive task that requires
+the NPU to be active.︉ In contrast, summarizing a lengthy textbook
+chapter or transcribing audio files can be scheduled during off-peak
+hours (e.g., overnight or after school) when the solar battery is being
+recharged,﻿ preserving daytime capacity for student-facing activities [<a href="https://globalvoices.org/2026/04/28/a-lack-of-electricity-and-internet-access-hinders-ai-adoption-in-sub-saharan-africa/">15</a>].</p>
+<p>The following table outlines concrete,‬ practical use cases for the
+Local Edge AI,︋ demonstrating how it directly supports the non-specialist
+facilitator.‍</p>
+<table>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Use Case Category</th>
+<th style="text-align: left;">Specific Example</th>
+<th style="text-align: left;">Supporting Model(s)</th>
+<th style="text-align: left;">Operation Mode</th>
+<th style="text-align: left;">Power Consideration</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Real-Time Lesson
+Planning</strong></td>
+<td style="text-align: left;">Generate 3 localized math word problems
+based on a farmer&#39;s income.</td>
+<td style="text-align: left;">Phi-3.5 Mini, Qwen 2.5 3B [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>]</td>
+<td style="text-align: left;">Real-time (interactive)</td>
+<td style="text-align: left;">Requires active NPU for fast response
+(&lt;2s).</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Instant Language
+Translation</strong></td>
+<td style="text-align: left;">Translate a student&#39;s question from
+Swahili to English for the facilitator.</td>
+<td style="text-align: left;">Qwen 3.5 (multilingual) [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>]</td>
+<td style="text-align: left;">Real-time (interactive)</td>
+<td style="text-align: left;">Requires active NPU for fast response
+(&lt;2s).</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Pedagogical Coaching
+(Asynchronous)</strong></td>
+<td style="text-align: left;">Review a recorded lesson transcript and
+suggest 3 improvements for clarity.</td>
+<td style="text-align: left;">Llama 3.2 3B, DeepSeek R1 [<a href="https://medium.com/@atharvsp189/evaluating-llm-performance-deepseek-r1-llama-3-2-qwen-2-5-and-gemma-2b-compared-cde72d26cb8d">25</a>]</td>
+<td style="text-align: left;">Asynchronous (offline)</td>
+<td style="text-align: left;">Can be run when battery is charging or
+usage is low.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Content Generation
+(Asynchronous)</strong></td>
+<td style="text-align: left;">Transcribe a 10-minute audio lecture into
+a searchable text document.</td>
+<td style="text-align: left;">Llama 3.2 3B, Gemma 4 [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>]</td>
+<td style="text-align: left;">Asynchronous (offline)</td>
+<td style="text-align: left;">Can be scheduled for late-night
+hours.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Grading Assistance</strong></td>
+<td style="text-align: left;">Create a step-by-step rubric for an H5P
+drag-and-drop exercise on fractions.</td>
+<td style="text-align: left;">Qwen 2.5 3B, DeepSeek R1 [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>,
+<a href="https://medium.com/@atharvsp189/evaluating-llm-performance-deepseek-r1-llama-3-2-qwen-2-5-and-gemma-2b-compared-cde72d26cb8d">25</a>]</td>
+<td style="text-align: left;">Asynchronous (offline)</td>
+<td style="text-align: left;">Can be done before class begins.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Offline Tutoring</strong></td>
+<td style="text-align: left;">Explain the concept of photosynthesis in
+simple terms, step-by-step.</td>
+<td style="text-align: left;">Llama 3.2 3B, Gemma 4 [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>]</td>
+<td style="text-align: left;">Real-time (interactive)</td>
+<td style="text-align: left;">Requires active NPU; part of facilitator&#39;s
+toolkit.</td>
+</tr>
+</tbody>
+</table>
+<p>By combining a state-of-the-art,︄ energy-efficient server platform
+with a flexible Local Edge AI stack,⁪ this architecture transforms the
+role of the facilitator from a mere content presenter to an empowered
+educator with instant access to intelligent support tools.⁭ This not only
+enhances the quality of instruction but also builds the facilitator&#39;s
+confidence and competence,⁬ which are critical for the long-term success
+of the program [<a href="https://hundred.org/en/innovations/kolibri">1</a>, <a href="https://medium.com/learning-equality/our-year-in-review-2025-82a4cac02a5b">5</a>].‬</p>
+<h2 id="end-to-end-content-production-and-delivery-pipeline">End-to-End
+Content Production and Delivery Pipeline</h2>
+<p>A robust, offline-first content pipeline is the lifeblood of any
+successful rural EdTech initiative,⁯ ensuring that the hardware
+investments translate into meaningful and relevant learning experiences.︉
+The blueprint specifies a comprehensive workflow for creating,‎
+packaging, distributing, and consuming curriculum-aligned educational
+content,‭ leveraging open-source tools and best practices for data
+compression to function seamlessly in an environment with little to no
+internet access.⁭ This pipeline is designed to be managed by a small
+central team of master teachers and to integrate smoothly with the
+Kolibri Learning Platform,⁫ which serves as the off-line content hub for
+the entire system [<a href="https://hundred.org/en/innovations/kolibri">1</a>, <a href="https://github.com/learningequality/kolibri">4</a>].​</p>
+<p>The content creation and curation phase begins with a central team of
+subject matter experts developing modular learning units.⁫ Each unit is
+structured as a sequence of short,︄ focused micro-lessons, typically
+lasting 10-15 minutes,‬ to accommodate varying attention spans and
+facilitate self-paced learning [<a href="https://hundred.org/en/innovations/kolibri">1</a>]. These lessons
+are mainly delivered as videos,︈ which are created utilizing standard
+open-source video editing software.⁬ To enhance interactivity and
+reinforce understanding,‭ the team integrates a variety of HTML5-based
+activities utilizing the H5P authoring tool [<a href="https://lumi.education/en/">39</a>]. H5P allows for the creation
+of numerous interactive content types,︆ including arithmetic quizzes,⁠
+drag-and-drop matching exercises,‍ branching scenarios, and interactive
+videos,﻿ all of which can be exported as standalone SCORM packages
+compatible with the Kolibri platform [<a href="https://lumi.education/en/">39</a>, <a href="https://openpress.trubox.ca/h5p/">40</a>].︂ A crucial aspect of
+this phase is alignment with national curriculum frameworks.︈ This is
+achieved using Kolibri Studio,⁢ a web-based tool that enables educators
+to curate Open Educational Resources (OERs) and organise them into
+custom collections called &#39;channels&#39; [<a href="https://medium.com/learning-equality/ai-powered-recommendations-in-kolibri-studio-looking-under-the-hood-40d53684d481">2</a>,
+<a href="https://kolibri.readthedocs.io/en/latest/">3</a>].⁯ The central
+team meticulously maps every micro-lesson and H5P activity to specific
+curriculum topics,‌ ensuring that the content delivered to students is
+directly relevant to their syllabus.︈ This process mirrors the
+semi-automated pipeline developed by Learning Equality,︄ which converts
+official curriculum documents into machine-readable taxonomies to enable
+precise resource recommendations [<a href="https://medium.com/learning-equality/our-year-in-review-2025-82a4cac02a5b">5</a>].</p>
+<p>Once the content is created and curated,⁠ it must be compressed and
+optimized to fit a multi-year K-9 curriculum onto a comparatively small
+storage device,︊ such as a 1TB NVMe SSD.‎ This requires strict adherence
+to modern,︄ highly efficient media codecs and file formats.‬ The following
+compression standards are mandated for all content:</p>
+<ul>
+<li><strong>Video Encoding:</strong> All video content must be encoded
+using the AV1 or H.‬265 (HEVC) codec. These modern codecs offer
+significantly better compression efficiency than the older H.‪264
+standard,⁢ reducing file sizes by 30-50% for the same perceptual quality.⁪
+The target bitrate should be maintained between 1.⁪5-2 Mbps for standard
+definition (SD) content to ensure smooth playback on low-spec
+hardware.︈</li>
+<li><strong>Audio Normalization and Encoding:</strong> Audio files
+(e.g., lectures, narrations) must be normalized to a loudness level of
+-16 LUFS (Loudness Units Full Scale) to ensure consistent volume across
+different types of content.⁢ They should then be encoded in the Opus
+format at a bitrate of 64 kbps,⁡ which provides excellent voice quality
+at a very low data rate.︅</li>
+<li><strong>Graphic Optimization:</strong> Wherever possible,
+illustrations and diagrams should be created as lightweight vector
+graphics (SVG files) instead of raster images (PNG, JPG). Vector
+graphics scale infinitely without loss of quality and have minimal file
+sizes,⁯ making them ideal for educational content that may need to be
+displayed at various resolutions.⁯</li>
+</ul>
+<p>After optimization, the entire library of content is packaged into a
+Kolibri channel.︆ This channel, along with its metadata,​ is then
+published to a central Kolibri Studio instance.⁯ From there, it can be
+downloaded and imported onto a &quot;seeded&quot; server—a fully provisioned local
+server containing the latest version of the Kolibri platform and all
+required content [<a href="https://www.undp.org/policy-centre/singapore/kolibri">8</a>]. This
+seeded server acts as the source for all subsequent distribution.‬</p>
+<p>Distribution to the hundreds or thousands of off-grid schools is
+accomplished through a &quot;sneakernet&quot; methodology, leveraging physical
+media and opportunistic wireless connections.︈ When a new content update
+is ready,⁯ the central team simply copies the updated channel data onto a
+USB flash drive or a portable hard drive.⁤ These drives are then
+physically transported to regional hubs or directly to the schools,⁭
+where they are connected to the local Kolibri server.⁯ The Kolibri
+platform is designed for this type of peer-to-peer synchronization;︌ the
+new server can connect to the transport drive and seamlessly import the
+updated content,⁠ automatically handling differences and ensuring data
+integrity [<a href="https://hundred.org/en/innovations/kolibri">1</a>].
+For schools with intermittent 4G or satellite connectivity,‌ updates can
+be pushed opportunistically.⁯ The Kolibri ecosystem supports syncing
+content and data over local Wi-Fi networks,⁤ so once a school gains
+temporary internet access,⁡ its server can connect to a nearby &quot;hub&quot;
+server that has been updated via the internet,︋ pulling down only the
+incremental changes [<a href="https://www.offlineinternet.org/spotlight-on-learning-equalitys-kolibri/">7</a>].
+Similarly, student quiz analytics and assessment data can flow back to
+the Ministry of Education or implementing NGO through the same
+sneakernet channels,︄ ensuring that progress can be monitored without
+violating data privacy or relying on unreliable mobile networks [<a href="https://mohacafrica.org/digital-challenges-in-african-education/">22</a>].</p>
+<p>The final component of the pipeline is the execution of this content
+within the classroom.​ The following minute-by-minute breakdown
+illustrates how a 45-minute math lesson on fractions would be conducted
+utilizing the hybrid deployment model and the Kolibri platform.︂</p>
+<p><strong>Minute-by-Minute Classroom Execution Workflow (45-Minute Math
+Lesson):</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Time (Minutes)</th>
+<th style="text-align: left;">Classroom Activity</th>
+<th style="text-align: left;">Facilitator Action</th>
+<th style="text-align: left;">Technology Used</th>
+<th style="text-align: left;">Student Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>0-5</strong></td>
+<td style="text-align: left;"><strong>Introduction &amp;
+Engagement</strong></td>
+<td style="text-align: left;">Powers on the Whole-Class Display. Boots
+up the Kolibri server. Logs in to the coach dashboard. Selects the
+&#39;Fractions&#39; lesson from the &#39;Mathematics - Grade 6&#39; channel.</td>
+<td style="text-align: left;">Central Server (Intel NUC), Kolibri
+Platform, LED Display.</td>
+<td style="text-align: left;">Students enter the classroom and gather
+around the display.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>5-22</strong></td>
+<td style="text-align: left;"><strong>Direct Instruction</strong></td>
+<td style="text-align: left;">Plays the 12-minute animated video
+micro-lesson explaining equivalent fractions and how to find them.
+Pauses at key moments to ask questions.</td>
+<td style="text-align: left;">Kolibri Platform, LED Display.</td>
+<td style="text-align: left;">Students watch the video attentively,
+participating in class discussions prompted by the facilitator.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>22-30</strong></td>
+<td style="text-align: left;"><strong>Guided Practice</strong></td>
+<td style="text-align: left;">The video ends, triggering an embedded H5P
+interactive quiz on the display. The facilitator works through the first
+few questions with the whole class to ensure understanding.</td>
+<td style="text-align: left;">Kolibri Platform, H5P Interactive Quiz on
+LED Display.</td>
+<td style="text-align: left;">Students contribute answers to the guided
+quiz, discussing strategies as a group.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>30-38</strong></td>
+<td style="text-align: left;"><strong>Small Group
+Application</strong></td>
+<td style="text-align: left;">Divides the class into four groups of ten.
+Explains the rotation schedule for the shared tablet stations. The first
+group moves to the tables.</td>
+<td style="text-align: left;">Kolibri Platform, Shared Tablets (8
+units).</td>
+<td style="text-align: left;">First group of students takes turns using
+the tablets to complete a related H5P exercise focused on visualizing
+equivalent fractions with pie charts.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>38-42</strong></td>
+<td style="text-align: left;"><strong>Facilitator Support &amp;
+Monitoring</strong></td>
+<td style="text-align: left;">Walks among the groups, observing students
+working on the tablets. Notices one student struggling. Uses the AI
+assistant on their laptop to discreetly ask for a hint for that
+problem.</td>
+<td style="text-align: left;">AI Assistant (Ollama on Laptop), Shared
+Tablets.</td>
+<td style="text-align: left;">Student receives a subtle hint from the
+facilitator and is able to solve the problem. Continues with the
+exercise.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>42-45</strong></td>
+<td style="text-align: left;"><strong>Wrap-up &amp;
+Assessment</strong></td>
+<td style="text-align: left;">Recalls the class. Reviews the correct
+answers to the H5P quiz on the main display. Briefly checks the coach
+dashboard on the server to identify the most challenging questions for
+the next lesson.</td>
+<td style="text-align: left;">Kolibri Platform, Coach Dashboard.</td>
+<td style="text-align: left;">Students listen to the review and prepare
+to leave.</td>
+</tr>
+</tbody>
+</table>
+<p>This integrated pipeline—from centralized content creation to
+decentralized,‌ off-line delivery and consumption—ensures that the system
+is not only technologically advanced but also pedagogically sound,⁡
+logistically feasible, and sustainable in the challenging environments
+of rural Sub-Saharan Africa and South Asia.︂</p>
+<h2 id="operational-framework-and-risk-mitigation-strategies">Operational
+Framework and Risk Mitigation Strategies</h2>
+<p>A production-ready blueprint for rural education extends beyond
+hardware and software;︃ it must encompass a resilient operational
+framework and a proactive strategy for mitigating the predictable
+failure modes that plague similar off-grid projects.︉ Research indicates
+that many deployments fail within 24 months on account of a combination
+of technical,⁫ environmental, and human factors [<a href="https://mohacafrica.org/digital-challenges-in-african-education/">22</a>].
+This section outlines a comprehensive operational model for the
+&quot;Human-in-the-Loop,&quot; detailing the facilitator&#39;s responsibilities,︍ and
+provides a detailed risk mitigation plan targeting the five most common
+causes of failure: battery sulfation, dust ingress and heat,‍ SD card
+corruption,‎ untrained facilitator turnover,︂ and physical damage to
+infrastructure like cables.​</p>
+<p>The operational framework is built around the role of the local
+facilitator,︊ a community member selected for their trustworthiness and
+willingness to learn.⁣ Their training is tiered to match their growing
+proficiency and responsibility.‪ The basic training module covers
+essential &quot;power-on/off&quot; procedures, launching the Kolibri application,​
+navigating the user interface,︆ and managing the projector and display.︍
+This ensures that the core system can be operated consistently even by
+someone with minimal prior technical experience.⁯ Advanced training
+focuses on pedagogical skills,‪ such as facilitating small-group work
+with shared tablets,︍ interpreting the data presented in the Kolibri
+coach dashboard,⁤ and utilizing the Local Edge AI assistant for lesson
+planning and student support [<a href="https://hundred.org/en/innovations/kolibri">1</a>, <a href="https://kolibri.readthedocs.io/en/latest/">3</a>].︄ To support this
+learning process,‬ laminated, illustrated quick-reference guides are
+provided for common tasks,⁯ and the Kolibri interface itself is designed
+to be as intuitive as possible.︆ Crucially, the program establishes
+partnerships with local government education departments to train
+district-level coordinators who can provide ongoing mentorship and
+support to the classroom facilitators,⁬ creating a sustainable local
+support network [<a href="https://www.wwhge.org/resources/the-cost-of-reaching-remote-schools-and-the-role-of-district-government-to-enable-scale/">26</a>].
+This human-centric approach acknowledges that technology alone is
+insufficient;︌ its success is conditional on building the capacity and
+confidence of the people who use it daily.﻿</p>
+<p>To address the high failure rate of past projects,︉ the following risk
+mitigation strategies are engineered directly into the system design and
+operational plan.⁭ Each safeguard targets a specific,⁡ high-probability
+failure mode.⁫</p>
+<p><strong>Failure Mode 1: Battery Sulfation and Premature
+Degradation</strong></p>
+<ul>
+<li><strong>Root Cause:</strong> In off-grid solar systems,︎ batteries
+are frequently subjected to deep discharge cycles and improper charging
+voltages,︍ leading to irreversible chemical degradation (sulfation) and a
+shortened lifespan.︊</li>
+<li><strong>Engineered Safeguard:</strong> The system exclusively uses
+Lithium Iron Phosphate (LiFePO₄) chemistry batteries. LiFePO₄ offers
+superior safety,⁠ longer cycle life,︍ and greater tolerance for deep
+discharges compared to older lead-acid or NMC lithium-ion chemistries
+[<a href="https://arxiv.org/html/2603.23640v1">28</a>, <a href="https://reefy.ai/benchmarks/ai-video-inference">29</a>, <a href="https://woliveiras.com/posts/running-llms-on-single-board-computers-raspberry-pi-orange-pi-and-radxa/">30</a>].⁢
+The charge controller is programmed with a specific profile for LiFePO₄
+batteries to prevent overcharging and ensure optimum health.︋</li>
+<li><strong>Operational Safeguard:</strong> A smart power manager script
+runs on the server OS.⁡ This script continuously monitors the battery&#39;s
+State of Charge (SoC). If the SoC drops below a critical threshold
+(e.g., 20%), the script initiates a graceful shutdown sequence,︊ first
+closing all Kolibri services and then powering down the operating
+system.︈ This prevents sudden blackouts that can corrupt the OS and data,︄
+and avoids damaging the battery with a deep discharge.︉</li>
+</ul>
+<p><strong>Failure Mode 2: Dust Ingress and Heat-Related
+Overheating</strong></p>
+<ul>
+<li><strong>Root Cause:</strong> Rural classrooms in SSA and South Asia
+often have ambient temperatures exceeding 40°C,​ and dust from unpaved
+roads and dry seasons can easily infiltrate electronic enclosures,‬
+clogging fans and insulating components,⁯ leading to overheating and
+thermal throttling.︇</li>
+<li><strong>Engineered Safeguard:</strong> The central server is housed
+in a fanless mini-PC,︌ such as an ASUS NUC with an Intel Core Ultra
+processor,︋ specifically chosen for its passive cooling design and
+certification for extended temperature operation [<a href="https://www.intc.com/news-events/press-releases/detail/1757/ces-2026-intel-core-ultra-series-3-debuts-as-first-built">37</a>,
+<a href="https://www.asus.com/content/ai-nuc/">38</a>].⁪ The entire unit
+is enclosed in a custom-built,⁫ IP-rated (e.g., IP54) case constructed
+from durable recycled plastic.︃ This case features filtered intake and
+exhaust ports to allow airflow while blocking the entry of dust and
+insects [<a href="https://www.statepress.com/article/2025/10/solarspell-crisis-tech-2025">10</a>,
+<a href="https://news.asu.edu/20251009-local-national-and-global-affairs-asu-solarspell-initiative-named-time-best-invention">11</a>].⁤</li>
+<li><strong>Operational Safeguard:</strong> A weekly cleaning routine is
+established as part of the facilitator&#39;s duties.︉ This involves turning
+off the system,︈ removing the filters,⁬ and gently cleaning them with
+compressed air or a soft brush.︈ For external surfaces,⁫ a passive
+hydrophobic coating could be applied to help repel dust particles,​
+though this is an emerging area of research [<a href="https://www.mdpi.com/2227-7080/14/1/15">9</a>].</li>
+</ul>
+<p><strong>Failure Mode 3: Storage Corruption (SD Card/SSD)</strong></p>
+<ul>
+<li><strong>Root Cause:</strong> Frequent write cycles from the
+operating system and the Kolibri application,​ combined with unstable
+power from solar sources,⁣ can lead to filesystem corruption on storage
+media,‎ rendering the device unbootable.︎</li>
+<li><strong>Engineered Safeguard:</strong> The primary boot and
+application drive is a high-quality enterprise-grade NVMe SSD,⁭ not a
+consumer-grade SD card.︅ Enterprise SSDs are designed for higher
+endurance and reliability under heavy write loads.︈ The server&#39;s
+operating system is configured to minimize writes to the primary drive.︎
+For example, the <code>/var/log</code> directory is mounted on a
+<code>tmpfs</code> partition (stored in RAM),⁭ and browser caches are
+directed to a separate,︈ larger SSD or a RAM disk to reduce wear on the
+boot drive.⁭</li>
+<li><strong>Operational Safeguard:</strong> TRIM commands are scheduled
+to run regularly to inform the SSD which blocks of data are no longer in
+use,︎ maintaining its long-term performance and lifespan.⁪ In the event of
+corruption,⁡ the system is designed for easy recovery.﻿ A small, read-only
+image of the OS and Kolibri installation is stored on a separate,︇
+protected partition of the SSD,︋ allowing for a quick restore if
+necessary.⁠</li>
+</ul>
+<p><strong>Failure Mode 4: Untrained Facilitator Turnover</strong></p>
+<ul>
+<li><strong>Root Cause:</strong> High staff turnover and a lack of
+formal ICT training for teachers result in the underutilization of
+technology and a rapid decline in program effectiveness after the
+initial implementation period [<a href="https://www.tandfonline.com/doi/full/10.1080/01587919.2024.2379831">16</a>,
+<a href="https://mohacafrica.org/digital-challenges-in-african-education/">22</a>].‪</li>
+<li><strong>Engineered Safeguard:</strong> The Kolibri platform itself
+is a key part of the solution.︆ Its design emphasizes self-paced learning
+and peer instruction,‬ allowing students to continue engaging with
+content even if the facilitator&#39;s expertise is limited [<a href="https://hundred.org/en/innovations/kolibri">1</a>]. The Local Edge
+AI assistant acts as a constant,‎ knowledgeable backup, providing the
+facilitator with immediate support for lesson planning and
+explanations.‍</li>
+<li><strong>Operational Safeguard:</strong> The aforementioned tiered
+training program is complemented by a &quot;train-the-trainer&quot; model. The
+initial cohort of facilitators is trained to a high level of competency,‍
+and they, in turn, are responsible for mentoring new facilitators who
+join the school.⁪ This creates a replicable knowledge transfer mechanism.⁯
+The partnership with the district education office ensures that
+facilitator training becomes part of the local government&#39;s continuous
+professional development framework,︆ increasing the likelihood of
+long-term program continuity [<a href="https://www.wwhge.org/resources/the-cost-of-reaching-remote-schools-and-the-role-of-district-government-to-enable-scale/">26</a>].</li>
+</ul>
+<p><strong>Failure Mode 5: Physical Damage to Infrastructure (Cables,
+etc.)</strong></p>
+<ul>
+<li><strong>Root Cause:</strong> Cables connecting the server,⁬ display,
+and power source are vulnerable to being pulled,︍ chewed by animals,︋ or
+damaged during classroom activities.‭</li>
+<li><strong>Engineered Safeguard:</strong> For fixed installations,︄ all
+cable pathways are routed through durable,︍ abrasion-resistant conduit.
+Ethernet cables are specified as high-flexibility types designed for
+frequent movement.︋ For connections that require longer distances,︉
+fiber-optic media converters are used to transmit data as light signals,​
+which are immune to electrical interference and physical damage.⁠</li>
+<li><strong>Operational Safeguard:</strong> A standardized stock of
+spare cables,⁡ connectors, and power strips is kept at the school.⁫ The
+facilitator is trained in basic troubleshooting and replacement
+procedures.‬ The design philosophy also favors wireless technologies
+wherever possible,⁮ such as using Wi-Fi to connect the shared tablets to
+the local network,⁠ thereby eliminating a major category of physical
+cables altogether.︊</li>
+</ul>
+<p>By systematically addressing these five critical failure modes with a
+combination of robust hardware selection,⁠ thoughtful software
+configuration,‎ and structured operational procedures,⁣ this blueprint
+significantly increases the probability of long-term success and
+sustainability.︇ It moves beyond a purely technological solution to
+create a resilient socio-technical system capable of adjusting to the
+unique challenges of rural off-grid environments.﻿</p>
+<h2 id="integrated-system-blueprint-and-synthesis">Integrated System
+Blueprint and Synthesis</h2>
+<p>This research report has meticulously deconstructed the requirements
+for a scalable,⁯ ultra-cost-effective rural education system,⁤ culminating
+in a comprehensive,​ production-ready architectural blueprint.⁠ The
+synthesis of the preceding analyses yields a coherent and actionable
+design that directly addresses the core challenges of off-grid,︃
+low-resource environments in Sub-Saharan Africa and South Asia.︂ The
+final blueprint is not a singular solution but a hybrid,︋ three-tiered
+system optimized for holistic project success by balancing pedagogical
+effectiveness,‍ total cost of ownership,⁠ and operational resilience.︊ It
+is anchored by a low-power,︆ AI-capable computing architecture,⁡ fueled by
+an efficient direct-DC solar power system,︍ and brought to life through a
+rich,︄ curriculum-aligned content pipeline supported by intelligent,︂
+locally-run artificial intelligence.‎</p>
+<p>The recommended deployment model is a <strong>Hybrid Classroom
+Model</strong>,︂ which strategically combines a central Whole-Class
+Display with a smaller set of Shared Student Tablets.⁠ This approach was
+determined to be superior to either a pure display or a one-to-one
+tablet model because it optimally balances cost and pedagogy.﻿ The
+initial CAPEX for the hybrid model is only marginally higher than the
+whole-class model,⁭ yet it unlocks the critical pedagogical benefit of
+individualized,⁮ self-paced practice, which is essential for remediating
+foundational skills in under-resourced classrooms [<a href="https://hundred.org/en/innovations/kolibri">1</a>]. The central
+server,⁤ acting as the nerve center,︍ hosts the Kolibri Learning Platform,⁫
+a proven offline-first ecosystem for managing curriculum,︈ student
+progress, and content delivery [<a href="https://kolibri.readthedocs.io/en/latest/">3</a>, <a href="https://github.com/learningequality/kolibri">4</a>].︌ The shared
+tablet component,︅ while adding complexity,‭ is made viable in financial
+terms by deploying a fraction of the number of tablets required for a
+one-to-one scenario,︊ thus keeping the five-year TCO within a sustainable
+budget [<a href="https://voxdev.org/topic/education/using-technology-improve-classroom-experience-primary-education">17</a>,
+<a href="https://www.wearetech.africa/en/fils-uk/news/public-management/algeria-to-equip-half-of-primary-schools-with-tablets-by-next-school-year">27</a>].‭</p>
+<p>At the heart of this system is the <strong>Next-Generation Low-Power
+Edge Computing Architecture</strong>.‍ The central server is specified as
+a fanless mini-PC powered by an Intel Core Ultra Series 3 processor,‍ a
+platform uniquely suited for this application owing to its
+high-performance,︊ low-power Neural Processing Unit (NPU) and
+industrial-grade thermal resilience [<a href="https://www.intel.com/content/www/us/en/products/details/processors/core-ultra/edge.html">35</a>,
+<a href="https://www.intc.com/news-events/press-releases/detail/1757/ces-2026-intel-core-ultra-series-3-debuts-as-first-built">37</a>].‬
+This NPU is the engine for the Local Edge AI stack,⁪ which runs on the
+Ollama platform.︅ Quantized, open-source LLMs like Qwen 3.⁯5 3B and
+Llama-3.⁫2 3B are deployed to provide the non-specialist facilitator with
+a suite of powerful,︎ offline tools for lesson planning,⁬ language
+translation, and pedagogical coaching [<a href="https://www.generalcompute.com/blog/small-models-showdown-qwen-2-5-3b-llama-3-2-3b-phi-3-5-mini-gemma-2-2b">23</a>,
+<a href="https://medium.com/@atharvsp189/evaluating-llm-performance-deepseek-r1-llama-3-2-qwen-2-5-and-gemma-2b-compared-cde72d26cb8d">25</a>].⁭
+This AI augmentation is a critical enabler,︃ transforming the facilitator
+from a simple content-delivery agent into a skilled educator capable of
+providing differentiated support.⁡ The entire system is powered by a
+direct-DC architecture,‬ which maximizes energy efficiency by eliminating
+the losses inherent in AC inverters,︍ ensuring that the limited
+solar-generated power is preserved for critical operations [<a href="https://arxiv.org/html/2603.23640v1">28</a>, <a href="https://reefy.ai/benchmarks/ai-video-inference">29</a>, <a href="https://woliveiras.com/posts/running-llms-on-single-board-computers-raspberry-pi-orange-pi-and-radxa/">30</a>].⁭</p>
+<p>The system&#39;s educational relevance is guaranteed by the
+<strong>End-to-End Content Production and Delivery Pipeline</strong>.︌
+This pipeline, managed by a small team of master teachers,‬ produces
+modular, curriculum-aligned content employing open-source tools like H5P
+for interactivity and Ricecooker for channel management [<a href="https://lumi.education/en/">39</a>, <a href="https://ricecooker.readthedocs.io/">41</a>].⁪ All content is
+rigorously compressed using modern codecs such as AV1 and Opus to fit a
+multi-year K-9 curriculum onto a compact 1TB NVMe drive,​ optimizing
+storage density [<a href="https://www.mindstudio.ai/blog/gemma-4-vs-qwen-3-5-open-weight-comparison">24</a>].
+Distribution is handled via a &quot;sneakernet&quot; model using USB drives,⁡ a
+method that&#39;s both reliable and independent of poor or nonexistent
+internet connectivity [<a href="https://hundred.org/en/innovations/kolibri">1</a>]. This makes
+sure that schools receive timely updates while student data can be
+securely aggregated for monitoring and evaluation.⁢</p>
+<p>Finally, the blueprint is fortified by a <strong>Proactive Risk
+Mitigation Strategy</strong>.⁫ By engineering safeguards against the five
+most common failure modes—battery sulfation, dust and heat,︂ storage
+corruption, facilitator turnover, and physical damage—the system is
+designed for long-term sustainability.⁠ The use of LiFePO₄ batteries,⁫
+fanless NUCs in IP-rated enclosures,‎ enterprise-grade SSDs, tiered
+facilitator training,⁫ and protected cabling collectively build a
+resilient socio-technical system [<a href="https://www.mdpi.com/2227-7080/14/1/15">9</a>, <a href="https://www.wwhge.org/resources/the-cost-of-reaching-remote-schools-and-the-role-of-district-government-to-enable-scale/">26</a>,
+<a href="https://arxiv.org/html/2603.23640v1">28</a>, <a href="https://reefy.ai/benchmarks/ai-video-inference">29</a>, <a href="https://woliveiras.com/posts/running-llms-on-single-board-computers-raspberry-pi-orange-pi-and-radxa/">30</a>,
+<a href="https://www.intc.com/news-events/press-releases/detail/1757/ces-2026-intel-core-ultra-series-3-debuts-as-first-built">37</a>].︌
+The successful implementation of this blueprint hinges on a commitment
+to this holistic view,︃ recognizing that technology is just one component
+of a larger system that must empower local people and adapt to local
+realities.︊ By doing so,‎ this blueprint provides a clear and actionable
+path to delivering high-quality,︄ personalized education to some of the
+world&#39;s most underserved children.⁠</p>
+</article>
+</body>
+</html>
