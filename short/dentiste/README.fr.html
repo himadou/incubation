@@ -1324,11 +1324,12 @@ laisse de côté <code>data/cache/</code> (reconstruit à la demande) et
 les fichiers vivants <code>app.sqlite*</code> : la base est copiée par
 l’API de sauvegarde de SQLite (cohérente pendant que l’API et le worker
 écrivent) et rangée sous <code>data/app.sqlite</code> dans l’archive.
-Les 3 dernières archives restent sur Drive (<code>GARDER_DRIVE</code>)
-et la dernière dans <code>~/sauvegardes/dentiste-simple/</code>
-(<code>GARDER_LOCAL</code>). L’archive <strong>n’est pas
-chiffrée</strong> : elle contient des données de praticiens, de
-prospects et de clients, le compte Google doit donc rester privé.</p>
+Les 2 dernières archives restent sur Drive (chacune contient tout
+<code>data/</code>) (<code>GARDER_DRIVE</code>) et la dernière dans
+<code>~/sauvegardes/dentiste-simple/</code> (<code>GARDER_LOCAL</code>).
+L’archive <strong>n’est pas chiffrée</strong> : elle contient des
+données de praticiens, de prospects et de clients, le compte Google doit
+donc rester privé.</p>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install rclone</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> config                       <span class="co"># nouveau remote « gdrive », type drive, portée drive.file (rclone ne voit que ses fichiers)</span></span>

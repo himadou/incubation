@@ -18,7 +18,7 @@ PROJET="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="${PROSPECTION_DATA_DIR:-$PROJET/data}"
 REMOTE="${REMOTE:-gdrive:sauvegardes/dentiste-simple}"
 LOCAL="${LOCAL:-$HOME/sauvegardes/dentiste-simple}"
-GARDER_DRIVE="${GARDER_DRIVE:-3}"
+GARDER_DRIVE="${GARDER_DRIVE:-2}"
 GARDER_LOCAL="${GARDER_LOCAL:-1}"
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }

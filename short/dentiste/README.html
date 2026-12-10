@@ -1262,8 +1262,9 @@ requests, so Google’s per-minute quota is not a problem. The archive
 leaves out <code>data/cache/</code> (rebuilt on demand) and the live
 <code>app.sqlite*</code> files: the base is copied with SQLite’s backup
 API (consistent while the API and the worker write) and stored as
-<code>data/app.sqlite</code> in the archive. The last 3 archives are
-kept on Drive (<code>GARDER_DRIVE</code>) and the last one in
+<code>data/app.sqlite</code> in the archive. The last 2 archives are
+kept on Drive (each one holds all of <code>data/</code>)
+(<code>GARDER_DRIVE</code>) and the last one in
 <code>~/sauvegardes/dentiste-simple/</code> (<code>GARDER_LOCAL</code>).
 The archive is <strong>not encrypted</strong>: it holds practitioner,
 prospect and client data, so the Google account must stay private.</p>

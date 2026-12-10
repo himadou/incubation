@@ -65,7 +65,7 @@ Legacy v2 commands (`pack`, `phase1`, `devis`) and modules (`pack.py`, `score.py
 
 `README.md` is the operator guide (interface, CLI outputs, API, file definitions, opposition list, Docker); `README.fr.md` is its French translation: keep both in sync.
 
-Backup of `data/` only: `deploy/sauvegarde-simple.sh` (since 10/12/2026: one `dentiste-data-<date>.tar.gz` sent to Google Drive via rclone remote `gdrive`, folder `sauvegardes/dentiste-simple/`, 3 kept there and 1 in `~/sauvegardes/dentiste-simple/`; `data/cache/` and live `app.sqlite*` excluded, consistent SQLite copy stored as `data/app.sqlite` in the archive; not encrypted), daily `prospection-sauvegarde.timer`. The former restic scripts `deploy/sauvegarde.sh` / `deploy/restaurer.sh` are kept only to read the old repositories.
+Backup of `data/` only: `deploy/sauvegarde-simple.sh` (since 10/12/2026: one `dentiste-data-<date>.tar.gz` sent to Google Drive via rclone remote `gdrive`, folder `sauvegardes/dentiste-simple/`, 2 kept there (each is complete) and 1 in `~/sauvegardes/dentiste-simple/`; `data/cache/` and live `app.sqlite*` excluded, consistent SQLite copy stored as `data/app.sqlite` in the archive; not encrypted), daily `prospection-sauvegarde.timer`. The former restic scripts `deploy/sauvegarde.sh` / `deploy/restaurer.sh` are kept only to read the old repositories.
 
 Archiving: systemd user timers in `deploy/` (RPPS daily, `--subset dentistes`) or the Docker `worker` (`deploy/worker.sh`, `docker-compose.yml`); one or the other. `data/` is git-ignored and `PROSPECTION_DATA_DIR` overrides it (`/data` in the image).
 
