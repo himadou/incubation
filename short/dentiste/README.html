@@ -711,10 +711,9 @@ same filters, before the limit; <code>etablissement</code>: the health
 establishment named by the address complement, or by an address that
 starts with it (« rue de l’Hôpital » and « clinique dentaire » do not
 count), a signal computed on read, not a rule);
-<code>GET /v1/evenements/export</code> returns the same filtered events
-in the same order, without limit, as an XLSX workbook (cover sheet + one
-row per event with the structure’s address, RPPS phone and status), also
-the « Export XLSX » button on the Historique page.</li>
+<code>GET /v1/evenements/export</code> returns the rows of the «
+Mouvements » view, without limit, as an XLSX workbook (see « The «
+Mouvements » view and the XLSX export »).</li>
 <li><strong>Business base:</strong> <code>data/app.sqlite</code>
 (prospects, conversations, clients, orders, deliveries, subscriptions,
 opt-outs, tasks). Schema changes go through numbered migrations in
@@ -1099,6 +1098,58 @@ is upgraded on read); the configurator has a « Seulement les cabinets
 avec un changement » box. The free extract shows priorities 1–2 first;
 the Recrutement active zone counts a reprise linked to a departure once
 (<code>id_evenement</code>).</p>
+<h3
+id="the-mouvements-view-and-the-xlsx-export-step-1-of-plansplan-export-historique-labo.md-14122026">The
+« Mouvements » view and the XLSX export (step 1 of
+<code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
+<p>The Historique page has two views: <strong>« Mouvements »</strong>
+(default), readable by a lab, and <strong>« Événements RPPS »</strong>,
+the raw events, to check a case. The export contains the rows of «
+Mouvements » (<code>mouvements.py</code>;
+<code>historique.evenements()</code> is unchanged). Everything is
+computed on read:</p>
+<ul>
+<li><strong>Zone</strong>: the lab’s commune (postal code, then commune)
+and a radius; Argentan and 40 km on the first visit, then the last zone
+used in this browser; « France entière » removes it. Distances are
+straight lines between commune centres. A row is kept if the old
+<strong>or</strong> the new address is in the zone;
+<code>distance_km</code> and <code>dans_zone</code> are about the
+current address. When both commune and postal code are unknown, the row
+is kept with « inconnue ».</li>
+<li><strong>Commune</strong> left empty by the RPPS: the postal code has
+a single commune, else the same address, then the same street, elsewhere
+in the RPPS, else the same address in the Ameli directory
+(<code>mouvements.COMMUNE_AMELI = False</code> turns this last step off;
+its reuse is a question for the lawyer). Several possible communes: none
+is chosen, and the distance is measured to the centre of the postal code
+(« ≈ »). <code>commune_source</code> says which rule applied. Measured
+on 13/12/2026 over 446 useful events: 161 empty, 17 left.</li>
+<li><strong>Names and phones</strong>: « Dr Prénom NOM » and the
+practice’s name replace RPPS numbers and structure identifiers, also
+inside <code>detail</code>; <code>telephone</code> is in national
+format; <code>telephone_info</code> says why it is missing;
+<code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
+<li><strong>Administratif</strong> is left out unless asked for
+(checkbox, <code>administratif=true</code>), in the export too; «
+Lisez-moi » says so.</li>
+<li><strong>Opt-outs</strong> (common list and database, by RPPS number,
+structure or SIRET; old and new practice): rows are flagged on the page
+and in the internal version, <strong>removed</strong> from the client
+version. An opt-out by SIRET cannot be matched when the RPPS gives no
+SIRET: « Lisez-moi » of the internal version counts them.</li>
+</ul>
+<p>Two exports: <strong>« Export client »</strong> has no RPPS number
+anywhere (decision D6, waiting for the lawyer); <strong>« Export interne
+»</strong> has everything and must not be passed on. Not done yet: one
+row per practitioner, three reliability levels, « À faire » sheet,
+choice of columns.</p>
+<p>API: <code>GET /v1/mouvements</code> and
+<code>GET /v1/evenements/export</code> take the same filters: those of
+<code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),
+<code>rayon_km</code>, <code>administratif</code>; the export also takes
+<code>version</code> (<code>client</code>, the default, or
+<code>interne</code>).</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be

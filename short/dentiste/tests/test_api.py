@@ -210,7 +210,7 @@ from datetime import date as _date  # noqa: E402
 
 import duckdb  # noqa: E402
 
-from prospection import historique, segment  # noqa: E402
+from prospection import historique, mouvements, segment  # noqa: E402
 
 
 def test_spec_validation_et_derives():
@@ -427,6 +427,7 @@ def test_historique_garde_fous():
 
 def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(historique, "DATA_DIR", v4env)
+    monkeypatch.setattr(mouvements, "DATA_DIR", v4env)
     etat = historique.publier()
     assert etat["extractions"] == ["2026-11-01", "2026-12-01"] and etat["evenements"].get("apparu")
     assert (v4env / "historique" / "COURANT").read_text() == etat["version"]
@@ -449,7 +450,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     from openpyxl import load_workbook
     wb = load_workbook(BytesIO(r.content), read_only=True)
     lignes = list(wb["Événements"].iter_rows(values_only=True))
-    assert lignes[0] == tuple(c for c, _ in historique.COLONNES_EXPORT)
+    assert lignes[0] == tuple(c for c, _ in mouvements.colonnes("client", False))
     attendus = [e for e in ev if e["departement"] == "21"]
     i_ev = lignes[0].index("changement_rpps")
     assert len(lignes) - 1 == len(attendus) > 0 and all(l[i_ev] == "Nouveau cabinet" for l in lignes[1:])
@@ -471,7 +472,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     ref = client.get("/v1/referentiels").json()["categories_evenement"]
     assert [c["code"] for c in ref if c["par_defaut"]] == list(categories.CODES_PAR_DEFAUT)
     garde = {k: v for k, v in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes"] == str(len(attendus))
+    assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(attendus))
     assert "clinique" in garde["etablissement"] and "etablissement" in lignes[0]
     assert all("etablissement" in e and "complement_adresse" in e for e in ev)
     sens = list(wb["Signification"].iter_rows(values_only=True))
@@ -499,7 +500,16 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     deux = client.get("/v1/evenements", params={"limite": 2, "tri": "lieu"}).json()
     assert [e["nb_evenements_lieu"] for e in deux] == [e["nb_evenements_lieu"] for e in par_lieu[:2]]  # avant la limite
     assert client.get("/v1/evenements", params={"tri": "commune"}).status_code == 422
-    r = client.get("/v1/evenements/export", params={"tri": "lieu"})
+    # vue lisible : mêmes filtres, administratif masqué sauf demande ; l'export a les mêmes lignes
+    mv = client.get("/v1/mouvements").json()
+    assert mv["zone"] is None and mv["total"] == len(mv["mouvements"]) == len(utiles)
+    assert client.get("/v1/mouvements", params={"administratif": True}).json()["total"] == len(tous)
+    assert client.get("/v1/mouvements", params={"code_commune": "99999"}).status_code == 422
+    assert client.get("/v1/mouvements", params={"type": "inconnu"}).status_code == 422
+    zone = client.get("/v1/mouvements", params={"code_commune": "21231", "rayon_km": 30}).json()
+    assert "Dijon" in zone["zone"] and 0 < zone["total"] <= mv["total"]
+    par_lieu = client.get("/v1/mouvements", params={"tri": "lieu", "administratif": True}).json()["mouvements"]
+    r = client.get("/v1/evenements/export", params={"tri": "lieu", "administratif": True, "version": "interne"})
     lignes = list(load_workbook(BytesIO(r.content), read_only=True)["Événements"].iter_rows(values_only=True))
     i = lignes[0].index("nb_evenements_lieu")
     assert [l[i] for l in lignes[1:]] == [e["nb_evenements_lieu"] for e in par_lieu]

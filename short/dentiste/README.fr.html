@@ -742,11 +742,9 @@ sous les mêmes filtres, avant la limite ; <code>etablissement</code> :
 l’établissement de santé nommé par le complément d’adresse, ou par une
 adresse qui commence par lui (« rue de l’Hôpital » et « clinique
 dentaire » ne comptent pas), signal calculé à la lecture, pas une règle)
-; <code>GET /v1/evenements/export</code> renvoie les mêmes événements
-filtrés dans le même ordre, sans limite, en classeur XLSX (feuille
-Lisez-moi + une ligne par événement avec adresse, téléphone RPPS et
-statut de la structure), aussi par le bouton « Export XLSX » de la page
-Historique.</li>
+; <code>GET /v1/evenements/export</code> renvoie les lignes de la vue «
+Mouvements », sans limite, en classeur XLSX (voir « La vue « Mouvements
+» et l’export XLSX »).</li>
 <li><strong>Base métier :</strong> <code>data/app.sqlite</code>
 (prospects, conversations, clients, commandes, livraisons, abonnements,
 oppositions, tâches). Les changements de schéma passent par des
@@ -1152,6 +1150,60 @@ la lecture) ; le configurateur a une case « Seulement les cabinets avec
 un changement ». L’extrait gratuit montre d’abord les priorités 1 et 2 ;
 la zone active de la page Recrutement compte une fois une reprise liée à
 un départ (<code>id_evenement</code>).</p>
+<h3
+id="la-vue-mouvements-et-lexport-xlsx-lot-1-de-plansplan-export-historique-labo.md-14122026">La
+vue « Mouvements » et l’export XLSX (lot 1 de
+<code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
+<p>La page Historique a deux vues : <strong>« Mouvements »</strong> (par
+défaut), lisible par un labo, et <strong>« Événements RPPS »</strong>,
+les événements bruts, pour vérifier un cas. L’export contient les lignes
+de « Mouvements » (<code>mouvements.py</code> ;
+<code>historique.evenements()</code> ne change pas). Tout est calculé à
+la lecture :</p>
+<ul>
+<li><strong>Zone</strong> : la commune du labo (code postal, puis
+commune) et un rayon ; Argentan et 40 km à la première visite, puis la
+dernière zone utilisée dans ce navigateur ; « France entière » l’enlève.
+Les distances sont à vol d’oiseau, entre centres de communes. Une ligne
+est gardée si l’ancienne <strong>ou</strong> la nouvelle adresse est
+dans la zone ; <code>distance_km</code> et <code>dans_zone</code>
+portent sur l’adresse actuelle. Si la commune et le code postal sont
+inconnus, la ligne est gardée avec « inconnue ».</li>
+<li><strong>Commune</strong> laissée vide par le RPPS : le code postal
+n’a qu’une commune, sinon la même adresse, puis la même rue, ailleurs
+dans le RPPS, sinon la même adresse dans l’annuaire Ameli
+(<code>mouvements.COMMUNE_AMELI = False</code> coupe cette dernière
+étape ; sa réutilisation est une question posée à l’avocat). Plusieurs
+communes possibles : aucune n’est choisie, et la distance va au centre
+du code postal (« ≈ »). <code>commune_source</code> dit quelle règle a
+servi. Mesuré le 13/12/2026 sur 446 événements utiles : 161 vides, 17
+restantes.</li>
+<li><strong>Noms et téléphones</strong> : « Dr Prénom NOM » et le nom du
+cabinet remplacent les numéros RPPS et les identifiants de structure,
+jusque dans <code>detail</code> ; <code>telephone</code> est au format
+national ; <code>telephone_info</code> dit pourquoi il manque ;
+<code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
+<li><strong>Administratif</strong> : absent sauf demande (case à cocher,
+<code>administratif=true</code>), dans l’export aussi ; « Lisez-moi »
+l’indique.</li>
+<li><strong>Oppositions</strong> (liste commune et base, par numéro
+RPPS, structure ou SIRET ; ancien et nouveau cabinet) : lignes signalées
+sur la page et dans la version interne, <strong>retirées</strong> de la
+version client. Une opposition par SIRET ne peut pas être reconnue quand
+le RPPS ne donne pas de SIRET : « Lisez-moi » de la version interne les
+compte.</li>
+</ul>
+<p>Deux exports : <strong>« Export client »</strong> ne contient aucun
+numéro RPPS (décision D6, en attente de l’avocat) ; <strong>« Export
+interne »</strong> contient tout et ne doit pas être transmis. Pas
+encore fait : une ligne par praticien, trois niveaux de fiabilité,
+feuille « À faire », choix des colonnes.</p>
+<p>API : <code>GET /v1/mouvements</code> et
+<code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
+de <code>/v1/evenements</code>, plus <code>code_commune</code> (code
+INSEE), <code>rayon_km</code>, <code>administratif</code> ; l’export
+prend aussi <code>version</code> (<code>client</code>, par défaut, ou
+<code>interne</code>).</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un

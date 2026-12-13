@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { EtatHistorique, Evenement, Tache } from '~/types'
+import type { EtatHistorique, Evenement, Mouvement, Tache } from '~/types'
+import type { ZoneLabo } from '~/components/historique/Zone.vue'
 
 const api = useApi()
 const { zones, referentiels, charger: chargerZones } = useReferentiels()
 const etat = ref<EtatHistorique | null>()
 const evenements = ref<Evenement[]>([])
+// deux vues : « Mouvements », lisible par un labo et identique à l'export ; « Événements RPPS », brute, pour vérifier un cas
+const vue = ref<'mouvements' | 'evenements'>('mouvements')
+const VUES = [{ value: 'mouvements', label: 'Mouvements' }, { value: 'evenements', label: 'Événements RPPS' }]
+const mouvements = ref<Mouvement[]>([])
+const total = ref(0)
+// zone du labo, gardée dans le navigateur ; Argentan et 40 km à la première visite (spécification de l'export)
+const CLE_ZONE = 'historique-zone'
+const zone = ref<ZoneLabo>({ code_postal: '61200', code_commune: '61006', rayon_km: 40 })
+try {
+  zone.value = { ...zone.value, ...JSON.parse(localStorage.getItem(CLE_ZONE) ?? '{}') }
+} catch { /* réglage illisible ou stockage refusé : valeurs par défaut */ }
+const administratif = ref(false)
 const types = ref<string[]>([])
 // « événements » = catégories pour un labo (backend : categories.py) ; l'administratif est masqué par défaut.
 // Les types techniques du RPPS (« changements RPPS ») restent visibles en petit et filtrables dans « Filtres avancés ».
@@ -33,20 +46,39 @@ const chargement = ref(false)
 
 const LIBELLES: Record<string, string> = {
   apparu: 'Nouveau cabinet', rattachee: 'Rattachée', administratif: 'Changement administratif', succession: 'Succession', praticien_nouveau: 'Nouveau praticien', demenage: 'Déménagement',
-  contact_modifie: 'Contact modifié', detachee: 'Détachée', disparu: 'Disparu', reapparu: 'Réapparu'
+  contact_modifie: 'Contact modifié', arrivee: 'Arrivée', detachee: 'Détachée', disparu: 'Disparu', reapparu: 'Réapparu'
 }
 
+const filtres = computed(() => ({
+  type: types.value.length ? types.value : undefined,
+  departement: departements.value.length ? departements.value : undefined,
+  du: du.value || undefined, au: au.value || undefined, tri: tri.value,
+  categorie: categories.value.length ? categories.value : undefined,
+  sous_type: sousTypes.value.length ? sousTypes.value : undefined
+}))
+// zone et administratif : paramètres de la vue « Mouvements » et de l'export
+const filtresLisibles = computed(() => ({
+  ...filtres.value, administratif: administratif.value,
+  ...(zone.value.code_commune ? { code_commune: zone.value.code_commune, rayon_km: zone.value.rayon_km } : {})
+}))
+let demande = 0
 async function charger() {
+  const n = ++demande          // seule la dernière demande s'affiche (le rayon change vite)
   chargement.value = true
-  evenements.value = (await appel(api.GET('/v1/evenements', {
-    params: { query: {
-      type: types.value.length ? types.value : undefined,
-      departement: departements.value.length ? departements.value : undefined,
-      du: du.value || undefined, au: au.value || undefined, limite: LIMITE, tri: tri.value,
-      categorie: categories.value.length ? categories.value : undefined,
-      sous_type: sousTypes.value.length ? sousTypes.value : undefined
-    } }
-  }))) ?? []
+  if (vue.value === 'mouvements') {
+    const r = await appel(api.GET('/v1/mouvements', { params: { query: { ...filtresLisibles.value, limite: LIMITE } } }))
+    if (n !== demande) return
+    mouvements.value = r?.mouvements ?? []
+    total.value = r?.total ?? 0
+  } else {
+    // la vue brute n'a pas de paramètre « administratif » : il passe par la liste des catégories
+    const utiles = categories.value.length ? categories.value : CATEGORIES.value.filter(c => c.code !== 'administratif').map(c => c.code as CodeCategorie)
+    const categorie = administratif.value ? [...utiles, 'administratif' as CodeCategorie] : utiles
+    const r = await appel(api.GET('/v1/evenements', { params: { query: { ...filtres.value, categorie, limite: LIMITE } } }))
+    if (n !== demande) return
+    evenements.value = r ?? []
+    total.value = evenements.value.length
+  }
   chargement.value = false
 }
 onMounted(async () => {
@@ -55,7 +87,10 @@ onMounted(async () => {
   etat.value = await appel(api.GET('/v1/historique'))
   await charger()
 })
-watch([types, categories, sousTypes, departements, du, au, tri], charger, { deep: true })
+watch([types, categories, sousTypes, departements, du, au, tri, vue, administratif, zone], charger, { deep: true })
+watch(zone, (z) => {
+  try { localStorage.setItem(CLE_ZONE, JSON.stringify(z)) } catch { /* stockage refusé : la zone ne sera pas gardée */ }
+})
 
 // « Mettre à jour » : l'API vérifie d'abord si c'est nécessaire et ne lance que la tâche utile (jamais en double) ;
 // un archivage est suivi de la reconstruction que le worker enchaîne
@@ -87,19 +122,15 @@ async function mettreAJour() {
   }
 }
 
-// export XLSX : mêmes filtres que la liste, sans limite
-const lienExport = computed(() => {
-  const q = new URLSearchParams()
-  categories.value.forEach(c => q.append('categorie', c))
-  sousTypes.value.forEach(s => q.append('sous_type', s))
-  types.value.forEach(t => q.append('type', t))
-  departements.value.forEach(d => q.append('departement', d))
-  if (du.value) q.set('du', du.value)
-  if (au.value) q.set('au', au.value)
-  if (tri.value !== 'date') q.set('tri', tri.value)
-  const s = q.toString()
-  return `${useApiBase()}/v1/evenements/export${s ? `?${s}` : ''}`
-})
+// export XLSX : les lignes de la vue « Mouvements », sans limite. Version client : lignes opposées retirées, aucun
+// numéro RPPS ; version interne : tout
+const lienExport = (version: 'client' | 'interne') => {
+  const q = new URLSearchParams({ version })
+  for (const [cle, v] of Object.entries(filtresLisibles.value)) {
+    for (const x of Array.isArray(v) ? v : [v]) if (x !== undefined && x !== false) q.append(cle, String(x))
+  }
+  return `${useApiBase()}/v1/evenements/export?${q}`
+}
 
 const colonnes: TableColumn<Evenement>[] = [
   { accessorKey: 'jour', header: 'Jour' },
@@ -139,11 +170,11 @@ function aideCategorie(code?: string | null, sousType?: string | null) {
     ].filter(x => x.texte)
   }
 }
-function aideEtablissement(e: Evenement) {
+function aideEtablissement(etablissement?: string | null) {
   aide.value = {
     titre: 'En établissement',
     sections: [{
-      texte: `${e.etablissement} : site dans un établissement de santé, souvent des vacations ou un bloc opératoire plutôt qu'un cabinet. Le standard ne connaît pas toujours le praticien : appelez plutôt son cabinet principal.`
+      texte: `${etablissement} : site dans un établissement de santé, souvent des vacations ou un bloc opératoire plutôt qu'un cabinet. Le standard ne connaît pas toujours le praticien : appelez plutôt son cabinet principal.`
     }]
   }
 }
@@ -173,7 +204,7 @@ function aideMiseAJour() {
       <Stat label="Changements administratifs" :valeur="etat.par_categorie?.administratif ?? 0" detail="masqués par défaut : écritures du RPPS sans changement sur le terrain" />
     </div>
     <div v-if="etat" class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-6">
-      <Stat v-for="c in CARTES" :key="c.code" :label="c.libelle" :valeur="etat.par_categorie?.[c.code] ?? 0" :detail="c.priorite ? `priorité ${c.priorite}` : ''">
+      <Stat v-for="c in CARTES" :key="c.code" :label="c.libelle" :valeur="etat.par_categorie?.[c.code] ?? 0" :detail="c.priorite ? `France, priorité ${c.priorite}` : 'France'">
         <template #action>
           <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-circle-help" :aria-label="`Aide : ${c.libelle}`" class="-mt-1 -mr-1" @click="aideCategorie(c.code)" />
         </template>
@@ -190,10 +221,15 @@ function aideMiseAJour() {
       :title="`Extraction du ${dateFr(String(jour))} bloquée`" :description="raison" class="mb-3"
     />
 
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-3 mb-4">
+      <UTabs v-model="vue" :items="VUES" :content="false" size="sm" aria-label="Vue" />
+      <HistoriqueZone v-if="vue === 'mouvements'" v-model="zone" />
+      <UCheckbox v-model="administratif" label="Afficher l'administratif" class="pb-2" />
+    </div>
     <div class="flex flex-wrap gap-3 mb-4">
       <USelectMenu
         v-model="categories" multiple class="w-72" placeholder="Tous les événements" value-key="value" aria-label="Événements"
-        :items="CATEGORIES.map(c => ({ value: c.code as CodeCategorie, label: c.libelle }))"
+        :items="CATEGORIES.filter(c => c.code !== 'administratif').map(c => ({ value: c.code as CodeCategorie, label: c.libelle }))"
       />
       <USelectMenu
         v-model="sousTypes" multiple class="w-72" placeholder="Tous les sous-types" value-key="value" aria-label="Sous-types"
@@ -210,8 +246,11 @@ function aideMiseAJour() {
         size="sm" variant="ghost" color="neutral" :icon="avances ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'"
         :label="types.length ? `Filtres avancés (${types.length})` : 'Filtres avancés'" @click="avances = !avances"
       />
-      <span class="text-sm text-muted self-center">{{ evenements.length }} événement(s)</span>
-      <UButton :href="lienExport" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export XLSX" class="ml-auto" />
+      <span class="text-sm text-muted self-center">{{ total }} {{ vue === 'mouvements' ? 'mouvement(s)' : 'événement(s)' }}</span>
+      <div v-if="vue === 'mouvements'" class="ml-auto flex gap-2">
+        <UButton :href="lienExport('client')" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export client" />
+        <UButton :href="lienExport('interne')" color="neutral" variant="ghost" icon="i-lucide-lock" label="Export interne" />
+      </div>
     </div>
     <div v-if="avances" class="flex flex-wrap items-center gap-3 mb-4">
       <USelectMenu
@@ -220,10 +259,15 @@ function aideMiseAJour() {
       />
       <span class="text-xs text-muted">Ce que le RPPS montre, d'où l'événement est déduit : utile pour vérifier un cas.</span>
     </div>
-    <p v-if="tri === 'lieu' && evenements.length >= LIMITE" class="text-xs text-muted mb-2">
-      Seuls les {{ LIMITE }} premiers événements sont affichés ; les compteurs par lieu portent sur tous les événements filtrés, et l'export XLSX les contient tous.
+    <p v-if="total > LIMITE || (vue === 'evenements' && total >= LIMITE)" class="text-xs text-muted mb-2">
+      Seules les {{ LIMITE }} premières lignes sont affichées ; les compteurs par lieu portent sur toutes les lignes filtrées, et l'export XLSX les contient toutes.
     </p>
+    <HistoriqueMouvements
+      v-if="vue === 'mouvements'" :mouvements="mouvements" :chargement="chargement" :tri="tri" :couleurs="COULEUR_PRIORITE"
+      :recrutement="POUR_RECRUTEMENT" @aide-categorie="aideCategorie" @aide-etablissement="aideEtablissement"
+    />
     <UTable
+      v-else
       :data="evenements" :columns="colonnes" :loading="chargement" empty="Aucun événement." class="shrink-0"
       :ui="{ td: 'align-top whitespace-normal' }"
       :meta="{ class: { tr: (row: { index: number }) => debutLieu(row.index) ? 'border-t-2 border-accented' : '' } }"
@@ -261,7 +305,7 @@ function aideMiseAJour() {
           <UBadge size="sm" color="warning" variant="subtle" icon="i-lucide-hospital" class="whitespace-nowrap">En établissement</UBadge>
           <UButton
             size="xs" variant="link" color="neutral" icon="i-lucide-circle-help" aria-label="Aide : En établissement"
-            @click="aideEtablissement(row.original)"
+            @click="aideEtablissement(row.original.etablissement)"
           />
         </span>
         <UBadge v-if="tri === 'lieu' && row.original.nb_evenements_lieu" size="sm" color="neutral" variant="subtle" class="ml-1 tabular-nums">

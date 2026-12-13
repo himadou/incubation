@@ -1103,91 +1103,9 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
     return lignes
 
 
-# --- export XLSX (vérification à la main) -----------------------------------------------------------
-
+# libellés des changements RPPS ; l'export XLSX est dans ``mouvements.py``
 LIBELLES = {"arrivee": "Arrivée", "apparu": "Nouveau cabinet", "rattachee": "Rattachée", "administratif": "Changement administratif",
             "succession": "Succession", "praticien_nouveau": "Nouveau praticien",
             "demenage": "Déménagement", "contact_modifie": "Contact modifié", "detachee": "Détachée",
             "disparu": "Disparu",
             "reapparu": "Réapparu"}
-COLONNES_EXPORT = [
-    ("evenement", "categorie_libelle"), ("sous_type", "sous_type_libelle"), ("priorite", "priorite"),
-    ("que_faire", "que_faire"),
-    ("entre_le", "jour_precedent"), ("et_le", "jour"), ("changement_rpps", "type"), ("code_changement_rpps", "type"),
-    ("id_structure", "id_structure"), ("raison_sociale", "raison_sociale"), ("enseigne", "enseigne"),
-    ("type_structure", "type_structure"), ("adresse", "adresse"), ("complement_adresse", "complement_adresse"),
-    ("etablissement", "etablissement"), ("code_postal", "code_postal"),
-    ("commune", "commune"), ("departement", "departement"), ("nb_evenements_lieu", "nb_evenements_lieu"),
-    ("telephone_rpps", "telephone_rpps"),
-    ("statut_structure", "statut_structure"), ("rpps", "rpps"), ("id_precedent", "id_precedent"),
-    ("detail", "detail"),
-]
-
-
-_I_EVENEMENT = [c for c, _ in COLONNES_EXPORT].index("changement_rpps")
-
-
-def exporter(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
-             departements: list[str] | None = None, path: Path | None = None, tri: str = "date",
-             categories_: list[str] | None = None, sous_types: list[str] | None = None) -> Path:
-    """Classeur XLSX des événements filtrés (tous, sans limite) : feuilles « Guide » (catégories pour un labo,
-    définitions, exemples), « Lisez-moi », « Événements », « Signification ».
-    Adresse, téléphone RPPS et statut sont ceux de la dernière présence de la structure."""
-    from openpyxl import Workbook
-
-    from .export import add_cover_sheet, add_table_sheet, date_courte
-
-    lignes = evenements(types=types, du=du, au=au, departements=departements, limite=None, tri=tri,
-                        categories_=categories_, sous_types=sous_types)
-    etat = etat_courant() or {}
-    path = path or DATA_DIR / "out" / "historique" / f"historique-evenements-{date.today().isoformat()}.xlsx"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    filtres = "; ".join(x for x in (
-        "événements : " + ", ".join(categories.PAR_CODE[c].libelle for c in categories_) if categories_ else "",
-        "sous-types : " + ", ".join(categories.SOUS_TYPES[s][1].libelle for s in sous_types) if sous_types else "",
-        "changements RPPS : " + ", ".join(LIBELLES.get(t, t) for t in types) if types else "",
-        "départements : " + ", ".join(departements) if departements else "",
-        f"du {date_courte(du.isoformat())}" if du else "", f"au {date_courte(au.isoformat())}" if au else "",
-    ) if x) or "aucun (tous les événements)"
-    wb = Workbook()
-    add_cover_sheet(wb, "Lisez-moi", [
-        ("Historique RPPS", "Événements détectés en comparant les extractions RPPS archivées ; usage interne."),
-        ("Version", etat.get("version", "aucune version publiée")),
-        ("Extractions", f"{len(etat.get('extractions', []))}, du {date_courte(etat['premiere'])} au "
-                        f"{date_courte(etat['derniere'])}" if etat.get("premiere") else "aucune"),
-        ("Filtres", filtres),
-        ("Lignes", str(len(lignes))),
-        ("evenement", "Feuille « Guide » : les 6 événements utiles à un labo (Installation, Reprise d'un "
-                      "cabinet, Nouveau lieu, Équipe qui s'agrandit, Départ d'un dentiste, Contact mis à jour), "
-                      "avec leur définition, ce que le labo peut en faire et un exemple inventé ; « Administratif » "
-                      "regroupe les changements d'écriture sans réalité sur le terrain. Priorité 1 : à appeler "
-                      "d'abord (hypothèse de jugement, pas une mesure)."),
-        ("changement_rpps", "Ce que le RPPS montre (Nouveau cabinet, Déménagement, Succession…), d'où l'événement "
-                            "est déduit ; à garder pour vérifier."),
-        ("Tri", "par lieu : les communes qui ont le plus d'événements d'abord, puis les plus récents" if tri == "lieu"
-                else "par date : les plus récents d'abord"),
-        ("nb_evenements_lieu", "Événements de la même commune (sinon du même code postal) sous les mêmes filtres."),
-        ("etablissement", ETABLISSEMENT_TEXTE),
-        ("entre_le / et_le", "Les deux extractions acceptées qui encadrent l'événement (l'ANS ne publie pas "
-                             "tous les jours)."),
-        ("Signification", "Feuille « Signification » : pour chaque événement, ce que le RPPS montre, ses causes "
-                          "possibles et ce qu'il faut vérifier. Le RPPS ne donne jamais la raison d'un "
-                          "changement : un « Départ d'un dentiste » peut être une fermeture, une retraite, une "
-                          "vente, un passage au salariat ou un retard de l'ANS."),
-        ("adresse, telephone_rpps, statut_structure", "Dernière présence connue de la structure dans "
-                                                      "l'archive (présente, absente, détachée, disparue, "
-                                                      "remplacée)."),
-        ("Source", "RPPS – Annuaire Santé (ANS), extractions archivées."),
-    ])
-    rows = []
-    for e in lignes:
-        r = [e.get(cle) for _, cle in COLONNES_EXPORT]
-        r[_I_EVENEMENT] = LIBELLES.get(r[_I_EVENEMENT], r[_I_EVENEMENT])
-        rows.append([v.isoformat() if isinstance(v, date) else v for v in r])
-    add_table_sheet(wb, "Événements", [c for c, _ in COLONNES_EXPORT], rows,
-                    widths={"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 22,
-                            "changement_rpps": 18, "que_faire": 50})
-    categories.ajouter_signification(wb)
-    categories.ajouter_guide(wb)
-    wb.save(path)
-    return path

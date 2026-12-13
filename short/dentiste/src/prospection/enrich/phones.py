@@ -48,6 +48,12 @@ def normalise(raw: str | None) -> tuple[str | None, bool, str | None]:
     return None, False, None
 
 
+def national(raw: str | None) -> str | None:
+    """Numéro lisible (« 02 33 67 00 02 ») ; None s'il est absent ou invalide."""
+    e164, _, _ = normalise(raw)
+    return phonenumbers.format_number(phonenumbers.parse(e164), PhoneNumberFormat.NATIONAL) if e164 else None
+
+
 def check_table(con: duckdb.DuckDBPyConnection, values_sql: str, table: str = "tel_check") -> str:
     """Table (valeur, e164, valide, type) pour toutes les valeurs distinctes renvoyées par ``values_sql``."""
     values = [r[0] for r in con.sql(values_sql).fetchall() if r[0]]

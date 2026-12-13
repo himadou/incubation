@@ -666,15 +666,27 @@
         }
       }
     },
-    "/v1/evenements/export": {
+    "/v1/mouvements": {
       "get": {
         "tags": [
           "historique"
         ],
-        "summary": "Export Evenements",
-        "description": "Classeur XLSX de tous les événements filtrés (mêmes filtres et tri que la liste, sans limite).",
-        "operationId": "export_evenements_v1_evenements_export_get",
+        "summary": "Liste Mouvements",
+        "description": "Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone. Usage\ninterne : les lignes opposées sont signalées (``opposition``), pas retirées.",
+        "operationId": "liste_mouvements_v1_mouvements_get",
         "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "default": 1000,
+              "title": "Limite"
+            }
+          },
           {
             "name": "type",
             "in": "query",
@@ -691,8 +703,10 @@
                   "type": "null"
                 }
               ],
+              "description": "changements RPPS (types techniques)",
               "title": "Type"
-            }
+            },
+            "description": "changements RPPS (types techniques)"
           },
           {
             "name": "du",
@@ -822,6 +836,296 @@
               ],
               "title": "Sous Type"
             }
+          },
+          {
+            "name": "code_commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9][0-9AB][0-9]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière",
+              "title": "Code Commune"
+            },
+            "description": "commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "description": "rayon à vol d'oiseau ; sans effet sans commune",
+              "default": 40,
+              "title": "Rayon Km"
+            },
+            "description": "rayon à vol d'oiseau ; sans effet sans commune"
+          },
+          {
+            "name": "administratif",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "garder les changements d'écriture du RPPS",
+              "default": false,
+              "title": "Administratif"
+            },
+            "description": "garder les changements d'écriture du RPPS"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mouvements"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/evenements/export": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Export Evenements",
+        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres et tri que GET /v1/mouvements, sans limite).",
+        "operationId": "export_evenements_v1_evenements_export_get",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "client",
+                "interne"
+              ],
+              "type": "string",
+              "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout",
+              "default": "client",
+              "title": "Version"
+            },
+            "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "changements RPPS (types techniques)",
+              "title": "Type"
+            },
+            "description": "changements RPPS (types techniques)"
+          },
+          {
+            "name": "du",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Du"
+            }
+          },
+          {
+            "name": "au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Au"
+            }
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Departement"
+            }
+          },
+          {
+            "name": "tri",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "date",
+                "lieu"
+              ],
+              "type": "string",
+              "default": "date",
+              "title": "Tri"
+            }
+          },
+          {
+            "name": "categorie",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "installation",
+                      "reprise",
+                      "nouveau_lieu",
+                      "equipe",
+                      "arrivee",
+                      "depart",
+                      "contact",
+                      "administratif"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Categorie"
+            }
+          },
+          {
+            "name": "sous_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "nouvelle_adresse",
+                      "adresse_occupee",
+                      "reprise",
+                      "passage_titulaire",
+                      "deuxieme_site",
+                      "demenage",
+                      "nouveau_praticien",
+                      "arrivee",
+                      "avec_successeur",
+                      "sans_successeur",
+                      "contact",
+                      "administratif"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sous Type"
+            }
+          },
+          {
+            "name": "code_commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9][0-9AB][0-9]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière",
+              "title": "Code Commune"
+            },
+            "description": "commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "description": "rayon à vol d'oiseau ; sans effet sans commune",
+              "default": 40,
+              "title": "Rayon Km"
+            },
+            "description": "rayon à vol d'oiseau ; sans effet sans commune"
+          },
+          {
+            "name": "administratif",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "garder les changements d'écriture du RPPS",
+              "default": false,
+              "title": "Administratif"
+            },
+            "description": "garder les changements d'écriture du RPPS"
           }
         ],
         "responses": {
@@ -6657,6 +6961,427 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Mode"
+      },
+      "Mouvement": {
+        "properties": {
+          "jour": {
+            "type": "string",
+            "format": "date",
+            "title": "Jour"
+          },
+          "jour_precedent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jour Precedent"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "changement_rpps": {
+            "type": "string",
+            "title": "Changement Rpps"
+          },
+          "id_structure": {
+            "type": "string",
+            "title": "Id Structure"
+          },
+          "id_precedent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Precedent"
+          },
+          "rpps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpps"
+          },
+          "praticien": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Praticien",
+            "description": "« Dr Prénom NOM » : praticien concerné, sinon les titulaires du cabinet"
+          },
+          "raison_sociale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raison Sociale"
+          },
+          "enseigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enseigne"
+          },
+          "type_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Structure"
+          },
+          "adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adresse"
+          },
+          "complement_adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complement Adresse"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "code_commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Commune"
+          },
+          "commune_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune Source",
+            "description": "RPPS, ou comment la commune a été reconstituée"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "lieu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lieu",
+            "description": "commune (code INSEE), sinon code postal : clé du tri par lieu"
+          },
+          "nb_evenements_lieu": {
+            "type": "integer",
+            "title": "Nb Evenements Lieu"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km",
+            "description": "à vol d'oiseau, entre centres de communes ; None sans zone"
+          },
+          "dans_zone": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dans Zone",
+            "description": "l'adresse actuelle est dans la zone (sinon, l'ancienne l'est)"
+          },
+          "distance_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Source",
+            "description": "commune, code postal (approximatif) ou inconnue"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone"
+          },
+          "telephone_info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Info",
+            "description": "pourquoi le téléphone manque"
+          },
+          "ancien_cabinet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancien Cabinet"
+          },
+          "telephone_ancien_cabinet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Ancien Cabinet"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": ""
+          },
+          "categorie": {
+            "type": "string",
+            "enum": [
+              "installation",
+              "reprise",
+              "nouveau_lieu",
+              "equipe",
+              "arrivee",
+              "depart",
+              "contact",
+              "administratif"
+            ],
+            "title": "Categorie"
+          },
+          "categorie_libelle": {
+            "type": "string",
+            "title": "Categorie Libelle"
+          },
+          "sous_type": {
+            "type": "string",
+            "enum": [
+              "nouvelle_adresse",
+              "adresse_occupee",
+              "reprise",
+              "passage_titulaire",
+              "deuxieme_site",
+              "demenage",
+              "nouveau_praticien",
+              "arrivee",
+              "avec_successeur",
+              "sans_successeur",
+              "contact",
+              "administratif"
+            ],
+            "title": "Sous Type"
+          },
+          "sous_type_libelle": {
+            "type": "string",
+            "title": "Sous Type Libelle"
+          },
+          "priorite": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priorite"
+          },
+          "que_faire": {
+            "type": "string",
+            "title": "Que Faire",
+            "default": ""
+          },
+          "fiabilite": {
+            "type": "string",
+            "enum": [
+              "certaine",
+              "deduite"
+            ],
+            "title": "Fiabilite"
+          },
+          "etablissement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etablissement"
+          },
+          "statut_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statut Structure"
+          },
+          "opposition": {
+            "type": "boolean",
+            "title": "Opposition",
+            "description": "praticien ou cabinet dans la liste d'opposition : ne pas contacter",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "jour",
+          "type",
+          "changement_rpps",
+          "id_structure",
+          "nb_evenements_lieu",
+          "categorie",
+          "categorie_libelle",
+          "sous_type",
+          "sous_type_libelle",
+          "fiabilite"
+        ],
+        "title": "Mouvement",
+        "description": "Événement rendu lisible pour un labo (``mouvements.py``)."
+      },
+      "Mouvements": {
+        "properties": {
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone",
+            "description": "zone en clair ; None : France entière"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "lignes après filtres, avant la limite"
+          },
+          "mouvements": {
+            "items": {
+              "$ref": "#/components/schemas/Mouvement"
+            },
+            "type": "array",
+            "title": "Mouvements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "mouvements"
+        ],
+        "title": "Mouvements"
       },
       "NouvelleTache": {
         "properties": {

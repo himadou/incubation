@@ -225,19 +225,43 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return historique.evenements(types=type, du=du, au=au, departements=departement, limite=limite, tri=tri,
                                      categories_=categorie, sous_types=sous_type)
 
-    @app.get("/v1/evenements/export", tags=["historique"], response_class=FileResponse)
-    def export_evenements(type: list[str] | None = Query(None), du: date | None = None, au: date | None = None,
-                          departement: list[str] | None = Query(None), tri: Literal["date", "lieu"] = Query("date"),
-                          categorie: list[CategorieEvenement] | None = Query(None),
-                          sous_type: list[SousTypeEvenement] | None = Query(None)):
-        """Classeur XLSX de tous les événements filtrés (mêmes filtres et tri que la liste, sans limite)."""
-        from .. import historique
+    def filtres_mouvements(
+            type: list[str] | None = Query(None, description="changements RPPS (types techniques)"),
+            du: date | None = None, au: date | None = None, departement: list[str] | None = Query(None),
+            tri: Literal["date", "lieu"] = Query("date"), categorie: list[CategorieEvenement] | None = Query(None),
+            sous_type: list[SousTypeEvenement] | None = Query(None),
+            code_commune: str | None = Query(None, pattern=r"^[0-9][0-9AB][0-9]{3}$", description="commune du labo (code "
+                                             "INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière"),
+            rayon_km: float = Query(40, gt=0, le=300, description="rayon à vol d'oiseau ; sans effet sans commune"),
+            administratif: bool = Query(False, description="garder les changements d'écriture du RPPS")) -> dict:
+        from .. import historique, mouvements
 
         inconnus = [t for t in type or [] if t not in historique.TYPES_EVENEMENT]
         if inconnus:
             raise HTTPException(422, f"Type d'événement inconnu : {', '.join(inconnus)}")
-        path = historique.exporter(types=type, du=du, au=au, departements=departement, tri=tri, categories_=categorie,
-                                     sous_types=sous_type)
+        if code_commune and code_commune not in mouvements.communes().ref:
+            raise HTTPException(422, f"Commune inconnue : {code_commune}")
+        return {"types": type, "du": du, "au": au, "departements": departement, "tri": tri, "categories_": categorie,
+                "sous_types": sous_type, "administratif": administratif,
+                "zone": mouvements.Zone(code_commune, rayon_km) if code_commune else None,
+                "oppositions": [cache.oppositions(app.state.db_path)]}
+
+    @app.get("/v1/mouvements", response_model=s.Mouvements, tags=["historique"])
+    def liste_mouvements(f: dict = Depends(filtres_mouvements), limite: int = Query(1000, ge=1, le=5000)):
+        """Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone. Usage
+        interne : les lignes opposées sont signalées (``opposition``), pas retirées."""
+        from .. import mouvements
+
+        return mouvements.lister(**f, version="interne", limite=limite)
+
+    @app.get("/v1/evenements/export", tags=["historique"], response_class=FileResponse)
+    def export_evenements(f: dict = Depends(filtres_mouvements),
+                          version: Literal["client", "interne"] = Query("client", description="client : lignes opposées "
+                                                                        "retirées, aucun numéro RPPS ; interne : tout")):
+        """Classeur XLSX des mouvements filtrés (mêmes filtres et tri que GET /v1/mouvements, sans limite)."""
+        from .. import mouvements
+
+        path = mouvements.exporter(**f, version=version)
         return FileResponse(path, filename=path.name,
                             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 

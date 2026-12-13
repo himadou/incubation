@@ -240,6 +240,54 @@ class Evenement(BaseModel):
                                       "RPPS : vacations ou bloc plutôt qu'un cabinet ; signal, pas constat")
 
 
+class Mouvement(BaseModel):
+    """Événement rendu lisible pour un labo (``mouvements.py``)."""
+    jour: date
+    jour_precedent: date | None = None
+    type: str
+    changement_rpps: str
+    id_structure: str
+    id_precedent: str | None = None
+    rpps: str | None = None
+    praticien: str | None = Field(None, description="« Dr Prénom NOM » : praticien concerné, sinon les titulaires du cabinet")
+    raison_sociale: str | None = None
+    enseigne: str | None = None
+    type_structure: str | None = None
+    adresse: str | None = None
+    complement_adresse: str | None = None
+    code_postal: str | None = None
+    commune: str | None = None
+    code_commune: str | None = None
+    commune_source: str | None = Field(None, description="RPPS, ou comment la commune a été reconstituée")
+    departement: str | None = None
+    lieu: str | None = Field(None, description="commune (code INSEE), sinon code postal : clé du tri par lieu")
+    nb_evenements_lieu: int
+    distance_km: int | None = Field(None, description="à vol d'oiseau, entre centres de communes ; None sans zone")
+    dans_zone: bool | None = Field(None, description="l'adresse actuelle est dans la zone (sinon, l'ancienne l'est)")
+    distance_source: str | None = Field(None, description="commune, code postal (approximatif) ou inconnue")
+    telephone: str | None = None
+    telephone_info: str | None = Field(None, description="pourquoi le téléphone manque")
+    ancien_cabinet: str | None = None
+    telephone_ancien_cabinet: str | None = None
+    detail: str = ""
+    categorie: CategorieEvenement
+    categorie_libelle: str
+    sous_type: SousTypeEvenement
+    sous_type_libelle: str
+    priorite: int | None = None
+    que_faire: str = ""
+    fiabilite: Literal["certaine", "deduite"]
+    etablissement: str | None = None
+    statut_structure: str | None = None
+    opposition: bool = Field(False, description="praticien ou cabinet dans la liste d'opposition : ne pas contacter")
+
+
+class Mouvements(BaseModel):
+    zone: str | None = Field(None, description="zone en clair ; None : France entière")
+    total: int = Field(description="lignes après filtres, avant la limite")
+    mouvements: list[Mouvement]
+
+
 class SourceContact(BaseModel):
     source: str
     sites: int

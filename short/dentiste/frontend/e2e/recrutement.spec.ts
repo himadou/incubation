@@ -116,14 +116,29 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
     await expect(page.getByText(/dans un rayon de 40 km autour de/)).toBeVisible()
   }
 
-  // Historique : tri par lieu (le lien d'export suit le tri)
+  // Historique : vue « Mouvements » par défaut, zone d'Argentan et 40 km ; tri et filtres suivis par l'export
   await page.goto('/historique')
+  const client = page.getByRole('link', { name: 'Export client' })
+  await expect(client).toHaveAttribute('href', /version=client.*code_commune=61006&rayon_km=40/)
+  await expect(page.getByRole('link', { name: 'Export interne' })).toHaveAttribute('href', /version=interne/)
   await page.getByRole('combobox', { name: 'Tri' }).click()
   await page.getByRole('option', { name: 'Trier par lieu' }).click()
-  await expect(page.getByRole('link', { name: 'Export XLSX' })).toHaveAttribute('href', /tri=lieu/)
-  // événements utiles au labo par défaut : l'administratif est masqué, l'export suit
-  await expect(page.getByRole('link', { name: 'Export XLSX' })).toHaveAttribute('href', /categorie=installation/)
-  await expect(page.getByRole('link', { name: 'Export XLSX' })).not.toHaveAttribute('href', /categorie=administratif/)
+  await expect(client).toHaveAttribute('href', /tri=lieu/)
+  // événements utiles au labo par défaut : l'administratif est masqué, la case l'ajoute
+  await expect(client).toHaveAttribute('href', /categorie=installation/)
+  await expect(client).not.toHaveAttribute('href', /administratif/)
+  await page.getByRole('checkbox', { name: "Afficher l'administratif" }).click()
+  await expect(client).toHaveAttribute('href', /administratif=true/)
+  // une autre commune : un code postal qui n'en a qu'une la choisit ; vide, la France entière
+  await page.getByLabel('Code postal du labo').fill('21000')
+  await expect(client).toHaveAttribute('href', /code_commune=21231/)
+  await page.getByRole('button', { name: 'France entière' }).click()
+  await expect(client).not.toHaveAttribute('href', /code_commune/)
+  // la vue brute reste là pour vérifier un cas
+  await page.getByRole('tab', { name: 'Événements RPPS' }).click()
+  await expect(page.getByText(/\d+ événement\(s\)/)).toBeVisible()
+  await expect(client).toBeHidden()
+  await page.getByRole('tab', { name: 'Mouvements' }).click()
   // aide : une fenêtre qu'on lit puis qu'on ferme (plus de tooltip qui déborde)
   const aideMaj = page.getByRole('button', { name: 'Aide : Mettre à jour' })
   await aideMaj.click()

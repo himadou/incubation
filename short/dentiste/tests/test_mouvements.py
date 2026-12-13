@@ -1,0 +1,200 @@
+"""Vue lisible de l'historique pour un labo (plan export historique, lot 1). Praticiens fictifs."""
+
+from __future__ import annotations
+
+import json
+import re
+
+import duckdb
+import pytest
+from openpyxl import load_workbook
+
+from prospection import historique, mouvements, opposition
+
+# 61200 : plusieurs communes ; 61600 : La Ferté-Macé ; 14700 : Falaise ; 21000 : Dijon, hors zone
+REF = {
+    "61006": {"nom": "Argentan", "lat": 48.74, "lon": -0.02, "codes_postaux": ["61200"]},
+    "61474": {"nom": "Sévigny", "lat": 48.77, "lon": 0.00, "codes_postaux": ["61200"]},
+    "14258": {"nom": "Falaise", "lat": 48.89, "lon": -0.20, "codes_postaux": ["14700"]},
+    "21231": {"nom": "Dijon", "lat": 47.32, "lon": 5.04, "codes_postaux": ["21000"]},
+    "75056": {"nom": "Paris", "lat": 48.86, "lon": 2.34, "codes_postaux": ["75012", "75013"]},
+    "75112": {"nom": "Paris 12e Arrondissement", "lat": 48.84, "lon": 2.40, "codes_postaux": ["75012"]},
+}
+
+
+def S(n: int) -> str:
+    return f"R{n:014d}"
+
+
+def P(n: int) -> str:
+    return f"1{n:010d}"
+
+
+PRENOMS = {P(1): ("ANNE-LISE", "DURAND"), P(2): ("BRUNO", "DE LA TOUR"), P(3): ("CHLOE", "PETIT"), P(4): ("DENIS", "ROUX"),
+           P(5): ("EVA", "BLANC")}
+# (id, raison sociale, adresse, cp, code commune, téléphone, titulaires)
+VILLE = (S(1), "CABINET DU DR DURAND", "23 RUE DE CHAMPAGNE", "61200", "61006", "+33 0233000001", [P(1)])
+VILLE2 = (S(1), "CABINET DU DR DURAND", "8 rue de Champagne", "61200", None, None, [P(1)])        # déménage sur place
+PART = (S(2), "SELARL TOUR", "1 rue A", "61200", None, "0233000002", [P(2)])
+LOIN = (S(2), "SELARL TOUR", "5 rue B", "21000", None, "0380000002", [P(2)])                       # quitte la zone
+VIENT = (S(3), "CABINET PETIT", "9 rue C", "21000", "21231", None, [P(3)])
+PROCHE = (S(3), "CABINET PETIT", "2 rue D", "14700", "14258", None, [P(3)])                        # arrive dans la zone
+AILLEURS = (S(4), "CABINET ROUX", "3 rue E", "21000", None, "0380000004", [P(4)])
+AILLEURS2 = (*AILLEURS[:5], "0380000044", [P(4)])                                                  # contact, hors zone
+INCONNU = (S(5), "CABINET BLANC", "3 rue E", "99999", None, None, [P(5)])
+INCONNU2 = (*INCONNU[:5], "0233000005", [P(5)])
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(mouvements, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(opposition, "COMMUNE", tmp_path / "opposition.csv")
+    monkeypatch.setattr(mouvements.geo, "communes", lambda: REF)
+    monkeypatch.setattr(mouvements.ameli, "snapshots", lambda: [])
+    mouvements._communes_version.cache_clear()
+    snaps = {}
+    for j, lignes in (("2026-11-01", [VILLE, PART, VIENT, AILLEURS, INCONNU]),
+                      ("2026-11-02", [VILLE2, LOIN, PROCHE, AILLEURS2, INCONNU2])):
+        d = tmp_path / "historique" / "snapshots" / j
+        d.mkdir(parents=True)
+        con = duckdb.connect()
+        con.execute("CREATE TABLE t (id_structure VARCHAR, raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, "
+                    "code_commune VARCHAR, telephone_rpps VARCHAR, rpps_decideurs VARCHAR[], rpps_praticiens VARCHAR[], "
+                    "praticiens_liste STRUCT(prenom VARCHAR, nom VARCHAR)[], commune VARCHAR, departement VARCHAR, "
+                    "email_rpps VARCHAR, enseigne VARCHAR, type_structure VARCHAR, siret_rpps VARCHAR)")
+        con.execute("CREATE TABLE a (rpps VARCHAR, nom VARCHAR, mode VARCHAR, secteur VARCHAR, id_structure VARCHAR, "
+                    "raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, commune VARCHAR)")
+        for i, rs, adr, cp, code, tel, dec in lignes:
+            con.execute("INSERT INTO t VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'cabinet individuel', ?)",
+                        [i, rs, adr, cp, code, tel, dec, dec, [dict(zip(("prenom", "nom"), PRENOMS[r])) for r in dec],
+                         REF[code]["nom"] if code else None, cp[:2], f"{int(i[1:]):014d}"])
+            for r in dec:
+                con.execute("INSERT INTO a VALUES (?, ?, 'L', 'SA07', ?, ?, ?, ?, NULL)", [r, " ".join(PRENOMS[r]), i, rs, adr, cp])
+        con.execute(f"COPY t TO '{d / 'structures.parquet'}' (FORMAT parquet)")
+        con.execute(f"COPY a TO '{d / historique.ACTIVITES}' (FORMAT parquet)")
+        snaps[j] = d / "structures.parquet"
+    con = duckdb.connect()
+    historique.construire(con, snaps)
+    v = tmp_path / "historique" / "versions" / "v1"
+    v.mkdir(parents=True)
+    for t in historique.TABLES:
+        con.execute(f"COPY {t} TO '{v / (t + '.parquet')}' (FORMAT parquet)")
+    (v / "etat.json").write_text(json.dumps({"version": "20261213T094214163800Z", "premiere": "2026-11-01",
+                                             "derniere": "2026-11-02", "extractions": ["2026-11-01", "2026-11-02"]}))
+    (tmp_path / "historique" / "COURANT").write_text("v1")
+    return tmp_path
+
+
+def par_id(r: dict) -> dict:
+    return {(m["id_structure"], m["type"]): m for m in r["mouvements"]}
+
+
+def test_commune_reconstituee_dans_l_ordre():
+    c = mouvements.Communes([("61200", "23 rue de Champagne", "61006")], [("61200", "4 Impasse du Puits", "SEVIGNY")], REF)
+    assert c.resoudre("14700", "x") == ("14258", "Falaise", "code postal d'une seule commune")
+    assert c.resoudre("61200", "23 RUE DE CHAMPAGNE")[0::2] == ("61006", "même adresse dans le RPPS")
+    assert c.resoudre("61200", "21 bis Rue de Champagne")[0::2] == ("61006", "même rue dans le RPPS")
+    assert c.resoudre("61200", "4 impasse du puits")[0::2] == ("61474", "même adresse dans l'annuaire santé Ameli")
+    assert c.resoudre("61200", "1 rue inconnue") == (None, None, None)            # plusieurs communes : aucune choisie
+    assert c.resoudre("75012", None)[0] == "75112"                                # l'arrondissement, pas Paris
+    # ce que le RPPS donne est gardé, sauf commune et code postal de départements différents
+    assert c.resoudre("61200", "1 rue inconnue", "61474", "Sévigny") == ("61474", "Sévigny", "RPPS")
+    assert c.resoudre("21000", "1 rue x", "61006", "Argentan")[0] == "21231"
+    assert c.point(None, "61200")[2] == "code postal" and c.point("61006", "61200")[2] == "commune"
+    assert c.point(None, "99999") is None
+
+
+def test_lignes_lisibles(env):
+    m = par_id(mouvements.lister())
+    d = m[(S(1), "demenage")]
+    assert d["praticien"] == "Dr Anne-Lise DURAND"
+    # adresse d'avant lue dans l'extraction précédente (même identifiant) ; commune retrouvée par la rue
+    assert (d["commune"], d["commune_source"]) == (None, None)     # 61200 : deux communes, aucune rue connue aujourd'hui
+    assert d["detail"].startswith("Ancienne adresse : 23 RUE DE CHAMPAGNE, 61200 Argentan → nouvelle adresse : 8 rue de Champagne")
+    assert d["ancien_cabinet"] == "CABINET DU DR DURAND, 23 RUE DE CHAMPAGNE, 61200 Argentan"
+    assert (d["telephone"], d["telephone_info"], d["telephone_ancien_cabinet"]) == (None, "en déménagement", "02 33 00 00 01")
+    contact = m[(S(4), "contact_modifie")]
+    assert (contact["telephone"], contact["telephone_info"], contact["ancien_cabinet"]) == ("03 80 00 00 44", None, None)
+    assert m[(S(2), "demenage")]["praticien"] == "Dr Bruno DE LA TOUR"
+
+
+def test_zone_ancienne_ou_nouvelle_adresse(env):
+    r = mouvements.lister(zone=mouvements.Zone("61006", 40))
+    m = par_id(r)
+    assert r["zone"].startswith("40 km autour d'Argentan")
+    assert {i for i, _ in m} == {S(1), S(2), S(3), S(5)}                          # S(4) : Dijon, avant comme après
+    part, vient, inconnu = m[(S(2), "demenage")], m[(S(3), "demenage")], m[(S(5), "contact_modifie")]
+    assert part["dans_zone"] is False and part["distance_km"] > 300               # le client qui part loin reste visible
+    assert vient["dans_zone"] is True and 15 < vient["distance_km"] < 30
+    assert inconnu["distance_km"] is None and inconnu["dans_zone"] is None and inconnu["distance_source"] == "inconnue"
+    assert (S(3), "demenage") not in par_id(mouvements.lister(zone=mouvements.Zone("61006", 10)))
+    assert all(x["nb_evenements_lieu"] >= 1 for x in r["mouvements"]) and r["total"] == len(r["mouvements"])
+    with pytest.raises(ValueError):
+        mouvements.lister(zone=mouvements.Zone("00000", 40))
+
+
+@pytest.mark.parametrize("ligne", [f"{P(1)};;", f";{S(1)};", f";;{1:014d}"])
+def test_opposition_retiree_ou_signalee(env, ligne):
+    liste = env / "base.csv"
+    liste.write_text(f"rpps;id_structure;siret\n{ligne}\n", encoding="utf-8")
+    client = mouvements.lister(oppositions=[liste])
+    interne = mouvements.lister(oppositions=[liste], version="interne")
+    vises = [m for m in interne["mouvements"] if m["opposition"]]
+    assert vises and {m["id_structure"] for m in vises} == {S(1)}
+    assert client["retires_opposition"] == len(vises) and interne["retires_opposition"] == 0
+    assert S(1) not in {m["id_structure"] for m in client["mouvements"]}
+    assert not any(m["opposition"] for m in client["mouvements"])
+
+
+def test_administratif_masque_sauf_demande(env, monkeypatch):
+    lire = historique.evenements
+    monkeypatch.setattr(historique, "evenements", lambda **k: [
+        {**e, "categorie": "administratif", "sous_type": "administratif"} if e["id_structure"] == S(4) else e
+        for e in lire(**k)])
+    def ids(**k):
+        return {m["id_structure"] for m in mouvements.lister(**k)["mouvements"]}
+    avec = ids(categories_=["contact"], administratif=True)                      # s'ajoute aux événements choisis
+    assert {S(4), S(5)} <= avec and S(3) not in avec
+    assert S(4) not in ids() and S(4) in ids(administratif=True) and ids(categories_=["administratif"]) == {S(4)}
+
+
+def textes(path) -> tuple[dict, list[dict]]:
+    wb = load_workbook(path)
+    lignes = list(wb["Événements"].iter_rows(values_only=True))
+    tout = [str(v) for ws in wb for l in ws.iter_rows(values_only=True) for v in l if v is not None]
+    return {"garde": dict(wb["Lisez-moi"].iter_rows(values_only=True)), "tout": tout, "entetes": lignes[0]}, \
+        [dict(zip(lignes[0], l)) for l in lignes[1:]]
+
+
+def test_export_client_et_interne(env):
+    zone = mouvements.Zone("61006", 40)
+    infos, lignes = textes(mouvements.exporter(zone=zone))
+    assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
+    assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
+    assert infos["entetes"][-4:] == ("changement_rpps", "code_changement_rpps", "id_structure", "id_precedent")
+    garde = infos["garde"]
+    assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
+    assert garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(lignes))
+    assert re.fullmatch(r"\d\d/\d\d/\d{4}", garde["Export du"]) and not any("094214163800Z" in t for t in infos["tout"])
+    assert {l["dans_zone"] for l in lignes} == {"oui", "non", None}
+    assert [l["distance_km"] for l in lignes if l["id_structure"] == S(5)] == ["inconnue"]
+
+    infos, lignes = textes(mouvements.exporter(version="interne", administratif=True))
+    assert infos["entetes"][-1] == "rpps" and "distance_km" not in infos["entetes"]   # sans zone : pas de distance
+    assert infos["garde"]["Lignes « Administratif »"] == "affichées" and infos["garde"]["Zone"] == "France entière"
+    assert "ne pas transmettre" in infos["garde"]["Mouvements de cabinets dentaires"]
+
+
+def test_numeros_et_identifiants_remplaces_dans_le_detail(env, monkeypatch):
+    lire = historique.evenements
+    detail = (f"dernière présence le 01/11/2026. Devenir : ANNE-LISE DURAND (RPPS {P(1)}) : toujours libéral, SELARL X, "
+              f"2 rue D, 14700 ; {P(2)} venait de {S(3)} ; INCONNU TEST (RPPS {P(99)}) : plus aucune activité")
+    monkeypatch.setattr(historique, "evenements", lambda **k: [
+        {**e, "type": "disparu", "detail": detail} for e in lire(**k) if e["id_structure"] == S(4)])
+    client = mouvements.lister()["mouvements"][0]
+    assert client["detail"] == (
+        "dernière présence le 01/11/2026. Devenir : Dr Anne-Lise DURAND : toujours libéral, SELARL X, 2 rue D, 14700 Falaise ; "
+        "Dr Bruno DE LA TOUR venait de CABINET PETIT, 2 rue D, 14700 Falaise ; praticien (nom non trouvé) : plus aucune activité")
+    interne = mouvements.lister(version="interne")["mouvements"][0]["detail"]
+    assert f"Dr Anne-Lise DURAND (RPPS {P(1)}) : toujours" in interne and f"{P(99)} (nom non trouvé)" in interne

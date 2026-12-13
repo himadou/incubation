@@ -219,6 +219,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mouvements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste Mouvements
+         * @description Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone. Usage
+         *     interne : les lignes opposées sont signalées (``opposition``), pas retirées.
+         */
+        get: operations["liste_mouvements_v1_mouvements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evenements/export": {
         parameters: {
             query?: never;
@@ -228,7 +249,7 @@ export interface paths {
         };
         /**
          * Export Evenements
-         * @description Classeur XLSX de tous les événements filtrés (mêmes filtres et tri que la liste, sans limite).
+         * @description Classeur XLSX des mouvements filtrés (mêmes filtres et tri que GET /v1/mouvements, sans limite).
          */
         get: operations["export_evenements_v1_evenements_export_get"];
         put?: never;
@@ -1843,6 +1864,146 @@ export interface components {
             /** Frequence */
             frequence?: ("quotidienne" | "hebdomadaire" | "mensuelle") | null;
         };
+        /**
+         * Mouvement
+         * @description Événement rendu lisible pour un labo (``mouvements.py``).
+         */
+        Mouvement: {
+            /**
+             * Jour
+             * Format: date
+             */
+            jour: string;
+            /** Jour Precedent */
+            jour_precedent?: string | null;
+            /** Type */
+            type: string;
+            /** Changement Rpps */
+            changement_rpps: string;
+            /** Id Structure */
+            id_structure: string;
+            /** Id Precedent */
+            id_precedent?: string | null;
+            /** Rpps */
+            rpps?: string | null;
+            /**
+             * Praticien
+             * @description « Dr Prénom NOM » : praticien concerné, sinon les titulaires du cabinet
+             */
+            praticien?: string | null;
+            /** Raison Sociale */
+            raison_sociale?: string | null;
+            /** Enseigne */
+            enseigne?: string | null;
+            /** Type Structure */
+            type_structure?: string | null;
+            /** Adresse */
+            adresse?: string | null;
+            /** Complement Adresse */
+            complement_adresse?: string | null;
+            /** Code Postal */
+            code_postal?: string | null;
+            /** Commune */
+            commune?: string | null;
+            /** Code Commune */
+            code_commune?: string | null;
+            /**
+             * Commune Source
+             * @description RPPS, ou comment la commune a été reconstituée
+             */
+            commune_source?: string | null;
+            /** Departement */
+            departement?: string | null;
+            /**
+             * Lieu
+             * @description commune (code INSEE), sinon code postal : clé du tri par lieu
+             */
+            lieu?: string | null;
+            /** Nb Evenements Lieu */
+            nb_evenements_lieu: number;
+            /**
+             * Distance Km
+             * @description à vol d'oiseau, entre centres de communes ; None sans zone
+             */
+            distance_km?: number | null;
+            /**
+             * Dans Zone
+             * @description l'adresse actuelle est dans la zone (sinon, l'ancienne l'est)
+             */
+            dans_zone?: boolean | null;
+            /**
+             * Distance Source
+             * @description commune, code postal (approximatif) ou inconnue
+             */
+            distance_source?: string | null;
+            /** Telephone */
+            telephone?: string | null;
+            /**
+             * Telephone Info
+             * @description pourquoi le téléphone manque
+             */
+            telephone_info?: string | null;
+            /** Ancien Cabinet */
+            ancien_cabinet?: string | null;
+            /** Telephone Ancien Cabinet */
+            telephone_ancien_cabinet?: string | null;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Categorie
+             * @enum {string}
+             */
+            categorie: "installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif";
+            /** Categorie Libelle */
+            categorie_libelle: string;
+            /**
+             * Sous Type
+             * @enum {string}
+             */
+            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif";
+            /** Sous Type Libelle */
+            sous_type_libelle: string;
+            /** Priorite */
+            priorite?: number | null;
+            /**
+             * Que Faire
+             * @default
+             */
+            que_faire: string;
+            /**
+             * Fiabilite
+             * @enum {string}
+             */
+            fiabilite: "certaine" | "deduite";
+            /** Etablissement */
+            etablissement?: string | null;
+            /** Statut Structure */
+            statut_structure?: string | null;
+            /**
+             * Opposition
+             * @description praticien ou cabinet dans la liste d'opposition : ne pas contacter
+             * @default false
+             */
+            opposition: boolean;
+        };
+        /** Mouvements */
+        Mouvements: {
+            /**
+             * Zone
+             * @description zone en clair ; None : France entière
+             */
+            zone?: string | null;
+            /**
+             * Total
+             * @description lignes après filtres, avant la limite
+             */
+            total: number;
+            /** Mouvements */
+            mouvements: components["schemas"]["Mouvement"][];
+        };
         /** NouvelleTache */
         NouvelleTache: {
             /**
@@ -3088,9 +3249,11 @@ export interface operations {
             };
         };
     };
-    export_evenements_v1_evenements_export_get: {
+    liste_mouvements_v1_mouvements_get: {
         parameters: {
             query?: {
+                limite?: number;
+                /** @description changements RPPS (types techniques) */
                 type?: string[] | null;
                 du?: string | null;
                 au?: string | null;
@@ -3098,6 +3261,58 @@ export interface operations {
                 tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
                 sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                /** @description commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière */
+                code_commune?: string | null;
+                /** @description rayon à vol d'oiseau ; sans effet sans commune */
+                rayon_km?: number;
+                /** @description garder les changements d'écriture du RPPS */
+                administratif?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mouvements"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_evenements_v1_evenements_export_get: {
+        parameters: {
+            query?: {
+                /** @description client : lignes opposées retirées, aucun numéro RPPS ; interne : tout */
+                version?: "client" | "interne";
+                /** @description changements RPPS (types techniques) */
+                type?: string[] | null;
+                du?: string | null;
+                au?: string | null;
+                departement?: string[] | null;
+                tri?: "date" | "lieu";
+                categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                /** @description commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière */
+                code_commune?: string | null;
+                /** @description rayon à vol d'oiseau ; sans effet sans commune */
+                rayon_km?: number;
+                /** @description garder les changements d'écriture du RPPS */
+                administratif?: boolean;
             };
             header?: never;
             path?: never;
