@@ -35,9 +35,11 @@ import duckdb
 
 STATUTS = ("nouveau", "déménagé", "existant", "remplacé", "disparu")
 
-# numéro de voie en tête d'adresse (« 225 », « 61A ») : une réécriture du nom de voie n'est pas un déménagement
+# numéro de voie en tête d'adresse (« 225 », « 61A ») : une réécriture du nom de voie n'est pas un déménagement.
+# « 4 B », « 4 BIS » et « 4 » donnent le même numéro : l'ANS écrit l'indice de répétition de plusieurs façons.
+NUMERO = r"^\s*([0-9]+(?:\s*[AC-PRSU-Z])?)(?:\s*[BTQ])?\b"
 _NUMERO = ("replace(regexp_extract(upper(strip_accents(coalesce({a}.adresse, ''))), "
-           "'^\\s*([0-9]+\\s*[A-Z]?)\\b', 1), ' ', '')")
+           "'" + NUMERO + "', 1), ' ', '')")
 _VOIE = "regexp_replace(upper(strip_accents(coalesce({a}.adresse, ''))), '[^A-Z0-9]', '', 'g')"
 
 

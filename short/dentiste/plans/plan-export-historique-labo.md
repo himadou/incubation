@@ -194,7 +194,7 @@ Avant l'envoi à un vrai labo : relire à la main les départs et les mouvements
 
 - pas de tables `lieu_avant` ni `devenir_praticien` : le devenir est lu dans les extractions archivées, à la lecture ;
 - `id_mouvement` part du praticien et du **premier événement publié** du mouvement, pas de la structure quittée : c'est ce qui le garde stable quand le départ est confirmé ensuite ;
-- une adresse réécrite (« 118 B » → « 118 BIS », espace en double) passe en administratif : 27 lignes de moins. Le fichier client et la zone active de Recrutement comptent encore ces faux déménagements : à décider ;
+- une adresse réécrite (« 118 B » → « 118 BIS », espace en double) passe en administratif : 27 lignes de moins. Décision de l'auteur (14/12/2026) : même règle pour le fichier client et la zone active de Recrutement ; elle est donc appliquée à la lecture des événements (« Nouveau lieu » : 94 → 70 événements en France) ;
 - un numéro ajouté à la même rue compte aussi comme « adresse voisine » ;
 - les cartes de la page comptent toujours les événements RPPS ;
 - l'origine corrigée d'une arrivée n'apparaît qu'après une reconstruction de l'historique.

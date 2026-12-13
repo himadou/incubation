@@ -43,6 +43,7 @@ from typing import Iterable, Literal
 import duckdb
 
 from . import DATA_DIR, categories, geo, historique, opposition
+from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
 
@@ -365,7 +366,7 @@ def _meme_adresse(a: dict, b: dict) -> bool:
     """Même règle que ``diff.meme_adresse_sql`` : même code postal et même numéro (avec son indice), ou même adresse
     quand l'une n'a pas de numéro."""
     def cle(x):
-        m = re.match(r"\s*(\d+\s*[A-Z]?)\b", unicodedata.normalize("NFKD", x["adresse"] or "").upper())
+        m = re.match(NUMERO, unicodedata.normalize("NFKD", x["adresse"] or "").upper())
         return m[1].replace(" ", "") if m else ""
     if (a["code_postal"] or "") != (b["code_postal"] or ""):
         return False

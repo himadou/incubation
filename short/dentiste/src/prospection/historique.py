@@ -79,7 +79,7 @@ from typing import Callable
 import duckdb
 
 from . import DATA_DIR, categories
-from .diff import meme_adresse_sql, partage_sql
+from .diff import NUMERO, meme_adresse_sql, partage_sql
 from .ingest import rpps
 
 log = logging.getLogger(__name__)
@@ -934,7 +934,7 @@ _ANCIEN = "regexp_extract(e.detail, 'exerçait à .*, ([^,]*), ([^,]*)$', {})"
 
 
 def _numero(x: str) -> str:
-    return f"replace(regexp_extract(upper(strip_accents(coalesce({x}, ''))), '^\\s*([0-9]+\\s*[A-Z]?)\\b', 1), ' ', '')"
+    return f"replace(regexp_extract(upper(strip_accents(coalesce({x}, ''))), '{NUMERO}', 1), ' ', '')"
 
 
 def _voie(x: str) -> str:
@@ -946,6 +946,21 @@ _MEME_ADRESSE_COLLABORATEUR = (
     f"WHEN {_numero(_ANCIEN.format(1))} <> '' AND {_numero('s.adresse')} <> '' "
     f"THEN {_numero(_ANCIEN.format(1))} = {_numero('s.adresse')} "
     f"ELSE {_voie(_ANCIEN.format(1))} = {_voie('s.adresse')} END)")
+# Même adresse écrite autrement par l'ANS (« 118 B » -> « 118 BIS », espace en double, apostrophe) : administratif, pas
+# un déménagement (14/12/2026). Numéro, indice et voie doivent être égaux ; un numéro ajouté reste un déménagement.
+# L'adresse lue est celle d'aujourd'hui : si le code postal a changé depuis l'événement, rien n'est conclu.
+_PRECEDENTE = "regexp_extract(e.detail, '^adresse précédente : (.*)\\|([^ |]*)', {})"
+
+
+def _adresse_canonique(x: str) -> str:
+    x = f"upper(strip_accents(coalesce({x}, '')))"
+    for mot, indice in (("BIS", "B"), ("TER", "T"), ("QUATER", "Q")):
+        x = f"regexp_replace({x}, '^\\s*([0-9]+)\\s*{mot}\\b', '\\1{indice} ')"
+    return f"regexp_replace({x}, '[^A-Z0-9]', '', 'g')"
+
+
+_ADRESSE_REECRITE = (f"({_PRECEDENTE.format(2)} = e.code_postal AND s.code_postal = e.code_postal "
+                     f"AND {_adresse_canonique(_PRECEDENTE.format(1))} = {_adresse_canonique('s.adresse')})")
 # K3 : filtre prudent des arrivées (04/12/2026), à recalibrer sur la vérification K0.3 complétée par les fichiers
 # Ameli suivants : écartées (administratif) les arrivées d'un praticien inscrit sans structure la veille
 # (rattachement par l'ANS probable), d'un autre cabinet à la même adresse (réorganisation), d'origine inconnue, et
@@ -957,6 +972,7 @@ _CATEGORIE = f"""CASE
     WHEN e.type = 'apparu' AND e.detail LIKE 'collaborateur%' AND {_MEME_ADRESSE_COLLABORATEUR} THEN 'reprise'
     WHEN e.type = 'apparu' THEN 'installation'
     WHEN e.type = 'demenage' AND e.detail LIKE 'adresse précédente : |%' THEN 'administratif'
+    WHEN e.type = 'demenage' AND {_ADRESSE_REECRITE} THEN 'administratif'
     WHEN e.type = 'demenage' THEN 'nouveau_lieu'
     WHEN e.type = 'praticien_nouveau' THEN 'equipe'
     WHEN e.type = 'arrivee' THEN CASE WHEN {_ARRIVEE_RETENUE} THEN 'arrivee' ELSE 'administratif' END

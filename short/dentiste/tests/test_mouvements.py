@@ -294,3 +294,25 @@ def test_opposition_sur_une_autre_structure_du_mouvement(tmp_path, monkeypatch):
     liste = tmp_path / "base.csv"
     liste.write_text(f"rpps;id_structure;siret\n;{S(50)};\n", encoding="utf-8")      # l'ancien cabinet de P4
     assert "Dr Denis ROUX" not in par_nom(mouvements.lister(oppositions=[liste]))
+
+
+def test_adresse_reecrite_hors_fichier_client_et_zone_active(tmp_path, monkeypatch):
+    """La règle vaut à la source : le fichier client et la zone active de Recrutement lisent ``evenements``."""
+    batir(tmp_path, monkeypatch, suite(2))
+    demenages = {e["id_structure"]: e["categorie"] for e in historique.evenements(limite=None) if e["type"] == "demenage"}
+    assert demenages == {S(60): "administratif", S(70): "nouveau_lieu"}      # « 4 B » → « 4  BIS » ; « 23 » → « 21 »
+    from prospection import labos
+    ids = {e["id_structure"] for e in labos.uniques(historique.evenements(categories_=list(labos.TYPES_ZONE_ACTIVE), limite=None))}
+    assert S(70) in ids and S(60) not in ids
+
+
+@pytest.mark.parametrize("a, b, pareil", [
+    ("4 B RUE F", "4 BIS rue F", True), ("19 T ROUTE G", "19 TER ROUTE G", True), ("4 B RUE F", "4 rue F", True),
+    ("61A rue H", "61 A rue H", True), ("61 A rue H", "61 rue H", False), ("23 rue G", "21 rue G", False),
+    ("4 C RUE F", "4 BIS RUE F", False), ("RUE F", "rue f", True)])
+def test_meme_adresse_avec_indice(a, b, pareil):
+    from prospection.diff import meme_adresse_sql
+    sql = f"SELECT {meme_adresse_sql('x', 'y')} FROM (SELECT ? AS adresse, '1' AS code_postal) x, (SELECT ? AS adresse, '1' AS code_postal) y"
+    assert duckdb.connect().execute(sql, [a, b]).fetchall() == [(pareil,)]
+    x, y = ({"adresse": v, "code_postal": "1"} for v in (a, b))
+    assert mouvements._meme_adresse(x, y) is pareil

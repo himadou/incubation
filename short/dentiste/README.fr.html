@@ -1203,9 +1203,10 @@ zone est signalé comme un nouveau prospect.</li>
 <li><strong>Adresses</strong> : la même adresse réécrite par l’ANS (« 4
 B » → « 4 BIS ») est administrative, pas un déménagement. Même rue avec
 un écart de 2 numéros au plus, ou numéro ajouté : « adresse voisine :
-possible correction », à vérifier. Cette règle ne vaut que pour les
-mouvements : le fichier client et la zone active de Recrutement lisent
-encore les événements bruts.</li>
+possible correction », à vérifier. La première règle (adresse réécrite)
+est appliquée à la lecture de tous les événements
+(<code>historique._ADRESSE_REECRITE</code>) : elle vaut aussi pour le
+fichier client et la zone active de Recrutement.</li>
 <li><strong>Administratif</strong> : absent sauf demande (case à cocher,
 <code>administratif=true</code>), dans l’export aussi ; « Lisez-moi »
 l’indique.</li>

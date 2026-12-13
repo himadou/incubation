@@ -1148,8 +1148,10 @@ outside into the zone is flagged as a new prospect.</li>
 <li><strong>Addresses</strong>: the same address rewritten by the ANS («
 4 B » → « 4 BIS ») is administrative, not a move. Same street with
 numbers at most 2 apart, or a number added: « adresse voisine : possible
-correction », to be checked. This rule only applies to moves: the client
-file and the Recrutement active zone still read the raw events.</li>
+correction », to be checked. The first rule (rewritten address) is
+applied when any event is read
+(<code>historique._ADRESSE_REECRITE</code>), so it also holds for the
+client file and the Recrutement active zone.</li>
 <li><strong>Administratif</strong> is left out unless asked for
 (checkbox, <code>administratif=true</code>), in the export too; «
 Lisez-moi » says so.</li>
