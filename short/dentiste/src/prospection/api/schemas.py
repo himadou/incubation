@@ -168,9 +168,10 @@ class EtatHistorique(BaseModel):
 
 CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe", "arrivee", "depart", "contact",
                              "administratif"]
+Fiabilite = Literal["sur", "probable", "a_verifier"]
 SousTypeEvenement = Literal["nouvelle_adresse", "adresse_occupee", "reprise", "passage_titulaire", "deuxieme_site",
-                            "demenage", "nouveau_praticien", "arrivee", "avec_successeur", "sans_successeur", "contact",
-                            "administratif"]
+                            "demenage", "nouveau_praticien", "arrivee", "avec_successeur", "sans_successeur", "autre_site",
+                            "hors_zone", "contact", "administratif"]
 
 
 class SousTypeLabo(BaseModel):
@@ -230,8 +231,8 @@ class Evenement(BaseModel):
                                      "même adresse) ; stable d'une reconstruction à l'autre")
     id_ancien_cabinet: str | None = Field(None, description="cabinet précédent : départ lié, structure d'origine du "
                                           "titulaire ou structure reprise")
-    fiabilite: Literal["certaine", "deduite"] = Field("certaine", description="deduite : rapprochement par l'adresse "
-                                                       "ou une fenêtre de temps (categories.FIABILITES)")
+    fiabilite: Fiabilite = Field("sur", description="sur : lu tel quel dans le RPPS ; probable : rapprochement ; "
+                                 "a_verifier : indice faible (categories.FIABILITES)")
     nb_structures_adresse_avant: int | None = Field(None, description="nouveau cabinet : autres structures à la même "
                                                     "adresse à l'extraction précédente")
     priorite: int | None = Field(None, description="priorité du sous-type : 1 forte, 2 moyenne, 3 faible")
@@ -276,7 +277,11 @@ class Mouvement(BaseModel):
     sous_type_libelle: str
     priorite: int | None = None
     que_faire: str = ""
-    fiabilite: Literal["certaine", "deduite"]
+    fiabilite: Fiabilite
+    fiabilite_libelle: str
+    id_mouvement: str = Field(description="identifiant stable, même si le mouvement est complété plus tard")
+    complete_le: date | None = Field(None, description="dernier événement rattaché, s'il est postérieur à ``jour``")
+    entrant: bool = Field(False, description="vient de l'extérieur de la zone : un nouveau prospect")
     etablissement: str | None = None
     statut_structure: str | None = None
     opposition: bool = Field(False, description="praticien ou cabinet dans la liste d'opposition : ne pas contacter")

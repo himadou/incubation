@@ -27,7 +27,10 @@ const debutLieu = (i: number) => props.tri === 'lieu' && i > 0 && props.mouvemen
     :ui="{ td: 'align-top whitespace-normal' }"
     :meta="{ class: { tr: (row: { index: number }) => debutLieu(row.index) ? 'border-t-2 border-accented' : '' } }"
   >
-    <template #jour-cell="{ row }">{{ periodeFr(row.original.jour, row.original.jour_precedent) }}</template>
+    <template #jour-cell="{ row }">
+      {{ periodeFr(row.original.jour, row.original.jour_precedent) }}
+      <span v-if="row.original.complete_le" class="text-xs text-muted block">complété le {{ dateFr(row.original.complete_le) }}</span>
+    </template>
     <template #categorie-cell="{ row }">
       <div class="flex items-center gap-0.5">
         <UBadge
@@ -42,7 +45,8 @@ const debutLieu = (i: number) => props.tri === 'lieu' && i > 0 && props.mouvemen
         />
       </div>
       <span v-if="row.original.sous_type_libelle !== row.original.categorie_libelle" class="text-xs block mt-1">{{ row.original.sous_type_libelle }}</span>
-      <span v-if="row.original.fiabilite === 'deduite'" class="text-xs text-warning block">déduit, à vérifier</span>
+      <span class="text-xs block" :class="row.original.fiabilite === 'a_verifier' ? 'text-warning' : 'text-muted'">Fiabilité : {{ row.original.fiabilite_libelle }}</span>
+      <UBadge v-if="row.original.entrant" size="sm" color="primary" variant="subtle" class="mt-1">Arrive dans la zone</UBadge>
     </template>
     <template #cabinet-cell="{ row }">
       <UBadge v-if="row.original.opposition" color="error" variant="solid" size="sm" icon="i-lucide-ban" class="mb-1">Opposition : ne pas contacter</UBadge>
@@ -63,7 +67,7 @@ const debutLieu = (i: number) => props.tri === 'lieu' && i > 0 && props.mouvemen
         class="mt-1" @click="emit('aideEtablissement', row.original.etablissement)"
       />
       <UBadge v-if="tri === 'lieu'" size="sm" color="neutral" variant="subtle" class="mt-1 tabular-nums">
-        {{ row.original.nb_evenements_lieu }} événement{{ row.original.nb_evenements_lieu > 1 ? 's' : '' }}
+        {{ row.original.nb_evenements_lieu }} mouvement{{ row.original.nb_evenements_lieu > 1 ? 's' : '' }}
       </UBadge>
     </template>
     <template #telephone-cell="{ row }">
@@ -73,7 +77,7 @@ const debutLieu = (i: number) => props.tri === 'lieu' && i > 0 && props.mouvemen
     </template>
     <template #detail-cell="{ row }">
       <span class="block min-w-64 max-w-xl break-words">{{ row.original.detail }}</span>
-      <span v-if="row.original.ancien_cabinet && row.original.type !== 'demenage'" class="text-xs text-muted block mt-1">Cabinet d'origine : {{ row.original.ancien_cabinet }}</span>
+      <span v-if="row.original.ancien_cabinet && !['demenage', 'hors_zone'].includes(row.original.sous_type)" class="text-xs text-muted block mt-1">Cabinet d'origine : {{ row.original.ancien_cabinet }}</span>
     </template>
     <template #labos-cell="{ row }">
       <UButton

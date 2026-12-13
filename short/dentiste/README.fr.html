@@ -1104,18 +1104,19 @@ reprend) ; Départ se divise en <strong>Avec successeur</strong> et
 <code>id_evenement</code> (commun à l’arrivée et au départ liés, stable
 d’une reconstruction à l’autre), <code>id_ancien_cabinet</code>,
 <code>nb_structures_adresse_avant</code> et <code>fiabilite</code> :
-<code>certaine</code> quand tout est lu dans le RPPS sur une structure,
-<code>deduite</code> dès qu’un rapprochement passe par l’adresse ou une
-fenêtre de temps (affiché « déduit (adresse) » sur la page Historique).
-Nombre du 19/11 au 03/12/2026 : Nouvelle adresse 9, Adresse déjà occupée
-9, Reprise 4, Passage au statut de titulaire 9, Avec successeur 2, Sans
+<code>sur</code> (lu tel quel dans le RPPS, pas vérifié sur place),
+<code>probable</code> (rapprochement par l’adresse ou par une fenêtre de
+temps) ou <code>a_verifier</code> (indice faible ou information
+manquante) ; règle dans <code>categories.fiabilite</code>. Nombre du
+19/11 au 03/12/2026 : Nouvelle adresse 9, Adresse déjà occupée 9,
+Reprise 4, Passage au statut de titulaire 9, Avec successeur 2, Sans
 successeur 20.</p>
 <p><strong>Arrivées dans une équipe (v4.13, étape K3, filtre
 prudent).</strong> Un praticien qui rejoint une structure présente à
 l’extraction précédente est un événement <code>arrivee</code> (table
 <code>arrivee</code> dans chaque version : origine, rôle, mode, centre
 de santé, second lieu). C’est une catégorie à part, « Arrivée dans une
-équipe (à confirmer) » (priorité 3, fiabilité <code>deduite</code>),
+équipe (à confirmer) » (priorité 3, fiabilité <code>a_verifier</code>),
 <strong>masquée par défaut</strong> sur la page Historique et
 <strong>hors fichier client</strong> tant que son filtre n’est pas
 validé. Filtre appliqué à la lecture
@@ -1151,8 +1152,8 @@ un changement ». L’extrait gratuit montre d’abord les priorités 1 et 2 ;
 la zone active de la page Recrutement compte une fois une reprise liée à
 un départ (<code>id_evenement</code>).</p>
 <h3
-id="la-vue-mouvements-et-lexport-xlsx-lot-1-de-plansplan-export-historique-labo.md-14122026">La
-vue « Mouvements » et l’export XLSX (lot 1 de
+id="la-vue-mouvements-et-lexport-xlsx-lots-1-et-2-de-plansplan-export-historique-labo.md-14122026">La
+vue « Mouvements » et l’export XLSX (lots 1 et 2 de
 <code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
 <p>La page Historique a deux vues : <strong>« Mouvements »</strong> (par
 défaut), lisible par un labo, et <strong>« Événements RPPS »</strong>,
@@ -1183,6 +1184,28 @@ cabinet remplacent les numéros RPPS et les identifiants de structure,
 jusque dans <code>detail</code> ; <code>telephone</code> est au format
 national ; <code>telephone_info</code> dit pourquoi il manque ;
 <code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
+<li><strong>Un praticien, un déplacement, une ligne</strong> : les
+événements RPPS qui décrivent le même déplacement sont réunis (même
+praticien, à 3 extractions près). Un cabinet de deux titulaires qui
+déménage donne deux lignes ; une structure sans titulaire (centre de
+santé) en donne une seule. Un cabinet n’est déclaré disparu qu’après 3
+extractions : la ligne existante est alors complétée
+(<code>complete_le</code>) et garde son <code>id_mouvement</code>. Les
+cartes par catégorie de la page comptent toujours les événements RPPS,
+pas les mouvements.</li>
+<li><strong>Départs</strong> classés d’après la destination du titulaire
+: nouvelle adresse = <strong>Déménagement</strong> (ou <strong>Hors
+zone</strong> si elle est au-delà du rayon) ; adresse où il exerçait
+déjà = <strong>Ferme ce cabinet, exerce ailleurs</strong> ; salarié,
+plus d’activité ou lieu inconnu = <strong>Sans successeur</strong>, et
+<code>detail</code> dit lequel. Un déménagement de l’extérieur vers la
+zone est signalé comme un nouveau prospect.</li>
+<li><strong>Adresses</strong> : la même adresse réécrite par l’ANS (« 4
+B » → « 4 BIS ») est administrative, pas un déménagement. Même rue avec
+un écart de 2 numéros au plus, ou numéro ajouté : « adresse voisine :
+possible correction », à vérifier. Cette règle ne vaut que pour les
+mouvements : le fichier client et la zone active de Recrutement lisent
+encore les événements bruts.</li>
 <li><strong>Administratif</strong> : absent sauf demande (case à cocher,
 <code>administratif=true</code>), dans l’export aussi ; « Lisez-moi »
 l’indique.</li>
@@ -1196,8 +1219,7 @@ compte.</li>
 <p>Deux exports : <strong>« Export client »</strong> ne contient aucun
 numéro RPPS (décision D6, en attente de l’avocat) ; <strong>« Export
 interne »</strong> contient tout et ne doit pas être transmis. Pas
-encore fait : une ligne par praticien, trois niveaux de fiabilité,
-feuille « À faire », choix des colonnes.</p>
+encore fait (lot 3) : feuille « À faire », choix des colonnes.</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code

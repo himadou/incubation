@@ -889,13 +889,13 @@ def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch):
     def ev(i, s, jour, **kw):
         c, st = categories.SOUS_TYPES[s]
         return {"id_structure": i, "categorie": c.code, "sous_type": s, "priorite": st.priorite,
-                "jour": date.fromisoformat(jour), "fiabilite": "certaine", "id_evenement": None,
+                "jour": date.fromisoformat(jour), "fiabilite": "sur", "id_evenement": None,
                 "praticien_concerne": None, "id_ancien_cabinet": None, **kw}
 
     def evenements(**kw):
         return [ev("S1", "demenage", "2026-11-28"),
                 ev("S2B", "nouvelle_adresse", "2026-11-25", praticien_concerne="ANNE TEST", id_ancien_cabinet="S1",
-                   fiabilite="deduite", id_evenement="abc"),
+                   fiabilite="probable", id_evenement="abc"),
                 ev("S8", "nouvelle_adresse", "2026-11-25"),                       # hors zone
                 ev("S4", "demenage", "2026-08-01")]                               # périmé (90 jours)
     monkeypatch.setattr(historique, "evenements", evenements)
@@ -907,7 +907,7 @@ def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch):
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in wb["Cabinets"].iter_rows(min_row=2, values_only=True)}
     s = rows["S2B"]
     assert (s["evenement"], s["sous_type"], s["priorite"]) == ("Installation", "Nouvelle adresse", 1)
-    assert s["praticien_concerne"] == "ANNE TEST" and s["id_evenement"] == "abc" and s["fiabilite"] == "deduite"
+    assert s["praticien_concerne"] == "ANNE TEST" and s["id_evenement"] == "abc" and s["fiabilite"] == "probable"
     assert s["ancien_cabinet"] == "CABINET UN, 1 rue a, 21000"
     assert s["telephone_ancien_cabinet"] == rows["S1"]["telephone"] == "+33380000001"   # téléphone livré, pas RPPS
     assert s["valide_jusqu_au"] == "2027-05-24" and s["contexte_exercice"]

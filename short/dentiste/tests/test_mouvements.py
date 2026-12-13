@@ -1,4 +1,4 @@
-"""Vue lisible de l'historique pour un labo (plan export historique, lot 1). Praticiens fictifs."""
+"""Vue lisible de l'historique pour un labo (plan export historique, lots 1 et 2). Praticiens fictifs."""
 
 from __future__ import annotations
 
@@ -31,7 +31,8 @@ def P(n: int) -> str:
 
 
 PRENOMS = {P(1): ("ANNE-LISE", "DURAND"), P(2): ("BRUNO", "DE LA TOUR"), P(3): ("CHLOE", "PETIT"), P(4): ("DENIS", "ROUX"),
-           P(5): ("EVA", "BLANC")}
+           P(5): ("EVA", "BLANC"), P(6): ("FARID", "NOIR"), P(7): ("GAELLE", "VERT"), P(8): ("HUGO", "GRIS"),
+           P(9): ("INES", "ROSE"), P(10): ("JEAN", "BRUN")}
 # (id, raison sociale, adresse, cp, code commune, téléphone, titulaires)
 VILLE = (S(1), "CABINET DU DR DURAND", "23 RUE DE CHAMPAGNE", "61200", "61006", "+33 0233000001", [P(1)])
 VILLE2 = (S(1), "CABINET DU DR DURAND", "8 rue de Champagne", "61200", None, None, [P(1)])        # déménage sur place
@@ -47,6 +48,13 @@ INCONNU2 = (*INCONNU[:5], "0233000005", [P(5)])
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
+    return batir(tmp_path, monkeypatch, {"2026-11-01": [VILLE, PART, VIENT, AILLEURS, INCONNU],
+                                         "2026-11-02": [VILLE2, LOIN, PROCHE, AILLEURS2, INCONNU2]})
+
+
+def batir(tmp_path, monkeypatch, jours: dict[str, list[tuple]], version: str = "v1"):
+    """Historique fictif. Une ligne : (id, raison sociale, adresse, cp, code commune, téléphone, titulaires[, {autre
+    praticien: mode}])."""
     monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
     monkeypatch.setattr(mouvements, "DATA_DIR", tmp_path)
     monkeypatch.setattr(opposition, "COMMUNE", tmp_path / "opposition.csv")
@@ -54,10 +62,9 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(mouvements.ameli, "snapshots", lambda: [])
     mouvements._communes_version.cache_clear()
     snaps = {}
-    for j, lignes in (("2026-11-01", [VILLE, PART, VIENT, AILLEURS, INCONNU]),
-                      ("2026-11-02", [VILLE2, LOIN, PROCHE, AILLEURS2, INCONNU2])):
+    for j, lignes in jours.items():
         d = tmp_path / "historique" / "snapshots" / j
-        d.mkdir(parents=True)
+        d.mkdir(parents=True, exist_ok=True)
         con = duckdb.connect()
         con.execute("CREATE TABLE t (id_structure VARCHAR, raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, "
                     "code_commune VARCHAR, telephone_rpps VARCHAR, rpps_decideurs VARCHAR[], rpps_praticiens VARCHAR[], "
@@ -65,24 +72,27 @@ def env(tmp_path, monkeypatch):
                     "email_rpps VARCHAR, enseigne VARCHAR, type_structure VARCHAR, siret_rpps VARCHAR)")
         con.execute("CREATE TABLE a (rpps VARCHAR, nom VARCHAR, mode VARCHAR, secteur VARCHAR, id_structure VARCHAR, "
                     "raison_sociale VARCHAR, adresse VARCHAR, code_postal VARCHAR, commune VARCHAR)")
-        for i, rs, adr, cp, code, tel, dec in lignes:
+        for i, rs, adr, cp, code, tel, dec, *reste in lignes:
+            autres = reste[0] if reste else {}
+            tous = [*dec, *autres]
             con.execute("INSERT INTO t VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'cabinet individuel', ?)",
-                        [i, rs, adr, cp, code, tel, dec, dec, [dict(zip(("prenom", "nom"), PRENOMS[r])) for r in dec],
+                        [i, rs, adr, cp, code, tel, dec, tous, [dict(zip(("prenom", "nom"), PRENOMS[r])) for r in tous],
                          REF[code]["nom"] if code else None, cp[:2], f"{int(i[1:]):014d}"])
-            for r in dec:
-                con.execute("INSERT INTO a VALUES (?, ?, 'L', 'SA07', ?, ?, ?, ?, NULL)", [r, " ".join(PRENOMS[r]), i, rs, adr, cp])
+            for r in tous:
+                con.execute("INSERT INTO a VALUES (?, ?, ?, 'SA07', ?, ?, ?, ?, NULL)",
+                            [r, " ".join(PRENOMS[r]), autres.get(r, "L"), i, rs, adr, cp])
         con.execute(f"COPY t TO '{d / 'structures.parquet'}' (FORMAT parquet)")
         con.execute(f"COPY a TO '{d / historique.ACTIVITES}' (FORMAT parquet)")
         snaps[j] = d / "structures.parquet"
     con = duckdb.connect()
     historique.construire(con, snaps)
-    v = tmp_path / "historique" / "versions" / "v1"
+    v = tmp_path / "historique" / "versions" / version
     v.mkdir(parents=True)
     for t in historique.TABLES:
         con.execute(f"COPY {t} TO '{v / (t + '.parquet')}' (FORMAT parquet)")
-    (v / "etat.json").write_text(json.dumps({"version": "20261213T094214163800Z", "premiere": "2026-11-01",
-                                             "derniere": "2026-11-02", "extractions": ["2026-11-01", "2026-11-02"]}))
-    (tmp_path / "historique" / "COURANT").write_text("v1")
+    (v / "etat.json").write_text(json.dumps({"version": "20261213T094214163800Z", "premiere": min(jours),
+                                             "derniere": max(jours), "extractions": sorted(jours)}))
+    (tmp_path / "historique" / "COURANT").write_text(version)
     return tmp_path
 
 
@@ -111,7 +121,8 @@ def test_lignes_lisibles(env):
     assert d["praticien"] == "Dr Anne-Lise DURAND"
     # adresse d'avant lue dans l'extraction précédente (même identifiant) ; commune retrouvée par la rue
     assert (d["commune"], d["commune_source"]) == (None, None)     # 61200 : deux communes, aucune rue connue aujourd'hui
-    assert d["detail"].startswith("Ancienne adresse : 23 RUE DE CHAMPAGNE, 61200 Argentan → nouvelle adresse : 8 rue de Champagne")
+    assert d["detail"] == "Dr Anne-Lise DURAND : 23 RUE DE CHAMPAGNE, 61200 Argentan → 8 rue de Champagne, 61200"
+    assert d["fiabilite"] == "a_verifier"                          # commune non résolue
     assert d["ancien_cabinet"] == "CABINET DU DR DURAND, 23 RUE DE CHAMPAGNE, 61200 Argentan"
     assert (d["telephone"], d["telephone_info"], d["telephone_ancien_cabinet"]) == (None, "en déménagement", "02 33 00 00 01")
     contact = m[(S(4), "contact_modifie")]
@@ -126,6 +137,10 @@ def test_zone_ancienne_ou_nouvelle_adresse(env):
     assert {i for i, _ in m} == {S(1), S(2), S(3), S(5)}                          # S(4) : Dijon, avant comme après
     part, vient, inconnu = m[(S(2), "demenage")], m[(S(3), "demenage")], m[(S(5), "contact_modifie")]
     assert part["dans_zone"] is False and part["distance_km"] > 300               # le client qui part loin reste visible
+    assert (part["categorie"], part["sous_type"], part["entrant"]) == ("depart", "hors_zone", False)
+    assert "part s'installer à 5 rue B, 21000 Dijon (" in part["detail"]
+    assert (vient["sous_type"], vient["entrant"], vient["que_faire"]) == ("demenage", True, mouvements.ENTRANT)
+    assert par_id(mouvements.lister())[(S(2), "demenage")]["sous_type"] == "demenage"     # sans zone : un déménagement
     assert vient["dans_zone"] is True and 15 < vient["distance_km"] < 30
     assert inconnu["distance_km"] is None and inconnu["dans_zone"] is None and inconnu["distance_source"] == "inconnue"
     assert (S(3), "demenage") not in par_id(mouvements.lister(zone=mouvements.Zone("61006", 10)))
@@ -172,7 +187,7 @@ def test_export_client_et_interne(env):
     infos, lignes = textes(mouvements.exporter(zone=zone))
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
     assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
-    assert infos["entetes"][-4:] == ("changement_rpps", "code_changement_rpps", "id_structure", "id_precedent")
+    assert infos["entetes"][-3:] == ("id_structure", "id_precedent", "id_mouvement")
     garde = infos["garde"]
     assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
     assert garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(lignes))
@@ -198,3 +213,84 @@ def test_numeros_et_identifiants_remplaces_dans_le_detail(env, monkeypatch):
         "Dr Bruno DE LA TOUR venait de CABINET PETIT, 2 rue D, 14700 Falaise ; praticien (nom non trouvé) : plus aucune activité")
     interne = mouvements.lister(version="interne")["mouvements"][0]["detail"]
     assert f"Dr Anne-Lise DURAND (RPPS {P(1)}) : toujours" in interne and f"{P(99)} (nom non trouvé)" in interne
+
+
+# --- lot 2 : un praticien, un déplacement, une ligne ---------------------------------------------------
+
+def C(n: int, adresse: str, dec: list[int], autres: dict[int, str] | None = None, cp="14700") -> tuple:
+    return (S(n), f"CABINET {n}", adresse, cp, "14258" if cp == "14700" else "21231", f"02330000{n:02d}", [P(d) for d in dec],
+            {P(a): m for a, m in (autres or {}).items()})
+
+
+AVANT = [C(20, "3 rue A", [1]), C(21, "2 rue B", [1]),                # P1 : deux cabinets, le premier ferme
+         C(30, "5 rue C", [2]),                                       # P2 : n'exerce plus
+         C(40, "7 rue D", [3]),                                       # P3 : devient salarié du cabinet 10
+         C(50, "9 rue E", [], {4: "L"}),                              # P4 : son cabinet ferme, il rejoint le cabinet 21
+         C(60, "4 B RUE F", [5]), C(70, "23 rue G", [6, 7]),
+         C(80, "15 rue H", [], {8: "S", 9: "S"})]                      # sans titulaire : une seule ligne
+APRES = [C(10, "11 rue Stable", [10], {3: "S", 4: "L"}), C(21, "2 rue B", [1], {4: "L"}),
+         C(60, "4  BIS rue F", [5]), C(70, "21 rue G", [6, 7])]
+JOURS = [f"2026-11-0{i}" for i in range(1, 7)]
+
+
+def suite(n: int) -> dict[str, list[tuple]]:
+    """``n`` extractions : la première avant les changements. P4 exerçait déjà au cabinet 10."""
+    avant = [C(10, "11 rue Stable", [10], {4: "L"}), *AVANT]
+    return {j: avant if i == 0 else APRES for i, j in enumerate(JOURS[:n])}
+
+
+def par_nom(r: dict) -> dict:
+    out = {}
+    for m in r["mouvements"]:
+        out.setdefault(m["praticien"], []).append(m)
+    return out
+
+
+def test_un_praticien_un_mouvement_une_ligne(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(6))
+    r = mouvements.lister()
+    m = par_nom(r)
+    assert all(len(v) == 1 for v in m.values()), {k: [x["detail"] for x in v] for k, v in m.items()}
+    vu = {k: (v[0]["sous_type"], v[0]["fiabilite"]) for k, v in m.items()}
+    assert vu == {
+        "Dr Anne-Lise DURAND": ("autre_site", "sur"), "Dr Bruno DE LA TOUR": ("sans_successeur", "probable"),
+        "Dr Chloe PETIT": ("sans_successeur", "sur"), "Dr Denis ROUX": ("demenage", "probable"),
+        "Dr Farid NOIR": ("demenage", "a_verifier"), "Dr Gaelle VERT": ("demenage", "a_verifier"),
+        None: ("sans_successeur", "probable")}
+    assert "ferme ce cabinet et continue à CABINET 21, 2 rue B, 14700 Falaise" in m["Dr Anne-Lise DURAND"][0]["detail"]
+    assert "n'exerce plus (raison non précisée)" in m["Dr Bruno DE LA TOUR"][0]["detail"]
+    assert "devient salarié (CABINET 10" in m["Dr Chloe PETIT"][0]["detail"]
+    denis = m["Dr Denis ROUX"][0]
+    assert denis["detail"] == ("Dr Denis ROUX : 9 rue E, 14700 Falaise → 2 rue B, 14700 Falaise ; "
+                               "exerce aussi à CABINET 10, 11 rue Stable, 14700 Falaise")
+    assert denis["telephone_ancien_cabinet"] == "02 33 00 00 50" and str(denis["complete_le"]) > str(denis["jour"])
+    assert "adresse voisine : possible correction" in m["Dr Farid NOIR"][0]["detail"]
+    assert m[None][0]["id_structure"] == S(80) and m[None][0]["detail"].count("n'exerce plus") == 2
+    assert r["total"] == 7 and {x["nb_evenements_lieu"] for x in r["mouvements"]} == {7}
+    assert len({x["id_mouvement"] for x in r["mouvements"]}) == 7
+
+
+def test_adresse_reecrite_est_administrative(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(2))
+    assert S(60) not in {m["id_structure"] for m in mouvements.lister()["mouvements"]}
+    [e] = [m for m in mouvements.lister(administratif=True)["mouvements"] if m["id_structure"] == S(60)]
+    assert e["categorie"] == "administratif"
+
+
+def test_mouvement_complete_garde_son_identifiant(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(2))
+    avant = par_nom(mouvements.lister())["Dr Denis ROUX"]
+    assert [(m["sous_type"], m["complete_le"]) for m in avant] == [("arrivee", None)]     # départ pas encore confirmé
+    assert avant[0]["ancien_cabinet"].startswith("CABINET 50")        # origine : le cabinet quitté, pas celui qu'il garde
+    batir(tmp_path, monkeypatch, suite(6), "v2")
+    apres = par_nom(mouvements.lister())["Dr Denis ROUX"]
+    assert [m["id_mouvement"] for m in apres] == [avant[0]["id_mouvement"]] and apres[0]["sous_type"] == "demenage"
+    # la période du départ confirmé fait revenir le mouvement complété
+    assert "Dr Denis ROUX" in par_nom(mouvements.lister(du=apres[0]["complete_le"]))
+
+
+def test_opposition_sur_une_autre_structure_du_mouvement(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(6))
+    liste = tmp_path / "base.csv"
+    liste.write_text(f"rpps;id_structure;siret\n;{S(50)};\n", encoding="utf-8")      # l'ancien cabinet de P4
+    assert "Dr Denis ROUX" not in par_nom(mouvements.lister(oppositions=[liste]))

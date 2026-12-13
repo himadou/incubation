@@ -1054,20 +1054,21 @@ splits into <strong>Avec successeur</strong> and <strong>Sans
 successeur</strong> (3). Each event carries <code>id_evenement</code>
 (shared by the linked arrival and departure, stable across rebuilds),
 <code>id_ancien_cabinet</code>, <code>nb_structures_adresse_avant</code>
-and <code>fiabilite</code>: <code>certaine</code> when everything is
-read in the RPPS on one structure, <code>deduite</code> as soon as a
-match goes through the address or a time window (shown « déduit
-(adresse) » on the Historique page). Count on 19/11–03/12/2026: Nouvelle
-adresse 9, Adresse déjà occupée 9, Reprise 4, Passage au statut de
-titulaire 9, Avec successeur 2, Sans successeur 20.</p>
+and <code>fiabilite</code>: <code>sur</code> (read as is in the RPPS,
+not verified on site), <code>probable</code> (matched through the
+address or a time window) or <code>a_verifier</code> (weak sign or
+missing information); rule in <code>categories.fiabilite</code>. Count
+on 19/11–03/12/2026: Nouvelle adresse 9, Adresse déjà occupée 9, Reprise
+4, Passage au statut de titulaire 9, Avec successeur 2, Sans successeur
+20.</p>
 <p><strong>Arrivals in a team (v4.13, step K3, prudent filter).</strong>
 A practitioner who joins a structure already present at the previous
 extraction is an <code>arrivee</code> event (table <code>arrivee</code>
 in each version: origin, role, mode, health centre, second place). It is
 a separate category, « Arrivée dans une équipe (à confirmer) » (priority
-3, reliability <code>deduite</code>), <strong>hidden by default</strong>
-on the Historique page and <strong>out of the client file</strong> until
-its filter is validated. Filter applied on read
+3, reliability <code>a_verifier</code>), <strong>hidden by
+default</strong> on the Historique page and <strong>out of the client
+file</strong> until its filter is validated. Filter applied on read
 (<code>historique._ARRIVEE_RETENUE</code>, a
 <strong>hypothesis</strong>): arrivals of a practitioner registered
 without a structure the day before (likely an ANS attachment), from
@@ -1099,8 +1100,8 @@ avec un changement » box. The free extract shows priorities 1–2 first;
 the Recrutement active zone counts a reprise linked to a departure once
 (<code>id_evenement</code>).</p>
 <h3
-id="the-mouvements-view-and-the-xlsx-export-step-1-of-plansplan-export-historique-labo.md-14122026">The
-« Mouvements » view and the XLSX export (step 1 of
+id="the-mouvements-view-and-the-xlsx-export-steps-1-and-2-of-plansplan-export-historique-labo.md-14122026">The
+« Mouvements » view and the XLSX export (steps 1 and 2 of
 <code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
 <p>The Historique page has two views: <strong>« Mouvements »</strong>
 (default), readable by a lab, and <strong>« Événements RPPS »</strong>,
@@ -1130,6 +1131,25 @@ practice’s name replace RPPS numbers and structure identifiers, also
 inside <code>detail</code>; <code>telephone</code> is in national
 format; <code>telephone_info</code> says why it is missing;
 <code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
+<li><strong>One practitioner, one move, one row</strong>: RPPS events
+describing the same move are merged (same practitioner, within 3
+extractions). A practice with two holders that moves gives two rows; a
+structure without a holder (health centre) gives one. A practice is only
+declared gone after 3 extractions: the existing row is then completed
+(<code>complete_le</code>) and keeps its <code>id_mouvement</code>. The
+per-category cards of the page still count RPPS events, not moves.</li>
+<li><strong>Departures</strong> are classified by the holder’s
+destination: new address = <strong>Déménagement</strong> (or
+<strong>Hors zone</strong> beyond the radius); an address where they
+already practised = <strong>Ferme ce cabinet, exerce ailleurs</strong>;
+employee, no more activity or unknown place = <strong>Sans
+successeur</strong>, and <code>detail</code> says which. A move from
+outside into the zone is flagged as a new prospect.</li>
+<li><strong>Addresses</strong>: the same address rewritten by the ANS («
+4 B » → « 4 BIS ») is administrative, not a move. Same street with
+numbers at most 2 apart, or a number added: « adresse voisine : possible
+correction », to be checked. This rule only applies to moves: the client
+file and the Recrutement active zone still read the raw events.</li>
 <li><strong>Administratif</strong> is left out unless asked for
 (checkbox, <code>administratif=true</code>), in the export too; «
 Lisez-moi » says so.</li>
@@ -1141,9 +1161,8 @@ SIRET: « Lisez-moi » of the internal version counts them.</li>
 </ul>
 <p>Two exports: <strong>« Export client »</strong> has no RPPS number
 anywhere (decision D6, waiting for the lawyer); <strong>« Export interne
-»</strong> has everything and must not be passed on. Not done yet: one
-row per practitioner, three reliability levels, « À faire » sheet,
-choice of columns.</p>
+»</strong> has everything and must not be passed on. Not done yet (step
+3): « À faire » sheet, choice of columns.</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),

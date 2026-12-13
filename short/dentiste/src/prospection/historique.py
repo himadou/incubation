@@ -574,8 +574,11 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
                      WHERE a.rang = n.rang AND a.rpps = n.rpps AND a.id_structure = n.id_structure) AS mode,
                    (SELECT min(o.id_structure) FROM pres o WHERE o.rang = n.rang - 1 AND list_contains(o.rpps_praticiens, n.rpps)
                       AND {meme_x}) AS id_meme_adresse,
-                   (SELECT arg_min(o.id_structure, o.id_structure) FROM pres o WHERE o.rang = n.rang - 1
-                      AND list_contains(o.rpps_praticiens, n.rpps)) AS id_origine,
+                   -- origine : d'abord une structure quittée ce jour-là, sinon un cabinet où il reste
+                   (SELECT arg_min(o.id_structure, (EXISTS (SELECT 1 FROM pres r WHERE r.rang = n.rang
+                                                      AND r.id_structure = o.id_structure
+                                                      AND list_contains(r.rpps_praticiens, n.rpps))::INT) || o.id_structure)
+                      FROM pres o WHERE o.rang = n.rang - 1 AND list_contains(o.rpps_praticiens, n.rpps)) AS id_origine,
                    EXISTS (SELECT 1 FROM sans s WHERE s.rang = n.rang - 1 AND s.rpps = n.rpps) AS sans_structure,
                    EXISTS (SELECT 1 FROM act a WHERE a.rang = n.rang - 1) AS act_connue,
                    EXISTS (SELECT 1 FROM act a WHERE a.rang = n.rang - 1 AND a.rpps = n.rpps) AS au_rpps,
@@ -979,15 +982,6 @@ _SOUS_TYPE = f"""CASE categorie
     WHEN 'arrivee' THEN 'arrivee'
     WHEN 'depart' THEN CASE WHEN role_lien = 'depart' THEN 'avec_successeur' ELSE 'sans_successeur' END
     ELSE categorie END"""
-# fiabilité (``categories.FIABILITES``) : déduite dès qu'il y a rapprochement par l'adresse ou par une fenêtre de temps
-_FIABILITE = """CASE
-    WHEN id_evenement IS NOT NULL THEN 'deduite'
-    WHEN sous_type IN ('reprise', 'passage_titulaire', 'adresse_occupee') THEN 'deduite'
-    WHEN sous_type = 'nouvelle_adresse' AND detail LIKE 'collaborateur%' THEN 'deduite'
-    WHEN type = 'apparu' AND sous_type = 'demenage' THEN 'deduite'
-    WHEN type = 'arrivee' THEN 'deduite'
-    ELSE 'certaine' END"""
-
 
 # tables ajoutées par la v4.13 (K2) : absentes des versions publiées avant et des historiques fictifs des tests
 _VIDES = {
@@ -1085,7 +1079,7 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
            f"b2 AS (SELECT * EXCLUDE (statut_origine, role_lien, id_lie), {_SOUS_TYPE} AS sous_type, "
            f"coalesce(id_lie, CASE WHEN type IN ('apparu', 'demenage', 'succession', 'arrivee') THEN id_precedent END) "
            f"AS id_ancien_cabinet FROM b1), "
-           f"b3 AS (SELECT *, {_FIABILITE} AS fiabilite, {_RPPS_CONCERNE} AS rpps_concerne FROM b2), "
+           f"b3 AS (SELECT *, {_RPPS_CONCERNE} AS rpps_concerne FROM b2), "
            f"b4 AS (SELECT b3.*, nm.nom AS praticien_concerne FROM b3 LEFT JOIN {_noms()} nm "
            f"ON nm.rpps = b3.rpps_concerne) "
            f"SELECT *, COUNT(*) OVER (PARTITION BY lieu) AS nb_evenements_lieu FROM b4 {filtre_cat}"
@@ -1099,7 +1093,8 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
         con.close()
     for e in lignes:
         c, s = categories.SOUS_TYPES[e["sous_type"]]
-        e.update(categorie_libelle=c.libelle, sous_type_libelle=s.libelle, priorite=s.priorite, que_faire=c.que_faire)
+        e.update(categorie_libelle=c.libelle, sous_type_libelle=s.libelle, priorite=s.priorite, que_faire=c.que_faire,
+                 fiabilite=categories.fiabilite(e["sous_type"], e["type"], e["detail"]))
     return lignes
 
 

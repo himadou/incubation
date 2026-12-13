@@ -453,7 +453,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert lignes[0] == tuple(c for c, _ in mouvements.colonnes("client", False))
     attendus = [e for e in ev if e["departement"] == "21"]
     i_ev = lignes[0].index("changement_rpps")
-    assert len(lignes) - 1 == len(attendus) > 0 and all(l[i_ev] == "Nouveau cabinet" for l in lignes[1:])
+    assert len(lignes) - 1 == len(attendus) > 0 and all("Nouveau cabinet" in l[i_ev] for l in lignes[1:])
     assert wb.sheetnames[0] == "Guide" and lignes[0][:4] == ("evenement", "sous_type", "priorite", "que_faire")
     guide = list(wb["Guide"].iter_rows(values_only=True))
     # une ligne par sous-type (v4.13)
@@ -502,8 +502,8 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert client.get("/v1/evenements", params={"tri": "commune"}).status_code == 422
     # vue lisible : mêmes filtres, administratif masqué sauf demande ; l'export a les mêmes lignes
     mv = client.get("/v1/mouvements").json()
-    assert mv["zone"] is None and mv["total"] == len(mv["mouvements"]) == len(utiles)
-    assert client.get("/v1/mouvements", params={"administratif": True}).json()["total"] == len(tous)
+    assert mv["zone"] is None and 0 < mv["total"] == len(mv["mouvements"]) <= len(utiles)      # fusionnés
+    assert mv["total"] <= client.get("/v1/mouvements", params={"administratif": True}).json()["total"] <= len(tous)
     assert client.get("/v1/mouvements", params={"code_commune": "99999"}).status_code == 422
     assert client.get("/v1/mouvements", params={"type": "inconnu"}).status_code == 422
     zone = client.get("/v1/mouvements", params={"code_commune": "21231", "rayon_km": 30}).json()
@@ -1134,11 +1134,11 @@ def test_historique_k2_adresse_occupee_et_evenement_lie(tmp_path, monkeypatch):
     ev = {(e["id_structure"], e["type"]): e for e in historique.evenements(limite=None)}
     vu = {k: (e["categorie"], e["sous_type"], e["fiabilite"], e["id_ancien_cabinet"])
           for k, e in ev.items() if k[1] in ("apparu", "disparu")}
-    assert vu == {("N", "apparu"): ("reprise", "reprise", "deduite", "O"),
-                  ("O", "disparu"): ("depart", "avec_successeur", "deduite", "N"),
-                  ("H", "apparu"): ("installation", "adresse_occupee", "deduite", None),
-                  ("K", "apparu"): ("installation", "nouvelle_adresse", "certaine", None),
-                  ("Z", "disparu"): ("depart", "sans_successeur", "certaine", None)}
+    assert vu == {("N", "apparu"): ("reprise", "reprise", "probable", "O"),
+                  ("O", "disparu"): ("depart", "avec_successeur", "probable", "N"),
+                  ("H", "apparu"): ("installation", "adresse_occupee", "probable", None),
+                  ("K", "apparu"): ("installation", "nouvelle_adresse", "sur", None),
+                  ("Z", "disparu"): ("depart", "sans_successeur", "probable", None)}
     assert ev[("N", "apparu")]["id_evenement"] == ev[("O", "disparu")]["id_evenement"] == lien[0][0]
     assert ev[("H", "apparu")]["nb_structures_adresse_avant"] == 1 and ev[("K", "apparu")]["nb_structures_adresse_avant"] == 0
     assert ev[("N", "apparu")]["priorite"] == 2 and ev[("K", "apparu")]["priorite"] == 1
@@ -1196,7 +1196,7 @@ def test_historique_k3_arrivees_filtre_prudent(tmp_path, monkeypatch):
     assert {r: (e["type"], e["categorie"]) for r, e in ev.items()} == {
         "r2": ("arrivee", "arrivee"), "r5": ("arrivee", "arrivee"), "r3": ("arrivee", "administratif"),
         "r4": ("arrivee", "administratif"), "r7": ("arrivee", "administratif"), "r6": ("praticien_nouveau", "equipe")}
-    assert ev["r2"]["fiabilite"] == "deduite" and ev["r2"]["id_ancien_cabinet"] == "F"
+    assert ev["r2"]["fiabilite"] == "a_verifier" and ev["r2"]["id_ancien_cabinet"] == "F"
     assert "second lieu" in ev["r2"]["detail"] and ev["r2"]["priorite"] == 3
     assert "arrivee" not in categories.CODES_PAR_DEFAUT and not categories.PAR_CODE["arrivee"].dans_fichier
 

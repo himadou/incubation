@@ -190,6 +190,15 @@ Avant l'envoi à un vrai labo : relire à la main les départs et les mouvements
 
 **État au 14/12/2026 : lot 1 fait** (`mouvements.py`, `GET /v1/mouvements`, vue « Mouvements », exports client et interne). Écarts avec le texte ci-dessus : 17 communes restent inconnues (22 prévues) ; l'ancienne adresse d'un déménagement sur place est lue dans l'extraction de la veille, sans nouvelle table ; quand le code postal et la commune du RPPS sont de départements différents, le code postal l'emporte. Reste pour le lot 2 : l'arrivée à Argentan garde La Ferté-Macé comme origine, et Argentan compte encore 6 lignes (5 attendues).
 
+**Lot 2 fait le 14/12/2026** (H3, H4). Résultat sur 22 extractions : 430 mouvements utiles en France ; Argentan à 40 km donne les 5 déménagements attendus. Écarts avec le texte ci-dessus :
+
+- pas de tables `lieu_avant` ni `devenir_praticien` : le devenir est lu dans les extractions archivées, à la lecture ;
+- `id_mouvement` part du praticien et du **premier événement publié** du mouvement, pas de la structure quittée : c'est ce qui le garde stable quand le départ est confirmé ensuite ;
+- une adresse réécrite (« 118 B » → « 118 BIS », espace en double) passe en administratif : 27 lignes de moins. Le fichier client et la zone active de Recrutement comptent encore ces faux déménagements : à décider ;
+- un numéro ajouté à la même rue compte aussi comme « adresse voisine » ;
+- les cartes de la page comptent toujours les événements RPPS ;
+- l'origine corrigée d'une arrivée n'apparaît qu'après une reconstruction de l'historique.
+
 | Lot | Étapes | Dépend de |
 | --- | --- | --- |
 | 1 — lisible, limité à la zone, opposition appliquée | H1, H2 | rien |

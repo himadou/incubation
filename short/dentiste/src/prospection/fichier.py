@@ -89,8 +89,8 @@ DEFINITIONS = [
                                                 "nouveau cabinet n'a pas encore de numéro."),
     ("contexte_exercice", "Seul ou nombre de praticiens de la structure ; pour un nouveau cabinet, s'il s'installe à "
                           "une adresse où d'autres structures étaient déjà inscrites."),
-    ("fiabilite", "certaine : lu tel quel dans le RPPS sur une structure ; deduite : rapprochement par l'adresse ou "
-                  "par une fenêtre de temps, à vérifier avant d'en faire un argument."),
+    ("fiabilite", "sûr : lu tel quel dans le registre, pas vérifié sur place ; probable : déduit d'un rapprochement par "
+                  "l'adresse ou par une fenêtre de temps ; à vérifier : indice faible, à vérifier avant d'en parler."),
     ("valide_jusqu_au", "Date jusqu'à laquelle l'événement justifie un appel (durée par sous-type : hypothèse). "
                         "Au-delà, la structure redevient « Établi »."),
     ("Changements", "Feuille « Changements » : une ligne par événement utile au labo dans la zone et la période "
@@ -290,6 +290,10 @@ def _anciens_cabinets(pr: Perimetre, ids: set[str]) -> dict[str, tuple[str, str 
     return out
 
 
+def _fiabilite(e: dict | None) -> str | None:
+    return categories.FIABILITES[e["fiabilite"]][0] if e and e.get("fiabilite") else None
+
+
 def _contexte(nb_praticiens, e: dict | None) -> str:
     n = nb_praticiens or 0
     txt = "seul" if n <= 1 else f"{n} praticiens"
@@ -368,7 +372,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
             c.libelle, prio if prio is not None else "", c.que_faire,
             st.libelle if st else "", (e or {}).get("id_evenement"), (e or {}).get("praticien_concerne"),
             ancien[0] if ancien else None, ancien[1] if ancien else None,
-            _contexte(r[idx["nb_praticiens"]], e), (e or {}).get("fiabilite"), (e or {}).get("valide_jusqu_au")]
+            _contexte(r[idx["nb_praticiens"]], e), _fiabilite(e), (e or {}).get("valide_jusqu_au")]
         rows.append([_cell(v) for v in r])
     par_id = {r[idx["id_structure"]]: r for r in rows}
     changements = []
@@ -379,7 +383,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         c, st = categories.SOUS_TYPES[e["sous_type"]]
         ancien = anciens.get(e.get("id_ancien_cabinet"))
         valeurs = {"evenement": c.libelle, "sous_type": st.libelle, "priorite": st.priorite, "que_faire": c.que_faire,
-                   "jour": e["jour"], "valide_jusqu_au": e["valide_jusqu_au"], "fiabilite": e["fiabilite"],
+                   "jour": e["jour"], "valide_jusqu_au": e["valide_jusqu_au"], "fiabilite": _fiabilite(e),
                    "id_evenement": e.get("id_evenement"), "praticien_concerne": e.get("praticien_concerne"),
                    "ancien_cabinet": ancien[0] if ancien else None,
                    "telephone_ancien_cabinet": ancien[1] if ancien else None}

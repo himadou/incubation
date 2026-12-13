@@ -13,12 +13,23 @@ reconstruire quand le labo change de commune) :
 - la **liste d'opposition**.
 
 Deux versions : ``client`` (défaut) retire les lignes opposées et ne contient **aucun numéro RPPS** (décision D6 de
-la v4.13, en attente de l'avocat) ; ``interne`` garde tout et signale les oppositions. La fusion « un praticien, une
-ligne » est le lot 2.
+la v4.13, en attente de l'avocat) ; ``interne`` garde tout et signale les oppositions.
+
+**Mouvement** (lot 2, H3) : un praticien, un déplacement, une ligne. Les événements sont d'abord répartis par praticien
+(chaque titulaire d'un cabinet qui déménage a sa ligne), puis réunis quand ils décrivent le même déplacement :
+
+- deux événements du même praticien au même endroit, à ``FENETRE`` extractions près ;
+- la disparition d'un cabinet et ce que ses praticiens font au même moment (déménagement, installation, arrivée). Une
+  disparition n'est publiée qu'après ``historique.DELAI_DISPARU`` extractions : elle complète alors la ligne existante,
+  dont ``id_mouvement`` ne change pas.
+
+Un départ est classé d'après ce que devient chaque titulaire (``_devenirs``) : le critère est sa **destination**. Une
+structure sans titulaire garde une seule ligne, sinon chaque salarié d'un centre de santé ferait la sienne.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import unicodedata
@@ -79,7 +90,9 @@ class Communes:
         self.ref = geo.communes() if ref is None else ref
         self.cp: dict[str, set[str]] = {}
         arrondissements: dict[str, set[str]] = {}
+        self.noms: dict[tuple[str | None, str], set[str]] = {}
         for code, c in self.ref.items():
+            self.noms.setdefault((geo.departement(code), self._nom(c["nom"])), set()).add(code)
             cible = arrondissements if re.match(geo.ARRONDISSEMENTS, code) else self.cp
             for p in c.get("codes_postaux") or []:
                 cible.setdefault(p, set()).add(code)
@@ -112,6 +125,9 @@ class Communes:
         if code and code_postal and code_postal not in self.ref.get(code, {}).get("codes_postaux", [code_postal]) \
                 and geo.departement(code) != geo.departement(None, code_postal):
             code = nom = None
+        if nom and not code:          # lignes d'activité : le nom sans le code INSEE (codes postaux CEDEX compris)
+            homonymes = self.noms.get((geo.departement(None, code_postal), self._nom(nom)), set())
+            code = next(iter(homonymes)) if len(homonymes) == 1 else None
         if code or nom:
             return code, nom or self.ref.get(code or "", {}).get("nom"), "RPPS"
         p = code_postal or ""
@@ -188,7 +204,8 @@ _REFORMULE = (("arrivée de Dr ", "arrivée du Dr "), ("collaborateur ou salari�
 _STRUCTURE = re.compile(r"\b(?:R\d{14}|F[0-9A-Z]{9})\b")
 _FIN_ADRESSE = re.compile(r"([^,|;:]+), (\d{5})(?=\s*(?:$|[|;]))")
 _CHAMPS = ("id_structure", "raison_sociale", "enseigne", "adresse", "code_postal", "code_commune", "commune",
-           "telephone_rpps", "siret_rpps", "rpps_decideurs", "rpps_praticiens")
+           "telephone_rpps", "siret_rpps", "rpps_decideurs", "rpps_praticiens", "type_structure", "complement_adresse",
+           "departement", "statut")
 
 
 def _structures(con: duckdb.DuckDBPyConnection, source: str, ids: Iterable[str] | None = None) -> dict[str, dict]:
@@ -249,11 +266,239 @@ class _Opposition:
         return bool(self.rpps & numeros or self.ids & ids or any(l in (e["detail"] or "") for l in self.libelles))
 
 
+# --- devenir des praticiens d'un cabinet disparu ------------------------------------------------------
+
+@dataclass
+class Devenir:
+    """Ce que fait un praticien à l'extraction où la disparition de son cabinet est constatée, d'après toutes ses
+    lignes de dentiste. ``nouvelles`` : cabinets libéraux où il n'était pas à la dernière présence ; ``connues`` : ceux
+    où il exerçait déjà. Un lieu est un dictionnaire de ``_CHAMPS``."""
+    rpps: str
+    decideur: bool
+    nouvelles: list[dict]
+    connues: list[dict]
+    salarie: list[dict]
+    autre: list[dict]
+    inscrit: bool             # a encore au moins une ligne au RPPS
+
+
+def _lieu_activite(ligne: tuple) -> dict:
+    return {**dict.fromkeys(_CHAMPS), **dict(zip(("id_structure", "raison_sociale", "adresse", "code_postal", "commune"), ligne))}
+
+
+@lru_cache(maxsize=2)
+def _devenirs(version: str, _modifie: int) -> dict[tuple[str, str], list[Devenir]]:
+    """{(structure, jour de la disparition) : devenir de ses praticiens}, lu dans les extractions réduites
+    (``activites.parquet``) : aucune table à ajouter à l'historique. Extraction absente : structure omise, la ligne
+    garde alors le texte brut de l'événement."""
+    con = duckdb.connect()
+    out: dict[tuple[str, str], list[Devenir]] = {}
+    try:
+        jours: dict[tuple[str, str], list[str]] = {}
+        for i, j, avant in con.execute(f"SELECT id_structure, jour::VARCHAR, jour_precedent::VARCHAR FROM read_parquet("
+                                       f"'{version}/evenement.parquet') WHERE type = 'disparu'").fetchall():
+            jours.setdefault((avant, j), []).append(i)
+        snaps = historique.racine() / "snapshots"
+        champs = "id_structure, raison_sociale, adresse, code_postal, commune"
+        for (avant, j), ids in jours.items():
+            fichiers = [snaps / avant / "structures.parquet", snaps / avant / historique.ACTIVITES, snaps / j / historique.ACTIVITES]
+            if not all(f.exists() for f in fichiers):
+                continue
+            quittees = _structures(con, str(fichiers[0]), ids)
+            qui = sorted({r for s in quittees.values() for r in (s["rpps_praticiens"] or [])})
+            deja = set(con.execute(f"SELECT rpps, id_structure FROM read_parquet('{fichiers[1]}') WHERE list_contains(?, rpps)",
+                                   [qui]).fetchall())
+            lignes: dict[str, list[tuple]] = {}
+            for l in con.execute(f"SELECT DISTINCT rpps, mode, {champs} FROM read_parquet('{fichiers[2]}') "
+                                 f"WHERE list_contains(?, rpps) ORDER BY ALL", [qui]).fetchall():
+                lignes.setdefault(l[0], []).append(l)
+            for i, s in quittees.items():
+                for r in sorted(s["rpps_praticiens"] or []):
+                    ls = lignes.get(r, [])
+                    def lieux(garder):
+                        return [_lieu_activite(l[2:]) for l in ls if l[2] and garder(l)]
+                    out.setdefault((i, j), []).append(Devenir(
+                        r, r in (s["rpps_decideurs"] or []),
+                        nouvelles=lieux(lambda l: l[1] == "L" and (r, l[2]) not in deja),
+                        connues=lieux(lambda l: l[1] == "L" and (r, l[2]) in deja),
+                        salarie=lieux(lambda l: l[1] == "S"), autre=lieux(lambda l: l[1] not in ("L", "S")),
+                        inscrit=bool(ls)))
+    finally:
+        con.close()
+    return out
+
+
+# --- fusion -----------------------------------------------------------------------------------------
+
+FENETRE = 3                      # extractions, comme ``lien_evenement`` (hypothèse)
+# événements répartis par praticien ; l'ordre dit lequel décrit le mieux un mouvement qui en réunit plusieurs
+ORDRE_TYPES = ("demenage", "apparu", "praticien_nouveau", "arrivee")
+ENTRANT = "Vient d'arriver dans votre zone : un nouveau prospect, à contacter comme une installation."
+ECART_VOISIN = 2                 # « 23 → 21 » : numéros voisins, possible correction d'adresse
+
+
+@dataclass
+class _Mouvement:
+    rpps: str | None
+    evs: list[dict]
+    e: dict                      # événement principal
+    categorie: str
+    sous_type: str
+    ici: dict                    # lieu affiché : la destination, ou le cabinet quitté quand il n'y en a pas
+    avant: dict | None = None
+    devenirs: tuple[Devenir, ...] = ()
+    disparu: dict | None = None  # disparition du cabinet quitté
+
+
 def _avant(e: dict) -> str | None:
     """Structure d'où vient l'événement. Pour un départ, ``id_ancien_cabinet`` est le **successeur** : pas d'ancien
     cabinet, la ligne est elle-même celle du cabinet quitté."""
     return None if e["type"] == "disparu" else e.get("id_ancien_cabinet")
 
+
+def _numero(adresse: str | None) -> int | None:
+    m = re.match(r"\s*(\d+)", adresse or "")
+    return int(m[1]) if m else None
+
+
+def _meme_adresse(a: dict, b: dict) -> bool:
+    """Même règle que ``diff.meme_adresse_sql`` : même code postal et même numéro (avec son indice), ou même adresse
+    quand l'une n'a pas de numéro."""
+    def cle(x):
+        m = re.match(r"\s*(\d+\s*[A-Z]?)\b", unicodedata.normalize("NFKD", x["adresse"] or "").upper())
+        return m[1].replace(" ", "") if m else ""
+    if (a["code_postal"] or "") != (b["code_postal"] or ""):
+        return False
+    return cle(a) == cle(b) if cle(a) and cle(b) else _alnum(a["adresse"]) == _alnum(b["adresse"])
+
+
+def _adresse_reecrite(a: dict | None, b: dict) -> bool:
+    """Même adresse écrite autrement par l'ANS (« 118 B » -> « 118 BIS », espace en double) : pas un déménagement."""
+    def cle(x):
+        m = re.match(r"\s*(\d+)\s*(BIS|TER|QUATER|[A-Z])?\b", unicodedata.normalize("NFKD", x["adresse"] or "").upper())
+        indice = {"BIS": "B", "TER": "T", "QUATER": "Q"}.get(m[2], m[2]) if m else None
+        return x["code_postal"], m[1] if m else None, indice, _rue(x["adresse"])
+    return bool(a and _rue(a["adresse"])) and cle(a) == cle(b)
+
+
+def _adresse_voisine(a: dict | None, b: dict) -> bool:
+    if not a or a["code_postal"] != b["code_postal"] or not _rue(a["adresse"]) or _rue(a["adresse"]) != _rue(b["adresse"]):
+        return False
+    n, m = _numero(a["adresse"]), _numero(b["adresse"])
+    return n is None or m is None or abs(n - m) <= ECART_VOISIN      # numéro ajouté ou retiré : la même rue, au mieux
+
+
+def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple[str, str], dict],
+                devenirs: dict[tuple[str, str], list[Devenir]]) -> list[_Mouvement]:
+    """Événements de tout l'historique -> mouvements, avant toute zone."""
+    jours = sorted({str(j) for e in evs for j in (e["jour"], e["jour_precedent"]) if j}
+                   | set((historique.etat_courant() or {}).get("extractions") or []))
+    rang = {j: i for i, j in enumerate(jours)}
+
+    def ici(e: dict) -> dict:
+        return structures.get(e["id_structure"]) or {**dict.fromkeys(_CHAMPS), **{k: e[k] for k in _CHAMPS if k in e}}
+
+    def complet(lieu: dict) -> dict:
+        return structures.get(lieu["id_structure"]) or lieu
+
+    out: list[_Mouvement] = []
+    par_praticien: dict[str, list[_Mouvement]] = {}
+    demenages = {(e["id_structure"], e["jour"]) for e in evs if e["type"] == "demenage" and e["categorie"] != "administratif"}
+    for e in sorted(evs, key=lambda e: (e["jour"], e["type"], e["id_structure"])):
+        if e["type"] == "disparu" or (e["type"] == "succession" and (e["id_structure"], e["jour"]) in demenages):
+            continue             # une succession à une autre adresse est déjà dite par son déménagement
+        s = ici(e)
+        avant = structures.get(_avant(e) or "") or veille.get((str(e["jour_precedent"]), e["id_structure"]))
+        if e["type"] == "demenage" and e["categorie"] != "administratif" and _adresse_reecrite(avant, s):
+            out.append(_Mouvement(None, [e], e, "administratif", "administratif", s, avant))
+            continue
+        qui: list[str | None] = [None]
+        if e["categorie"] != "administratif" and e["type"] in ORDRE_TYPES:
+            if e["type"] == "apparu":
+                qui = list(dict.fromkeys(m[1] for p in (e["detail"] or "").split(" ; ")
+                                         if (m := re.match(r"[^:]*: (\S+)", p)))) or list(s["rpps_decideurs"] or []) or [None]
+            elif e["type"] == "demenage":
+                qui = sorted(s["rpps_decideurs"] or []) or [None]
+            else:
+                qui = [e["rpps"]]
+        for r in qui:
+            m = _Mouvement(r, [e], e, e["categorie"], e["sous_type"], s, avant)
+            if r is None:
+                out.append(m)
+                continue
+            # même praticien, même endroit, presque le même jour : un seul mouvement (l'ANS scinde parfois un
+            # cabinet en plusieurs structures à la même adresse)
+            pareil = next((x for x in par_praticien.get(r, []) if rang[str(e["jour"])] - rang[str(x.e["jour"])] <= FENETRE
+                           and (x.e["id_structure"] == e["id_structure"] or _meme_adresse(x.ici, s))), None)
+            if pareil is None:
+                par_praticien.setdefault(r, []).append(m)
+                out.append(m)
+                continue
+            pareil.evs.append(e)
+            if ORDRE_TYPES.index(e["type"]) < ORDRE_TYPES.index(pareil.e["type"]):
+                pareil.e, pareil.categorie, pareil.sous_type, pareil.ici = e, e["categorie"], e["sous_type"], s
+                pareil.avant = avant or pareil.avant
+
+    for e in evs:
+        if e["type"] != "disparu":
+            continue
+        s = ici(e)
+        devs = devenirs.get((e["id_structure"], str(e["jour"])))
+        if devs is None:
+            out.append(_Mouvement(None, [e], e, e["categorie"], e["sous_type"], s))
+            continue
+        fin, restent = rang[str(e["jour_precedent"])], []
+        for dv in devs:
+            candidats = [m for m in par_praticien.get(dv.rpps, []) if m.disparu is None and m.categorie != "administratif"
+                         and m.ici["id_structure"] != e["id_structure"]
+                         and fin - FENETRE <= rang[str(m.e["jour"])] <= fin + 1 + FENETRE]
+            if not candidats:
+                restent.append(dv)
+                continue
+            m = min(candidats, key=lambda m: (m.e["id_precedent"] != e["id_structure"], ORDRE_TYPES.index(m.e["type"]),
+                                              abs(rang[str(m.e["jour"])] - fin), m.e["id_structure"]))
+            m.evs.append(e)
+            m.disparu, m.devenirs = e, (dv,)
+            if m.sous_type == "arrivee" and _meme_adresse(m.ici, s):
+                m.categorie = m.sous_type = "administratif"      # son cabinet continue sur place, sous un autre identifiant
+            elif (m.sous_type == "arrivee" and dv.decideur and not dv.nouvelles
+                  and m.ici["id_structure"] in {x["id_structure"] for x in dv.salarie}):
+                # titulaire devenu salarié : son cabinet ferme, il ne s'installe pas ailleurs
+                m.e, m.categorie, m.sous_type, m.ici, m.avant = e, "depart", e["sous_type"], s, None
+                continue
+            elif m.sous_type in ("arrivee", "deuxieme_site"):
+                # il quitte un cabinet qui ferme pour un autre : un déménagement, pas un second lieu
+                m.categorie, m.sous_type, m.avant = "nouveau_lieu", "demenage", s
+            m.avant = m.avant or s
+        titulaires = [dv for dv in restent if dv.decideur]
+        if any(dv.decideur for dv in devs):
+            groupes = [(dv.rpps, (dv,)) for dv in titulaires]
+        else:
+            groupes = [(None, tuple(restent))] if restent else []
+        for r, dvs in groupes:
+            m = _Mouvement(r, [e], e, "depart", e["sous_type"], s, devenirs=dvs, disparu=e)
+            liberaux = [x for dv in dvs for x in (*dv.nouvelles, *dv.connues)]
+            if any(_meme_adresse(complet(x), s) for x in liberaux):
+                m.categorie = m.sous_type = "administratif"      # le cabinet continue sur place, sous un autre identifiant
+            elif r and dvs[0].nouvelles:
+                m.categorie, m.sous_type, m.avant, m.ici = "nouveau_lieu", "demenage", s, complet(dvs[0].nouvelles[0])
+            elif r and dvs[0].connues and e["sous_type"] != "avec_successeur":
+                m.sous_type = "autre_site"
+            out.append(m)
+    return out
+
+
+def _fiabilite(m: _Mouvement, commune_connue: bool, voisine: bool) -> str:
+    if m.sous_type != "administratif" and (voisine or not commune_connue):
+        return "a_verifier"
+    if m.sous_type == "sans_successeur" and m.devenirs:
+        if any(not (d.nouvelles or d.connues or d.salarie) and (d.inscrit or d.autre) for d in m.devenirs):
+            return "a_verifier"                   # lieu d'exercice inconnu
+        return "sur" if all(d.inscrit for d in m.devenirs) else "probable"      # cessation : une seule source
+    return categories.fiabilite(m.sous_type, "" if m.sous_type != "arrivee" else "arrivee", m.e["detail"])
+
+
+# --- lecture ----------------------------------------------------------------------------------------
 
 def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None = None,
            types: list[str] | None = None, departements: list[str] | None = None,
@@ -262,9 +507,10 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
            tri: str = "date", limite: int | None = None) -> dict:
     """Mouvements lisibles : {mouvements, total, retires_opposition, sirets_opposition_inconnus, zone}.
 
-    ``administratif`` : garder les changements d'écriture (masqués sinon, sauf demande explicite dans
-    ``categories_``). ``oppositions`` : listes en plus de la liste commune. ``total`` et ``nb_evenements_lieu`` sont
-    comptés après tous les filtres, avant ``limite``."""
+    ``du`` / ``au`` : mouvements dont au moins un événement est dans la période (un départ confirmé plus tard fait
+    revenir son mouvement, complété). ``types`` : idem. ``administratif`` : garder les changements d'écriture (masqués
+    sinon, sauf demande explicite dans ``categories_``). ``oppositions`` : listes en plus de la liste commune. ``total``
+    et ``nb_evenements_lieu`` sont comptés après tous les filtres, avant ``limite``."""
     if version not in VERSIONS:
         raise ValueError(f"version inconnue : {version}")
     if tri not in historique.TRIS_EVENEMENT:
@@ -279,13 +525,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     if administratif and categories_:           # la case « administratif » s'ajoute aux événements choisis
         categories_ = [*categories_, "administratif"]
     centre = zone.centre(c) if zone else None
-    tous = historique.evenements(du=du, au=au, limite=None)
-    # « en déménagement » : la structure a un déménagement dans la période, quel que soit l'événement de la ligne
-    demenagent = {e["id_structure"] for e in tous if e["sous_type"] == "demenage"}
-    lignes = [e for e in tous
-              if (administratif or e["categorie"] != "administratif")
-              and (not types or e["type"] in types) and (not departements or e["departement"] in departements)
-              and (not categories_ or e["categorie"] in categories_) and (not sous_types or e["sous_type"] in sous_types)]
+    evs = historique.evenements(limite=None)    # tout l'historique : un mouvement peut être à cheval sur la période
+    dans_periode = {id(e) for e in evs if (not du or e["jour"] >= du) and (not au or e["jour"] <= au)}
 
     source = str(d / "structure.parquet")
     con = duckdb.connect()
@@ -293,7 +534,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         structures = _structures(con, source)
         # déménagement sur place (même identifiant) : l'adresse d'avant est dans l'extraction précédente
         sur_place: dict[str, set[str]] = {}
-        for e in lignes:
+        for e in evs:
             if e["type"] == "demenage" and not _avant(e) and e["jour_precedent"]:
                 sur_place.setdefault(str(e["jour_precedent"]), set()).add(e["id_structure"])
         veille = {}
@@ -301,10 +542,22 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             p = historique.racine() / "snapshots" / jour / "structures.parquet"
             if p.exists():
                 veille.update({(jour, i): s for i, s in _structures(con, str(p), ids).items()})
-        cites = {id(e): {x for m in _RPPS.finditer(e["detail"] or "") for x in m.groups() if x}
-                 | {x for x in (e["rpps"], e["rpps_concerne"]) if x} for e in lignes}
-        titulaires = {e["id_structure"]: list((structures.get(e["id_structure"]) or {}).get("rpps_decideurs") or [])
-                      for e in lignes}
+        mouvements = _rassembler(evs, structures, veille, _devenirs(str(d), (d / "evenement.parquet").stat().st_mtime_ns))
+        # « en déménagement » : la structure a un déménagement dans la période, quel que soit l'événement de la ligne
+        demenagent = {m.ici["id_structure"] for m in mouvements
+                      if m.sous_type == "demenage" and any(id(e) in dans_periode for e in m.evs)}
+        mouvements = [m for m in mouvements if any(id(e) in dans_periode for e in m.evs)
+                      and (administratif or m.categorie != "administratif")
+                      and (not types or any(e["type"] in types for e in m.evs))]
+
+        def numeros(m: _Mouvement) -> set[str]:
+            return ({x for e in m.evs for g in _RPPS.finditer(e["detail"] or "") for x in g.groups() if x}
+                    | {x for e in m.evs for x in (e["rpps"], e["rpps_concerne"]) if x}
+                    | {dv.rpps for dv in m.devenirs} | ({m.rpps} if m.rpps else set())
+                    | (set((structures.get(m.disparu["id_ancien_cabinet"] or "") or {}).get("rpps_decideurs") or ())
+                       if m.disparu else set()))
+        cites = {id(m): numeros(m) for m in mouvements}
+        titulaires = {id(m): list(m.ici["rpps_decideurs"] or []) if not m.rpps else [] for m in mouvements}
         noms = _noms(con, source, set().union(*cites.values(), *titulaires.values()))
     finally:
         con.close()
@@ -323,16 +576,19 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
                 "adresse": _adresse(s["adresse"], s["code_postal"], nom)}
 
     def cabinet(s: dict) -> str:
-        return ", ".join(x for x in (s["raison_sociale"] or s["enseigne"], lieu(s)["adresse"]) if x)
+        return ", ".join(x for x in (_propre(s["raison_sociale"] or s["enseigne"]), lieu(s)["adresse"]) if x)
 
-    def distance(code: str | None, cp: str | None) -> tuple[float, str] | None:
-        p = c.point(code, cp)
+    def distance(s: dict) -> tuple[float, str] | None:
+        p = c.point(lieu(s)["code_commune"], s["code_postal"])
         return (geo.haversine_km(centre["lat"], centre["lon"], p[0], p[1]), p[2]) if p else None
 
-    def detail(e: dict, ici: dict, avant: dict | None) -> str:
-        if e["type"] == "demenage" and avant:
-            return f"Ancienne adresse : {lieu(avant)['adresse']} → nouvelle adresse : {ici['adresse']}"
-        t = _propre(e["detail"])
+    def km(s: dict) -> str:
+        if not zone or not (x := distance(s)):
+            return ""
+        return f" ({'≈ ' if x[1] == 'code postal' else ''}{round(x[0])} km)"
+
+    def texte_brut(texte: str) -> str:
+        t = _propre(texte)
         t = _FIN_ADRESSE.sub(lambda m: f"{m[1]}, {m[2]}{' ' + n if (n := c.resoudre(m[2], m[1])[1]) else ''}", t)
         t = _RPPS.sub(lambda m: (" " if m[0].startswith(" ") else "") + praticien(m[1] or m[2]), t)
         t = _STRUCTURE.sub(lambda m: cabinet(s) if (s := structures.get(m[0])) else "un cabinet non retrouvé", t)
@@ -340,55 +596,122 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             t = t.replace(a, b)
         return t
 
+    def depart(dv: Devenir) -> str:
+        """Ce que devient un praticien dont le cabinet a disparu."""
+        nom = praticien(dv.rpps)
+        if not dv.decideur and (ls := dv.nouvelles or dv.connues):      # salarié ou collaborateur : il ne ferme rien
+            return f"{nom} {'exerce désormais' if dv.nouvelles else 'continue'} à {cabinet(ls[0])}{km(ls[0])}"
+        if dv.nouvelles:
+            return f"{nom} part s'installer à {cabinet(dv.nouvelles[0])}{km(dv.nouvelles[0])}"
+        if dv.connues:
+            return f"{nom} ferme ce cabinet et continue à " + " ; ".join(f"{cabinet(x)}{km(x)}" for x in dv.connues)
+        if dv.salarie:
+            return f"{nom} devient salarié ({cabinet(dv.salarie[0])}{km(dv.salarie[0])})"
+        if dv.autre:
+            return f"{nom} exerce autrement ({cabinet(dv.autre[0])}{km(dv.autre[0])})"
+        return f"{nom} : lieu d'exercice non indiqué" if dv.inscrit else f"{nom} n'exerce plus (raison non précisée)"
+
+    def detail(m: _Mouvement, ici: dict, entrant: bool, voisine: bool) -> str:
+        nom = praticien(m.rpps) if m.rpps else "Le cabinet"
+        ajouts = []
+        if m.sous_type == "hors_zone":
+            t = (f"{nom} part s'installer à {ici['adresse']}{km(m.ici)}, d'après le RPPS"
+                 + (f" ; ancienne adresse : {lieu(m.avant)['adresse']}" if m.avant else ""))
+        elif m.sous_type == "demenage" and m.avant:
+            t = f"{nom}{' arrive dans la zone' if entrant else ''} : {lieu(m.avant)['adresse']} → {ici['adresse']}"
+        elif m.categorie == "depart" and m.devenirs:
+            t = (("" if m.rpps else "Le cabinet a quitté le RPPS. ")
+                 + " ; ".join(depart(dv) for dv in m.devenirs) + ". D'après le RPPS")
+        elif m.sous_type == "deuxieme_site" and m.avant and m.rpps:
+            t = f"{nom} ouvre un autre lieu d'exercice à {ici['adresse']} ; toujours à {cabinet(m.avant)}"
+        elif m.e["type"] == "apparu" and m.rpps:
+            t = texte_brut(next((p for p in m.e["detail"].split(" ; ") if m.rpps in p), m.e["detail"]))
+        else:
+            t = texte_brut(m.e["detail"] or "")
+        if m.categorie != "depart" and m.devenirs and (autres := [x for x in m.devenirs[0].connues
+                                                                  if x["id_structure"] != m.ici["id_structure"]]):
+            ajouts.append("exerce aussi à " + " ; ".join(cabinet(x) for x in autres))
+        if (m.disparu and m.disparu["sous_type"] == "avec_successeur" and m.sous_type != "administratif"
+                and (s := structures.get(m.disparu["id_ancien_cabinet"] or "")) and s["id_structure"] != m.ici["id_structure"]
+                and (repreneurs := [x for x in s["rpps_decideurs"] or [] if x != m.rpps])):
+            ajouts.append("à la même adresse, au même moment : " + ", ".join(noms.get(x, "un confrère") for x in repreneurs)
+                          + " (reprise probable)")
+        if voisine:
+            ajouts.append("adresse voisine : possible correction")
+        return " ; ".join([t, *ajouts])
+
     out, retires = [], 0
-    for e in lignes:
-        s = {k: e.get(k) for k in ("raison_sociale", "enseigne", "adresse", "code_postal", "code_commune", "commune")}
-        ici = lieu(s)
-        id_avant = _avant(e)
-        avant = structures.get(id_avant) if id_avant else veille.get((str(e["jour_precedent"]), e["id_structure"]))
-        m = {"distance_km": None, "dans_zone": None, "distance_source": None}
+    for m in mouvements:
+        ici, e, entrant = lieu(m.ici), m.e, False
+        situe = {"distance_km": None, "dans_zone": None, "distance_source": None}
         if zone:
-            dist = distance(ici["code_commune"], e["code_postal"])
+            dist, d_avant = distance(m.ici), distance(m.avant) if m.avant else None
             dedans = dist is not None and dist[0] <= zone.rayon_km
-            d_avant = None
-            if avant:
-                d_avant = distance(lieu(avant)["code_commune"], avant["code_postal"])
-            if not (dedans or dist is None or (d_avant and d_avant[0] <= zone.rayon_km)):
+            avant_dedans = d_avant is not None and d_avant[0] <= zone.rayon_km
+            # lieu introuvable : gardé, sauf si l'ancienne adresse est connue et hors zone
+            if not (dedans or avant_dedans or (dist is None and d_avant is None)):
                 continue
-            m = {"distance_km": round(dist[0]) if dist else None, "dans_zone": dedans if dist else None,
-                 "distance_source": dist[1] if dist else "inconnue"}
-        ids = {x for x in (e["id_structure"], id_avant, e["id_precedent"], e.get("id_ancien_cabinet")) if x}
-        oppose = opp.vise(e, cites[id(e)], ids | set(_STRUCTURE.findall(e["detail"] or "")))
+            if m.sous_type == "demenage" and dist is not None and d_avant is not None:
+                if avant_dedans and not dedans:
+                    m.categorie, m.sous_type = "depart", "hors_zone"
+                entrant = dedans and not avant_dedans
+            situe = {"distance_km": round(dist[0]) if dist else None, "dans_zone": dedans if dist else None,
+                     "distance_source": dist[1] if dist else "inconnue"}
+        departement = m.ici["departement"] or geo.departement(ici["code_commune"], m.ici["code_postal"])
+        if ((categories_ and m.categorie not in categories_) or (sous_types and m.sous_type not in sous_types)
+                or (departements and departement not in departements)):
+            continue
+        ids = {x for ev in m.evs for x in (ev["id_structure"], ev["id_precedent"], ev.get("id_ancien_cabinet"),
+                                           *_STRUCTURE.findall(ev["detail"] or "")) if x}
+        ids |= {s["id_structure"] for s in (m.ici, m.avant, *(x for dv in m.devenirs for x in (
+            *dv.nouvelles, *dv.connues, *dv.salarie, *dv.autre))) if s and s["id_structure"]}
+        oppose = any(opp.vise(ev, cites[id(m)], ids) for ev in m.evs)
         if oppose and not interne:
             retires += 1
             continue
-        qui = [e["rpps_concerne"]] if e["rpps_concerne"] else titulaires[e["id_structure"]]
-        tel = national(e["telephone_rpps"])
+        cat, st = categories.SOUS_TYPES[m.sous_type]
+        voisine = m.sous_type == "demenage" and _adresse_voisine(m.avant, m.ici)
+        fiabilite = _fiabilite(m, ici["commune"] is not None, voisine)
+        tel = national(m.ici["telephone_rpps"])
         info = None
         if not tel:
-            info = ("en déménagement" if e["id_structure"] in demenagent else
-                    "nouveau cabinet, numéro pas encore connu" if e["categorie"] == "installation"
-                    or e["sous_type"] == "deuxieme_site" else "non renseigné")
+            info = ("en déménagement" if m.sous_type in ("demenage", "hors_zone") or m.ici["id_structure"] in demenagent else
+                    "nouveau cabinet, numéro pas encore connu" if m.categorie == "installation"
+                    or m.sous_type == "deuxieme_site" else "non renseigné")
+        # stable : le premier événement publié du mouvement ; ce qui le complète ensuite ne le change pas
+        premier = min(m.evs, key=lambda x: (x["jour"], x["id_structure"]))
+        cle = "|".join((m.rpps or premier["type"], premier["id_structure"], str(premier["jour"])))
+        dernier = max(x["jour"] for x in m.evs)
+        # un événement de cabinet (contact, administratif) garde les noms de ses titulaires
+        qui = [m.rpps] if m.rpps else ([] if m.categorie == "depart" else titulaires[id(m)])
         out.append({
-            **{k: e.get(k) for k in ("jour", "jour_precedent", "type", "id_structure", "id_precedent", "departement",
-                                     "code_postal", "type_structure", "categorie", "categorie_libelle", "sous_type",
-                                     "sous_type_libelle", "priorite", "que_faire", "fiabilite", "etablissement",
-                                     "statut_structure", "raison_sociale", "enseigne")},
-            "changement_rpps": historique.LIBELLES.get(e["type"], e["type"]),
-            "adresse": _propre(e["adresse"]) or None, "complement_adresse": _propre(e["complement_adresse"]) or None,
+            "jour": e["jour"], "jour_precedent": e["jour_precedent"], "complete_le": dernier if dernier > e["jour"] else None,
+            "type": e["type"], "changement_rpps": " + ".join(dict.fromkeys(historique.LIBELLES.get(x["type"], x["type"])
+                                                                          for x in (e, *m.evs))),
+            "id_mouvement": hashlib.md5(cle.encode()).hexdigest()[:16],
+            "id_structure": m.ici["id_structure"], "id_precedent": (m.avant or {}).get("id_structure") or e["id_precedent"],
+            "categorie": cat.code, "categorie_libelle": cat.libelle, "sous_type": st.code, "sous_type_libelle": st.libelle,
+            "priorite": st.priorite, "que_faire": ENTRANT if entrant else cat.que_faire, "fiabilite": fiabilite,
+            "fiabilite_libelle": categories.FIABILITES[fiabilite][0], "entrant": entrant,
+            "etablissement": e.get("etablissement") if m.ici["id_structure"] == e["id_structure"] else None,
+            "statut_structure": m.ici["statut"], "raison_sociale": m.ici["raison_sociale"], "enseigne": m.ici["enseigne"],
+            "type_structure": m.ici["type_structure"], "departement": departement, "code_postal": m.ici["code_postal"],
+            "adresse": _propre(m.ici["adresse"]) or None, "complement_adresse": _propre(m.ici["complement_adresse"]) or None,
             "commune": ici["commune"], "code_commune": ici["code_commune"], "commune_source": ici["commune_source"],
-            "lieu": ici["code_commune"] or e["code_postal"], **m,
+            "lieu": ici["code_commune"] or m.ici["code_postal"], **situe,
             "praticien": " ; ".join(noms.get(r, "praticien (nom non trouvé)") for r in qui) or None,
             "telephone": tel, "telephone_info": info,
-            "ancien_cabinet": cabinet(avant) if avant else None,
-            "telephone_ancien_cabinet": national(avant["telephone_rpps"]) if avant else None,
-            "detail": detail(e, ici, avant),
-            "opposition": oppose,
-            "rpps": (e["rpps"] or e["rpps_concerne"]) if interne else None,
+            "ancien_cabinet": cabinet(m.avant) if m.avant else None,
+            "telephone_ancien_cabinet": national(m.avant["telephone_rpps"]) if m.avant else None,
+            "detail": detail(m, ici, entrant, voisine),
+            "opposition": oppose, "rpps": m.rpps if interne else None,
         })
     nb = Counter(x["lieu"] for x in out)
     for x in out:
         x["nb_evenements_lieu"] = nb[x["lieu"]]
+    # les plus récents d'abord ; les praticiens d'un même cabinet restent côte à côte
+    out.sort(key=lambda x: (x["type"], x["id_structure"] or "", x["praticien"] or ""))
+    out.sort(key=lambda x: x["complete_le"] or x["jour"], reverse=True)
     if tri == "lieu":           # tri stable : les plus récents d'abord dans chaque lieu
         out.sort(key=lambda x: (-x["nb_evenements_lieu"], x["commune"] or "~", x["lieu"] or ""))
     return {"mouvements": out[:limite] if limite else out, "total": len(out), "retires_opposition": retires,
@@ -408,11 +731,11 @@ COLONNES = [
     ("distance_km", "distance_km", None), ("dans_zone", "dans_zone", None),
     ("telephone", "telephone", None), ("telephone_info", "telephone_info", None),
     ("ancien_cabinet", "ancien_cabinet", None), ("telephone_ancien_cabinet", "telephone_ancien_cabinet", None),
-    ("detail", "detail", None), ("nb_evenements_lieu", "nb_evenements_lieu", None),
+    ("fiabilite", "fiabilite_libelle", None), ("detail", "detail", None), ("nb_evenements_lieu", "nb_evenements_lieu", None),
     ("statut_structure", "statut_structure", None), ("opposition", "opposition", "interne"),
     ("commune_source", "commune_source", None), ("changement_rpps", "changement_rpps", None),
     ("code_changement_rpps", "type", None), ("id_structure", "id_structure", None),
-    ("id_precedent", "id_precedent", None), ("rpps", "rpps", "interne"),
+    ("id_precedent", "id_precedent", None), ("id_mouvement", "id_mouvement", None), ("rpps", "rpps", "interne"),
 ]
 COLONNES_ZONE = ("distance_km", "dans_zone")
 LARGEURS = {"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 22, "changement_rpps": 18, "que_faire": 50,
@@ -477,7 +800,8 @@ def exporter(*, zone: Zone | None = None, du: date | None = None, au: date | Non
                       "appeler d'abord (hypothèse de jugement, pas une mesure)."),
         ("entre_le / et_le", "Les deux publications du registre qui encadrent l'événement (il n'est pas publié tous les "
                              "jours). Le registre ne donne pas la date réelle."),
-        ("praticien", "Praticien concerné, sinon les titulaires du cabinet."),
+        ("praticien", "Praticien concerné. Une ligne par praticien et par mouvement ; vide : le mouvement concerne tout le "
+                      "cabinet."),
         ("commune", "Reconstituée quand le registre ne donne que le code postal ; « commune_source » dit comment. Vide : "
                     "plusieurs communes possibles."),
         ("distance_km / dans_zone", "Adresse actuelle du cabinet. Une ligne est gardée si l'ancienne ou la nouvelle adresse "
@@ -485,7 +809,9 @@ def exporter(*, zone: Zone | None = None, du: date | None = None, au: date | Non
                                     "approximative."),
         ("telephone", "Numéro inscrit au registre. Absent, « telephone_info » dit pourquoi ; « telephone_ancien_cabinet » "
                       "est le dernier numéro connu de l'ancien cabinet."),
-        ("nb_evenements_lieu", "Événements de la même commune (sinon du même code postal) dans ce fichier."),
+        ("fiabilite", " ".join(f"{lib} : {texte}" for lib, texte in categories.FIABILITES.values())),
+        ("nb_evenements_lieu", "Mouvements de la même commune (sinon du même code postal) dans ce fichier."),
+        ("id_mouvement", "Identifiant stable d'un mouvement : le même d'un fichier à l'autre, pour retrouver vos notes."),
         ("etablissement", historique.ETABLISSEMENT_TEXTE),
         ("statut_structure", "Dernière présence connue du cabinet (présente, absente, détachée, disparue, remplacée)."),
         ("changement_rpps", "Ce que le registre montre, d'où l'événement est déduit ; à garder pour vérifier."),

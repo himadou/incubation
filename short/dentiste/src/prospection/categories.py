@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass
 # le fichier client. **Hypothèse** de jugement, comme les priorités. Absent : jamais dans le fichier client.
 VALIDITE_JOURS = {"nouvelle_adresse": 180, "adresse_occupee": 180, "reprise": 180, "passage_titulaire": 180,
                   "deuxieme_site": 120, "demenage": 90, "nouveau_praticien": 120, "arrivee": 90,
-                  "avec_successeur": 90, "sans_successeur": 90, "contact": 30}
+                  "avec_successeur": 90, "sans_successeur": 90, "hors_zone": 90, "autre_site": 90, "contact": 30}
 
 
 @dataclass(frozen=True)
@@ -201,7 +201,15 @@ CATEGORIES: tuple[Categorie, ...] = (
             SousType("sans_successeur", "Sans successeur", 3,
                      "Aucun nouveau cabinet à cette adresse au même moment : fermeture, passage au salariat, "
                      "départ ou retard de l'ANS.",
-                     "Le Dr G ferme son cabinet de Lyon ; il exerce désormais dans un cabinet de Villeurbanne.")),
+                     "Le Dr G ferme son cabinet de Lyon et devient salarié d'un centre de santé."),
+            SousType("autre_site", "Ferme ce cabinet, exerce ailleurs", 3,
+                     "Le cabinet a quitté le RPPS ; le dentiste continue dans un autre cabinet où il exerçait déjà. Il "
+                     "ne s'installe nulle part : l'un de ses sites ferme.",
+                     "Le Dr G ferme son cabinet de Lyon et garde celui de Villeurbanne."),
+            SousType("hors_zone", "Hors zone", 3,
+                     "Le dentiste quitte la zone du labo pour s'installer à une adresse plus lointaine que le rayon "
+                     "choisi. N'existe que si une zone est choisie ; sinon, c'est un déménagement.",
+                     "Le Dr G quitte Lyon et ouvre son cabinet à Nantes.")),
         ce_que_montre_le_rpps="Structure absente de 3 extractions consécutives, sans structure qui la reprenne et "
             "sans décideur resté inscrit sans structure.",
         causes_possibles="Fermeture ; retraite ; décès ; cessation ou suspension d'activité ; départ à l'étranger ; "
@@ -258,14 +266,33 @@ SOUS_TYPES: dict[str, tuple[Categorie, SousType]] = {s.code: (c, s) for c in (*C
                                                       for s in c.sous_types}
 CODES_SOUS_TYPE = tuple(SOUS_TYPES)
 
-# Fiabilité d'un événement (v4.13, K2.3) : « certaine » quand tout est lu dans le RPPS sur une même structure
-# (rôle, identifiant, praticien) ; « deduite » dès qu'un rapprochement passe par l'adresse (même code postal et même
-# numéro, lus parfois dans le « detail ») ou par une fenêtre de temps. Ne pas confondre avec ``confiance_contact``
-# (A/B/C, contacts). La règle elle-même est dans ``historique._FIABILITE``.
+# Fiabilité d'un événement, trois valeurs (plan export historique, H4 ; deux valeurs en v4.13, K2.3). « sûr » veut dire
+# **lu tel quel dans le RPPS**, pas vérifié sur place. Ne pas confondre avec ``confiance_contact`` (A/B/C, contacts).
 FIABILITES = {
-    "certaine": "Lu tel quel dans le RPPS, sur une seule structure (rôle, identifiant, praticien).",
-    "deduite": "Rapprochement par l'adresse ou par une fenêtre de temps : à vérifier avant d'en faire un argument.",
+    "sur": ("sûr", "Lu tel quel dans le registre (RPPS), sans rapprochement. Le registre peut être en retard ou se tromper : "
+                   "ce n'est pas une vérification sur place."),
+    "probable": ("probable", "Déduit d'un rapprochement, par l'adresse ou par une fenêtre de temps : la lecture la plus "
+                             "vraisemblable, pas un constat."),
+    "a_verifier": ("à vérifier", "Indice faible ou information manquante (arrivée dans une équipe, numéro voisin dans la "
+                                 "même rue, commune ou lieu d'exercice inconnu) : à vérifier avant d'en parler."),
 }
+_FIABILITE_SOUS_TYPE = {
+    "nouvelle_adresse": "sur", "deuxieme_site": "sur", "nouveau_praticien": "sur", "contact": "sur", "administratif": "sur",
+    "autre_site": "sur", "hors_zone": "sur", "adresse_occupee": "probable", "reprise": "probable",
+    "passage_titulaire": "probable", "demenage": "probable", "avec_successeur": "probable", "sans_successeur": "probable",
+    "arrivee": "a_verifier"}
+
+
+def fiabilite(sous_type: str, type_: str, detail: str | None = "") -> str:
+    """Fiabilité d'un événement d'après son sous-type. Un collaborateur qui s'installe ailleurs est « probable » : sa
+    nouvelle adresse a été comparée à l'ancienne. ``mouvements.py`` la précise (devenir, adresse voisine, commune)."""
+    if type_ == "arrivee":
+        return "a_verifier"
+    if sous_type == "nouvelle_adresse" and (detail or "").startswith("collaborateur"):
+        return "probable"
+    return _FIABILITE_SOUS_TYPE[sous_type]
+
+
 CODES_EVENEMENT = tuple(c.code for c in (*CATEGORIES, ADMINISTRATIF))
 # catégories affichées par défaut dans l'historique (l'administratif est masqué)
 CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES if c.par_defaut)

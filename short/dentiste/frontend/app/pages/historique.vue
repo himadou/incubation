@@ -31,8 +31,10 @@ const COULEUR_PRIORITE: Record<number, 'error' | 'warning' | 'info'> = { 1: 'err
 // catégories qui en ont plusieurs (Installation, Reprise d'un cabinet, Nouveau lieu, Départ)
 type CodeSousType = NonNullable<Evenement['sous_type']>
 const sousTypes = ref<CodeSousType[]>([])
+// calculés par mouvement : aucun événement RPPS brut ne les porte
+const SOUS_TYPES_MOUVEMENT = new Set<string>(['autre_site', 'hors_zone'])
 const SOUS_TYPES_FILTRE = computed(() => CATEGORIES.value.filter(c => c.sous_types.length > 1)
-  .flatMap(c => c.sous_types.map(s => ({ value: s.code as CodeSousType, label: `${c.libelle} : ${s.libelle}` }))))
+  .flatMap(c => c.sous_types.filter(s => vue.value === 'mouvements' || !SOUS_TYPES_MOUVEMENT.has(s.code)).map(s => ({ value: s.code as CodeSousType, label: `${c.libelle} : ${s.libelle}` }))))
 const plusieursSousTypes = (code?: string | null) => (CATEGORIE.value[code ?? '']?.sous_types.length ?? 0) > 1
 const avances = ref(false)
 const departements = ref<string[]>([])
@@ -86,6 +88,9 @@ onMounted(async () => {
   categories.value = CATEGORIES.value.filter(c => c.par_defaut).map(c => c.code as CodeCategorie)
   etat.value = await appel(api.GET('/v1/historique'))
   await charger()
+})
+watch(vue, (v) => {
+  if (v === 'evenements') sousTypes.value = sousTypes.value.filter(s => !SOUS_TYPES_MOUVEMENT.has(s))
 })
 watch([types, categories, sousTypes, departements, du, au, tri, vue, administratif, zone], charger, { deep: true })
 watch(zone, (z) => {
@@ -291,7 +296,7 @@ function aideMiseAJour() {
           />
         </div>
         <span v-if="plusieursSousTypes(row.original.categorie)" class="text-xs block mt-1">{{ row.original.sous_type_libelle }}</span>
-        <span v-if="row.original.fiabilite === 'deduite'" class="text-xs text-warning block" title="Rapprochement par l'adresse ou par une fenêtre de temps : à vérifier">déduit (adresse)</span>
+        <span v-if="row.original.fiabilite !== 'sur'" class="text-xs text-warning block">{{ row.original.fiabilite === 'probable' ? 'probable' : 'à vérifier' }}</span>
         <span class="text-xs text-muted block mt-1">RPPS : {{ LIBELLES[row.original.type] ?? row.original.type }}</span>
       </template>
       <template #structure-cell="{ row }">

@@ -1411,7 +1411,7 @@ export interface components {
              * @default administratif
              * @enum {string}
              */
-            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif";
+            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif";
             /**
              * Sous Type Libelle
              * @default
@@ -1429,11 +1429,11 @@ export interface components {
             id_ancien_cabinet?: string | null;
             /**
              * Fiabilite
-             * @description deduite : rapprochement par l'adresse ou une fenêtre de temps (categories.FIABILITES)
-             * @default certaine
+             * @description sur : lu tel quel dans le RPPS ; probable : rapprochement ; a_verifier : indice faible (categories.FIABILITES)
+             * @default sur
              * @enum {string}
              */
-            fiabilite: "certaine" | "deduite";
+            fiabilite: "sur" | "probable" | "a_verifier";
             /**
              * Nb Structures Adresse Avant
              * @description nouveau cabinet : autres structures à la même adresse à l'extraction précédente
@@ -1963,7 +1963,7 @@ export interface components {
              * Sous Type
              * @enum {string}
              */
-            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif";
+            sous_type: "nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif";
             /** Sous Type Libelle */
             sous_type_libelle: string;
             /** Priorite */
@@ -1977,7 +1977,25 @@ export interface components {
              * Fiabilite
              * @enum {string}
              */
-            fiabilite: "certaine" | "deduite";
+            fiabilite: "sur" | "probable" | "a_verifier";
+            /** Fiabilite Libelle */
+            fiabilite_libelle: string;
+            /**
+             * Id Mouvement
+             * @description identifiant stable, même si le mouvement est complété plus tard
+             */
+            id_mouvement: string;
+            /**
+             * Complete Le
+             * @description dernier événement rattaché, s'il est postérieur à ``jour``
+             */
+            complete_le?: string | null;
+            /**
+             * Entrant
+             * @description vient de l'extérieur de la zone : un nouveau prospect
+             * @default false
+             */
+            entrant: boolean;
             /** Etablissement */
             etablissement?: string | null;
             /** Statut Structure */
@@ -3221,7 +3239,7 @@ export interface operations {
                 /** @description catégories pour un labo (GET /v1/referentiels : categories_evenement) */
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
                 /** @description sous-types (v4.13, categories_evenement[].sous_types) */
-                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif")[] | null;
             };
             header?: never;
             path?: never;
@@ -3260,7 +3278,7 @@ export interface operations {
                 departement?: string[] | null;
                 tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
-                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif")[] | null;
                 /** @description commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière */
                 code_commune?: string | null;
                 /** @description rayon à vol d'oiseau ; sans effet sans commune */
@@ -3306,7 +3324,7 @@ export interface operations {
                 departement?: string[] | null;
                 tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
-                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "contact" | "administratif")[] | null;
+                sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif")[] | null;
                 /** @description commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière */
                 code_commune?: string | null;
                 /** @description rayon à vol d'oiseau ; sans effet sans commune */

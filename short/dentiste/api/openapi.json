@@ -622,6 +622,8 @@
                       "arrivee",
                       "avec_successeur",
                       "sans_successeur",
+                      "autre_site",
+                      "hors_zone",
                       "contact",
                       "administratif"
                     ],
@@ -824,6 +826,8 @@
                       "arrivee",
                       "avec_successeur",
                       "sans_successeur",
+                      "autre_site",
+                      "hors_zone",
                       "contact",
                       "administratif"
                     ],
@@ -1069,6 +1073,8 @@
                       "arrivee",
                       "avec_successeur",
                       "sans_successeur",
+                      "autre_site",
+                      "hors_zone",
                       "contact",
                       "administratif"
                     ],
@@ -5427,6 +5433,8 @@
               "arrivee",
               "avec_successeur",
               "sans_successeur",
+              "autre_site",
+              "hors_zone",
               "contact",
               "administratif"
             ],
@@ -5466,12 +5474,13 @@
           "fiabilite": {
             "type": "string",
             "enum": [
-              "certaine",
-              "deduite"
+              "sur",
+              "probable",
+              "a_verifier"
             ],
             "title": "Fiabilite",
-            "description": "deduite : rapprochement par l'adresse ou une fenêtre de temps (categories.FIABILITES)",
-            "default": "certaine"
+            "description": "sur : lu tel quel dans le RPPS ; probable : rapprochement ; a_verifier : indice faible (categories.FIABILITES)",
+            "default": "sur"
           },
           "nb_structures_adresse_avant": {
             "anyOf": [
@@ -7271,6 +7280,8 @@
               "arrivee",
               "avec_successeur",
               "sans_successeur",
+              "autre_site",
+              "hors_zone",
               "contact",
               "administratif"
             ],
@@ -7299,10 +7310,39 @@
           "fiabilite": {
             "type": "string",
             "enum": [
-              "certaine",
-              "deduite"
+              "sur",
+              "probable",
+              "a_verifier"
             ],
             "title": "Fiabilite"
+          },
+          "fiabilite_libelle": {
+            "type": "string",
+            "title": "Fiabilite Libelle"
+          },
+          "id_mouvement": {
+            "type": "string",
+            "title": "Id Mouvement",
+            "description": "identifiant stable, même si le mouvement est complété plus tard"
+          },
+          "complete_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete Le",
+            "description": "dernier événement rattaché, s'il est postérieur à ``jour``"
+          },
+          "entrant": {
+            "type": "boolean",
+            "title": "Entrant",
+            "description": "vient de l'extérieur de la zone : un nouveau prospect",
+            "default": false
           },
           "etablissement": {
             "anyOf": [
@@ -7344,7 +7384,9 @@
           "categorie_libelle",
           "sous_type",
           "sous_type_libelle",
-          "fiabilite"
+          "fiabilite",
+          "fiabilite_libelle",
+          "id_mouvement"
         ],
         "title": "Mouvement",
         "description": "Événement rendu lisible pour un labo (``mouvements.py``)."
