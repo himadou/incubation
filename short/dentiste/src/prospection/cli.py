@@ -270,6 +270,32 @@ def cmd_openapi(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_historique_export(args: argparse.Namespace) -> int:
+    from pydantic import ValidationError
+
+    from . import DATA_DIR, export_mouvements, store
+
+    def liste(x: str | None) -> list[str] | None:
+        return [v.strip() for v in x.split(",") if v.strip()] if x is not None else None
+
+    try:
+        config = export_mouvements.ConfigExport(
+            version=args.version, code_commune=None if args.france else args.commune, rayon_km=args.rayon, du=args.du,
+            au=args.au, departement=liste(args.depts), categorie=liste(args.evenements), sous_type=liste(args.sous_types),
+            administratif=args.administratif, a_faire=not args.sans_a_faire, guide=not args.sans_guide,
+            colonnes_a_faire=liste(args.colonnes_a_faire), colonnes_detail=liste(args.colonnes_detail))
+    except ValidationError as exc:
+        raise ValueError(" ; ".join(f"{'.'.join(map(str, e['loc']))} {e['msg']}".strip() for e in exc.errors())) from exc
+    # les oppositions saisies dans l'interface sont dans la base : sans elles, une personne opposée serait livrée
+    con = store.connect()
+    try:
+        base = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base-cli.csv")
+    finally:
+        con.close()
+    log.info("Export de l'historique : %s", export_mouvements.exporter(config, oppositions=[base]))
+    return 0
+
+
 def cmd_import(args: argparse.Namespace) -> int:
     from . import importer
 
@@ -409,6 +435,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
     p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
     p.set_defaults(func=cmd_fichier)
+
+    p = sub.add_parser("historique-export", help="Mouvements de cabinets autour d'un labo, en classeur XLSX")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--commune", default="61006", help="code INSEE de la commune du labo (défaut : 61006, Argentan)")
+    g.add_argument("--france", action="store_true", help="France entière, sans zone")
+    p.add_argument("--rayon", type=float, default=40, help="rayon en km à vol d'oiseau (défaut : 40)")
+    p.add_argument("--du", help="AAAA-MM-JJ : seulement depuis cette date (défaut : tout)")
+    p.add_argument("--au", help="AAAA-MM-JJ")
+    p.add_argument("--version", choices=("client", "interne"), default="client")
+    p.add_argument("--depts", help="départements séparés par des virgules")
+    p.add_argument("--evenements", help="catégories séparées par des virgules (ex. depart,nouveau_lieu)")
+    p.add_argument("--sous-types", help="sous-types séparés par des virgules (ex. demenage,hors_zone)")
+    p.add_argument("--administratif", action="store_true", help="garder les changements d'écriture du RPPS")
+    p.add_argument("--sans-a-faire", action="store_true", help="sans la feuille « À faire »")
+    p.add_argument("--sans-guide", action="store_true", help="sans la feuille « Guide »")
+    p.add_argument("--colonnes-a-faire", help="version client : colonnes de « À faire », séparées par des virgules")
+    p.add_argument("--colonnes-detail", help="version client : colonnes de « Détail », séparées par des virgules")
+    p.set_defaults(func=cmd_historique_export)
 
     p = sub.add_parser("a-completer", help="Sites encore sans téléphone, à vérifier à la main (contacts-manuels.csv)")
     g = p.add_mutually_exclusive_group(required=True)

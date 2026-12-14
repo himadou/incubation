@@ -4,7 +4,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Mouvement } from '~/types'
 
 const props = defineProps<{
-  mouvements: Mouvement[], chargement: boolean, tri: 'date' | 'lieu', couleurs: Record<number, 'error' | 'warning' | 'info'>
+  mouvements: Mouvement[], chargement: boolean, tri: 'date' | 'lieu' | 'depart', couleurs: Record<number, 'error' | 'warning' | 'info'>
   recrutement: Set<string>
 }>()
 const emit = defineEmits<{ aideCategorie: [categorie: string, sousType: string], aideEtablissement: [etablissement: string] }>()
@@ -15,7 +15,7 @@ const colonnes: TableColumn<Mouvement>[] = [
   { id: 'cabinet', header: 'Praticien et cabinet' },
   { id: 'lieu', header: 'Lieu' },
   { id: 'telephone', header: 'Téléphone' },
-  { accessorKey: 'detail', header: 'Détail' },
+  { accessorKey: 'detail', header: 'Détail et action' },
   { id: 'labos', header: '' }
 ]
 const debutLieu = (i: number) => props.tri === 'lieu' && i > 0 && props.mouvements[i]?.lieu !== props.mouvements[i - 1]?.lieu
@@ -77,6 +77,7 @@ const debutLieu = (i: number) => props.tri === 'lieu' && i > 0 && props.mouvemen
     </template>
     <template #detail-cell="{ row }">
       <span class="block min-w-64 max-w-xl break-words">{{ row.original.detail }}</span>
+      <span class="block min-w-64 max-w-xl break-words mt-1 font-medium">{{ row.original.action }}</span>
       <span v-if="row.original.ancien_cabinet && !['demenage', 'hors_zone'].includes(row.original.sous_type)" class="text-xs text-muted block mt-1">Cabinet d'origine : {{ row.original.ancien_cabinet }}</span>
     </template>
     <template #labos-cell="{ row }">

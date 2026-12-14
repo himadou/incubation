@@ -452,13 +452,21 @@ toutes les sorties.</p>
 </thead>
 <tbody>
 <tr class="odd">
+<td>Mouvements autour d’un labo</td>
+<td><code>uv run prospection historique-export --commune 61006 --rayon 40</code>
+(aussi <code>--france</code>, <code>--du</code>,
+<code>--version interne</code>, <code>--colonnes-detail a,b</code>)</td>
+<td><code>data/out/historique/</code> : XLSX (feuilles À faire, Détail,
+Guide, Lisez-moi)</td>
+</tr>
+<tr class="even">
 <td>Fichier d’une zone</td>
 <td><code>uv run prospection fichier --depts 21</code> ou
 <code>--rayon 21000:40</code></td>
 <td><code>data/out/fichiers/&lt;commande ou zone&gt;/&lt;date d'extraction&gt;/</code>
 : CSV + XLSX (feuilles Lisez-moi, Cabinets, Remplissage)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Aperçus des extraits (vérification, jamais envoyés)</td>
 <td><code>uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]</code></td>
 <td><code>data/out/apercu-extrait/prospect-&lt;id&gt;-&lt;zone&gt;/&lt;date&gt;/</code>
@@ -466,7 +474,7 @@ toutes les sorties.</p>
 l’extrait à envoyer, marqués « NE PAS ENVOYER » ; les prospects qui ont
 refusé d’être recontactés sont ignorés</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Extrait gratuit de 20 lignes</td>
 <td><code>uv run prospection gratuit --dept 21</code> (ou
 <code>--rayon</code>)</td>
@@ -476,24 +484,24 @@ montrer le produit, tableau de remplissage calculé sur <strong>toute la
 zone</strong>), courrier C1 « nouvel installé », tableau de suivi
 vide</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Contenus C1–C3</td>
 <td><code>uv run prospection contenus</code></td>
 <td><code>data/out/contenus/&lt;date&gt;/</code> : 3 courriers (PDF +
 DOCX), tableau de suivi, kit</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Devis</td>
 <td><code>uv run prospection devis-fichier &lt;client.toml&gt; --numero D2026-001 --depts 21 [--abonnement]</code></td>
 <td><code>&lt;dossier du client&gt;/devis/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Tableur de suivi des conversations (export)</td>
 <td><code>uv run prospection suivi-conversations</code>
 (<code>--vierge</code> pour un tableur vide de 30 lignes)</td>
 <td><code>data/out/conversations/suivi-conversations-&lt;date&gt;.xlsx</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Messages LinkedIn</td>
 <td><code>uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]</code>
 (modèle dans <code>templates/prospects-linkedin.example.csv</code> ;
@@ -503,45 +511,45 @@ DOCX), tableau de suivi, kit</td>
 la zone du prospect, sans donnée personnelle, puis « répondez « extrait
 » » ; une relance)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Relances par courriel</td>
 <td><code>uv run prospection relances-courriel</code> (lit la base ;
 <code>--suivi fichier.xlsx</code> pour lire un tableur)</td>
 <td><code>data/out/relances/&lt;date&gt;/</code> : un brouillon
 <code>.eml</code> par courriel + récapitulatif CSV/Markdown</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Relances téléphoniques</td>
 <td><code>uv run prospection relances-telephone</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-telephone.md</code> +
 CSV : phrase d’ouverture, réponses, messagerie, ce qu’il faut noter</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Relances SMS (après une conversation seulement, mobiles
 seulement)</td>
 <td><code>uv run prospection relances-sms</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-sms.md</code> + CSV
 (longueur, encodage, segments)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Fiche d’offre (1 page)</td>
 <td><code>uv run prospection fiche-offre</code></td>
 <td><code>data/out/fiche-offre.pdf</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Sites encore sans téléphone (vérification manuelle)</td>
 <td><code>uv run prospection a-completer --national \| --depts 21 [--centres]</code></td>
 <td><code>data/out/a-completer/&lt;date&gt;/a-completer-&lt;zone&gt;.xlsx</code>
 (+ CSV)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Mesure de la phase A</td>
 <td><code>uv run prospection mesure --depts 21,23,69</code></td>
 <td><code>plans/phaseA-mesures.md</code> (comptages seulement) +
 <code>data/out/mesure/&lt;date&gt;/</code> (échantillons à vérifier à la
 main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -550,7 +558,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -559,7 +567,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>
@@ -1045,20 +1053,19 @@ restent <code>categorie</code> et <code>type</code> :
 <code>GET /v1/referentiels</code> → <code>categories_evenement</code>
 les liste avec définitions, exemples,
 <code>ce_que_montre_le_rpps</code>, <code>causes_possibles</code> et
-<code>a_verifier</code>. La feuille « Signification » de l’export de
-l’historique donne, pour chacun de ces événements, les changements RPPS
-qu’il regroupe, ce que le RPPS montre, ses causes possibles et ce qu’il
-faut vérifier (<code>categories.ajouter_signification</code>). Dans le
-fichier client, les premières colonnes <code>evenement</code>,
-<code>priorite</code>, <code>que_faire</code> donnent à chaque structure
-sa catégorie la plus prioritaire parmi les événements de la période (par
-défaut : les 90 jours avant l’extraction,
-<code>fichier.RECENT_JOURS</code>), la plus récente à égalité ; sans
-historique publié, <code>statut</code> <code>nouveau</code> donne
-Installation et <code>déménagé</code> Nouveau lieu ; sinon « Établi ».
-Départ, Contact mis à jour (décision D3, v4.13 : le nouveau numéro est
-déjà dans <code>telephone</code>) et Administratif ne sont jamais dans
-le fichier.</p>
+<code>a_verifier</code>. La feuille « Guide » de l’export de
+l’historique réunit, par sous-type, ce que le labo peut en faire, ce que
+montre le registre, les causes possibles et ce qu’il faut vérifier
+(<code>categories.guide_mouvements</code>). Dans le fichier client, les
+premières colonnes <code>evenement</code>, <code>priorite</code>,
+<code>que_faire</code> donnent à chaque structure sa catégorie la plus
+prioritaire parmi les événements de la période (par défaut : les 90
+jours avant l’extraction, <code>fichier.RECENT_JOURS</code>), la plus
+récente à égalité ; sans historique publié, <code>statut</code>
+<code>nouveau</code> donne Installation et <code>déménagé</code> Nouveau
+lieu ; sinon « Établi ». Départ, Contact mis à jour (décision D3, v4.13
+: le nouveau numéro est déjà dans <code>telephone</code>) et
+Administratif ne sont jamais dans le fichier.</p>
 <p><strong>Sous-types (v4.13, plan
 <code>plans/plan-classification-prospection.md</code>, étape
 K1).</strong> La priorité d’un événement est désormais celle de son
@@ -1152,9 +1159,9 @@ un changement ». L’extrait gratuit montre d’abord les priorités 1 et 2 ;
 la zone active de la page Recrutement compte une fois une reprise liée à
 un départ (<code>id_evenement</code>).</p>
 <h3
-id="la-vue-mouvements-et-lexport-xlsx-lots-1-et-2-de-plansplan-export-historique-labo.md-14122026">La
-vue « Mouvements » et l’export XLSX (lots 1 et 2 de
-<code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
+id="la-vue-mouvements-et-lexport-xlsx-plansplan-export-historique-labo.md-14122026">La
+vue « Mouvements » et l’export XLSX
+(<code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
 <p>La page Historique a deux vues : <strong>« Mouvements »</strong> (par
 défaut), lisible par un labo, et <strong>« Événements RPPS »</strong>,
 les événements bruts, pour vérifier un cas. L’export contient les lignes
@@ -1217,24 +1224,51 @@ version client. Une opposition par SIRET ne peut pas être reconnue quand
 le RPPS ne donne pas de SIRET : « Lisez-moi » de la version interne les
 compte.</li>
 </ul>
-<p>Deux exports : <strong>« Export client »</strong> ne contient aucun
-numéro RPPS (décision D6, en attente de l’avocat) ; <strong>« Export
-interne »</strong> contient tout et ne doit pas être transmis. Pas
-encore fait (lot 3) : feuille « À faire », choix des colonnes.</p>
+<p><strong>Action</strong> : chaque ligne porte une phrase
+(<code>categories.ACTIONS</code>) avec le nom, l’adresse et le numéro,
+en deux branches quand le cabinet peut être un client du labo (« Si
+c’est votre client… Sinon… »).</p>
+<p><strong>Le classeur</strong> (<code>export_mouvements.py</code> ;
+bouton « Export XLSX », <code>GET /v1/evenements/export</code> ou
+<code>historique-export</code>) :</p>
+<ul>
+<li><strong>À faire</strong> : la vue courte. Départs d’abord, puis
+nouveaux lieux, installations et reprises, équipe et arrivées ; sans les
+contacts mis à jour ni l’administratif. « votre client ? », « contacté
+le » et « résultat » sont à remplir par le labo.</li>
+<li><strong>Détail</strong> : toutes les lignes et toutes les colonnes,
+pour vérifier. <strong>Guide</strong> : une ligne par sous-type, puis
+les trois fiabilités. <strong>Lisez-moi</strong> : zone, période,
+filtres, nombre de lignes, source, rappel sur la prospection, colonnes
+livrées.</li>
+</ul>
+<p>Réglages (<code>ConfigExport</code>, les mêmes partout) : période
+(tout par défaut), feuilles « À faire » et « Guide », colonnes de chaque
+feuille. La page garde les derniers réglages dans le navigateur. Deux
+versions : <strong>client</strong> (par défaut), sans aucun numéro RPPS
+(décision D6, en attente de l’avocat) et sans les personnes opposées ;
+une colonne interne demandée est refusée (422).
+<strong>Interne</strong>, complète, à ne pas transmettre.
+<code>fiabilite</code> est toujours livrée, comme
+<code>id_mouvement</code>, dans une colonne masquée : chaque export est
+un nouveau fichier, aux colonnes de suivi vides, et cet identifiant
+permet de retrouver une ligne d’un fichier à l’autre.</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code
-INSEE), <code>rayon_km</code>, <code>administratif</code> ; l’export
-prend aussi <code>version</code> (<code>client</code>, par défaut, ou
-<code>interne</code>).</p>
+INSEE), <code>rayon_km</code>, <code>administratif</code> ;
+<code>tri</code> accepte aussi <code>depart</code> (départs d’abord) ;
+l’export prend aussi <code>version</code>, <code>a_faire</code>,
+<code>guide</code>, <code>colonnes_a_faire</code>,
+<code>colonnes_detail</code> (liste dans
+<code>GET /v1/referentiels</code> → <code>export_mouvements</code>).</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un
 événement constate ce qui a changé entre deux extractions, et sa cause
 réelle reste à vérifier. Ce tableau documente les types techniques («
-changement RPPS », Filtres avancés) ; la feuille « Signification » de
-l’export XLSX décrit plutôt les événements pour un labo (voir plus
-haut).</p>
+changement RPPS », Filtres avancés) ; la feuille « Guide » de l’export
+XLSX décrit plutôt les événements pour un labo (voir plus haut).</p>
 <table>
 <colgroup>
 <col style="width: 25%" />

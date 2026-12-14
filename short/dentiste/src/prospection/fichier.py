@@ -576,7 +576,7 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
                         widths=WIDTHS)
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     if "evenement" in cols:
-        categories.ajouter_guide(wb, fichier_client=True)
+        categories.ajouter_guide(wb)
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")
     return out / f"{name}.xlsx"

@@ -41,8 +41,10 @@ const departements = ref<string[]>([])
 const du = ref('')
 const au = ref('')
 // tri : par date (défaut, plus récents d'abord) ou par lieu (communes qui ont le plus d'événements d'abord)
-const tri = ref<'date' | 'lieu'>('date')
-const TRIS = [{ value: 'date', label: 'Trier par date' }, { value: 'lieu', label: 'Trier par lieu' }]
+const tri = ref<'date' | 'lieu' | 'depart'>('date')
+// « départs d'abord » n'existe que pour les mouvements
+const TRIS = computed(() => [{ value: 'date', label: 'Trier par date' }, { value: 'lieu', label: 'Trier par lieu' },
+  ...(vue.value === 'mouvements' ? [{ value: 'depart', label: "Départs d'abord" }] : [])])
 const LIMITE = 1000
 const chargement = ref(false)
 
@@ -54,13 +56,13 @@ const LIBELLES: Record<string, string> = {
 const filtres = computed(() => ({
   type: types.value.length ? types.value : undefined,
   departement: departements.value.length ? departements.value : undefined,
-  du: du.value || undefined, au: au.value || undefined, tri: tri.value,
+  du: du.value || undefined, au: au.value || undefined,
   categorie: categories.value.length ? categories.value : undefined,
   sous_type: sousTypes.value.length ? sousTypes.value : undefined
 }))
 // zone et administratif : paramètres de la vue « Mouvements » et de l'export
 const filtresLisibles = computed(() => ({
-  ...filtres.value, administratif: administratif.value,
+  ...filtres.value, tri: tri.value, administratif: administratif.value,
   ...(zone.value.code_commune ? { code_commune: zone.value.code_commune, rayon_km: zone.value.rayon_km } : {})
 }))
 let demande = 0
@@ -76,7 +78,7 @@ async function charger() {
     // la vue brute n'a pas de paramètre « administratif » : il passe par la liste des catégories
     const utiles = categories.value.length ? categories.value : CATEGORIES.value.filter(c => c.code !== 'administratif').map(c => c.code as CodeCategorie)
     const categorie = administratif.value ? [...utiles, 'administratif' as CodeCategorie] : utiles
-    const r = await appel(api.GET('/v1/evenements', { params: { query: { ...filtres.value, categorie, limite: LIMITE } } }))
+    const r = await appel(api.GET('/v1/evenements', { params: { query: { ...filtres.value, tri: tri.value === 'depart' ? 'date' as const : tri.value, categorie, limite: LIMITE } } }))
     if (n !== demande) return
     evenements.value = r ?? []
     total.value = evenements.value.length
@@ -90,7 +92,9 @@ onMounted(async () => {
   await charger()
 })
 watch(vue, (v) => {
-  if (v === 'evenements') sousTypes.value = sousTypes.value.filter(s => !SOUS_TYPES_MOUVEMENT.has(s))
+  if (v !== 'evenements') return
+  sousTypes.value = sousTypes.value.filter(s => !SOUS_TYPES_MOUVEMENT.has(s))
+  if (tri.value === 'depart') tri.value = 'date'
 })
 watch([types, categories, sousTypes, departements, du, au, tri, vue, administratif, zone], charger, { deep: true })
 watch(zone, (z) => {
@@ -125,16 +129,6 @@ async function mettreAJour() {
   } else if (fin) {
     notifier({ title: 'Historique mis à jour', description: `Dernière extraction : ${dateFr(etat.value?.derniere)}`, color: 'success' })
   }
-}
-
-// export XLSX : les lignes de la vue « Mouvements », sans limite. Version client : lignes opposées retirées, aucun
-// numéro RPPS ; version interne : tout
-const lienExport = (version: 'client' | 'interne') => {
-  const q = new URLSearchParams({ version })
-  for (const [cle, v] of Object.entries(filtresLisibles.value)) {
-    for (const x of Array.isArray(v) ? v : [v]) if (x !== undefined && x !== false) q.append(cle, String(x))
-  }
-  return `${useApiBase()}/v1/evenements/export?${q}`
 }
 
 const colonnes: TableColumn<Evenement>[] = [
@@ -252,10 +246,7 @@ function aideMiseAJour() {
         :label="types.length ? `Filtres avancés (${types.length})` : 'Filtres avancés'" @click="avances = !avances"
       />
       <span class="text-sm text-muted self-center">{{ total }} {{ vue === 'mouvements' ? 'mouvement(s)' : 'événement(s)' }}</span>
-      <div v-if="vue === 'mouvements'" class="ml-auto flex gap-2">
-        <UButton :href="lienExport('client')" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export client" />
-        <UButton :href="lienExport('interne')" color="neutral" variant="ghost" icon="i-lucide-lock" label="Export interne" />
-      </div>
+      <HistoriqueExport v-if="vue === 'mouvements'" v-model:du="du" v-model:au="au" :filtres="filtresLisibles" :total="total" class="ml-auto" />
     </div>
     <div v-if="avances" class="flex flex-wrap items-center gap-3 mb-4">
       <USelectMenu

@@ -9,10 +9,14 @@ const api = useApi()
 const communes = ref<Commune[]>([])
 const cp = ref(zone.value.code_postal)
 
+let demande = 0
 async function chercher(choisie = '') {
-  communes.value = /^\d{5}$/.test(cp.value)
+  const n = ++demande          // seule la dernière demande compte (code postal effacé pendant le chargement)
+  const trouvees = /^\d{5}$/.test(cp.value)
     ? (await appel(api.GET('/v1/zones/communes', { params: { query: { code_postal: cp.value } } }))) ?? []
     : []
+  if (n !== demande) return
+  communes.value = trouvees
   // une seule commune : choisie d'office ; plusieurs : à l'utilisateur de dire laquelle
   const seule = communes.value.length === 1 ? communes.value[0]!.code_insee : ''
   const code = communes.value.some(c => c.code_insee === choisie) ? choisie : seule

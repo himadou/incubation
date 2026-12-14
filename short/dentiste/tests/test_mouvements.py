@@ -7,9 +7,11 @@ import re
 
 import duckdb
 import pytest
+from pydantic import ValidationError
 from openpyxl import load_workbook
 
-from prospection import historique, mouvements, opposition
+from prospection import categories, export_mouvements, historique, mouvements, opposition
+from prospection.export_mouvements import ConfigExport
 
 # 61200 : plusieurs communes ; 61600 : La Ferté-Macé ; 14700 : Falaise ; 21000 : Dijon, hors zone
 REF = {
@@ -56,7 +58,7 @@ def batir(tmp_path, monkeypatch, jours: dict[str, list[tuple]], version: str = "
     """Historique fictif. Une ligne : (id, raison sociale, adresse, cp, code commune, téléphone, titulaires[, {autre
     praticien: mode}])."""
     monkeypatch.setattr(historique, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(mouvements, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(export_mouvements, "DATA_DIR", tmp_path)
     monkeypatch.setattr(opposition, "COMMUNE", tmp_path / "opposition.csv")
     monkeypatch.setattr(mouvements.geo, "communes", lambda: REF)
     monkeypatch.setattr(mouvements.ameli, "snapshots", lambda: [])
@@ -139,7 +141,8 @@ def test_zone_ancienne_ou_nouvelle_adresse(env):
     assert part["dans_zone"] is False and part["distance_km"] > 300               # le client qui part loin reste visible
     assert (part["categorie"], part["sous_type"], part["entrant"]) == ("depart", "hors_zone", False)
     assert "part s'installer à 5 rue B, 21000 Dijon (" in part["detail"]
-    assert (vient["sous_type"], vient["entrant"], vient["que_faire"]) == ("demenage", True, mouvements.ENTRANT)
+    assert (vient["sous_type"], vient["entrant"]) == ("demenage", True)
+    assert vient["action"] == "Nouveau prospect dans votre zone : passer au 2 rue D, 14700 Falaise, demander le Dr Chloe PETIT."
     assert par_id(mouvements.lister())[(S(2), "demenage")]["sous_type"] == "demenage"     # sans zone : un déménagement
     assert vient["dans_zone"] is True and 15 < vient["distance_km"] < 30
     assert inconnu["distance_km"] is None and inconnu["dans_zone"] is None and inconnu["distance_source"] == "inconnue"
@@ -176,15 +179,18 @@ def test_administratif_masque_sauf_demande(env, monkeypatch):
 
 def textes(path) -> tuple[dict, list[dict]]:
     wb = load_workbook(path)
-    lignes = list(wb["Événements"].iter_rows(values_only=True))
+    lignes = list(wb["Détail"].iter_rows(values_only=True))
     tout = [str(v) for ws in wb for l in ws.iter_rows(values_only=True) for v in l if v is not None]
-    return {"garde": dict(wb["Lisez-moi"].iter_rows(values_only=True)), "tout": tout, "entetes": lignes[0]}, \
+    return {"garde": dict(wb["Lisez-moi"].iter_rows(values_only=True)), "tout": tout, "entetes": lignes[0], "wb": wb}, \
         [dict(zip(lignes[0], l)) for l in lignes[1:]]
 
 
+ARGENTAN = {"code_commune": "61006", "rayon_km": 40}
+
+
 def test_export_client_et_interne(env):
-    zone = mouvements.Zone("61006", 40)
-    infos, lignes = textes(mouvements.exporter(zone=zone))
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
     assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
     assert infos["entetes"][-3:] == ("id_structure", "id_precedent", "id_mouvement")
@@ -195,10 +201,72 @@ def test_export_client_et_interne(env):
     assert {l["dans_zone"] for l in lignes} == {"oui", "non", None}
     assert [l["distance_km"] for l in lignes if l["id_structure"] == S(5)] == ["inconnue"]
 
-    infos, lignes = textes(mouvements.exporter(version="interne", administratif=True))
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(version="interne", administratif=True)))
     assert infos["entetes"][-1] == "rpps" and "distance_km" not in infos["entetes"]   # sans zone : pas de distance
-    assert infos["garde"]["Lignes « Administratif »"] == "affichées" and infos["garde"]["Zone"] == "France entière"
+    assert infos["garde"]["Lignes « Administratif »"].startswith("affichées") and infos["garde"]["Zone"] == "France entière"
     assert "ne pas transmettre" in infos["garde"]["Mouvements de cabinets dentaires"]
+
+
+def test_feuille_a_faire(env):
+    """Départs d'abord, contacts mis à jour absents, colonnes à remplir vides avec leurs listes, identifiant masqué."""
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    ws = wb["À faire"]
+    entetes, *lignes = list(ws.iter_rows(values_only=True))
+    assert entetes == ("date", "evenement", "praticien", "commune", "distance_km", "telephone", "telephone_info", "action",
+                       "votre client ?", "fiabilite", "contacté le", "résultat", "id_mouvement")
+    phrases = [l[1] for l in lignes]
+    assert phrases[0].startswith("Départ, hors zone. Dr Bruno DE LA TOUR") and len(lignes) == 3
+    assert all(p.startswith("Déménagement. ") for p in phrases[1:]) and not any("Contact" in p for p in phrases)
+    assert all(l[8] is l[10] is l[11] is None for l in lignes)
+    assert ws.column_dimensions["M"].hidden and not ws.column_dimensions["L"].hidden
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"I2", "L2"}
+    ids = {l[-1] for l in wb["Détail"].iter_rows(min_row=2, values_only=True)}
+    assert {l[-1] for l in lignes} < ids                                         # mêmes identifiants dans les deux feuilles
+
+
+def test_colonnes_choisies(env):
+    c = ConfigExport(**ARGENTAN, colonnes_detail=["commune", "praticien"], colonnes_a_faire=["action"], guide=False)
+    wb = load_workbook(export_mouvements.exporter(c))
+    assert wb.sheetnames == ["À faire", "Détail", "Lisez-moi"]
+    # ordre du tableau, pas celui de la demande ; fiabilité et identifiant toujours livrés
+    assert [x.value for x in wb["Détail"][1]] == ["praticien", "commune", "fiabilite", "id_mouvement"]
+    assert [x.value for x in wb["À faire"][1]] == ["action", "fiabilite", "id_mouvement"]
+    garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
+    assert "action" in garde and "etablissement" not in garde                    # seules les colonnes livrées sont expliquées
+    assert load_workbook(export_mouvements.exporter(ConfigExport(a_faire=False))).sheetnames == ["Détail", "Guide", "Lisez-moi"]
+    for champs, message in (({"colonnes_detail": ["rpps"]}, "réservée à la version interne"),
+                            ({"colonnes_a_faire": ["xyz"]}, "Colonne inconnue"),
+                            ({"version": "interne", "colonnes_detail": ["commune"]}, "version client"),
+                            ({"code_commune": "99999"}, "Commune inconnue"), ({"autre": 1}, "Extra")):
+        with pytest.raises(ValidationError, match=message):
+            ConfigExport(**champs)
+
+
+def test_aucun_numero_rpps_en_version_client(env):
+    toutes = {nom: [c["code"] for c in cols] for nom, cols in export_mouvements.referentiel().items()}
+    assert "rpps" not in toutes["detail"] and "opposition" not in toutes["detail"]
+    infos, _ = textes(export_mouvements.exporter(ConfigExport(
+        administratif=True, colonnes_detail=toutes["detail"], colonnes_a_faire=toutes["a_faire"])))
+    assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])
+
+
+def test_opposition_absente_de_a_faire_en_interne(env):
+    liste = env / "base.csv"
+    liste.write_text(f"rpps;id_structure;siret\n{P(1)};;\n", encoding="utf-8")
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne"), oppositions=[liste]))
+    assert not any("DURAND" in str(v) for l in wb["À faire"].iter_rows(values_only=True) for v in l)
+    assert any("DURAND" in str(v) for l in wb["Détail"].iter_rows(values_only=True) for v in l)
+    m = next(m for m in mouvements.lister(version="interne", oppositions=[liste])["mouvements"] if m["opposition"])
+    assert m["action"] == categories.ACTION_OPPOSITION
+
+
+def test_guide_sans_vocabulaire_interne():
+    """Textes lus par un labo, dans les deux guides : ni étape de plan, ni jargon."""
+    assert set(categories.ACTIONS) >= set(categories.CODES_SOUS_TYPE) - {"autre_site"}
+    for entetes, lignes in (categories.guide(), categories.guide_mouvements(administratif=True)):
+        texte = " ".join(str(v) for l in lignes for v in l)
+        assert not re.search(r"v4\.\d|K\d|id_evenement|\bdécideur|\bANS\b|extraction", texte)
+        assert all(len(l) == len(entetes) for l in lignes)
 
 
 def test_numeros_et_identifiants_remplaces_dans_le_detail(env, monkeypatch):
@@ -316,3 +384,17 @@ def test_meme_adresse_avec_indice(a, b, pareil):
     assert duckdb.connect().execute(sql, [a, b]).fetchall() == [(pareil,)]
     x, y = ({"adresse": v, "code_postal": "1"} for v in (a, b))
     assert mouvements._meme_adresse(x, y) is pareil
+
+
+def test_action_propre_a_chaque_ligne(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(6))
+    m = {k: v[0]["action"] for k, v in par_nom(mouvements.lister(version="interne")).items()}
+    assert m["Dr Denis ROUX"] == ("Si c'est votre client : le suivre au 2 rue B, 14700 Falaise. Sinon : appeler le Dr Denis ROUX "
+                                  "au 02 33 00 00 21.")
+    assert m["Dr Anne-Lise DURAND"].startswith("Si c'est votre client") and "CABINET 21, 2 rue B" in m["Dr Anne-Lise DURAND"]
+    assert "CABINET 10, 11 rue Stable" in m["Dr Chloe PETIT"]                         # salarié : où le retrouver
+    assert m["Dr Bruno DE LA TOUR"].endswith("Sinon : rien à faire.")
+    assert m["Dr Farid NOIR"].startswith("Vérifier d'abord")                          # adresse voisine
+    assert not any(re.search(r"\b1\d{10}\b|[{}]", a) for a in m.values())
+    tri = [x["categorie"] for x in mouvements.lister(tri="depart")["mouvements"]]
+    assert tri == sorted(tri, key=mouvements.ORDRE_DEPART.index) and tri[0] == "depart"

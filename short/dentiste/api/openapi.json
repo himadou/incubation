@@ -674,21 +674,9 @@
           "historique"
         ],
         "summary": "Liste Mouvements",
-        "description": "Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone. Usage\ninterne : les lignes opposées sont signalées (``opposition``), pas retirées.",
+        "description": "Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone, action. Usage\ninterne : les lignes opposées sont signalées (``opposition``), pas retirées.",
         "operationId": "liste_mouvements_v1_mouvements_get",
         "parameters": [
-          {
-            "name": "limite",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 5000,
-              "minimum": 1,
-              "default": 1000,
-              "title": "Limite"
-            }
-          },
           {
             "name": "type",
             "in": "query",
@@ -761,20 +749,6 @@
                 }
               ],
               "title": "Departement"
-            }
-          },
-          {
-            "name": "tri",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "date",
-                "lieu"
-              ],
-              "type": "string",
-              "default": "date",
-              "title": "Tri"
             }
           },
           {
@@ -885,6 +859,35 @@
               "title": "Administratif"
             },
             "description": "garder les changements d'écriture du RPPS"
+          },
+          {
+            "name": "tri",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "date",
+                "lieu",
+                "depart"
+              ],
+              "type": "string",
+              "description": "date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord",
+              "default": "date",
+              "title": "Tri"
+            },
+            "description": "date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "default": 1000,
+              "title": "Limite"
+            }
           }
         ],
         "responses": {
@@ -917,25 +920,9 @@
           "historique"
         ],
         "summary": "Export Evenements",
-        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres et tri que GET /v1/mouvements, sans limite).",
+        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,\n« Détail », « Guide », « Lisez-moi ». Une colonne interne demandée en version client est refusée (422).",
         "operationId": "export_evenements_v1_evenements_export_get",
         "parameters": [
-          {
-            "name": "version",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "client",
-                "interne"
-              ],
-              "type": "string",
-              "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout",
-              "default": "client",
-              "title": "Version"
-            },
-            "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout"
-          },
           {
             "name": "type",
             "in": "query",
@@ -1008,20 +995,6 @@
                 }
               ],
               "title": "Departement"
-            }
-          },
-          {
-            "name": "tri",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "date",
-                "lieu"
-              ],
-              "type": "string",
-              "default": "date",
-              "title": "Tri"
             }
           },
           {
@@ -1132,6 +1105,105 @@
               "title": "Administratif"
             },
             "description": "garder les changements d'écriture du RPPS"
+          },
+          {
+            "name": "tri",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "date",
+                "lieu",
+                "depart"
+              ],
+              "type": "string",
+              "description": "date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord",
+              "default": "date",
+              "title": "Tri"
+            },
+            "description": "date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "client",
+                "interne"
+              ],
+              "type": "string",
+              "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout, à ne pas transmettre",
+              "default": "client",
+              "title": "Version"
+            },
+            "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout, à ne pas transmettre"
+          },
+          {
+            "name": "a_faire",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "feuille « À faire »",
+              "default": true,
+              "title": "A Faire"
+            },
+            "description": "feuille « À faire »"
+          },
+          {
+            "name": "guide",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "feuille « Guide »",
+              "default": true,
+              "title": "Guide"
+            },
+            "description": "feuille « Guide »"
+          },
+          {
+            "name": "colonnes_a_faire",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "version client : colonnes à livrer (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut",
+              "title": "Colonnes A Faire"
+            },
+            "description": "version client : colonnes à livrer (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut"
+          },
+          {
+            "name": "colonnes_detail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "idem pour « Détail »",
+              "title": "Colonnes Detail"
+            },
+            "description": "idem pour « Détail »"
           }
         ],
         "responses": {
@@ -4341,6 +4413,71 @@
         "type": "object",
         "title": "ClientMaj"
       },
+      "ColonneExport": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "aide": {
+            "type": "string",
+            "title": "Aide"
+          },
+          "defaut": {
+            "type": "boolean",
+            "title": "Defaut"
+          },
+          "obligatoire": {
+            "type": "boolean",
+            "title": "Obligatoire",
+            "description": "livrée même décochée"
+          },
+          "zone": {
+            "type": "boolean",
+            "title": "Zone",
+            "description": "seulement quand une zone est choisie"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "libelle",
+          "aide",
+          "defaut",
+          "obligatoire",
+          "zone"
+        ],
+        "title": "ColonneExport"
+      },
+      "ColonnesExport": {
+        "properties": {
+          "a_faire": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneExport"
+            },
+            "type": "array",
+            "title": "A Faire"
+          },
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneExport"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "a_faire",
+          "detail"
+        ],
+        "title": "ColonnesExport",
+        "description": "Colonnes que la version client de l'export de l'historique propose, par feuille."
+      },
       "Commande": {
         "properties": {
           "id": {
@@ -7307,6 +7444,12 @@
             "title": "Que Faire",
             "default": ""
           },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "ce que le labo peut faire pour cette ligne, client ou non",
+            "default": ""
+          },
           "fiabilite": {
             "type": "string",
             "enum": [
@@ -8366,6 +8509,9 @@
           },
           "labos": {
             "$ref": "#/components/schemas/ReferentielsLabos"
+          },
+          "export_mouvements": {
+            "$ref": "#/components/schemas/ColonnesExport"
           }
         },
         "type": "object",
@@ -8381,7 +8527,8 @@
           "types_evenement",
           "categories_evenement",
           "prix",
-          "labos"
+          "labos",
+          "export_mouvements"
         ],
         "title": "Referentiels",
         "description": "Listes de valeurs pour l'interface : une seule source, le backend."

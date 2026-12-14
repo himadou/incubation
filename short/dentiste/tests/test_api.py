@@ -210,7 +210,7 @@ from datetime import date as _date  # noqa: E402
 
 import duckdb  # noqa: E402
 
-from prospection import historique, mouvements, segment  # noqa: E402
+from prospection import export_mouvements, historique, segment  # noqa: E402
 
 
 def test_spec_validation_et_derives():
@@ -427,7 +427,7 @@ def test_historique_garde_fous():
 
 def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(historique, "DATA_DIR", v4env)
-    monkeypatch.setattr(mouvements, "DATA_DIR", v4env)
+    monkeypatch.setattr(export_mouvements, "DATA_DIR", v4env)
     etat = historique.publier()
     assert etat["extractions"] == ["2026-11-01", "2026-12-01"] and etat["evenements"].get("apparu")
     assert (v4env / "historique" / "COURANT").read_text() == etat["version"]
@@ -449,17 +449,22 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
 
     from openpyxl import load_workbook
     wb = load_workbook(BytesIO(r.content), read_only=True)
-    lignes = list(wb["Événements"].iter_rows(values_only=True))
-    assert lignes[0] == tuple(c for c, _ in mouvements.colonnes("client", False))
+    lignes = list(wb["Détail"].iter_rows(values_only=True))
+    assert lignes[0] == tuple(c.entete for c in export_mouvements.ConfigExport().feuille_detail())
     attendus = [e for e in ev if e["departement"] == "21"]
     i_ev = lignes[0].index("changement_rpps")
     assert len(lignes) - 1 == len(attendus) > 0 and all("Nouveau cabinet" in l[i_ev] for l in lignes[1:])
-    assert wb.sheetnames[0] == "Guide" and lignes[0][:4] == ("evenement", "sous_type", "priorite", "que_faire")
+    assert wb.sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and lignes[0][:4] == ("evenement", "sous_type", "priorite", "action")
     guide = list(wb["Guide"].iter_rows(values_only=True))
-    # une ligne par sous-type (v4.13)
-    assert [l[0] for l in guide[1:]] == [c.libelle for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)
-                                         for _ in c.sous_types]
-    assert all(all(v for i, v in enumerate(l) if i != 1) for l in guide[1:])   # définition, exemple… remplis
+    # une ligne par sous-type (v4.13), sans l'administratif (masqué), puis les trois fiabilités
+    assert guide[0][3:] == ("ce_que_ca_veut_dire", "ce_que_vous_pouvez_en_faire", "exemple_invente",
+                            "ce_que_montre_le_registre", "causes_possibles", "a_verifier")
+    sens, fiabilites = guide[1:-3], guide[-3:]
+    assert [l[0] for l in sens] == [c.libelle for c in categories.CATEGORIES for _ in c.sous_types]
+    assert all(all(v for i, v in enumerate(l) if i != 1) for l in sens)        # définition, exemple… remplis
+    assert all(l[0].startswith("Fiabilité : ") and l[3] for l in fiabilites)
+    assert "retraite" in {l[0]: l[7] for l in sens}["Départ d'un dentiste"]
+    assert not {historique.LIBELLES[t] for t in historique.TYPES_EVENEMENT} & {l[0] for l in sens}
     # catégories : filtre, et l'export suit le filtre
     cats = client.get("/v1/evenements", params={"limite": 5000}).json()
     assert all(e["categorie_libelle"] == categories.PAR_CODE[e["categorie"]].libelle for e in cats)
@@ -467,7 +472,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert len(utiles) == sum(e["categorie"] != "administratif" for e in cats) and len(utiles) < len(cats)
     assert client.get("/v1/evenements", params={"categorie": "inconnue"}).status_code == 422
     r = client.get("/v1/evenements/export", params={"categorie": "installation"})
-    lignes_cat = list(load_workbook(BytesIO(r.content), read_only=True)["Événements"].iter_rows(values_only=True))
+    lignes_cat = list(load_workbook(BytesIO(r.content), read_only=True)["Détail"].iter_rows(values_only=True))
     assert {l[0] for l in lignes_cat[1:]} <= {"Installation"}
     ref = client.get("/v1/referentiels").json()["categories_evenement"]
     assert [c["code"] for c in ref if c["par_defaut"]] == list(categories.CODES_PAR_DEFAUT)
@@ -475,12 +480,15 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(attendus))
     assert "clinique" in garde["etablissement"] and "etablissement" in lignes[0]
     assert all("etablissement" in e and "complement_adresse" in e for e in ev)
-    sens = list(wb["Signification"].iter_rows(values_only=True))
-    assert sens[0] == ("evenement", "changements_rpps_regroupes", "ce_que_montre_le_rpps", "causes_possibles",
-                       "a_verifier")
-    assert [l[0] for l in sens[1:]] == [c.libelle for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)]
-    assert all(all(l) for l in sens[1:]) and "retraite" in dict((l[0], l[3]) for l in sens)["Départ d'un dentiste"]
-    assert not {historique.LIBELLES[t] for t in historique.TYPES_EVENEMENT} & {l[0] for l in sens[1:]}
+    # colonnes au choix : une colonne interne est refusée, pas retirée en silence
+    choix = client.get("/v1/referentiels").json()["export_mouvements"]
+    assert {"action", "fiabilite"} <= {c["code"] for c in choix["a_faire"]} and "rpps" not in {c["code"] for c in choix["detail"]}
+    r = client.get("/v1/evenements/export", params={"colonnes_detail": ["commune", "detail"], "a_faire": False, "guide": False})
+    wb = load_workbook(BytesIO(r.content), read_only=True)
+    assert wb.sheetnames == ["Détail", "Lisez-moi"]
+    assert next(wb["Détail"].iter_rows(values_only=True)) == ("commune", "fiabilite", "detail", "id_mouvement")
+    r = client.get("/v1/evenements/export", params={"colonnes_detail": "rpps"})
+    assert r.status_code == 422 and "interne" in str(r.json())
     assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
 
     # tri par lieu : communes qui ont le plus d'événements d'abord ; compteurs sur tous les événements filtrés
@@ -510,7 +518,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert "Dijon" in zone["zone"] and 0 < zone["total"] <= mv["total"]
     par_lieu = client.get("/v1/mouvements", params={"tri": "lieu", "administratif": True}).json()["mouvements"]
     r = client.get("/v1/evenements/export", params={"tri": "lieu", "administratif": True, "version": "interne"})
-    lignes = list(load_workbook(BytesIO(r.content), read_only=True)["Événements"].iter_rows(values_only=True))
+    lignes = list(load_workbook(BytesIO(r.content), read_only=True)["Détail"].iter_rows(values_only=True))
     i = lignes[0].index("nb_evenements_lieu")
     assert [l[i] for l in lignes[1:]] == [e["nb_evenements_lieu"] for e in par_lieu]
 

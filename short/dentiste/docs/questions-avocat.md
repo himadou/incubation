@@ -1,6 +1,6 @@
 # Questions pour l'avocat — fichier de cabinets dentaires
 
-Préparé le 22/11/2026, mis à jour le 23/11/2026 (dossier v4.7, §3.14 « Risques juridiques », §7 « Ce qui n'a pas pu être vérifié »). Aucune vente n'a eu lieu : la consultation doit précéder la première vente (§6). Les questions sont classées par priorité ; chacune rappelle les faits utiles et ce qui est fait aujourd'hui par prudence.
+Préparé le 22/11/2026, mis à jour le 14/12/2026 (dossier v4.14, §3.14 « Risques juridiques », §7 « Ce qui n'a pas pu être vérifié »). Aucune vente n'a eu lieu : la consultation doit précéder la première vente (§6). Les questions sont classées par priorité ; chacune rappelle les faits utiles et ce qui est fait aujourd'hui par prudence.
 
 **Question la plus importante : la réutilisation des téléphones de l'annuaire santé Ameli (A3 bis).** C'est désormais la source de la plupart des téléphones livrés : sans elle, le fichier n'aurait un téléphone que pour 19,8 % des sites en France, contre 79,8 % avec.
 
@@ -70,6 +70,12 @@ Préparé le 22/11/2026, mis à jour le 23/11/2026 (dossier v4.7, §3.14 « Risq
 
 ### A11. Durées de conservation
 27. Fixer les durées : fichiers livrés et journal des livraisons ; données de mes prospects (le dossier retient 3 ans après le dernier contact venant du prospect, d'après le référentiel CNIL de 2021) ; liste d'opposition ; données clients et pièces comptables.
+
+### A12. Mouvements nommés de praticiens (ajoutée le 14/12/2026)
+27 bis. En comparant les publications successives du RPPS, je peux dire à un laboratoire qu'un dentiste **nommé** s'installe, déménage, devient salarié ou « n'exerce plus (raison non précisée) ». Un fichier liste ces mouvements dans un rayon autour du labo, les départs d'abord, avec une fiabilité (sûr, probable, à vérifier). Il ne contient aucun numéro RPPS, et les personnes opposées en sont retirées. Rien n'a encore été envoyé.
+   - puis-je transmettre à un tiers qu'un praticien nommé **n'exerce plus**, alors que la cause (retraite, maladie, décès, radiation) est inconnue et que le registre peut se tromper ? Faut-il retirer ces lignes, ou le nom ?
+   - puis-je livrer le **numéro RPPS**, qui est public ? Aujourd'hui, non, par prudence.
+   - le rappel joint au fichier suffit-il : « Dites d'où viennent leurs coordonnées (le RPPS, registre public) ; si quelqu'un refuse d'être contacté, notez-le et ne le recontactez plus » ?
 
 ## B. Plus tard (avant d'activer ces options)
 

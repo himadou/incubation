@@ -437,13 +437,21 @@ every output.</p>
 </thead>
 <tbody>
 <tr class="odd">
+<td>Moves around a lab</td>
+<td><code>uv run prospection historique-export --commune 61006 --rayon 40</code>
+(also <code>--france</code>, <code>--du</code>,
+<code>--version interne</code>, <code>--colonnes-detail a,b</code>)</td>
+<td><code>data/out/historique/</code>: XLSX (sheets À faire, Détail,
+Guide, Lisez-moi)</td>
+</tr>
+<tr class="even">
 <td>File for a zone</td>
 <td><code>uv run prospection fichier --depts 21</code> or
 <code>--rayon 21000:40</code></td>
 <td><code>data/out/fichiers/&lt;commande or zone&gt;/&lt;extract date&gt;/</code>:
 CSV + XLSX (sheets Lisez-moi, Cabinets, Remplissage)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Extract previews (checking, never sent)</td>
 <td><code>uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]</code></td>
 <td><code>data/out/apercu-extrait/prospect-&lt;id&gt;-&lt;zone&gt;/&lt;date&gt;/</code>:
@@ -451,7 +459,7 @@ CSV + XLSX (sheets Lisez-moi, Cabinets, Remplissage)</td>
 extract to send, marked « NE PAS ENVOYER »; prospects who refused
 contact are skipped</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Free 20-line extract</td>
 <td><code>uv run prospection gratuit --dept 21</code> (or
 <code>--rayon</code>)</td>
@@ -460,24 +468,24 @@ contact are skipped</td>
 the product, fill-rate table computed on the <strong>whole
 zone</strong>), letter C1 “nouvel installé”, empty follow-up sheet</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Content C1–C3</td>
 <td><code>uv run prospection contenus</code></td>
 <td><code>data/out/contenus/&lt;date&gt;/</code>: 3 letters (PDF +
 DOCX), follow-up sheet, kit</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Quote</td>
 <td><code>uv run prospection devis-fichier &lt;client.toml&gt; --numero D2026-001 --depts 21 [--abonnement]</code></td>
 <td><code>&lt;client dir&gt;/devis/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Conversation tracking sheet (export)</td>
 <td><code>uv run prospection suivi-conversations</code>
 (<code>--vierge</code> for an empty 30-row sheet)</td>
 <td><code>data/out/conversations/suivi-conversations-&lt;date&gt;.xlsx</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>LinkedIn messages</td>
 <td><code>uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]</code>
 (model in <code>templates/prospects-linkedin.example.csv</code>;
@@ -487,44 +495,44 @@ DOCX), follow-up sheet, kit</td>
 prospect’s zone, no personal data, then “répondez « extrait »”; one
 follow-up)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>E-mail follow-ups</td>
 <td><code>uv run prospection relances-courriel</code> (reads the base;
 <code>--suivi file.xlsx</code> to read a sheet)</td>
 <td><code>data/out/relances/&lt;date&gt;/</code>: one <code>.eml</code>
 draft per e-mail + CSV/Markdown summary</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Phone follow-ups</td>
 <td><code>uv run prospection relances-telephone</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-telephone.md</code> +
 CSV: opening line, answers, voicemail, what to record</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>SMS follow-ups (after a conversation only, mobiles only)</td>
 <td><code>uv run prospection relances-sms</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-sms.md</code> + CSV
 (length, encoding, segments)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Offer sheet (1 page)</td>
 <td><code>uv run prospection fiche-offre</code></td>
 <td><code>data/out/fiche-offre.pdf</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Sites still without a phone (manual check)</td>
 <td><code>uv run prospection a-completer --national \| --depts 21 [--centres]</code></td>
 <td><code>data/out/a-completer/&lt;date&gt;/a-completer-&lt;zone&gt;.xlsx</code>
 (+ CSV)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Phase A measurement</td>
 <td><code>uv run prospection mesure --depts 21,23,69</code></td>
 <td><code>plans/phaseA-mesures.md</code> (counts only) +
 <code>data/out/mesure/&lt;date&gt;/</code> (samples to check by
 hand)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -533,7 +541,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -542,7 +550,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>
@@ -998,10 +1006,10 @@ stay <code>categorie</code> and <code>type</code>:
 <code>GET /v1/referentiels</code> → <code>categories_evenement</code>
 lists them with definitions, examples,
 <code>ce_que_montre_le_rpps</code>, <code>causes_possibles</code> and
-<code>a_verifier</code>. The « Signification » sheet of the history
-export gives, for each of these events, the RPPS changes it groups, what
-the RPPS shows, its possible causes and what to check
-(<code>categories.ajouter_signification</code>). In the client file, the
+<code>a_verifier</code>. The « Guide » sheet of the history export
+gives, per sub-type, what the lab can do, what the register shows, the
+possible causes and what to check
+(<code>categories.guide_mouvements</code>). In the client file, the
 first columns <code>evenement</code>, <code>priorite</code>,
 <code>que_faire</code> give each structure its highest-priority category
 among the events of the period (default: the 90 days before the
@@ -1100,9 +1108,9 @@ avec un changement » box. The free extract shows priorities 1–2 first;
 the Recrutement active zone counts a reprise linked to a departure once
 (<code>id_evenement</code>).</p>
 <h3
-id="the-mouvements-view-and-the-xlsx-export-steps-1-and-2-of-plansplan-export-historique-labo.md-14122026">The
-« Mouvements » view and the XLSX export (steps 1 and 2 of
-<code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
+id="the-mouvements-view-and-the-xlsx-export-plansplan-export-historique-labo.md-14122026">The
+« Mouvements » view and the XLSX export
+(<code>plans/plan-export-historique-labo.md</code>, 14/12/2026)</h3>
 <p>The Historique page has two views: <strong>« Mouvements »</strong>
 (default), readable by a lab, and <strong>« Événements RPPS »</strong>,
 the raw events, to check a case. The export contains the rows of «
@@ -1161,22 +1169,48 @@ and in the internal version, <strong>removed</strong> from the client
 version. An opt-out by SIRET cannot be matched when the RPPS gives no
 SIRET: « Lisez-moi » of the internal version counts them.</li>
 </ul>
-<p>Two exports: <strong>« Export client »</strong> has no RPPS number
-anywhere (decision D6, waiting for the lawyer); <strong>« Export interne
-»</strong> has everything and must not be passed on. Not done yet (step
-3): « À faire » sheet, choice of columns.</p>
+<p><strong>Action</strong>: each row carries a sentence
+(<code>categories.ACTIONS</code>) with the name, address and number, in
+two branches when the practice may be a client of the lab (« Si c’est
+votre client… Sinon… »).</p>
+<p><strong>The workbook</strong> (<code>export_mouvements.py</code>; «
+Export XLSX » button, <code>GET /v1/evenements/export</code> or
+<code>historique-export</code>):</p>
+<ul>
+<li><strong>À faire</strong>: the short view. Departures first, then new
+places, installations and takeovers, team and arrivals; without contact
+changes or administrative rows. « votre client ? », « contacté le » and
+« résultat » are for the lab to fill in.</li>
+<li><strong>Détail</strong>: every row and column, to check.
+<strong>Guide</strong>: one row per sub-type, then the three reliability
+values. <strong>Lisez-moi</strong>: zone, period, filters, number of
+rows, source, reminder about prospecting, delivered columns.</li>
+</ul>
+<p>Settings (<code>ConfigExport</code>, the same everywhere): period
+(everything by default), « À faire » and « Guide » sheets, columns of
+each sheet. The page keeps the last settings in the browser. Two
+versions: <strong>client</strong> (default), with no RPPS number
+(decision D6, waiting for the lawyer) and without opted-out people;
+asking for an internal column is refused (422).
+<strong>Interne</strong>, complete, not to be passed on.
+<code>fiabilite</code> is always delivered, and so is
+<code>id_mouvement</code>, in a hidden column: each export is a new file
+with empty follow-up columns, and this identifier finds a row again from
+one file to the next.</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),
-<code>rayon_km</code>, <code>administratif</code>; the export also takes
-<code>version</code> (<code>client</code>, the default, or
-<code>interne</code>).</p>
+<code>rayon_km</code>, <code>administratif</code>; <code>tri</code> also
+accepts <code>depart</code> (departures first); the export also takes
+<code>version</code>, <code>a_faire</code>, <code>guide</code>,
+<code>colonnes_a_faire</code>, <code>colonnes_detail</code> (listed in
+<code>GET /v1/referentiels</code> → <code>export_mouvements</code>).</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be
 checked. This table documents the technical types (« changement RPPS »,
-Filtres avancés); the « Signification » sheet of the XLSX export
-describes the events for a lab instead (see above).</p>
+Filtres avancés); the « Guide » sheet of the XLSX export describes the
+events for a lab instead (see above).</p>
 <table>
 <colgroup>
 <col style="width: 25%" />

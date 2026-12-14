@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.13-03122026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.14-14122026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.13 (03/12/2026)</h1>
+dentaire — Version v4.14 (14/12/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,9 +241,16 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.13</strong> remplace la v4.12 (03/12/2026) : les <strong>changements
-vus dans le RPPS sont classés pour un labo</strong> (6 catégories depuis
-le 01/12/2026 : installation, reprise, nouveau lieu, équipe, départ,
+v4.14</strong> remplace la v4.13 (14/12/2026) : l’historique devient
+<strong>lisible par un labo</strong> : une ligne par praticien et par
+déplacement dans un rayon autour du labo, noms et adresses à la place
+des numéros, une action par ligne, export configurable. Premier constat
+: autour d’Argentan (40 km), 25 jours d’archive ne donnent <strong>qu’un
+seul épisode</strong> (section 0, « Ce qui change par rapport à la v4.13
+» ; <code>plans/plan-export-historique-labo.md</code>). La v4.13
+remplaçait la v4.12 (03/12/2026) : les <strong>changements vus dans le
+RPPS sont classés pour un labo</strong> (6 catégories depuis le
+01/12/2026 : installation, reprise, nouveau lieu, équipe, départ,
 contact) et une <strong>proposition de classification</strong> (décembre
 2026) est intégrée par étapes : sous-types, priorités par sous-type,
 identifiant d’événement, fiabilité, durée de validité, feuille «
@@ -438,6 +445,41 @@ Maintien ou levée du recadrage : <strong>non tranché</strong>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.13">Ce qui change par rapport
+à la v4.13</h3>
+<ol type="1">
+<li><strong>Un mouvement = un praticien, un déplacement, une
+ligne.</strong> Les événements du RPPS qui décrivent le même déplacement
+sont réunis (même praticien, à 3 extractions près :
+<strong>hypothèse</strong>). Les départs sont classés selon la
+destination : déménagement, hors zone, exerce ailleurs, salarié,
+n’exerce plus, lieu inconnu. Sur 22 extractions (19/11 → 13/12/2026) :
+<strong>430</strong> mouvements utiles en France.</li>
+<li><strong>Zone du labo</strong> : une commune et un rayon à vol
+d’oiseau ; une ligne est gardée si l’ancienne <strong>ou</strong> la
+nouvelle adresse est dans la zone.</li>
+<li><strong>Fiabilité à trois valeurs</strong> : sûr (lu tel quel dans
+le RPPS, pas vérifié sur place), probable, à vérifier. Remplace «
+certaine / déduite » (v4.13), y compris dans le fichier client.</li>
+<li><strong>Adresses réécrites</strong> : « 118 B » → « 118 BIS » n’est
+plus un déménagement. « Nouveau lieu » passe de <strong>94 à 70</strong>
+événements en France ; la règle vaut aussi pour le fichier client et la
+page Recrutement.</li>
+<li><strong>Export pour un labo</strong> : feuilles « À faire » (une
+action par ligne, colonnes de suivi à remplir), « Détail », « Guide », «
+Lisez-moi ». <strong>Décisions de l’auteur (14/12/2026)</strong> : toute
+la période envoyée par défaut pendant le test ; une version interne
+complète et une version client aux colonnes au choix ; les départs en
+tête ; une ligne par titulaire. Le numéro RPPS reste hors de la version
+client (décision D6, v4.13).</li>
+<li><strong>Volume</strong> : autour d’Argentan (40 km), 5 mouvements en
+25 jours, tous liés au même regroupement de cabinets. Cela va dans le
+sens de la mesure de la v4.13 (moins d’une installation par mois pour la
+moitié des labos) : un fichier plus lisible ne change pas ce nombre. À
+montrer à de vrais labos avant d’aller plus loin. Condition d’arrêt :
+toujours <strong>non tranchée</strong>.</li>
+</ol>
+<p>Le reste de la v4.13 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.12">Ce qui change par rapport
 à la v4.12</h3>
 <ol type="1">
@@ -3275,6 +3317,16 @@ déduit de la comparaison d’extractions</td>
 départs « à confirmer » tant qu’une seconde source ne les corrobore pas
 ; <strong>à faire valider par un avocat</strong></td>
 </tr>
+<tr class="odd">
+<td>Mouvements nommés de praticiens (v4.14)</td>
+<td>L’export dit à un labo qu’un praticien nommé s’installe, déménage,
+devient salarié ou « n’exerce plus » ; la cause est inconnue et le
+registre peut se tromper</td>
+<td>Aucun numéro RPPS en version client ; personnes opposées retirées ;
+mention « d’après le RPPS » et fiabilité sur les départs ; rien envoyé
+avant avis ; <strong>à faire valider par un avocat</strong> (question n°
+27 bis)</td>
+</tr>
 </tbody>
 </table>
 <h3 id="hypothèses-à-tester-dabord-par-risque-décroissant">3.15
@@ -3632,6 +3684,11 @@ cabinet ; part des reprises déclarées dans les liens de succession
 Sirene ; dates de mise à jour de l’API FHIR Annuaire Santé ; colonnes du
 fichier RPPS des diplômes (<code>dipl-autexerc</code>, jamais archivé) ;
 zonage ARS des dentistes en données ouvertes (non trouvé).</li>
+<li><strong>Mouvements pour un labo (v4.14) :</strong> justesse des
+mouvements réunis et des départs (relecture à la main de toute la France
+non faite) ; fenêtre de 3 extractions ; utilité réelle du fichier pour
+un gérant de labo ; réaction si un concurrent reçoit le même
+fichier.</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>

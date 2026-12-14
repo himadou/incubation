@@ -1,4 +1,5 @@
-"""Vue lisible de l'historique pour un gérant de labo (plans/plan-export-historique-labo.md, lot 1 : H1 et H2).
+"""Vue lisible de l'historique pour un gérant de labo (plans/plan-export-historique-labo.md). Le
+classeur XLSX est dans ``export_mouvements.py``.
 
 ``historique.evenements()`` donne les événements RPPS bruts ; la page Recrutement, le fichier client et les
 mesures K0 en dépendent, elle n'est donc pas modifiée. Ce module les reprend et y ajoute, **à la lecture** (rien à
@@ -42,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import DATA_DIR, categories, geo, historique, opposition
+from . import categories, geo, historique, opposition
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -50,6 +51,9 @@ from .ingest import ameli
 log = logging.getLogger(__name__)
 
 VERSIONS = ("client", "interne")
+TRIS = ("date", "lieu", "depart")
+# « départs d'abord » (décision D3) : ne pas perdre un client sans le voir venir
+ORDRE_DEPART = ("depart", "nouveau_lieu", "installation", "reprise", "equipe", "arrivee", "contact", "administratif")
 RAYON_DEFAUT = 40
 # Réutilisation de l'annuaire santé Ameli : question posée à l'avocat. À False, la commune ne vient que du RPPS et du
 # référentiel des communes (les lignes restantes sont placées au centre de leur code postal).
@@ -70,8 +74,8 @@ def _rue(adresse: str | None) -> str:
 
 
 def _propre(x: str | None) -> str:
-    """Apostrophe mal encodée par l'ANS : « Route d¿Avignon » -> « Route d'Avignon »."""
-    return re.sub(r"(?<=[dlDL])[¿?](?=\w)", "'", x or "").strip()
+    """Apostrophe mal encodée par l'ANS (« Route d¿Avignon » -> « Route d'Avignon ») et espaces en double."""
+    return re.sub(r"\s+", " ", re.sub(r"(?<=[dlDL])[¿?](?=\w)", "'", x or "")).strip()
 
 
 def _adresse(adresse: str | None, code_postal: str | None, commune: str | None) -> str:
@@ -130,7 +134,7 @@ class Communes:
             homonymes = self.noms.get((geo.departement(None, code_postal), self._nom(nom)), set())
             code = next(iter(homonymes)) if len(homonymes) == 1 else None
         if code or nom:
-            return code, nom or self.ref.get(code or "", {}).get("nom"), "RPPS"
+            return code, _propre(nom) or self.ref.get(code or "", {}).get("nom"), "RPPS"
         p = code_postal or ""
         for source, codes in (("code postal d'une seule commune", self.cp.get(p)),
                               ("même adresse dans le RPPS", self.adresse.get((p, _alnum(_propre(adresse))))),
@@ -202,6 +206,16 @@ _RPPS = re.compile(r"[^:;(|]*\(RPPS (\d{11})\)|\b(1\d{10})\b")
 _REFORMULE = (("arrivée de Dr ", "arrivée du Dr "), ("collaborateur ou salarié, mode L)", "collaborateur libéral)"), ("collaborateur ou salarié, mode S)", "salarié)"),
               ("(décideur, mode L)", "(titulaire ou associé)"), ("(décideur)", "(titulaire ou associé)"),
               (", où il reste (second lieu)", ", toujours un de ses lieux d'exercice"))
+# textes de l'historique écrits pour l'outil -> phrases pour un labo ; {ici} : le cabinet de la ligne
+_PHRASES = tuple((re.compile(a), b) for a, b in (
+    (r"^collaborateur ou salarié devenu décideur : (.*?) exerçait à ",
+     r"\1, jusque-là collaborateur ou salarié, devient titulaire ; exerçait à "),
+    (r"^première structure libérale : (.*?) n'était décideur ni collaborateur d'aucune structure du périmètre",
+     r"\1 s'installe à son compte : aucun cabinet à son nom auparavant dans le registre"),
+    (r"^arrivée (?:du|de) (.*? \((?:titulaire ou associé|collaborateur libéral|salarié)\)) ; ", r"\1 rejoint {ici} ; "),
+    (r"absent du RPPS à l'extraction précédente", "n'était pas inscrit au registre auparavant"),
+    (r"avait une autre activité RPPS hors périmètre \(salarié, hôpital…\)",
+     "exerçait jusque-là dans un autre cadre (hôpital, salariat…)")))
 _STRUCTURE = re.compile(r"\b(?:R\d{14}|F[0-9A-Z]{9})\b")
 _FIN_ADRESSE = re.compile(r"([^,|;:]+), (\d{5})(?=\s*(?:$|[|;]))")
 _CHAMPS = ("id_structure", "raison_sociale", "enseigne", "adresse", "code_postal", "code_commune", "commune",
@@ -334,7 +348,6 @@ def _devenirs(version: str, _modifie: int) -> dict[tuple[str, str], list[Devenir
 FENETRE = 3                      # extractions, comme ``lien_evenement`` (hypothèse)
 # événements répartis par praticien ; l'ordre dit lequel décrit le mieux un mouvement qui en réunit plusieurs
 ORDRE_TYPES = ("demenage", "apparu", "praticien_nouveau", "arrivee")
-ENTRANT = "Vient d'arriver dans votre zone : un nouveau prospect, à contacter comme une installation."
 ECART_VOISIN = 2                 # « 23 → 21 » : numéros voisins, possible correction d'adresse
 
 
@@ -514,7 +527,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     et ``nb_evenements_lieu`` sont comptés après tous les filtres, avant ``limite``."""
     if version not in VERSIONS:
         raise ValueError(f"version inconnue : {version}")
-    if tri not in historique.TRIS_EVENEMENT:
+    if tri not in TRIS:
         raise ValueError(f"tri inconnu : {tri}")
     c = communes()
     vide = {"mouvements": [], "total": 0, "retires_opposition": 0, "sirets_opposition_inconnus": 0,
@@ -627,8 +640,12 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             t = f"{nom} ouvre un autre lieu d'exercice à {ici['adresse']} ; toujours à {cabinet(m.avant)}"
         elif m.e["type"] == "apparu" and m.rpps:
             t = texte_brut(next((p for p in m.e["detail"].split(" ; ") if m.rpps in p), m.e["detail"]))
+        elif m.sous_type == "nouveau_praticien" and m.rpps and not m.e["detail"]:
+            t = f"{nom}, qui n'était pas inscrit au registre, exerce à {cabinet(m.ici)}"
         else:
             t = texte_brut(m.e["detail"] or "")
+        for motif, phrase in _PHRASES:
+            t = motif.sub(lambda x: x.expand(phrase).replace("{ici}", cabinet(m.ici)), t)
         if m.categorie != "depart" and m.devenirs and (autres := [x for x in m.devenirs[0].connues
                                                                   if x["id_structure"] != m.ici["id_structure"]]):
             ajouts.append("exerce aussi à " + " ; ".join(cabinet(x) for x in autres))
@@ -640,6 +657,32 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         if voisine:
             ajouts.append("adresse voisine : possible correction")
         return " ; ".join([t, *ajouts])
+
+    def action(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, voisine: bool, oppose: bool) -> str:
+        """Phrase de ``categories.ACTIONS`` remplie pour cette ligne ; jamais de numéro RPPS, même en version interne."""
+        if oppose:
+            return categories.ACTION_OPPOSITION
+        au = f"au {adresse}" if adresse[:1].isdigit() else f"à l'adresse {adresse}"
+        nom = noms.get(m.rpps or "")
+        rs = _propre(m.ici["raison_sociale"] or m.ici["enseigne"])
+        ancien = national(m.avant["telephone_rpps"]) if m.avant and m.sous_type == "demenage" else None
+        if tel:
+            joindre = f"appeler {f'le {nom}' if nom else rs or 'le cabinet'} au {tel}"
+        else:
+            joindre = (f"essayer l'ancien numéro ({ancien}) ou " if ancien else "") + (
+                f"passer {au}" + (f", demander le {nom}" if nom else f" ({rs})" if rs else ""))
+        destination = successeur = ""
+        if m.categorie == "depart" and m.rpps and m.devenirs:
+            dv = m.devenirs[0]
+            destination = next((cabinet(x) for x in (*dv.connues, *dv.salarie)), "")
+        if m.sous_type == "avec_successeur":
+            s = structures.get((m.disparu or m.e)["id_ancien_cabinet"] or "")
+            successeur = " et le ".join(noms[x] for x in (s or {}).get("rpps_decideurs") or [] if x in noms and x != m.rpps)
+            successeur = f"son successeur, le {successeur}" if successeur else "son successeur"
+        cas = ("entrant" if entrant else "suivi" if destination and m.sous_type in ("autre_site", "sans_successeur")
+               else "sans_successeur" if m.sous_type == "autre_site" else m.sous_type)
+        return (categories.ACTION_VOISINE if voisine else "") + categories.ACTIONS[cas].format(
+            joindre=joindre, adresse=adresse, au_adresse=au, destination=destination, successeur=successeur)
 
     out, retires = [], 0
     for m in mouvements:
@@ -692,7 +735,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "id_mouvement": hashlib.md5(cle.encode()).hexdigest()[:16],
             "id_structure": m.ici["id_structure"], "id_precedent": (m.avant or {}).get("id_structure") or e["id_precedent"],
             "categorie": cat.code, "categorie_libelle": cat.libelle, "sous_type": st.code, "sous_type_libelle": st.libelle,
-            "priorite": st.priorite, "que_faire": ENTRANT if entrant else cat.que_faire, "fiabilite": fiabilite,
+            "priorite": st.priorite, "que_faire": cat.que_faire, "fiabilite": fiabilite,
             "fiabilite_libelle": categories.FIABILITES[fiabilite][0], "entrant": entrant,
             "etablissement": e.get("etablissement") if m.ici["id_structure"] == e["id_structure"] else None,
             "statut_structure": m.ici["statut"], "raison_sociale": m.ici["raison_sociale"], "enseigne": m.ici["enseigne"],
@@ -705,6 +748,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "ancien_cabinet": cabinet(m.avant) if m.avant else None,
             "telephone_ancien_cabinet": national(m.avant["telephone_rpps"]) if m.avant else None,
             "detail": detail(m, ici, entrant, voisine),
+            "action": action(m, ici["adresse"], tel, entrant, voisine, oppose),
             "opposition": oppose, "rpps": m.rpps if interne else None,
         })
     nb = Counter(x["lieu"] for x in out)
@@ -713,133 +757,9 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     # les plus récents d'abord ; les praticiens d'un même cabinet restent côte à côte
     out.sort(key=lambda x: (x["type"], x["id_structure"] or "", x["praticien"] or ""))
     out.sort(key=lambda x: x["complete_le"] or x["jour"], reverse=True)
+    if tri == "depart":
+        out.sort(key=lambda x: ORDRE_DEPART.index(x["categorie"]))
     if tri == "lieu":           # tri stable : les plus récents d'abord dans chaque lieu
         out.sort(key=lambda x: (-x["nb_evenements_lieu"], x["commune"] or "~", x["lieu"] or ""))
     return {"mouvements": out[:limite] if limite else out, "total": len(out), "retires_opposition": retires,
             "sirets_opposition_inconnus": opp.sirets_inconnus, "zone": vide["zone"]}
-
-
-# --- export XLSX ------------------------------------------------------------------------------------
-
-# (colonne, champ, version) : « interne » = jamais dans la version client
-COLONNES = [
-    ("evenement", "categorie_libelle", None), ("sous_type", "sous_type_libelle", None), ("priorite", "priorite", None),
-    ("que_faire", "que_faire", None), ("entre_le", "jour_precedent", None), ("et_le", "jour", None),
-    ("praticien", "praticien", None), ("raison_sociale", "raison_sociale", None), ("enseigne", "enseigne", None),
-    ("type_structure", "type_structure", None), ("adresse", "adresse", None),
-    ("complement_adresse", "complement_adresse", None), ("etablissement", "etablissement", None),
-    ("code_postal", "code_postal", None), ("commune", "commune", None), ("departement", "departement", None),
-    ("distance_km", "distance_km", None), ("dans_zone", "dans_zone", None),
-    ("telephone", "telephone", None), ("telephone_info", "telephone_info", None),
-    ("ancien_cabinet", "ancien_cabinet", None), ("telephone_ancien_cabinet", "telephone_ancien_cabinet", None),
-    ("fiabilite", "fiabilite_libelle", None), ("detail", "detail", None), ("nb_evenements_lieu", "nb_evenements_lieu", None),
-    ("statut_structure", "statut_structure", None), ("opposition", "opposition", "interne"),
-    ("commune_source", "commune_source", None), ("changement_rpps", "changement_rpps", None),
-    ("code_changement_rpps", "type", None), ("id_structure", "id_structure", None),
-    ("id_precedent", "id_precedent", None), ("id_mouvement", "id_mouvement", None), ("rpps", "rpps", "interne"),
-]
-COLONNES_ZONE = ("distance_km", "dans_zone")
-LARGEURS = {"raison_sociale": 36, "adresse": 36, "detail": 60, "evenement": 22, "changement_rpps": 18, "que_faire": 50,
-            "praticien": 28, "ancien_cabinet": 45, "commune": 20, "telephone_info": 22, "telephone": 16,
-            "commune_source": 26}
-
-
-def colonnes(version: str, avec_zone: bool) -> list[tuple[str, str]]:
-    return [(n, k) for n, k, v in COLONNES if (v is None or v == version) and (avec_zone or n not in COLONNES_ZONE)]
-
-
-def _cellule(nom: str, m: dict, cle: str):
-    v = m[cle]
-    if isinstance(v, date):
-        return v.isoformat()
-    if nom == "distance_km" and v is None:
-        return "inconnue"
-    if isinstance(v, bool):
-        return "oui" if v else "non"
-    return v
-
-
-def exporter(*, zone: Zone | None = None, du: date | None = None, au: date | None = None,
-             types: list[str] | None = None, departements: list[str] | None = None,
-             categories_: list[str] | None = None, sous_types: list[str] | None = None, administratif: bool = False,
-             version: Literal["client", "interne"] = "client", oppositions: Iterable[Path | None] = (),
-             tri: str = "date", path: Path | None = None) -> Path:
-    """Classeur XLSX des mouvements filtrés, sans limite : « Guide », « Lisez-moi », « Événements », « Signification »
-    (onglets réorganisés au lot 3)."""
-    from openpyxl import Workbook
-
-    from .export import add_cover_sheet, add_table_sheet, date_courte
-
-    r = lister(zone=zone, du=du, au=au, types=types, departements=departements, categories_=categories_,
-               sous_types=sous_types, administratif=administratif, version=version, oppositions=oppositions, tri=tri)
-    lignes = r["mouvements"]
-    interne = version == "interne"
-    admin = administratif or "administratif" in (categories_ or [])
-    etat = historique.etat_courant() or {}
-    aujourd_hui = date.today().isoformat()
-    path = path or DATA_DIR / "out" / "historique" / (
-        f"historique-{version}-{f'{zone.code_commune}-{zone.rayon_km:g}km-' if zone else ''}{aujourd_hui}.xlsx")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    filtres = " ; ".join(x for x in (
-        "événements : " + ", ".join(categories.PAR_CODE[c].libelle for c in categories_) if categories_ else "",
-        "sous-types : " + ", ".join(categories.SOUS_TYPES[s][1].libelle for s in sous_types) if sous_types else "",
-        "changements RPPS : " + ", ".join(historique.LIBELLES.get(t, t) for t in types) if types else "",
-        "départements : " + ", ".join(departements) if departements else "",
-    ) if x) or "aucun (tous les événements)"
-    p1, p2 = etat.get("premiere"), etat.get("derniere")
-    debut = max(x for x in (du.isoformat() if du else "", p1 or "") ) or None
-    fin = min(x for x in (au.isoformat() if au else "9999", p2 or "9999"))
-    opp = (f"{r['retires_opposition']} ligne(s) retirée(s) (liste d'opposition appliquée)" if not interne else
-           f"{sum(m['opposition'] for m in lignes)} ligne(s) signalée(s) dans la colonne « opposition » : ne pas contacter, "
-           "ne pas transmettre")
-    if interne and r["sirets_opposition_inconnus"]:
-        opp += (f". {r['sirets_opposition_inconnus']} opposition(s) par SIRET sans correspondance dans le RPPS : à vérifier "
-                "à la main")
-    avec = dict(colonnes(version, zone is not None))
-    guide = [
-        ("evenement", "Feuille « Guide » : définition, ce que le labo peut en faire et un exemple inventé. Priorité 1 : à "
-                      "appeler d'abord (hypothèse de jugement, pas une mesure)."),
-        ("entre_le / et_le", "Les deux publications du registre qui encadrent l'événement (il n'est pas publié tous les "
-                             "jours). Le registre ne donne pas la date réelle."),
-        ("praticien", "Praticien concerné. Une ligne par praticien et par mouvement ; vide : le mouvement concerne tout le "
-                      "cabinet."),
-        ("commune", "Reconstituée quand le registre ne donne que le code postal ; « commune_source » dit comment. Vide : "
-                    "plusieurs communes possibles."),
-        ("distance_km / dans_zone", "Adresse actuelle du cabinet. Une ligne est gardée si l'ancienne ou la nouvelle adresse "
-                                    "est dans la zone. Commune inconnue : distance au centre du code postal, donc "
-                                    "approximative."),
-        ("telephone", "Numéro inscrit au registre. Absent, « telephone_info » dit pourquoi ; « telephone_ancien_cabinet » "
-                      "est le dernier numéro connu de l'ancien cabinet."),
-        ("fiabilite", " ".join(f"{lib} : {texte}" for lib, texte in categories.FIABILITES.values())),
-        ("nb_evenements_lieu", "Mouvements de la même commune (sinon du même code postal) dans ce fichier."),
-        ("id_mouvement", "Identifiant stable d'un mouvement : le même d'un fichier à l'autre, pour retrouver vos notes."),
-        ("etablissement", historique.ETABLISSEMENT_TEXTE),
-        ("statut_structure", "Dernière présence connue du cabinet (présente, absente, détachée, disparue, remplacée)."),
-        ("changement_rpps", "Ce que le registre montre, d'où l'événement est déduit ; à garder pour vérifier."),
-    ]
-    wb = Workbook()
-    add_cover_sheet(wb, "Lisez-moi", [
-        ("Mouvements de cabinets dentaires", "Version interne complète : ne pas transmettre (numéros RPPS, lignes opposées)."
-         if interne else "Changements repérés en comparant les publications successives d'un registre public."),
-        ("Zone", r["zone"] or "France entière"),
-        ("Période", f"du {date_courte(debut)} au {date_courte(fin)}" if debut and fin != "9999" else "aucune extraction"),
-        ("Filtres", filtres),
-        ("Lignes « Administratif »", "affichées" if admin else "masquées (changements d'écriture sans réalité sur le terrain)"),
-        ("Opposition", opp),
-        ("Lignes", str(len(lignes))),
-        ("Export du", date_courte(aujourd_hui)),
-        ("Tri", "par lieu : les communes qui ont le plus d'événements d'abord, puis les plus récents" if tri == "lieu"
-                else "par date : les plus récents d'abord"),
-        ("Source", "RPPS : registre public des professionnels de santé, publié par l'Agence du numérique en santé"
-                   + (f" ; dernière extraction utilisée : {date_courte(p2)}." if p2 else ".")),
-        *[(k, v) for k, v in guide if k.split(" / ")[0] in avec],
-        ("Signification", "Feuille « Signification » : ce que le registre montre, les causes possibles, ce qu'il faut "
-                          "vérifier. Il ne donne jamais la raison d'un changement."),
-    ])
-    cols = colonnes(version, zone is not None)
-    add_table_sheet(wb, "Événements", [n for n, _ in cols], [[_cellule(n, m, k) for n, k in cols] for m in lignes],
-                    widths=LARGEURS)
-    categories.ajouter_signification(wb)
-    categories.ajouter_guide(wb)
-    wb.save(path)
-    return path

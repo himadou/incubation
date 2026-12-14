@@ -199,6 +199,16 @@ Avant l'envoi à un vrai labo : relire à la main les départs et les mouvements
 - les cartes de la page comptent toujours les événements RPPS ;
 - l'origine corrigée d'une arrivée n'apparaît qu'après une reconstruction de l'historique.
 
+**Lot 3 fait le 14/12/2026** (H5, H6) : `export_mouvements.py`, fenêtre « Export XLSX », commande `historique-export`, dossier v4.14, question 27 bis pour l'avocat. Écarts avec le texte ci-dessus :
+
+- les réglages portent les noms des paramètres de l'API (`categorie`, `sous_type`…) ; les feuilles facultatives sont deux cases, `a_faire` et `guide` ;
+- « À faire » sépare la commune de la distance et le téléphone de `telephone_info`, pour que chaque colonne reste filtrable ; trois colonnes de plus sont proposées, décochées ;
+- le choix des colonnes est refusé en version interne, qui les contient toutes ;
+- les lignes opposées de la version interne restent dans « Détail », jamais dans « À faire » ;
+- `que_faire` (texte général) laisse la place à `action` (propre à la ligne) dans « Détail ».
+
+Reste à faire avant un envoi : relire à la main les départs et mouvements fusionnés de toute la France, puis l'avis de l'avocat.
+
 | Lot | Étapes | Dépend de |
 | --- | --- | --- |
 | 1 — lisible, limité à la zone, opposition appliquée | H1, H2 | rien |

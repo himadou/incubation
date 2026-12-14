@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ..export_mouvements import FiltresMouvements
+
 
 class Source(BaseModel):
     extractions: int
@@ -277,6 +279,7 @@ class Mouvement(BaseModel):
     sous_type_libelle: str
     priorite: int | None = None
     que_faire: str = ""
+    action: str = Field("", description="ce que le labo peut faire pour cette ligne, client ou non")
     fiabilite: Fiabilite
     fiabilite_libelle: str
     id_mouvement: str = Field(description="identifiant stable, même si le mouvement est complété plus tard")
@@ -285,6 +288,10 @@ class Mouvement(BaseModel):
     etablissement: str | None = None
     statut_structure: str | None = None
     opposition: bool = Field(False, description="praticien ou cabinet dans la liste d'opposition : ne pas contacter")
+
+
+class RequeteMouvements(FiltresMouvements):
+    limite: int = Field(1000, ge=1, le=5000)
 
 
 class Mouvements(BaseModel):
@@ -513,6 +520,21 @@ class ChampConversation(BaseModel):
     choix: list[str] | None = None
 
 
+class ColonneExport(BaseModel):
+    code: str
+    libelle: str
+    aide: str
+    defaut: bool
+    obligatoire: bool = Field(description="livrée même décochée")
+    zone: bool = Field(description="seulement quand une zone est choisie")
+
+
+class ColonnesExport(BaseModel):
+    """Colonnes que la version client de l'export de l'historique propose, par feuille."""
+    a_faire: list[ColonneExport]
+    detail: list[ColonneExport]
+
+
 class Referentiels(BaseModel):
     """Listes de valeurs pour l'interface : une seule source, le backend."""
     champs_conversation: list[ChampConversation]
@@ -527,6 +549,7 @@ class Referentiels(BaseModel):
     categories_evenement: list[CategorieLabo]
     prix: dict[str, float]
     labos: ReferentielsLabos
+    export_mouvements: ColonnesExport
 
 
 # --- labos (page « Recrutement ») ----------------------------------------------------------------------

@@ -57,7 +57,7 @@ def _spec(d: dict) -> segment.Spec:
 
 @router.get("/referentiels", response_model=s.Referentiels, tags=["base"])
 def referentiels():
-    from .. import categories, conversations as cv, fichier, historique
+    from .. import categories, conversations as cv, export_mouvements, fichier, historique
     from ..vente import vendeur
 
     return {
@@ -70,7 +70,7 @@ def referentiels():
         "categories_evenement": [{**c.dict(), "par_defaut": c.code in categories.CODES_PAR_DEFAUT}
                                  for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)],
         "prix": {k: float(v) for k, v in vendeur()["prix"].items() if isinstance(v, (int, float))},
-        "labos": labos.referentiels(),
+        "labos": labos.referentiels(), "export_mouvements": export_mouvements.referentiel(),
     }
 
 

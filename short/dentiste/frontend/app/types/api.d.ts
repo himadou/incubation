@@ -228,7 +228,7 @@ export interface paths {
         };
         /**
          * Liste Mouvements
-         * @description Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone. Usage
+         * @description Vue lisible des événements pour un labo : noms, communes, téléphones, ancien cabinet, zone, action. Usage
          *     interne : les lignes opposées sont signalées (``opposition``), pas retirées.
          */
         get: operations["liste_mouvements_v1_mouvements_get"];
@@ -249,7 +249,8 @@ export interface paths {
         };
         /**
          * Export Evenements
-         * @description Classeur XLSX des mouvements filtrés (mêmes filtres et tri que GET /v1/mouvements, sans limite).
+         * @description Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,
+         *     « Détail », « Guide », « Lisez-moi ». Une colonne interne demandée en version client est refusée (422).
          */
         get: operations["export_evenements_v1_evenements_export_get"];
         put?: never;
@@ -1029,6 +1030,37 @@ export interface components {
             telephone?: string | null;
             /** Signataire */
             signataire?: string | null;
+        };
+        /** ColonneExport */
+        ColonneExport: {
+            /** Code */
+            code: string;
+            /** Libelle */
+            libelle: string;
+            /** Aide */
+            aide: string;
+            /** Defaut */
+            defaut: boolean;
+            /**
+             * Obligatoire
+             * @description livrée même décochée
+             */
+            obligatoire: boolean;
+            /**
+             * Zone
+             * @description seulement quand une zone est choisie
+             */
+            zone: boolean;
+        };
+        /**
+         * ColonnesExport
+         * @description Colonnes que la version client de l'export de l'historique propose, par feuille.
+         */
+        ColonnesExport: {
+            /** A Faire */
+            a_faire: components["schemas"]["ColonneExport"][];
+            /** Detail */
+            detail: components["schemas"]["ColonneExport"][];
         };
         /** Commande */
         Commande: {
@@ -1974,6 +2006,12 @@ export interface components {
              */
             que_faire: string;
             /**
+             * Action
+             * @description ce que le labo peut faire pour cette ligne, client ou non
+             * @default
+             */
+            action: string;
+            /**
              * Fiabilite
              * @enum {string}
              */
@@ -2410,6 +2448,7 @@ export interface components {
                 [key: string]: number;
             };
             labos: components["schemas"]["ReferentielsLabos"];
+            export_mouvements: components["schemas"]["ColonnesExport"];
         };
         /** ReferentielsLabos */
         ReferentielsLabos: {
@@ -3270,13 +3309,11 @@ export interface operations {
     liste_mouvements_v1_mouvements_get: {
         parameters: {
             query?: {
-                limite?: number;
                 /** @description changements RPPS (types techniques) */
                 type?: string[] | null;
                 du?: string | null;
                 au?: string | null;
                 departement?: string[] | null;
-                tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
                 sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif")[] | null;
                 /** @description commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière */
@@ -3285,6 +3322,9 @@ export interface operations {
                 rayon_km?: number;
                 /** @description garder les changements d'écriture du RPPS */
                 administratif?: boolean;
+                /** @description date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord */
+                tri?: "date" | "lieu" | "depart";
+                limite?: number;
             };
             header?: never;
             path?: never;
@@ -3315,14 +3355,11 @@ export interface operations {
     export_evenements_v1_evenements_export_get: {
         parameters: {
             query?: {
-                /** @description client : lignes opposées retirées, aucun numéro RPPS ; interne : tout */
-                version?: "client" | "interne";
                 /** @description changements RPPS (types techniques) */
                 type?: string[] | null;
                 du?: string | null;
                 au?: string | null;
                 departement?: string[] | null;
-                tri?: "date" | "lieu";
                 categorie?: ("installation" | "reprise" | "nouveau_lieu" | "equipe" | "arrivee" | "depart" | "contact" | "administratif")[] | null;
                 sous_type?: ("nouvelle_adresse" | "adresse_occupee" | "reprise" | "passage_titulaire" | "deuxieme_site" | "demenage" | "nouveau_praticien" | "arrivee" | "avec_successeur" | "sans_successeur" | "autre_site" | "hors_zone" | "contact" | "administratif")[] | null;
                 /** @description commune du labo (code INSEE, GET /v1/zones/communes) : centre de la zone ; vide : France entière */
@@ -3331,6 +3368,18 @@ export interface operations {
                 rayon_km?: number;
                 /** @description garder les changements d'écriture du RPPS */
                 administratif?: boolean;
+                /** @description date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord */
+                tri?: "date" | "lieu" | "depart";
+                /** @description client : lignes opposées retirées, aucun numéro RPPS ; interne : tout, à ne pas transmettre */
+                version?: "client" | "interne";
+                /** @description feuille « À faire » */
+                a_faire?: boolean;
+                /** @description feuille « Guide » */
+                guide?: boolean;
+                /** @description version client : colonnes à livrer (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut */
+                colonnes_a_faire?: string[] | null;
+                /** @description idem pour « Détail » */
+                colonnes_detail?: string[] | null;
             };
             header?: never;
             path?: never;
