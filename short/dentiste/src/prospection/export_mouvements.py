@@ -103,7 +103,7 @@ DETAIL = (
     Colonne("code_changement_rpps", "type"), Colonne("id_structure", "id_structure", largeur=18),
     Colonne("id_precedent", "id_precedent", largeur=18),
     Colonne("ameli", "ameli", "Annuaire santé Ameli : à la même adresse avant ou après le registre. Pas une source "
-                              "indépendante du registre.", largeur=40, interne=True),
+                              "indépendante du registre.", largeur=40),
     Colonne("regle_classement", "regle_classement", "Déménagement : comment les deux adresses ont été comparées (même rue "
                                                     "autre numéro, autre voie…). À garder pour vérifier.", largeur=24),
     Colonne("id_mouvement", "id_mouvement", _ID, largeur=18, obligatoire=True, masquee=True),

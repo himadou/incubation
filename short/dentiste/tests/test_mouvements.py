@@ -195,7 +195,7 @@ def test_export_client_et_interne(env):
     assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
     assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
-    assert infos["entetes"][-4:] == ("id_structure", "id_precedent", "regle_classement", "id_mouvement")
+    assert infos["entetes"][-4:] == ("id_precedent", "ameli", "regle_classement", "id_mouvement")
     garde = infos["garde"]
     assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
     assert garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(lignes))
@@ -447,15 +447,35 @@ def test_titulaire_deja_salarie_ailleurs_reste_salarie(tmp_path, monkeypatch):
     assert "devient salarié" not in m["detail"]
 
 
-def test_ameli_en_interne_seulement(tmp_path, monkeypatch):
-    """Décision D1 : le second avis d'Ameli n'apparaît qu'en version interne."""
+def test_ameli_dans_les_deux_versions(tmp_path, monkeypatch):
+    """Le second avis d'Ameli est donné en version client comme en interne (D1 levé le 15/12/2026, test du format)."""
     from prospection import recoupement
     batir(tmp_path, monkeypatch, suite(6))
     a = recoupement.Ameli({"FARIDNOIR": {"2026-11-01": {("21 RUE G", "14700")}}}, ["2026-11-01"])
     monkeypatch.setattr(recoupement, "charger", lambda: a)
     monkeypatch.setattr(recoupement, "homonymes", lambda: frozenset())
-    interne = par_nom(mouvements.lister(version="interne"))["Dr Farid NOIR"][0]
-    assert interne["ameli_avis"] == "avant_registre" and interne["priorite"] == 3
-    assert "Ameli : à cette adresse dans Ameli dès le 01/11" in interne["detail"]
-    client = par_nom(mouvements.lister())["Dr Farid NOIR"][0]
-    assert client["ameli"] is None and "Ameli" not in client["detail"]
+    for version in ("interne", "client"):
+        m = par_nom(mouvements.lister(version=version))["Dr Farid NOIR"][0]
+        assert m["ameli_avis"] == "avant_registre" and m["priorite"] == 3
+        assert "Ameli : à cette adresse dans Ameli dès le 01/11" in m["detail"]
+    monkeypatch.setattr(recoupement, "SECOND_AVIS", False)
+    assert par_nom(mouvements.lister())["Dr Farid NOIR"][0]["ameli"] is None
+
+
+@pytest.mark.parametrize("fichiers, attendu", [
+    ({"2026-11-03": {("2 rue B", "14700")}}, ("equipe", "arrivee_ameli")),      # vue après le registre
+    ({"2026-11-01": {("2 rue B", "14700")}}, ("equipe", "arrivee_ameli")),      # vue avant le registre
+    ({"2026-11-03": {("9 rue E", "14700")}}, ("arrivee", "arrivee")),           # Ameli ne la montre pas ici
+])
+def test_arrivee_vue_dans_ameli_sort_du_masquage(tmp_path, monkeypatch, fichiers, attendu):
+    """Décision D4 après relecture : une arrivée qu'Ameli montre à la même adresse passe dans « Équipe », à vérifier."""
+    from prospection import recoupement
+    batir(tmp_path, monkeypatch, suite(2))
+    a = recoupement.Ameli({"DENISROUX": fichiers}, sorted(fichiers))
+    monkeypatch.setattr(recoupement, "charger", lambda: a)
+    monkeypatch.setattr(recoupement, "homonymes", lambda: frozenset())
+    [m] = par_nom(mouvements.lister())["Dr Denis ROUX"]
+    assert (m["categorie"], m["sous_type"]) == attendu and m["fiabilite"] == "a_verifier"
+    if attendu[1] == "arrivee_ameli":
+        assert m["action"].startswith("À confirmer d'abord (site du cabinet)")
+        assert "Dr Denis ROUX" not in par_nom(mouvements.lister(categories_=["arrivee"]))

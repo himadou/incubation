@@ -586,8 +586,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         con.close()
     opp = _Opposition(structures, oppositions)
     interne = version == "interne"
-    # second avis d'Ameli (plan amélioration v2, C3) : version interne seulement, tant que l'avocat n'a pas répondu
-    am = recoupement.charger() if interne and recoupement.SECOND_AVIS else None
+    # second avis d'Ameli (plan amélioration v2, C3) : les deux versions, pour tester le format (D1 levé le 15/12/2026)
+    am = recoupement.charger() if recoupement.SECOND_AVIS else None
     homonymes = recoupement.homonymes() if am else frozenset()
 
     def praticien(numero: str) -> str:
@@ -715,6 +715,11 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
                 entrant = dedans and not avant_dedans
             situe = {"distance_km": round(dist[0]) if dist else None, "dans_zone": dedans if dist else None,
                      "distance_source": dist[1] if dist else "inconnue"}
+        av = None
+        if am and m.rpps and (nom := noms.get(m.rpps)) and recoupement.cle_nom(nom) not in homonymes:
+            av = recoupement.avis(am, nom, m.sous_type, str(e["jour"]), m.ici, m.avant)
+        if m.sous_type == "arrivee" and av and av.code in recoupement.ARRIVEE_VUE:
+            m.categorie, m.sous_type = "equipe", "arrivee_ameli"     # sort du masquage, reste « à vérifier » (D4)
         departement = m.ici["departement"] or geo.departement(ici["code_commune"], m.ici["code_postal"])
         if ((categories_ and m.categorie not in categories_) or (sous_types and m.sous_type not in sous_types)
                 or (departements and departement not in departements)):
@@ -730,9 +735,6 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         cat, st = categories.SOUS_TYPES[m.sous_type]
         douteuse = m.sous_type in ("demenage", "hors_zone") and m.regle in DOUTES
         fiabilite = _fiabilite(m, ici["commune"] is not None, douteuse)
-        av = None
-        if am and m.rpps and (nom := noms.get(m.rpps)) and recoupement.cle_nom(nom) not in homonymes:
-            av = recoupement.avis(am, nom, m.sous_type, str(e["jour"]), m.ici, m.avant)
         fiabilite, priorite = recoupement.effet(av, fiabilite, st.priorite)
         tel = national(m.ici["telephone_rpps"])
         info = None

@@ -17,9 +17,11 @@ Avis (``Avis.code``) :
   ``FICHIERS_RETARD`` fichiers publiés depuis le changement (hypothèse : retard normal d'Ameli) ;
 - ``encore_la`` : départ, le praticien est encore à l'adresse dans un fichier Ameli publié après : « à vérifier ».
 
-Interrupteur ``SECOND_AVIS`` (décision D1) : en version interne seulement, jamais en version client avant la réponse
-de l'avocat. Les arrivées masquées vues dans Ameli avant le registre ne sortent du masquage qu'après relecture à la
-main (décision D4) : ``preparer_arrivees``.
+Interrupteur ``SECOND_AVIS`` : dans les deux versions depuis le 15/12/2026, pour tester le format avant la réponse
+de l'avocat (l'auteur revient sur D1). Une arrivée masquée qu'Ameli montre à la même adresse, avant ou après le
+registre, sort du masquage en sous-type ``arrivee_ameli`` (« Équipe qui s'agrandit », toujours « à vérifier ») :
+``ARRIVEE_VUE``. Relecture de 15 cas le 15/12/2026 (``preparer_arrivees``) : 6 arrivées réelles, 2 déjà là, aucune
+adresse fausse sur 8 cas tranchés ; vue avant ou après le registre, sans différence nette.
 """
 
 from __future__ import annotations
@@ -43,7 +45,8 @@ from . import DATA_DIR, PROJECT_ROOT, adresses, historique
 from .export import add_table_sheet, date_courte
 from .ingest import ameli as ameli_ingest
 
-SECOND_AVIS = True            # D1 : interne seulement
+SECOND_AVIS = True            # client et interne (D1 levé le 15/12/2026 pour tester le format)
+ARRIVEE_VUE = ("avant_registre", "aussi_dans_ameli")   # arrivée qui sort du masquage (D4)
 FICHIERS_RETARD = 2           # hypothèse : au-delà, une ancienne adresse seule dans Ameli n'est plus un simple retard
 NOTE = PROJECT_ROOT / "plans" / "mesure-ameli.md"
 GRAINE = 20261215
@@ -289,7 +292,7 @@ def mesurer(mouvements_: list[dict]) -> Path:
 def arrivees_a_relire(mouvements_: list[dict]) -> list[dict]:
     """Arrivées masquées que montre Ameli : toutes celles vues avant le registre, complétées au hasard (graine fixe)
     par celles vues après, jusqu'à ``NB_RELECTURE``."""
-    arr = [m for m in mouvements_ if m["sous_type"] == "arrivee" and m.get("ameli_avis")]
+    arr = [m for m in mouvements_ if m["sous_type"] in ("arrivee", "arrivee_ameli") and m.get("ameli_avis")]
     avant = [m for m in arr if m["ameli_avis"] == "avant_registre" and "premier fichier" not in m["ameli"]]
     apres = [m for m in arr if m["ameli_avis"] == "aussi_dans_ameli"]
     rng = random.Random(GRAINE)

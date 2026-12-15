@@ -620,6 +620,7 @@
                       "demenage",
                       "nouveau_praticien",
                       "arrivee",
+                      "arrivee_ameli",
                       "avec_successeur",
                       "sans_successeur",
                       "autre_site",
@@ -797,6 +798,7 @@
                       "deuxieme_site",
                       "demenage",
                       "nouveau_praticien",
+                      "arrivee_ameli",
                       "arrivee",
                       "avec_successeur",
                       "sans_successeur",
@@ -1043,6 +1045,7 @@
                       "deuxieme_site",
                       "demenage",
                       "nouveau_praticien",
+                      "arrivee_ameli",
                       "arrivee",
                       "avec_successeur",
                       "sans_successeur",
@@ -5568,6 +5571,7 @@
               "demenage",
               "nouveau_praticien",
               "arrivee",
+              "arrivee_ameli",
               "avec_successeur",
               "sans_successeur",
               "autre_site",
@@ -6329,7 +6333,7 @@
               }
             ],
             "title": "Sous Types",
-            "description": "sous-types à garder (nouvelle_adresse, adresse_occupee, reprise, passage_titulaire, deuxieme_site, demenage, nouveau_praticien)"
+            "description": "sous-types à garder (nouvelle_adresse, adresse_occupee, reprise, passage_titulaire, deuxieme_site, demenage, nouveau_praticien, arrivee_ameli)"
           },
           "seulement_changements": {
             "type": "boolean",
@@ -7415,6 +7419,7 @@
               "demenage",
               "nouveau_praticien",
               "arrivee",
+              "arrivee_ameli",
               "avec_successeur",
               "sans_successeur",
               "autre_site",

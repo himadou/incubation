@@ -178,6 +178,17 @@ Conséquences pour C3 :
 
 Avis donnés (France, 15/12/2026) : déménagements 13 avant le registre, 23 aussi dans Ameli, 17 ancienne adresse seule, 18 sans avis ; départs 18 encore à l'adresse sur 34 ; arrivées masquées 17 avant le registre (dont 9 dès le premier fichier), 33 après. Les verdicts humains n'ont encore aucun départ : la mesure de justesse ne change pas. Relecture des arrivées : `data/eval/arrivees-ameli.xlsx`, 15 lignes (les 8 vues dans Ameli avant le registre, 7 tirées parmi les 33 autres) ; aucune arrivée n'est affichée avant.
 
+**Relecture des 15 arrivées (15/12/2026, par l'auteur, au téléphone et par recherche en ligne)** :
+
+| Groupe | Arrivée réelle | Déjà là avant | Pas à cette adresse | Incertain | Vide |
+| --- | --- | --- | --- | --- | --- |
+| Ameli avant le registre (8) | 1 | 1 | 0 | 4 | 2 |
+| Ameli après le registre (7) | 5 | 1 | 0 | 1 | 0 |
+
+Sur les 8 cas tranchés : 6 arrivées réelles, 2 déjà là avant, aucune adresse fausse. L'hypothèse du point 3 (seules les arrivées vues dans Ameli **avant** le registre valent quelque chose) n'est **pas** confirmée : c'est le groupe « après » qui se tranche le mieux et se confirme le plus. Le groupe « avant » est surtout incertain (changements plus anciens ou en cours, praticiens réticents au téléphone). Échantillon trop petit pour un taux.
+
+**Décision de l'auteur (15/12/2026)** : continuer sans attendre l'avocat, pour tester le format avec des labos ; les colonnes livrées seront choisies ensuite. D1 est donc levé : l'avis d'Ameli et la colonne `ameli` sont dans les deux versions (`recoupement.SECOND_AVIS`). D4 : une arrivée qu'Ameli montre à la même adresse, avant ou après le registre, sort du masquage en sous-type `arrivee_ameli` de « Équipe qui s'agrandit » (« Arrivée vue aussi dans Ameli »), toujours « à vérifier ». France : **50** arrivées affichées, 117 restent masquées.
+
 ### C4 — Téléphones Ameli dans l'export (0,5 à 1 jour, **avocat avant tout envoi**)
 
 Le code existe pour le fichier client. Le brancher sur les mouvements, avec une colonne `telephone_source`. Version interne tout de suite ; version client seulement après l'avis de l'avocat. C'est l'étape qui rapporte le plus à la prospection.
@@ -208,7 +219,7 @@ Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README 
 
 | N° | Question | Proposition |
 | --- | --- | --- |
-| **D1** | Se servir d'Ameli comme second avis avant l'accord de l'avocat ? | Oui en interne ; en version client, désactivé jusqu'à sa réponse |
+| **D1** | Se servir d'Ameli comme second avis avant l'accord de l'avocat ? | Oui en interne ; en version client, désactivé jusqu'à sa réponse. **Levé le 15/12/2026** pour tester le format (les deux versions) |
 | **D2** | Sens de « sûr » | Garder les trois valeurs et leur sens ; ajouter une colonne « confirmé par » (Ameli). Cette colonne visible est à valider |
 | **D3** | Appliquer les corrections d'adresse à toutes les pages (fichier client, zone active de Recrutement) ? | Oui, comme décidé le 14/12 pour les adresses réécrites |
 | **D4** | Afficher les arrivées confirmées par Ameli ? | Oui, après relecture de 15 cas |

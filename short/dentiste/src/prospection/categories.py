@@ -21,7 +21,7 @@ from dataclasses import asdict, dataclass
 # Durée pendant laquelle un événement justifie un appel (v4.13, K4) : au-delà, la structure redevient « Établi » dans
 # le fichier client. **Hypothèse** de jugement, comme les priorités. Absent : jamais dans le fichier client.
 VALIDITE_JOURS = {"nouvelle_adresse": 180, "adresse_occupee": 180, "reprise": 180, "passage_titulaire": 180,
-                  "deuxieme_site": 120, "demenage": 90, "nouveau_praticien": 120, "arrivee": 90,
+                  "deuxieme_site": 120, "demenage": 90, "nouveau_praticien": 120, "arrivee": 90, "arrivee_ameli": 90,
                   "avec_successeur": 90, "sans_successeur": 90, "hors_zone": 90, "autre_site": 90, "contact": 30}
 
 
@@ -157,7 +157,13 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Pour un cabinet client : se présenter au nouveau praticien. Sinon : occasion d'appeler le cabinet.",
         "La SELARL F (deux dentistes) accueille une troisième praticienne.",
         "Nouveau praticien",
-        sous_types=(SousType("nouveau_praticien", "Nouveau praticien", 3),),
+        sous_types=(SousType("nouveau_praticien", "Nouveau praticien", 3),
+                    SousType("arrivee_ameli", "Arrivée vue aussi dans Ameli", 3,
+                             "Un praticien déjà inscrit rejoint un cabinet existant, et l'annuaire santé Ameli le montre "
+                             "aussi à cette adresse. Ameli est en partie alimenté par le même registre : c'est un indice "
+                             "de plus, pas une confirmation.",
+                             "Le Dr K, collaborateur à Mâcon, rejoint la SELARL L à Chalon-sur-Saône ; l'annuaire "
+                             "santé Ameli le donne aussi à Chalon.")),
         ce_que_montre_le_rpps="Un titulaire ou associé libéral dont le numéro RPPS n'apparaissait dans "
             "aucune ligne du RPPS auparavant (ni salarié, ni sans structure, ni hors périmètre).",
         causes_possibles="Première inscription au RPPS (jeune diplômé qui s'associe directement) ; arrivée de "
@@ -278,7 +284,7 @@ _FIABILITE_SOUS_TYPE = {
     "nouvelle_adresse": "sur", "deuxieme_site": "sur", "nouveau_praticien": "sur", "contact": "sur", "administratif": "sur",
     "autre_site": "sur", "hors_zone": "sur", "adresse_occupee": "probable", "reprise": "probable",
     "passage_titulaire": "probable", "demenage": "probable", "avec_successeur": "probable", "sans_successeur": "probable",
-    "arrivee": "a_verifier"}
+    "arrivee": "a_verifier", "arrivee_ameli": "a_verifier"}
 
 
 def fiabilite(sous_type: str, type_: str, detail: str | None = "") -> str:
@@ -305,6 +311,8 @@ ACTIONS = {
     "nouveau_praticien": "Si le cabinet est votre client : se présenter au nouveau praticien. Sinon, c'est l'occasion : "
                          "{joindre}.",
     "arrivee": "À confirmer d'abord (site du cabinet, annuaire santé Ameli). Ensuite : {joindre}.",
+    "arrivee_ameli": "À confirmer d'abord (site du cabinet). Si le cabinet est votre client : se présenter au nouveau "
+                     "praticien. Sinon : {joindre}.",
     "avec_successeur": "Si c'est votre client : faire le point sur les travaux en cours. Dans tous les cas, se présenter à "
                        "{successeur}, {au_adresse}.",
     "sans_successeur": "Si c'est votre client : faire le point sur les travaux en cours. Sinon : rien à faire.",

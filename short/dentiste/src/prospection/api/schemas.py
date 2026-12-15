@@ -172,7 +172,7 @@ CategorieEvenement = Literal["installation", "reprise", "nouveau_lieu", "equipe"
                              "administratif"]
 Fiabilite = Literal["sur", "probable", "a_verifier"]
 SousTypeEvenement = Literal["nouvelle_adresse", "adresse_occupee", "reprise", "passage_titulaire", "deuxieme_site",
-                            "demenage", "nouveau_praticien", "arrivee", "avec_successeur", "sans_successeur", "autre_site",
+                            "demenage", "nouveau_praticien", "arrivee", "arrivee_ameli", "avec_successeur", "sans_successeur", "autre_site",
                             "hors_zone", "contact", "administratif"]
 
 

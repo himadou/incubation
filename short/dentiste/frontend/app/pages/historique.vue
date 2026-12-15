@@ -32,7 +32,7 @@ const COULEUR_PRIORITE: Record<number, 'error' | 'warning' | 'info'> = { 1: 'err
 type CodeSousType = NonNullable<Evenement['sous_type']>
 const sousTypes = ref<CodeSousType[]>([])
 // calculés par mouvement : aucun événement RPPS brut ne les porte
-const SOUS_TYPES_MOUVEMENT = new Set<string>(['autre_site', 'hors_zone'])
+const SOUS_TYPES_MOUVEMENT = new Set<string>(['autre_site', 'hors_zone', 'arrivee_ameli'])
 const SOUS_TYPES_FILTRE = computed(() => CATEGORIES.value.filter(c => c.sous_types.length > 1)
   .flatMap(c => c.sous_types.filter(s => vue.value === 'mouvements' || !SOUS_TYPES_MOUVEMENT.has(s.code)).map(s => ({ value: s.code as CodeSousType, label: `${c.libelle} : ${s.libelle}` }))))
 const plusieursSousTypes = (code?: string | null) => (CATEGORIE.value[code ?? '']?.sous_types.length ?? 0) > 1
