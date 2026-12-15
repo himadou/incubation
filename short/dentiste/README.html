@@ -544,6 +544,21 @@ classification in <code>data/eval/predictions/</code>, so later verdicts
 can also judge the older code</td>
 </tr>
 <tr class="even">
+<td>Ameli as a second opinion (plan v2, C3)</td>
+<td><code>uv run prospection mesure-ameli [--arrivees]</code></td>
+<td><code>plans/mesure-ameli.md</code> (counts only: which source has a
+new address first, how addresses are written, opinions given to
+movements). Ameli is fed by the RPPS (CNAM’s own description), so it
+never « confirms »: <code>ameli</code> column (internal version only,
+decision D1) says « à cette adresse dans Ameli dès le … , avant le
+registre » (lowest priority: the change may be old), « aussi dans Ameli
+», « encore à cette adresse » (departure → « à vérifier ») or « ancienne
+adresse » (move → « à vérifier » after more than 2 files).
+<code>--arrivees</code> writes the hidden arrivals Ameli shows to
+<code>data/eval/arrivees-ameli.xlsx</code> with its HTML guide, to check
+by hand before showing them (decision D4)</td>
+</tr>
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -552,7 +567,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -561,7 +576,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

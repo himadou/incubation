@@ -157,6 +157,27 @@ Mesure (`plans/mesure-mouvements.md`) :
 
 Cette étape remplace le recalcul K0.3 prévu après le 19/12/2026.
 
+**Indépendance mesurée le 15/12/2026** (script d'exploration, pas encore dans le code ; praticiens au nom unique dans le RPPS, adresses comparées par `adresses.comparer` ; RPPS du 19/11 au 14/12, Ameli les 09/11, 30/11, 07/12 et 14/12) :
+
+- **Source officielle** : « Les données proviennent du système d'information de la CNAM, lui-même alimenté par des informations en provenance du répertoire RPPS, du répertoire FINESS et des ARS » ([descriptif du fichier PS](https://static.data.gouv.fr/resources/annuaire-sante-ameli/20251222-112026/annuaire-sante-ameli-descriptif-du-fichier-professionnels-de-sante-ps-.pdf)). Ameli n'est donc **pas** indépendant du RPPS en principe.
+- **Mais Ameli devance souvent le RPPS public** : sur 570 adresses apparues dans le RPPS pendant la période, 137 étaient déjà dans Ameli le 09/11, dont 33 publiées par le RPPS le 04/12 et 15 seulement les 11 et 12/12 (plus d'un mois d'avance) ; 193 sont arrivées dans Ameli ensuite ; 240 n'y sont pas au 14/12. Dans l'autre sens, sur 644 adresses apparues dans Ameli, 399 étaient déjà dans le RPPS le 19/11, 196 y sont arrivées ensuite et 49 n'y sont pas au 14/12.
+- **Écriture** : même lieu le 14/12 pour 37 464 couples praticien-adresse, écrits pareil dans 80 % des cas ; les autres sont réécrits (indice collé « 11B » : 3 035, ponctuation ou accents : 1 800, abréviations, articles retirés ou noms tronqués : 2 510). Ameli normalise les adresses. Cela ne dit pas s'il a une autre source.
+- **Ce qu'on ne peut pas trancher** : Ameli reçoit-il aussi les déclarations faites à la CPAM, ou le RPPS interne avant sa publication ? **Hypothèse** : un autre canal existe, sinon Ameli ne pourrait pas avoir un mois d'avance.
+
+Conséquences pour C3 :
+
+1. Un accord Ameli–RPPS **après** le changement du RPPS peut être une copie : la colonne dira « aussi dans Ameli », jamais « confirmé ».
+2. Ameli **déjà** à la nouvelle adresse avant le changement du RPPS reste un signal utile, que les sources soient indépendantes ou non : le changement est ancien. Les 2 paires de la référence dans ce cas sont jugées « aucun changement ».
+3. Les arrivées « confirmées » par Ameli ne le sont que si Ameli les a eues **avant** le RPPS. Sur 160 arrivées masquées : **8** dans Ameli avant leur date RPPS, 34 après (ou la même semaine), 9 déjà là le 09/11, 109 absentes le 14/12. Celles qu'Ameli a eues après ne prouvent rien et restent masquées. Le gain attendu passe de 41 lignes à 8 : relire ces 8, puis les 34 autres pour voir si elles valent quand même quelque chose.
+
+**Fait le 15/12/2026 (sauf la relecture)** : `recoupement.py`, commande `mesure-ameli [--arrivees]` (note `plans/mesure-ameli.md`, comptages seulement), avis en version interne seulement (D1). Écarts avec le texte ci-dessus :
+
+- pas de « confirmé par une seconde source » : Ameli n'est pas indépendant. Colonne `ameli` (interne) au lieu de « confirmé par » (D2 à revoir avec ce constat) ;
+- aucun avis pour une reprise ou un passage au statut de titulaire : le praticien exerçait souvent déjà à l'adresse ;
+- effets : « avant le registre » → priorité 3, fiabilité inchangée ; « encore à cette adresse » (départ) → « à vérifier » ; « ancienne adresse seule » → « à vérifier » au-delà de 2 fichiers (hypothèse) ; jamais de fiabilité relevée.
+
+Avis donnés (France, 15/12/2026) : déménagements 13 avant le registre, 23 aussi dans Ameli, 17 ancienne adresse seule, 18 sans avis ; départs 18 encore à l'adresse sur 34 ; arrivées masquées 17 avant le registre (dont 9 dès le premier fichier), 33 après. Les verdicts humains n'ont encore aucun départ : la mesure de justesse ne change pas. Relecture des arrivées : `data/eval/arrivees-ameli.xlsx`, 15 lignes (les 8 vues dans Ameli avant le registre, 7 tirées parmi les 33 autres) ; aucune arrivée n'est affichée avant.
+
 ### C4 — Téléphones Ameli dans l'export (0,5 à 1 jour, **avocat avant tout envoi**)
 
 Le code existe pour le fichier client. Le brancher sur les mouvements, avec une colonne `telephone_source`. Version interne tout de suite ; version client seulement après l'avis de l'avocat. C'est l'étape qui rapporte le plus à la prospection.

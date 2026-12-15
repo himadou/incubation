@@ -2049,6 +2049,16 @@ export interface components {
              * @description règle d'adresse d'un déménagement (adresses.REGLES) : correction, à vérifier ou déménagement
              */
             regle_classement?: string | null;
+            /**
+             * Ameli
+             * @description second avis de l'annuaire santé Ameli, version interne seulement
+             */
+            ameli?: string | null;
+            /**
+             * Ameli Avis
+             * @description avant_registre, aussi_dans_ameli, ancienne_seule ou encore_la
+             */
+            ameli_avis?: string | null;
         };
         /** Mouvements */
         Mouvements: {

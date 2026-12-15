@@ -231,6 +231,20 @@ def cmd_evaluer_mouvements(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mesure_ameli(args: argparse.Namespace) -> int:
+    from . import evaluation, recoupement
+
+    ms = evaluation.lire_mouvements()
+    try:
+        log.info("Écrit : %s", recoupement.mesurer(ms))
+        if args.arrivees:
+            log.info("Écrit : %s", recoupement.preparer_arrivees(ms))
+    except (FileNotFoundError, FileExistsError) as e:
+        log.error("%s", e)
+        return 1
+    return 0
+
+
 def cmd_a_completer(args: argparse.Namespace) -> int:
     from . import completer, fichier
 
@@ -493,6 +507,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--preparer", action="store_true", help="écrire le jeu à vérifier (data/eval/), s'il n'existe pas")
     p.add_argument("--figer", metavar="NOM", help="garder le classement actuel sous ce nom, pour comparer plus tard")
     p.set_defaults(func=cmd_evaluer_mouvements)
+
+    p = sub.add_parser("mesure-ameli",
+                       help="Ameli face au RPPS et avis donnés aux mouvements -> plans/mesure-ameli.md")
+    p.add_argument("--arrivees", action="store_true", help="écrire les arrivées à relire (data/eval/), s'il n'existe pas")
+    p.set_defaults(func=cmd_mesure_ameli)
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)

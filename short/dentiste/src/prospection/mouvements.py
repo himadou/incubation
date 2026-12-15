@@ -43,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, categories, geo, historique, opposition
+from . import adresses, categories, geo, historique, opposition, recoupement
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -586,6 +586,9 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         con.close()
     opp = _Opposition(structures, oppositions)
     interne = version == "interne"
+    # second avis d'Ameli (plan amélioration v2, C3) : version interne seulement, tant que l'avocat n'a pas répondu
+    am = recoupement.charger() if interne and recoupement.SECOND_AVIS else None
+    homonymes = recoupement.homonymes() if am else frozenset()
 
     def praticien(numero: str) -> str:
         nom = noms.get(numero)
@@ -727,6 +730,10 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         cat, st = categories.SOUS_TYPES[m.sous_type]
         douteuse = m.sous_type in ("demenage", "hors_zone") and m.regle in DOUTES
         fiabilite = _fiabilite(m, ici["commune"] is not None, douteuse)
+        av = None
+        if am and m.rpps and (nom := noms.get(m.rpps)) and recoupement.cle_nom(nom) not in homonymes:
+            av = recoupement.avis(am, nom, m.sous_type, str(e["jour"]), m.ici, m.avant)
+        fiabilite, priorite = recoupement.effet(av, fiabilite, st.priorite)
         tel = national(m.ici["telephone_rpps"])
         info = None
         if not tel:
@@ -746,7 +753,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "id_mouvement": hashlib.md5(cle.encode()).hexdigest()[:16],
             "id_structure": m.ici["id_structure"], "id_precedent": (m.avant or {}).get("id_structure") or e["id_precedent"],
             "categorie": cat.code, "categorie_libelle": cat.libelle, "sous_type": st.code, "sous_type_libelle": st.libelle,
-            "priorite": st.priorite, "que_faire": cat.que_faire, "fiabilite": fiabilite,
+            "priorite": priorite, "que_faire": cat.que_faire, "fiabilite": fiabilite,
             "fiabilite_libelle": categories.FIABILITES[fiabilite][0], "entrant": entrant,
             "etablissement": e.get("etablissement") if m.ici["id_structure"] == e["id_structure"] else None,
             "statut_structure": m.ici["statut"], "raison_sociale": m.ici["raison_sociale"], "enseigne": m.ici["enseigne"],
@@ -760,9 +767,10 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "ancienne_adresse": _propre(m.avant["adresse"]) or None if m.avant else None,
             "ancien_code_postal": m.avant["code_postal"] if m.avant else None,
             "telephone_ancien_cabinet": national(m.avant["telephone_rpps"]) if m.avant else None,
-            "detail": detail(m, ici, entrant, douteuse),
+            "detail": detail(m, ici, entrant, douteuse) + (f" ; Ameli : {av.texte}" if av else ""),
             "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
             "opposition": oppose, "rpps": m.rpps if interne else None, "regle_classement": m.regle,
+            "ameli": av.texte if av else None, "ameli_avis": av.code if av else None,
         })
     nb = Counter(x["lieu"] for x in out)
     for x in out:

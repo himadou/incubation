@@ -7526,6 +7526,30 @@
             ],
             "title": "Regle Classement",
             "description": "règle d'adresse d'un déménagement (adresses.REGLES) : correction, à vérifier ou déménagement"
+          },
+          "ameli": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ameli",
+            "description": "second avis de l'annuaire santé Ameli, version interne seulement"
+          },
+          "ameli_avis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ameli Avis",
+            "description": "avant_registre, aussi_dans_ameli, ancienne_seule ou encore_la"
           }
         },
         "type": "object",

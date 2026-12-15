@@ -561,6 +561,22 @@ classement actuel dans <code>data/eval/predictions/</code>, pour que des
 verdicts donnés plus tard jugent aussi l’ancien code</td>
 </tr>
 <tr class="even">
+<td>Ameli comme second avis (plan v2, C3)</td>
+<td><code>uv run prospection mesure-ameli [--arrivees]</code></td>
+<td><code>plans/mesure-ameli.md</code> (comptages seulement : quelle
+source a une nouvelle adresse la première, écriture des adresses, avis
+donnés aux mouvements). Ameli est alimenté par le RPPS (descriptif de la
+CNAM) : il ne « confirme » jamais. La colonne <code>ameli</code>
+(version interne seulement, décision D1) dit « à cette adresse dans
+Ameli dès le …, avant le registre » (priorité la plus basse : le
+changement est peut-être ancien), « aussi dans Ameli », « encore à cette
+adresse » (départ → « à vérifier ») ou « ancienne adresse »
+(déménagement → « à vérifier » au-delà de 2 fichiers).
+<code>--arrivees</code> écrit les arrivées masquées que montre Ameli
+dans <code>data/eval/arrivees-ameli.xlsx</code>, avec son guide HTML, à
+relire avant de les afficher (décision D4)</td>
+</tr>
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -569,7 +585,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -578,7 +594,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

@@ -32,7 +32,7 @@ Hypothèses confirmées par un humain : —.
 | Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |
 | --- | --- | --- | --- | --- | --- |
 | depart (14/12/2026) | 25 sur 33 (76 %) | 27 sur 38 (71 %) | 7 | 9 | 3 |
-| code actuel | 29 sur 33 (88 %) | 32 sur 38 (84 %) | 2 | 2 | 4 |
+| code actuel | 29 sur 33 (88 %) | 32 sur 38 (84 %) | 2 | 2 | 7 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 

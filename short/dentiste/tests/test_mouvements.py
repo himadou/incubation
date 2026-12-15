@@ -445,3 +445,17 @@ def test_titulaire_deja_salarie_ailleurs_reste_salarie(tmp_path, monkeypatch):
     [m] = par_nom(mouvements.lister())["Dr Karim BLEU"]
     assert "Dr Karim BLEU ferme son cabinet ; reste salarié à CABINET 10, 11 rue Stable" in m["detail"]
     assert "devient salarié" not in m["detail"]
+
+
+def test_ameli_en_interne_seulement(tmp_path, monkeypatch):
+    """Décision D1 : le second avis d'Ameli n'apparaît qu'en version interne."""
+    from prospection import recoupement
+    batir(tmp_path, monkeypatch, suite(6))
+    a = recoupement.Ameli({"FARIDNOIR": {"2026-11-01": {("21 RUE G", "14700")}}}, ["2026-11-01"])
+    monkeypatch.setattr(recoupement, "charger", lambda: a)
+    monkeypatch.setattr(recoupement, "homonymes", lambda: frozenset())
+    interne = par_nom(mouvements.lister(version="interne"))["Dr Farid NOIR"][0]
+    assert interne["ameli_avis"] == "avant_registre" and interne["priorite"] == 3
+    assert "Ameli : à cette adresse dans Ameli dès le 01/11" in interne["detail"]
+    client = par_nom(mouvements.lister())["Dr Farid NOIR"][0]
+    assert client["ameli"] is None and "Ameli" not in client["detail"]
