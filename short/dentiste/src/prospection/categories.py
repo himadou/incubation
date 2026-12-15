@@ -271,7 +271,7 @@ FIABILITES = {
                    "ce n'est pas une vérification sur place."),
     "probable": ("probable", "Déduit d'un rapprochement, par l'adresse ou par une fenêtre de temps : la lecture la plus "
                              "vraisemblable, pas un constat."),
-    "a_verifier": ("à vérifier", "Indice faible ou information manquante (arrivée dans une équipe, numéro voisin dans la "
+    "a_verifier": ("à vérifier", "Indice faible ou information manquante (arrivée dans une équipe, autre numéro dans la "
                                  "même rue, commune ou lieu d'exercice inconnu) : à vérifier avant d'en parler."),
 }
 _FIABILITE_SOUS_TYPE = {
@@ -283,7 +283,7 @@ _FIABILITE_SOUS_TYPE = {
 
 def fiabilite(sous_type: str, type_: str, detail: str | None = "") -> str:
     """Fiabilité d'un événement d'après son sous-type. Un collaborateur qui s'installe ailleurs est « probable » : sa
-    nouvelle adresse a été comparée à l'ancienne. ``mouvements.py`` la précise (devenir, adresse voisine, commune)."""
+    nouvelle adresse a été comparée à l'ancienne. ``mouvements.py`` la précise (devenir, comparaison des adresses, commune)."""
     if type_ == "arrivee":
         return "a_verifier"
     if sous_type == "nouvelle_adresse" and (detail or "").startswith("collaborateur"):

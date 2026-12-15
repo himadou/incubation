@@ -533,6 +533,17 @@ CSV: opening line, answers, voicemail, what to record</td>
 hand)</td>
 </tr>
 <tr class="odd">
+<td>Movement accuracy (plan v2, C1)</td>
+<td><code>uv run prospection evaluer-mouvements [--preparer] [--figer NAME]</code></td>
+<td><code>plans/mesure-mouvements.md</code> (counts only: correct rows,
+confusion matrix, errors stated as reliable). <code>--preparer</code>
+writes the pairs to check by hand in
+<code>data/eval/reference-mouvements.xlsx</code> with its HTML guide,
+never over an existing file; <code>--figer</code> freezes the current
+classification in <code>data/eval/predictions/</code>, so later verdicts
+can also judge the older code</td>
+</tr>
+<tr class="even">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -541,7 +552,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -550,7 +561,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>
@@ -1153,13 +1164,24 @@ already practised = <strong>Ferme ce cabinet, exerce ailleurs</strong>;
 employee, no more activity or unknown place = <strong>Sans
 successeur</strong>, and <code>detail</code> says which. A move from
 outside into the zone is flagged as a new prospect.</li>
-<li><strong>Addresses</strong>: the same address rewritten by the ANS («
-4 B » → « 4 BIS ») is administrative, not a move. Same street with
-numbers at most 2 apart, or a number added: « adresse voisine : possible
-correction », to be checked. The first rule (rewritten address) is
-applied when any event is read
-(<code>historique._ADRESSE_REECRITE</code>), so it also holds for the
-client file and the Recrutement active zone.</li>
+<li><strong>Addresses</strong> (plan
+<code>plans/plan-amelioration-classement-v2.md</code>, C2, 15/12/2026):
+<code>adresses.comparer</code> splits both addresses of a move (number,
+suffix, street type, street name) and returns a decision and a rule
+(<code>adresses.REGLES</code>), written in the
+<code>regle_classement</code> column (end of the « Détail » sheet, API).
+<strong>Correction</strong>, hence administrative: same address up to
+spelling or building, « 4 B » → « 4 BIS », number added, suffix added («
+11 » → « 11 bis »), locality name completed. <strong>To check</strong>
+(stays in « À faire », with a sentence in <code>detail</code>): same
+street and another number <strong>whatever the gap</strong>, different
+street type (one commune can have both a 14 rue and a 14 place with the
+same name), same address with another postal code. Otherwise, a move.
+Rules tuned on 20 hand-checked pairs: few cases. Corrections are applied
+when any event is read (<code>historique._corrections</code>), so they
+also hold for the client file and the Recrutement active zone. A holder
+whose practice closes and who was already salaried elsewhere « ferme son
+cabinet ; reste salarié à … » (no longer « devient salarié »).</li>
 <li><strong>Administratif</strong> is left out unless asked for
 (checkbox, <code>administratif=true</code>), in the export too; «
 Lisez-moi » says so.</li>

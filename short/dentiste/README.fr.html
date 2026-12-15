@@ -550,6 +550,17 @@ seulement)</td>
 main)</td>
 </tr>
 <tr class="odd">
+<td>Justesse des mouvements (plan v2, C1)</td>
+<td><code>uv run prospection evaluer-mouvements [--preparer] [--figer NOM]</code></td>
+<td><code>plans/mesure-mouvements.md</code> (comptages seulement :
+lignes justes, matrice de confusion, erreurs affirmées).
+<code>--preparer</code> écrit les paires à vérifier à la main dans
+<code>data/eval/reference-mouvements.xlsx</code>, avec son guide HTML,
+jamais par-dessus un fichier existant ; <code>--figer</code> garde le
+classement actuel dans <code>data/eval/predictions/</code>, pour que des
+verdicts donnés plus tard jugent aussi l’ancien code</td>
+</tr>
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -558,7 +569,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -567,7 +578,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>
@@ -1207,13 +1218,26 @@ déjà = <strong>Ferme ce cabinet, exerce ailleurs</strong> ; salarié,
 plus d’activité ou lieu inconnu = <strong>Sans successeur</strong>, et
 <code>detail</code> dit lequel. Un déménagement de l’extérieur vers la
 zone est signalé comme un nouveau prospect.</li>
-<li><strong>Adresses</strong> : la même adresse réécrite par l’ANS (« 4
-B » → « 4 BIS ») est administrative, pas un déménagement. Même rue avec
-un écart de 2 numéros au plus, ou numéro ajouté : « adresse voisine :
-possible correction », à vérifier. La première règle (adresse réécrite)
-est appliquée à la lecture de tous les événements
-(<code>historique._ADRESSE_REECRITE</code>) : elle vaut aussi pour le
-fichier client et la zone active de Recrutement.</li>
+<li><strong>Adresses</strong> (plan
+<code>plans/plan-amelioration-classement-v2.md</code>, C2, 15/12/2026) :
+<code>adresses.comparer</code> décompose les deux adresses d’un
+déménagement (numéro, indice, type de voie, nom de voie) et rend une
+décision et une règle (<code>adresses.REGLES</code>), écrite dans la
+colonne <code>regle_classement</code> (fin de la feuille « Détail »,
+API). <strong>Correction</strong>, donc administratif : même adresse à
+l’orthographe ou au bâtiment près, « 4 B » → « 4 BIS », numéro ajouté,
+indice ajouté (« 11 » → « 11 bis »), lieu-dit complété. <strong>À
+vérifier</strong> (reste dans « À faire », avec une phrase dans
+<code>detail</code>) : même rue et autre numéro <strong>quel que soit
+l’écart</strong>, type de voie différent (une même commune peut avoir un
+14 rue et un 14 place du même nom), même adresse avec un autre code
+postal. Sinon, déménagement. Règles réglées sur 20 paires vérifiées à la
+main : peu de cas. Les corrections sont appliquées à la lecture de tous
+les événements (<code>historique._corrections</code>) : elles valent
+aussi pour le fichier client et la zone active de Recrutement. Un
+titulaire dont le cabinet ferme et qui était déjà salarié ailleurs «
+ferme son cabinet ; reste salarié à … » (et non plus « devient salarié
+»).</li>
 <li><strong>Administratif</strong> : absent sauf demande (case à cocher,
 <code>administratif=true</code>), dans l’export aussi ; « Lisez-moi »
 l’indique.</li>

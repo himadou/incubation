@@ -34,7 +34,7 @@ def P(n: int) -> str:
 
 PRENOMS = {P(1): ("ANNE-LISE", "DURAND"), P(2): ("BRUNO", "DE LA TOUR"), P(3): ("CHLOE", "PETIT"), P(4): ("DENIS", "ROUX"),
            P(5): ("EVA", "BLANC"), P(6): ("FARID", "NOIR"), P(7): ("GAELLE", "VERT"), P(8): ("HUGO", "GRIS"),
-           P(9): ("INES", "ROSE"), P(10): ("JEAN", "BRUN")}
+           P(9): ("INES", "ROSE"), P(10): ("JEAN", "BRUN"), P(11): ("KARIM", "BLEU")}
 # (id, raison sociale, adresse, cp, code commune, téléphone, titulaires)
 VILLE = (S(1), "CABINET DU DR DURAND", "23 RUE DE CHAMPAGNE", "61200", "61006", "+33 0233000001", [P(1)])
 VILLE2 = (S(1), "CABINET DU DR DURAND", "8 rue de Champagne", "61200", None, None, [P(1)])        # déménage sur place
@@ -123,7 +123,9 @@ def test_lignes_lisibles(env):
     assert d["praticien"] == "Dr Anne-Lise DURAND"
     # adresse d'avant lue dans l'extraction précédente (même identifiant) ; commune retrouvée par la rue
     assert (d["commune"], d["commune_source"]) == (None, None)     # 61200 : deux communes, aucune rue connue aujourd'hui
-    assert d["detail"] == "Dr Anne-Lise DURAND : 23 RUE DE CHAMPAGNE, 61200 Argentan → 8 rue de Champagne, 61200"
+    assert d["detail"] == ("Dr Anne-Lise DURAND : 23 RUE DE CHAMPAGNE, 61200 Argentan → 8 rue de Champagne, 61200 ; "
+                           "même rue, autre numéro : peut-être une renumérotation ou une correction d'adresse")
+    assert d["regle_classement"] == "meme_voie_autre_numero"
     assert d["fiabilite"] == "a_verifier"                          # commune non résolue
     assert d["ancien_cabinet"] == "CABINET DU DR DURAND, 23 RUE DE CHAMPAGNE, 61200 Argentan"
     assert (d["telephone"], d["telephone_info"], d["telephone_ancien_cabinet"]) == (None, "en déménagement", "02 33 00 00 01")
@@ -193,7 +195,7 @@ def test_export_client_et_interne(env):
     assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
     assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
-    assert infos["entetes"][-3:] == ("id_structure", "id_precedent", "id_mouvement")
+    assert infos["entetes"][-4:] == ("id_structure", "id_precedent", "regle_classement", "id_mouvement")
     garde = infos["garde"]
     assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
     assert garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(lignes))
@@ -332,7 +334,7 @@ def test_un_praticien_un_mouvement_une_ligne(tmp_path, monkeypatch):
     assert denis["detail"] == ("Dr Denis ROUX : 9 rue E, 14700 Falaise → 2 rue B, 14700 Falaise ; "
                                "exerce aussi à CABINET 10, 11 rue Stable, 14700 Falaise")
     assert denis["telephone_ancien_cabinet"] == "02 33 00 00 50" and str(denis["complete_le"]) > str(denis["jour"])
-    assert "adresse voisine : possible correction" in m["Dr Farid NOIR"][0]["detail"]
+    assert "même rue, autre numéro : peut-être" in m["Dr Farid NOIR"][0]["detail"]
     assert m[None][0]["id_structure"] == S(80) and m[None][0]["detail"].count("n'exerce plus") == 2
     assert r["total"] == 7 and {x["nb_evenements_lieu"] for x in r["mouvements"]} == {7}
     assert len({x["id_mouvement"] for x in r["mouvements"]}) == 7
@@ -394,7 +396,52 @@ def test_action_propre_a_chaque_ligne(tmp_path, monkeypatch):
     assert m["Dr Anne-Lise DURAND"].startswith("Si c'est votre client") and "CABINET 21, 2 rue B" in m["Dr Anne-Lise DURAND"]
     assert "CABINET 10, 11 rue Stable" in m["Dr Chloe PETIT"]                         # salarié : où le retrouver
     assert m["Dr Bruno DE LA TOUR"].endswith("Sinon : rien à faire.")
-    assert m["Dr Farid NOIR"].startswith("Vérifier d'abord")                          # adresse voisine
+    assert m["Dr Farid NOIR"].startswith("Vérifier d'abord")                          # même rue, autre numéro
     assert not any(re.search(r"\b1\d{10}\b|[{}]", a) for a in m.values())
     tri = [x["categorie"] for x in mouvements.lister(tri="depart")["mouvements"]]
     assert tri == sorted(tri, key=mouvements.ORDRE_DEPART.index) and tri[0] == "depart"
+
+
+# --- amélioration v2, C2 : règles d'adresse, départ d'un salarié ---------------------------------------
+
+@pytest.mark.parametrize("avant, cp_avant, apres, cp_apres, decision, regle", [
+    ("12 R DE LA PAIX", "1", "12 rue de la Paix", "1", "correction", "meme_adresse"),           # orthographe
+    ("12 RUE DE LA PAIX", "1", "12 RUE DE LA PAIX BAT C", "1", "correction", "meme_adresse"),   # bâtiment ajouté
+    ("LE BOURG", "1", "LE BOURG NORD", "1", "correction", "voie_completee"),                     # lieu-dit complété
+    ("IMPASSE DES LILAS", "1", "3 impasse des Lilas", "1", "correction", "numero_ajoute"),
+    ("11 RUE DES LILAS", "1", "11 bis rue des Lilas", "1", "correction", "indice_ajoute"),
+    ("2 ROUTE DES LILAS", "1", "2T ROUTE DES LILAS", "1", "correction", "indice_ajoute"),
+    ("23 RUE DES LILAS", "1", "21 rue des Lilas", "1", "a_verifier", "meme_voie_autre_numero"),
+    ("12 RUE DES LILAS", "1", "107 rue des Lilas", "1", "a_verifier", "meme_voie_autre_numero"),  # l'écart ne décide rien
+    ("25 ROUTE DE VILLEFRANCHE", "1", "25 avenue de Villefranche", "1", "a_verifier", "type_de_voie_different"),
+    ("14 RUE DE LA PAIX", "1", "14 place de la Paix", "1", "a_verifier", "type_de_voie_different"),  # rue et place homonymes
+    ("24 RUE DE LA PAIX", "1", "14 place de la Paix", "1", "a_verifier", "type_et_numero_differents"),
+    ("5 ROUTE DE LYON", "1", "5 route de Lyon", "2", "a_verifier", "code_postal_seul"),         # route sur deux communes
+    ("5 ROUTE DE LYON", "1", "8 route de Lyon", "2", "demenagement", "autre_commune"),
+    ("5 RUE DE BELFORT", "1", "5 rue de Brest", "1", "demenagement", "autre_voie"),
+    ("43 AVENUE DES PINS", "1", "1271 AVENUE DE PROVENCE", "1", "demenagement", "autre_voie"),
+])
+def test_regles_d_adresse(avant, cp_avant, apres, cp_apres, decision, regle):
+    from prospection import adresses
+    assert adresses.comparer(avant, cp_avant, apres, cp_apres) == (decision, regle)
+
+
+def test_numero_ajoute_administratif_pour_tous_les_lecteurs(tmp_path, monkeypatch):
+    avant = [C(10, "11 rue Stable", [10]), C(91, "RUE DES LILAS", [11])]
+    apres = [C(10, "11 rue Stable", [10]), C(91, "3 rue des Lilas", [11])]
+    batir(tmp_path, monkeypatch, {JOURS[0]: avant, JOURS[1]: apres})
+    [e] = [e for e in historique.evenements(limite=None) if e["type"] == "demenage"]
+    assert e["categorie"] == "administratif"
+    assert "Dr Karim BLEU" not in par_nom(mouvements.lister())
+    [m] = [m for m in mouvements.lister(administratif=True)["mouvements"] if m["id_structure"] == S(91)]
+    assert (m["categorie"], m["regle_classement"]) == ("administratif", "numero_ajoute")
+
+
+def test_titulaire_deja_salarie_ailleurs_reste_salarie(tmp_path, monkeypatch):
+    """« devient salarié » seulement pour un nouveau poste ; sinon il ferme son cabinet et garde son poste."""
+    avant = [C(10, "11 rue Stable", [10], {11: "S"}), C(90, "1 rue Z", [11])]
+    apres = [C(10, "11 rue Stable", [10], {11: "S"})]
+    batir(tmp_path, monkeypatch, {j: avant if i == 0 else apres for i, j in enumerate(JOURS)})
+    [m] = par_nom(mouvements.lister())["Dr Karim BLEU"]
+    assert "Dr Karim BLEU ferme son cabinet ; reste salarié à CABINET 10, 11 rue Stable" in m["detail"]
+    assert "devient salarié" not in m["detail"]

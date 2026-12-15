@@ -70,6 +70,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 from datetime import date, datetime, timezone
@@ -78,7 +79,7 @@ from typing import Callable
 
 import duckdb
 
-from . import DATA_DIR, categories
+from . import DATA_DIR, adresses, categories
 from .diff import NUMERO, meme_adresse_sql, partage_sql
 from .ingest import rpps
 
@@ -946,21 +947,14 @@ _MEME_ADRESSE_COLLABORATEUR = (
     f"WHEN {_numero(_ANCIEN.format(1))} <> '' AND {_numero('s.adresse')} <> '' "
     f"THEN {_numero(_ANCIEN.format(1))} = {_numero('s.adresse')} "
     f"ELSE {_voie(_ANCIEN.format(1))} = {_voie('s.adresse')} END)")
-# Même adresse écrite autrement par l'ANS (« 118 B » -> « 118 BIS », espace en double, apostrophe) : administratif, pas
-# un déménagement (14/12/2026). Numéro, indice et voie doivent être égaux ; un numéro ajouté reste un déménagement.
-# L'adresse lue est celle d'aujourd'hui : si le code postal a changé depuis l'événement, rien n'est conclu.
-_PRECEDENTE = "regexp_extract(e.detail, '^adresse précédente : (.*)\\|([^ |]*)', {})"
-
-
-def _adresse_canonique(x: str) -> str:
-    x = f"upper(strip_accents(coalesce({x}, '')))"
-    for mot, indice in (("BIS", "B"), ("TER", "T"), ("QUATER", "Q")):
-        x = f"regexp_replace({x}, '^\\s*([0-9]+)\\s*{mot}\\b', '\\1{indice} ')"
-    return f"regexp_replace({x}, '[^A-Z0-9]', '', 'g')"
-
-
-_ADRESSE_REECRITE = (f"({_PRECEDENTE.format(2)} = e.code_postal AND s.code_postal = e.code_postal "
-                     f"AND {_adresse_canonique(_PRECEDENTE.format(1))} = {_adresse_canonique('s.adresse')})")
+# Déménagement qui n'en est pas un (plan amélioration v2, C2, 15/12/2026) : l'ancienne adresse (lue dans le
+# ``detail``) et l'adresse actuelle sont comparées par ``adresses.comparer`` (``_corrections``) ; une correction
+# (orthographe, « 118 B » -> « 118 BIS », numéro ou indice ajouté) passe en administratif pour tous les lecteurs
+# (page, fichier client, zone active). L'adresse lue est celle d'aujourd'hui : si le code postal a changé depuis
+# l'événement, rien n'est conclu.
+_PRECEDENTE = r"^adresse précédente : (.*)\|([^ |]*)"
+_ADRESSE_REECRITE = ("EXISTS (SELECT 1 FROM adresse_corrigee c WHERE c.id_structure = e.id_structure "
+                     "AND c.jour = e.jour)")
 # K3 : filtre prudent des arrivées (04/12/2026), à recalibrer sur la vérification K0.3 complétée par les fichiers
 # Ameli suivants : écartées (administratif) les arrivées d'un praticien inscrit sans structure la veille
 # (rattachement par l'ANS probable), d'un autre cabinet à la même adresse (réorganisation), d'origine inconnue, et
@@ -1029,6 +1023,20 @@ def _table_ou_vide(d: Path, table: str) -> str:
     return f"read_parquet('{p}')" if p.exists() else f"({_VIDES[table]})"
 
 
+def _corrections(con: duckdb.DuckDBPyConnection, d: Path) -> None:
+    """Table temporaire ``adresse_corrigee`` : déménagements dont les deux adresses sont la même (``adresses``)."""
+    con.execute("CREATE TEMP TABLE adresse_corrigee (id_structure VARCHAR, jour DATE)")
+    lignes = con.execute(
+        f"SELECT e.id_structure, e.jour, e.detail, e.code_postal, s.adresse FROM read_parquet('{d / 'evenement.parquet'}') e "
+        f"JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
+        f"WHERE e.type = 'demenage' AND s.code_postal = e.code_postal").fetchall()
+    corrigees = [(i, j) for i, j, detail, cp, adresse in lignes
+                 if (m := re.match(_PRECEDENTE, detail or "")) and adresses.comparer(m[1], m[2], adresse, cp)[0]
+                 == adresses.CORRECTION]
+    if corrigees:
+        con.executemany("INSERT INTO adresse_corrigee VALUES (?, ?)", corrigees)
+
+
 def evenements(*, types: list[str] | None = None, du: date | None = None, au: date | None = None,
                departements: list[str] | None = None, limite: int | None = 500, tri: str = "date",
                categories_: list[str] | None = None, sous_types: list[str] | None = None) -> list[dict]:
@@ -1072,6 +1080,7 @@ def evenements(*, types: list[str] | None = None, du: date | None = None, au: da
         params += list(sous_types)
     filtre_cat = "WHERE " + " AND ".join(filtres) if filtres else ""
     con = duckdb.connect()
+    _corrections(con, d)
     colonnes = {c[0] for c in con.execute(
         f"DESCRIBE SELECT * FROM read_parquet('{d / 'structure.parquet'}')").fetchall()}
     complement = "s.complement_adresse" if "complement_adresse" in colonnes else "NULL::VARCHAR"

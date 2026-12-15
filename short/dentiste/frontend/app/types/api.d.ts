@@ -2044,6 +2044,11 @@ export interface components {
              * @default false
              */
             opposition: boolean;
+            /**
+             * Regle Classement
+             * @description règle d'adresse d'un déménagement (adresses.REGLES) : correction, à vérifier ou déménagement
+             */
+            regle_classement?: string | null;
         };
         /** Mouvements */
         Mouvements: {

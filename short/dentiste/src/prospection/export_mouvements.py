@@ -102,6 +102,8 @@ DETAIL = (
                                                   "vérifier.", largeur=22),
     Colonne("code_changement_rpps", "type"), Colonne("id_structure", "id_structure", largeur=18),
     Colonne("id_precedent", "id_precedent", largeur=18),
+    Colonne("regle_classement", "regle_classement", "Déménagement : comment les deux adresses ont été comparées (même rue "
+                                                    "autre numéro, autre voie…). À garder pour vérifier.", largeur=24),
     Colonne("id_mouvement", "id_mouvement", _ID, largeur=18, obligatoire=True, masquee=True),
     Colonne("rpps", "rpps", interne=True),
 )

@@ -1,0 +1,447 @@
+"""Justesse des mouvements face à un jeu de référence vérifié à la main (``plans/plan-amelioration-classement-v2.md``, C1).
+
+Trois fichiers nominatifs sous ``data/eval/`` (ignoré par git) :
+
+- ``reference-mouvements.xlsx`` : une ligne par **paire** (le même déplacement de plusieurs titulaires se vérifie une
+  fois). Seul l'auteur remplit ``verdict`` : aucune fonction n'y écrit. ``hypothese`` est une proposition de l'outil,
+  comptée à part, jamais comme une vérité ;
+- ``LISEZMOI-reference-mouvements.html`` : comment le remplir ;
+- ``predictions/<nom>.json`` : classement figé d'une version du code. Les verdicts arrivent après : figer les
+  prédictions permet de juger l'ancien code avec des verdicts donnés plus tard.
+
+Sortie versionnée, comptages seulement : ``plans/mesure-mouvements.md``.
+
+**Erreur affirmée** : classement faux alors que la fiabilité est « sûr » ou « probable ».
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from datetime import date
+from difflib import SequenceMatcher
+from html import escape
+from pathlib import Path
+from urllib.parse import quote_plus
+
+import duckdb
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+
+from . import DATA_DIR, PROJECT_ROOT, historique, mouvements
+from .enrich.siret import address_match, split_address
+from .export import add_table_sheet, date_courte
+from .ingest import ameli
+from .mesure_classification import ameli_jours
+
+NOTE = PROJECT_ROOT / "plans" / "mesure-mouvements.md"
+FEUILLE = "a_verifier"
+GRAINE = 20261214
+TAILLES = {"déménagement": 15, "départ": 10, "installation ou reprise": 15}
+# toujours dans le jeu : les zones relues le 14/12/2026 (spec), à 40 km
+ZONES = (mouvements.Zone("61006", 40), mouvements.Zone("31555", 40))
+
+RIEN = "aucun changement"
+INCERTAIN = "incertain"
+CLASSES = ("déménagement", "deuxième site", "installation", "reprise", "nouveau praticien", "départ", RIEN)
+VERDICTS = (*CLASSES[:-1], "correction d'adresse", RIEN, INCERTAIN)
+_PAR_CATEGORIE = {"installation": "installation", "reprise": "reprise", "equipe": "nouveau praticien", "depart": "départ"}
+
+COLONNES = ("n", "mouvement", "praticiens", "ancienne_adresse", "nouvelle_adresse", "commune", "date_rpps",
+            "indice", "hypothese", "recherche", "carte", "verdict", "source_verification", "commentaire",
+            "type_zone", "raison_sociale", "classement_depart", "nb_lignes", "cles")
+A_REMPLIR = ("verdict", "source_verification", "commentaire")
+LARGEURS = {"n": 5, "mouvement": 20, "praticiens": 30, "ancienne_adresse": 38, "nouvelle_adresse": 38, "commune": 20,
+            "date_rpps": 12, "indice": 60, "hypothese": 20, "recherche": 14, "carte": 14, "verdict": 22,
+            "source_verification": 40, "commentaire": 30, "raison_sociale": 30, "classement_depart": 22}
+
+
+def dossier() -> Path:
+    return DATA_DIR / "eval"
+
+
+def reference() -> Path:
+    return dossier() / "reference-mouvements.xlsx"
+
+
+# --- prédictions ------------------------------------------------------------------------------------
+
+def classe(m: dict) -> str | None:
+    """Classe évaluée d'une ligne de ``mouvements.lister`` ; None pour les arrivées, vérifiées à part (C3)."""
+    if m["categorie"] == "nouveau_lieu":
+        return "deuxième site" if m["sous_type"] == "deuxieme_site" else "déménagement"
+    if m["categorie"] == "arrivee":
+        return None
+    return _PAR_CATEGORIE.get(m["categorie"], RIEN)
+
+
+def lire_mouvements() -> list[dict]:
+    """Toute la France, administratif compris. Interne : contient des noms et des numéros RPPS."""
+    return mouvements.lister(version="interne", administratif=True)["mouvements"]
+
+
+def predictions(ms: list[dict]) -> list[dict]:
+    return [{"id_mouvement": m["id_mouvement"], "id_structure": m["id_structure"], "jour": str(m["jour"]),
+             "classe": classe(m) or "arrivée", "fiabilite": m["fiabilite"]} for m in ms]
+
+
+def figer(nom: str, ms: list[dict]) -> Path:
+    if not re.fullmatch(r"[\w-]+", nom):
+        raise ValueError(f"nom de prédictions invalide : {nom}")
+    p = dossier() / "predictions" / f"{nom}.json"
+    if p.exists():
+        raise FileExistsError(f"{p} existe déjà : des prédictions figées ne sont jamais réécrites")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    etat = historique.etat_courant() or {}
+    p.write_text(json.dumps({"nom": nom, "figees_le": date.today().isoformat(), "derniere_extraction": etat.get("derniere"),
+                             "lignes": predictions(ms)}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return p
+
+
+# --- jeu de référence -------------------------------------------------------------------------------
+
+def _cle_nom(x: str | None) -> str:
+    x = unicodedata.normalize("NFKD", x or "").encode("ascii", "ignore").decode().upper()
+    return re.sub(r"[^A-Z]", "", re.sub(r"^DR ", "", x))
+
+
+def ameli_par_nom(jour: str) -> dict[str, list[tuple[str, str]]]:
+    """{prénom + nom : [(voie, code postal)]}. Ameli n'a pas de numéro RPPS : un indice, pas une identité."""
+    con = duckdb.connect()
+    out: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    try:
+        t, _ = ameli.load_ps(con, DATA_DIR / "raw" / "ameli" / jour)
+        for nom, prenom, voie, cp in con.execute(f"SELECT DISTINCT nom, prenom, voie, code_postal FROM {t} ORDER BY ALL").fetchall():
+            out[_cle_nom(prenom) + _cle_nom(nom)].append((voie or "", cp or ""))
+    finally:
+        con.close()
+    return out
+
+
+def _present(fiches: list[tuple[str, str]], adresse: str | None, cp: str | None) -> bool:
+    n = split_address(adresse)[0]
+    return any(c == cp and (not n or split_address(v)[0] == n) and address_match(adresse, v, cp) for v, c in fiches)
+
+
+def comparer_adresses(a: str | None, cp_a: str | None, b: str | None, cp_b: str | None) -> str | None:
+    """Hypothèse grossière pour le jeu de référence ; **pas** une règle de classement. None : à l'humain de trancher."""
+    (n1, v1), (n2, v2) = split_address(a), split_address(b)
+    if not v1 or not v2:
+        return None
+    proche = SequenceMatcher(None, v1, v2).ratio()
+    if n1 == n2 and (proche >= 0.85 or (cp_a == cp_b and (v1 in v2 or v2 in v1))):
+        indice = [bool(re.match(r"\s*\d+\s*(BIS|TER|QUATER|[A-Z])\b", (x or "").upper())) for x in (a, b)]
+        return "correction d'adresse" if indice[0] == indice[1] else None
+    return "déménagement" if proche < 0.6 else None
+
+
+def _fiches(fiches: list[tuple[str, str]]) -> str:
+    return " ; ".join(f"{' '.join(v.split())}, {c}" for v, c in fiches) or "absent"
+
+
+def hypothese(m: dict, avant: list[tuple[str, str]], apres: list[tuple[str, str]], jours: tuple[str, str]) -> tuple[str | None, str]:
+    """(hypothèse ou None, indice en clair) d'après les adresses et les fichiers Ameli du début et de la fin."""
+    d0, d1 = (date_courte(j)[:5] for j in jours)
+    ici = (m["adresse"], m["code_postal"])
+    av, ap = _present(avant, *ici), _present(apres, *ici)
+    texte = f"Ameli le {d0} : {_fiches(avant)}. Le {d1} : {_fiches(apres)}."
+    c = classe(m)
+    if c == "départ":
+        return ("départ" if av and not ap else None), texte + (" Encore à l'adresse quittée : retard d'Ameli ou faux départ." if ap else "")
+    if c == "déménagement":
+        # « 11 » et « 11 bis », ou une adresse réécrite : Ameli ne distingue pas l'ancienne de la nouvelle
+        distinctes = not _present([(m["ancienne_adresse"] or "", m["ancien_code_postal"] or "")], *ici)
+        if av and distinctes:
+            texte += f" Déjà à la nouvelle adresse le {d0}, avant le début du suivi."
+        return comparer_adresses(m["ancienne_adresse"], m["ancien_code_postal"], *ici), texte
+    return ("installation" if c == "installation" and ap and not av else None), texte
+
+
+def _paires(ms: list[dict]) -> list[list[dict]]:
+    g: dict[tuple, list[dict]] = {}
+    for m in ms:
+        c = classe(m)
+        if c in (None, RIEN):
+            continue
+        cle = ((c, m["ancienne_adresse"], m["ancien_code_postal"], m["adresse"], m["code_postal"]) if c == "déménagement"
+               else (c, m["id_structure"], m["id_mouvement"]))
+        g.setdefault(cle, []).append(m)
+    return list(g.values())
+
+
+def type_zone(code_commune: str | None, cabinets: Counter) -> str:
+    """Métropole, ville ou petite commune d'après le nombre de cabinets inscrits dans la commune (seuils : hypothèse)."""
+    if not code_commune:
+        return "inconnu"
+    if re.match(r"75|6938|132", code_commune) or cabinets[code_commune] >= 100:
+        return "métropole"
+    return "ville" if cabinets[code_commune] >= 10 else "petite commune"
+
+
+def choisir(paires: list[list[dict]], zones: dict[int, str], obligatoires: set[str], rng: random.Random) -> list[list[dict]]:
+    """Toutes les paires ambiguës ou jugées « correction », celles des zones relues, puis un tirage par groupe, réparti
+    entre métropoles, villes et petites communes."""
+    groupes: dict[str, list[list[dict]]] = {k: [] for k in TAILLES}
+    pris = []
+    for p in paires:
+        m, c = p[0], classe(p[0])
+        ambigue = c == "déménagement" and comparer_adresses(m["ancienne_adresse"], m["ancien_code_postal"],
+                                                            m["adresse"], m["code_postal"]) != "déménagement"
+        if ambigue or obligatoires & {x["id_mouvement"] for x in p}:
+            pris.append(p)
+        elif (g := "installation ou reprise" if c in ("installation", "reprise") else c) in groupes:
+            groupes[g].append(p)
+    for g, ps in groupes.items():
+        par_zone: dict[str, list] = defaultdict(list)
+        for p in rng.sample(ps, len(ps)):
+            par_zone[zones[id(p)]].append(p)
+        files = [par_zone[z] for z in sorted(par_zone)]
+        tires = []
+        while len(tires) < TAILLES[g] and any(files):
+            tires += [f.pop() for f in files if f]
+        pris += tires[:TAILLES[g]]
+    return pris
+
+
+def _lignes(ms: list[dict]) -> list[dict]:
+    d = historique.courant()
+    con = duckdb.connect()
+    try:
+        cabinets = Counter(dict(con.execute(f"SELECT code_commune, count(*) FROM read_parquet('{d / 'structure.parquet'}') "
+                                            "WHERE code_commune IS NOT NULL GROUP BY 1").fetchall()))
+    finally:
+        con.close()
+    paires = _paires(ms)
+    zones = {id(p): type_zone(p[0]["code_commune"], cabinets) for p in paires}
+    obligatoires = {m["id_mouvement"] for z in ZONES for m in mouvements.lister(zone=z, version="interne")["mouvements"]}
+    js = ameli_jours()
+    jours = (js[0], js[-1])
+    fiches = [ameli_par_nom(j) for j in jours]
+    ordre = {c: i for i, c in enumerate(CLASSES)}
+    out = []
+    for p in choisir(paires, zones, obligatoires, random.Random(GRAINE)):
+        m = p[0]
+        avis = [hypothese(x, *(f.get(_cle_nom(x["praticien"]), []) for f in fiches), jours) for x in p]
+        noms = list(dict.fromkeys(x["praticien"] or "(cabinet, sans praticien nommé)" for x in p))
+        textes = list(dict.fromkeys(t for _, t in avis))
+        nouvelle = f"{m['adresse'] or ''}, {m['code_postal'] or ''} {m['commune'] or ''}".strip()
+        depart = classe(m) == "départ"
+        ancienne = (f"{m['ancienne_adresse'] or ''}, {m['ancien_code_postal'] or ''}" if m["ancienne_adresse"] else "")
+        out.append({
+            "mouvement": classe(m), "praticiens": " ; ".join(noms),
+            "ancienne_adresse": nouvelle if depart else ancienne, "nouvelle_adresse": "" if depart else nouvelle,
+            "commune": m["commune"] or "", "date_rpps": date_courte(str(m["jour"])),
+            "indice": textes[0] if len(textes) == 1 else " ".join(f"{n} : {t}" for n, (_, t) in zip(noms, avis)),
+            "hypothese": avis[0][0] if len({h for h, _ in avis}) == 1 else None,
+            "recherche": "https://www.google.com/search?q=" + quote_plus(
+                f"{noms[0].removeprefix('Dr ') if m['praticien'] else m['raison_sociale'] or ''} dentiste {m['commune'] or m['code_postal'] or ''}"),
+            "carte": (f"https://www.google.com/maps/dir/?api=1&origin={quote_plus(ancienne)}&destination={quote_plus(nouvelle)}"
+                      if ancienne and not depart else f"https://www.google.com/maps/search/?api=1&query={quote_plus(nouvelle)}"),
+            "type_zone": zones[id(p)], "raison_sociale": m["raison_sociale"], "classement_depart": f"{m['sous_type_libelle']} ({m['fiabilite_libelle']})",
+            "nb_lignes": len(p), "cles": json.dumps([[x["id_mouvement"], x["id_structure"], str(x["jour"])] for x in p])})
+    # ce que l'outil ne sait pas trancher d'abord
+    out.sort(key=lambda r: (r["hypothese"] is not None, ordre[r["mouvement"]], r["type_zone"], r["praticiens"]))
+    return [{"n": i, **r} for i, r in enumerate(out, 1)]
+
+
+def preparer(ms: list[dict]) -> Path:
+    """Écrit le jeu à vérifier et son guide. Jamais par-dessus un fichier existant : il contient des verdicts."""
+    chemin = reference()
+    if chemin.exists():
+        raise FileExistsError(f"{chemin} existe déjà et peut contenir des verdicts : le déplacer d'abord")
+    lignes = _lignes(ms)
+    wb = Workbook()
+    ws = add_table_sheet(wb, FEUILLE, COLONNES, [[l.get(c) for c in COLONNES] for l in lignes], widths=LARGEURS,
+                         choices={"verdict": VERDICTS})
+    wb.remove(wb["Sheet"])
+    col = {c: i for i, c in enumerate(COLONNES, 1)}
+    jaune = PatternFill("solid", fgColor="FFF6D6")
+    for ligne in range(2, ws.max_row + 1):
+        for c in ws[ligne]:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+        for c, libelle in (("recherche", "Rechercher"), ("carte", "Voir la carte")):
+            cell = ws.cell(ligne, col[c])
+            cell.hyperlink, cell.value = cell.value, libelle
+            cell.font = Font(color="0563C1", underline="single")
+        for c in A_REMPLIR:
+            ws.cell(ligne, col[c]).fill = jaune
+    ws.freeze_panes = "D2"
+    ws.column_dimensions[ws.cell(1, col["cles"]).column_letter].hidden = True
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(chemin)
+    (chemin.parent / "LISEZMOI-reference-mouvements.html").write_text(_guide(lignes), encoding="utf-8")
+    return chemin
+
+
+def _guide(lignes: list[dict]) -> str:
+    sans = sum(not l["hypothese"] for l in lignes)
+    cas = [("Le cabinet a vraiment changé d'adresse", "déménagement"),
+           ("C'est le même cabinet : l'adresse est seulement écrite autrement, ou le code postal a été corrigé", "correction d'adresse"),
+           ("Le dentiste garde son ancien cabinet et en ouvre un autre", "deuxième site"),
+           ("Le dentiste ouvre son propre cabinet", "installation"),
+           ("Il prend la suite d'un confrère, ou devient titulaire ou associé là où il travaillait déjà", "reprise"),
+           ("Un dentiste débutant rejoint le cabinet", "nouveau praticien"),
+           ("Le cabinet a fermé, ou le dentiste n'y est plus", "départ"),
+           ("Rien n'a bougé", RIEN), ("Rien de clair après 3 minutes", INCERTAIN)]
+    tableau = "".join(f"<tr><td>{escape(a)}</td><td><code>{escape(b)}</code></td></tr>" for a, b in cas)
+    return f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment remplir reference-mouvements.xlsx</title>
+<style>body{{font:16px/1.55 system-ui,sans-serif;max-width:44em;margin:2em auto;padding:0 1em;color:#1a1a1a;background:#fff}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #bbb;padding:.4em .6em;text-align:left;vertical-align:top}}
+code{{background:#f1f1f1;padding:0 .25em}}.ex{{background:#fff6d6;padding:.6em 1em}}</style></head><body>
+<h1>Comment remplir <code>reference-mouvements.xlsx</code></h1>
+<p><strong>But :</strong> dire, pour chaque ligne, ce qui s'est vraiment passé. Ces réponses servent à mesurer si l'outil
+classe bien, avant et après les corrections.</p>
+<p>Il y a <strong>{len(lignes)} lignes</strong>. Commencez par le haut : sur les {sans} premières, l'outil n'a aucune
+hypothèse, votre réponse y vaut le plus. Vous pouvez vous arrêter quand vous voulez, une ligne vide est ignorée.</p>
+<h2>Pour chaque ligne</h2>
+<ol><li>Lisez <code>mouvement</code> (ce que l'outil affirme), les adresses et <code>indice</code>.</li>
+<li>Cliquez sur <strong>Rechercher</strong>. Ouvrez une page <strong>du cabinet, Doctolib ou l'annuaire Ameli</strong>, pas le
+résumé IA de Google. <strong>Voir la carte</strong> montre les deux adresses.</li>
+<li>Choisissez le <code>verdict</code> dans la liste (cases jaunes).</li>
+<li>Collez l'adresse de la page dans <code>source_verification</code>.</li></ol>
+<table><tr><th>Vous constatez…</th><th><code>verdict</code></th></tr>{tableau}</table>
+<p>Trois minutes par ligne au plus : <code>{INCERTAIN}</code> est une bonne réponse. N'appelez pas les cabinets.</p>
+<h2>Exemple (inventé)</h2>
+<div class="ex"><p>Dr Anne Exemple, « 12 route de Lyon » → « 12 avenue de Lyon », même ville. La carte montre un seul
+bâtiment, et le site du cabinet donne « 12 avenue de Lyon » depuis des années.</p>
+<p><code>verdict</code> : <code>correction d'adresse</code>. <code>source_verification</code> : l'adresse de la page du site.</p></div>
+<h2>À savoir</h2>
+<ul><li><code>hypothese</code> est une supposition de l'outil. Ne la recopiez pas sans vérifier.</li>
+<li>Plusieurs praticiens sur une ligne : ils ont fait le même déplacement. Si un seul diffère, écrivez-le dans <code>commentaire</code>
+et mettez <code>{INCERTAIN}</code>.</li>
+<li>Pour un départ, l'adresse quittée est dans <code>ancienne_adresse</code>.</li></ul>
+<h2>Quand c'est fini</h2>
+<p>Enregistrez au format <strong>.xlsx</strong>, sous le même nom, puis dites à Claude : « la référence est remplie ».</p>
+</body></html>
+"""
+
+
+def lire_reference(chemin: Path) -> list[dict]:
+    """Lignes du classeur ; ``verdict`` inconnu : erreur, plutôt qu'une ligne ignorée en silence."""
+    wb = load_workbook(chemin, read_only=True)
+    try:
+        lignes = list(wb[FEUILLE].iter_rows(values_only=True))
+    finally:
+        wb.close()
+    tetes = list(lignes[0])
+    out = []
+    for l in lignes[1:]:
+        r = dict(zip(tetes, l))
+        if not r.get("cles"):
+            continue
+        r["verdict"] = (r["verdict"] or "").strip().lower().replace("’", "'") or None
+        if r["verdict"] and r["verdict"] not in VERDICTS:
+            raise ValueError(f"ligne {r['n']} : verdict inconnu « {r['verdict']} » (attendu : {', '.join(VERDICTS)})")
+        r["cles"] = [tuple(c) for c in json.loads(r["cles"])]
+        out.append(r)
+    return out
+
+
+# --- mesure -----------------------------------------------------------------------------------------
+
+def evaluer(ref: list[dict], preds: list[dict], colonne: str) -> dict:
+    """Compare les prédictions à ``colonne`` (« verdict » ou « hypothese »), par paire et par ligne. Un mouvement que le
+    code ne sort plus, ou sort en administratif sous un autre identifiant, vaut « aucun changement »."""
+    par_id = {p["id_mouvement"]: p for p in preds}
+    matrice: Counter = Counter()
+    r = Counter()
+    par_classe: dict[str, Counter] = defaultdict(Counter)
+    for ligne in ref:
+        attendu = ligne[colonne]
+        if not attendu:
+            continue
+        if attendu == INCERTAIN:
+            r["incertains"] += 1
+            continue
+        attendu = RIEN if attendu == "correction d'adresse" else attendu
+        obtenus = [(p["classe"], p["fiabilite"]) if (p := par_id.get(i)) else (RIEN, "sur") for i, _, _ in ligne["cles"]]
+        faux = [(c, f) for c, f in obtenus if c != attendu]
+        affirmes = [x for x in faux if x[1] != "a_verifier"]
+        r["paires"] += 1
+        r["lignes"] += len(obtenus)
+        r["paires_justes"] += not faux
+        r["lignes_justes"] += len(obtenus) - len(faux)
+        r["paires_affirmees"] += bool(affirmes)
+        r["lignes_affirmees"] += len(affirmes)
+        r["paires_a_verifier"] += any(f == "a_verifier" for _, f in obtenus)
+        obtenu = (faux or obtenus)[0][0]
+        matrice[attendu, obtenu] += 1
+        par_classe[attendu]["paires"] += 1
+        par_classe[attendu]["justes"] += not faux
+    return {**{k: r[k] for k in ("paires", "lignes", "paires_justes", "lignes_justes", "paires_affirmees", "lignes_affirmees",
+                                 "paires_a_verifier", "incertains")}, "matrice": matrice, "par_classe": dict(par_classe)}
+
+
+def _part(a: int, n: int) -> str:
+    return f"{a} sur {n} ({100 * a / n:.0f} %)" if n else "—"
+
+
+def _section(titre: str, resultats: dict[str, dict]) -> list[str]:
+    out = [f"### {titre}", "", "| Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |",
+           "| --- | --- | --- | --- | --- | --- |"]
+    for nom, r in resultats.items():
+        out.append(f"| {nom} | {_part(r['paires_justes'], r['paires'])} | {_part(r['lignes_justes'], r['lignes'])} | "
+                   f"{r['paires_affirmees']} | {r['lignes_affirmees']} | {r['paires_a_verifier']} |")
+    nom, r = list(resultats.items())[-1]
+    vues = [c for c in (*CLASSES, "arrivée") if any(c in k for k in r["matrice"])]
+    out += ["", f"Matrice de confusion, classement « {nom} », en paires (lignes : attendu ; colonnes : obtenu).", "",
+            "| Attendu | " + " | ".join(vues) + " | Justes |", "| --- " * (len(vues) + 2) + "|"]
+    for a in vues:
+        if a in r["par_classe"]:
+            c = r["par_classe"][a]
+            out.append(f"| {a} | " + " | ".join(str(r["matrice"][a, o] or "") for o in vues) + f" | {_part(c['justes'], c['paires'])} |")
+    return out + [""]
+
+
+def rapport(ref: list[dict], jeux: dict[str, list[dict]]) -> str:
+    """Note en Markdown : comptages seulement."""
+    n = len(ref)
+    humains = [l for l in ref if l["verdict"]]
+    sans_source = sum(not l["source_verification"] for l in humains if l["verdict"] != INCERTAIN)
+    etat = historique.etat_courant() or {}
+    out = ["# Justesse des mouvements", "",
+           f"Généré le {date_courte(date.today().isoformat())} par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. "
+           f"Historique du {date_courte(etat['premiere'])} au {date_courte(etat['derniere'])}. Comptages seulement ; le jeu nominatif est dans "
+           "`data/eval/` (non versionné)." if etat else "", "",
+           f"Jeu de référence : **{n} paires**, {sum(len(l['cles']) for l in ref)} lignes. Par zone : "
+           + ", ".join(f"{z} {c}" for z, c in Counter(l["type_zone"] for l in ref).most_common()) + ". Par mouvement affiché au départ : "
+           + ", ".join(f"{z} {c}" for z, c in Counter(l["mouvement"] for l in ref).most_common()) + ".", "",
+           f"Vérifiées à la main : **{len(humains)}** (dont {sum(l['verdict'] == INCERTAIN for l in humains)} incertaines, {sans_source} sans source). "
+           f"Avec une hypothèse de l'outil : {sum(bool(l['hypothese']) for l in ref)}.", "",
+           "« Erreur affirmée » : classement faux alors que la fiabilité est « sûr » ou « probable ». Les paires douteuses sont toutes dans le jeu, "
+           "pas les autres : ces taux ne sont **pas** ceux de l'export entier.", "", "## Résultats", ""]
+    if any(l["verdict"] not in (None, INCERTAIN) for l in ref):
+        out += _section("Verdicts humains", {k: evaluer(ref, p, "verdict") for k, p in jeux.items()})
+        communs = [l for l in humains if l["hypothese"] and l["verdict"] != INCERTAIN]
+        accord = sum((RIEN if l["hypothese"] == "correction d'adresse" else l["hypothese"])
+                     == (RIEN if l["verdict"] == "correction d'adresse" else l["verdict"]) for l in communs)
+        out += [f"Hypothèses confirmées par un humain : {_part(accord, len(communs))}.", ""]
+    else:
+        out += ["### Verdicts humains", "", "Aucun pour l'instant : **la justesse réelle n'est pas encore mesurée.**", ""]
+    out += _section("Hypothèses de l'outil (indicatif, pas une vérité)", {k: evaluer(ref, p, "hypothese") for k, p in jeux.items()})
+    return "\n".join(out).rstrip() + "\n"
+
+
+def run(*, prepare: bool = False, fige: str | None = None) -> list[Path]:
+    """``prepare`` : écrit le jeu à vérifier ; ``fige`` : garde le classement actuel sous ce nom. Puis la note."""
+    if not historique.courant():
+        raise ValueError("aucun historique publié")
+    ms = lire_mouvements()
+    ecrits = []
+    if prepare:
+        ecrits.append(preparer(ms))
+    if fige:
+        ecrits.append(figer(fige, ms))
+    if not reference().exists():
+        raise ValueError("pas de jeu de référence : lancer d'abord avec --preparer")
+    figees = [json.loads(p.read_text(encoding="utf-8")) for p in (dossier() / "predictions").glob("*.json")]
+    figees.sort(key=lambda j: (j["figees_le"], j["nom"]))
+    jeux = {f"{j['nom']} ({date_courte(j['figees_le'])})": j["lignes"] for j in figees}
+    jeux["code actuel"] = predictions(ms)
+    NOTE.write_text(rapport(lire_reference(reference()), jeux), encoding="utf-8")
+    return [*ecrits, NOTE]

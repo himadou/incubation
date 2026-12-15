@@ -1,0 +1,201 @@
+# Plan : améliorer le classement des mouvements (amélioration v2)
+
+Rédigé le 14/12/2026. **Décisions D1 à D5 prises par l'auteur le 14/12/2026, comme proposé en section 6. C1 : outil fait, verdicts à la main en attente.** Source : `docs/simulation-labo/personas/amelioration-v2.md`, appelée ci-dessous **la spec**. Ce document tient lieu du rapport demandé à son étape 0.
+
+Mesures faites en lecture seule sur la version d'historique du 14/12/2026 (23 extractions, du 19/11 au 14/12/2026), France entière. Comptages seulement, aucun nom de praticien. « Lignes à faire » : installation, reprise, nouveau lieu, équipe, départ, soit **193 lignes**. Les verdicts « correction » sont des **hypothèses** tirées des adresses, pas des vérifications.
+
+## 1. En bref
+
+- **La spec a raison sur le fond** : environ 10 des 68 déménagements « probables » ressemblent à de simples corrections d'adresse. Cela se corrige avec quelques règles, sans outil nouveau.
+- **Elle ne vise pas le plus gros défaut.** Pour prospecter, le manque principal est le téléphone : 47 lignes sur 193 ont un numéro (nouveau ou ancien cabinet). L'annuaire santé Ameli, déjà archivé, porterait ce nombre à **96**.
+- **Une erreur affirmée lui échappe** : « devient salarié », affiché « sûr », est faux dans les **11 cas sur 11** mesurés. Le praticien était déjà salarié à cet endroit ; il a seulement fermé son cabinet.
+- **Ameli est le meilleur second avis**, pas la BAN ni le téléphone. Il confirme des déménagements, en date d'autres d'avant notre historique, et confirme 41 des 160 arrivées aujourd'hui masquées.
+- **Pas de LLM.** Il resterait 4 paires d'adresses ambiguës en 25 jours pour toute la France, et un modèle n'a aucune information de plus que les règles pour les trancher.
+
+Ordre proposé : jeu de référence, règles d'adresse et texte des départs, recoupement Ameli, puis BAN réduite. Environ **6,5 à 9,5 jours** (hypothèse), hors vérifications à la main.
+
+## 2. État des lieux (étape 0 de la spec)
+
+| Brique demandée | Existe ? | Où |
+| --- | --- | --- |
+| Classement des événements | oui | `historique._CATEGORIE` et `_SOUS_TYPE` (bruts) ; `mouvements._rassembler` (une ligne par praticien) |
+| `fiabilite` | oui | `categories.fiabilite`, précisée par `mouvements._fiabilite` |
+| Normalisation d'adresse | oui, en **quatre versions** | `diff.NUMERO`, `historique._adresse_canonique`, `mouvements._rue`, `enrich/siret.split_address` (la seule qui développe les abréviations) |
+| Tolérance aux fautes de frappe | oui | `siret.address_match` (`difflib`, seuil 0,6), non utilisée pour les déménagements. `rapidfuzz` inutile |
+| « Adresse voisine » | oui | `mouvements._adresse_voisine` : même voie, même code postal, écart de 2 numéros au plus |
+| Géocodage | non | centres de communes seulement (`geo.py`) |
+| Recoupement Ameli | partiel | sert à trouver la commune (`Communes.resoudre`) ; pas à confirmer un mouvement |
+| Comparaison des téléphones | non | |
+| Source Sirene sur les mouvements | non | reste une piste, comme le dit la spec |
+| Cas vérifiés | partiel | 30 arrivées relues le 04/12/2026, dont **14 tranchées** et 16 incertaines ; 45 paires d'adresses relues à partir de résumés IA, pas d'une source primaire |
+| Tests | oui | `uv run pytest` : 193 réussis le 14/12/2026 |
+
+Lancement de l'export : `uv run prospection historique-export --commune 31555 --rayon 40`, ou la page Historique. Il lit toutes les extractions acceptées depuis le 19/11/2026. La spec citée dans le document existe, mais dans le sous-dossier `personas/` ; elle est déjà réalisée (`plan-export-historique-labo.md`, lots 1 à 3).
+
+## 3. Ce que disent les mesures
+
+### 3.1 Les 80 déménagements
+
+| Comparaison des deux adresses | Lignes | Paires | Classement proposé |
+| --- | --- | --- | --- |
+| Même numéro et même voie, à l'orthographe ou au bâtiment près | 5 | 4 | correction |
+| Lieu-dit complété, sans numéro | 2 | 2 | correction |
+| Même numéro et même voie, seul le code postal change | 4 | 2 | correction, si la commune est confirmée |
+| Même numéro, type de voie différent | 1 | 1 | correction, si la BAN la confirme |
+| Numéro ajouté à la même voie | 2 | 2 | correction |
+| Indice ajouté (« 11 » → « 11 bis ») | 2 | 2 | à vérifier |
+| Même voie, écart de 1 à 10 numéros | 9 | 2 | à vérifier |
+| Même voie, écart plus grand | 9 | 6 | déménagement, probable |
+| Autre voie ou autre commune | 46 | 33 | déménagement, probable |
+
+Donc 14 lignes sortiraient de « À faire » (10 « probables », 4 déjà « à vérifier »). Les 7 cas de la spec se retrouvent tous dans ce tableau avec le classement qu'elle attend.
+
+### 3.2 Les signaux de recoupement
+
+| Signal | Mesure | Conclusion |
+| --- | --- | --- |
+| Même téléphone avant et après | les deux numéros connus sur **2 lignes sur 80** (égaux les 2 fois) | gratuit, mais presque toujours muet |
+| Ameli, 55 lignes de vrai déménagement | nouvelle adresse seule au 14/12 : **28** ; ancienne seule : 17 ; les deux : 1 ; introuvable : 9 | confirme la moitié des lignes ; « ancienne seule » peut être un simple retard d'Ameli |
+| Ameli, 11 lignes ambiguës | **7 (un seul cabinet) étaient déjà à la nouvelle adresse le 09/11** ; 2 confirmées depuis ; 2 (indice ajouté) ont changé dans Ameli aussi, entre le 09/11 et le 14/12 | utile, à condition de comparer l'adresse **avec son indice** (`address_match` l'ignore) |
+| BAN (fichiers départementaux) | confirme le code postal de deux paires et le type de voie d'une troisième | utile dans peu de cas |
+
+### 3.3 Ce que la spec ne voit pas
+
+1. **Fraîcheur.** 13 des 66 lignes de déménagement restantes (vrais ou ambigus) étaient déjà à la nouvelle adresse, et plus à l'ancienne, dans Ameli le 09/11. Pour le labo, ce n'est pas une nouvelle. La date affichée est celle du RPPS.
+2. **Téléphones.**
+
+   | Zone, 40 km | Lignes à faire | Avec numéro du cabinet | Avec numéro, ancien cabinet compris |
+   | --- | --- | --- | --- |
+   | Toulouse | 9 | 0 | 1 |
+   | Argentan | 5 | 0 | 3 |
+   | Marseille | 15 | 1 | 1 |
+   | Besançon | 3 | 0 | 0 |
+
+   France : 47 sur 193 aujourd'hui, 96 avec Ameli.
+3. **Départs.** Outre « devient salarié », 9 des 21 praticiens partis « sans successeur » sont encore à la même adresse dans Ameli le 14/12. Retard d'Ameli ou faux départ : à vérifier, car ces lignes sont en tête du fichier.
+4. **Volume.** 160 arrivées sont masquées faute de preuve. Ameli en confirme **41** (absentes de l'adresse le 09/11, présentes le 14/12), soit 21 % de lignes utiles en plus. 8 autres y étaient déjà : à écarter.
+
+Limite commune : Ameli n'a pas de numéro RPPS. Le rapprochement se fait par prénom, nom et adresse ; c'est un indice, sensible aux homonymes.
+
+## 4. Où la spec est à corriger
+
+1. **« Ignorer le type de voie » est dangereux.** Dans une commune du jeu, la BAN connaît un 14 rue **et** un 14 place du même nom. Un type différent ne vaut correction que si la BAN ne connaît qu'une des deux adresses.
+2. **« Seul le code postal change » ne suffit pas.** Une route peut traverser deux communes avec les mêmes numéros. Il faut la même commune, ou le même identifiant BAN.
+3. **Trois cas manquent à la table** : numéro ajouté, bâtiment ajouté, lieu-dit complété (7 lignes).
+4. **« Proche » n'est pas défini.** Le seuil actuel est 2 ; un écart de 3 concerne un cabinet de 7 praticiens. Proposition : 10, à régler sur le jeu de référence.
+5. **Compter des lignes trompe.** 80 lignes ne font que 54 paires d'adresses. Les taux se calculent par **paire**, avec le nombre de lignes à côté.
+6. **« Sûr » change de sens.** Aujourd'hui : « lu tel quel dans le RPPS ». Spec : « deux sources concordent ». Voir la décision D2. La BAN ne compte pas comme source : elle dit qu'une adresse existe, pas que le praticien y est.
+7. **Zéro erreur sur 7 cas ne prouve rien.** Même sur 50 cas sans erreur, le taux réel peut encore atteindre environ 6 % (règle de trois).
+8. **Le jeu de référence contient des noms.** Le dépôt ne garde que des comptages : les lignes nominatives vont dans `data/eval/` (ignoré par git), pas dans `eval/`.
+9. **`id_mouvement` peut changer** quand une ligne passe en administratif : le code crée alors une ligne de cabinet, sans praticien. À corriger avant de mesurer, sinon l'avant / après ne se compare pas.
+10. **Le rôle du LLM se contredit** : il peut répondre « correction », mais n'a pas le droit de changer le type. De plus, les adresses indiquées sont des services distants (`services.demsforall.com`, OpenAI), pas un modèle local, et aucune image n'est à lire ici.
+
+## 5. Étapes
+
+### C1 — Jeu de référence et point de départ (1 à 1,5 jour, plus la relecture)
+
+1. `src/prospection/evaluation.py` et commande `prospection evaluer-mouvements` : plus cohérent avec le projet qu'un script isolé. Lignes nominatives dans `data/eval/`, résultats dans `plans/mesure-mouvements.md` (comptages).
+2. Colonnes de la spec, plus `id_paire`, `structure`, `jour`. `verifie_par` vaut `hypothese` ou `humain` ; **seul l'auteur écrit `humain`**.
+3. Liste à vérifier en **XLSX pré-rempli** (listes déroulantes, liens de recherche) avec un guide HTML. 60 paires environ : les 21 paires de correction ou de même voie, 15 vrais déménagements, 10 départs, 15 installations ou reprises, dans trois types de zone.
+4. Mesures : lignes justes par type, matrice de confusion, « à vérifier », **erreurs affirmées** ; `humain` et `hypothese` séparés.
+5. Stabiliser `id_mouvement`, puis figer le point de départ.
+
+Fin de l'étape : point de départ publié avant toute modification des règles.
+
+**Fait le 14/12/2026, sauf la relecture** : `evaluation.py`, commande `evaluer-mouvements`, jeu de **72 paires** (87 lignes), classement de départ figé (`data/eval/predictions/depart.json`), note `mesure-mouvements.md`. Écarts avec le texte ci-dessus :
+
+- 72 paires au lieu de 60 : toutes les paires douteuses et toutes celles d'Argentan et de Toulouse y sont d'office ;
+- pas de colonne `verifie_par` : une ligne est « humaine » si `verdict` est rempli, et l'outil n'y écrit jamais ;
+- les verdicts jugent aussi le classement figé : ils peuvent arriver après le début de C2 ;
+- `id_mouvement` n'est pas modifié : un mouvement disparu ou passé en administratif compte comme « aucun changement » ;
+- les 15 arrivées à relire sont laissées à C3.
+
+D'après les hypothèses seules (33 paires, **pas une vérité**) : 7 erreurs affirmées, soit 9 lignes.
+
+### C2 — Règles d'adresse et texte des départs (1,5 à 2 jours)
+
+1. `adresses.py` : une seule décomposition (numéro, indice, type, nom de voie, complément), reprise de `split_address`. Les autres usages (`diff`, `siret`) **ne changent pas** : la règle de `diff` n'a donné aucune voie discordante sur 57 successions.
+2. `comparer(avant, après)` → décision et nom de règle, d'après la table 3.1. Colonne technique `regle_classement` en fin de « Détail ».
+3. Appliquée dans `mouvements.py`. À la lecture de `historique.evenements()` aussi, si D3 est acceptée.
+4. Départs : distinguer « déjà salarié là » de « nouveau poste » dans `Devenir`. Texte : « ferme son cabinet ; reste salarié à … ».
+5. Tests avec des praticiens fictifs : la forme des 7 cas, la rue et la place homonymes, la route qui traverse deux communes.
+
+Résultat attendu : 11 lignes retirées et 11 textes de départ corrigés. Les 3 autres corrections attendent la BAN (C5).
+
+**Fait le 15/12/2026** : `adresses.py` (`decomposer`, `comparer`, `REGLES`), appliqué dans `mouvements.py` à tout déménagement et dans `historique.evenements()` (table temporaire `adresse_corrigee`, D3) ; colonne `regle_classement` (API, fin de « Détail ») ; `Devenir.salarie_deja`. 216 tests réussis. Écarts avec le texte ci-dessus, tirés des **20 premiers verdicts** de l'auteur (15 tranchés) :
+
+- même rue, autre numéro : « à vérifier » **quel que soit l'écart**, plus de seuil. Les verdicts contredisent la table 3.1 : des écarts de 2, 3, 19, 94 et 95 n'étaient pas des déménagements (renumérotation, agrandissement), un écart de 30 en était un ;
+- indice ajouté (« 11 » → « 11 bis ») : correction, pas « à vérifier » (2 verdicts sur 2) ;
+- code postal différent : toujours « à vérifier » ; la confirmation par la commune attend la BAN (C5) ;
+- aucun seuil de distance.
+
+Mesure (`plans/mesure-mouvements.md`) :
+
+| | Paires justes (verdicts humains) | Erreurs affirmées, lignes | Erreurs affirmées, paires |
+| --- | --- | --- | --- |
+| départ (14/12) | 4 sur 15 | 12 | 5 |
+| après C2 | 8 sur 15 | 0 | 0 |
+
+**Attention : les règles ont été réglées sur ces mêmes paires.** Ce résultat n'est pas une mesure indépendante ; il faut des verdicts sur d'autres paires (départs, reprises, et les lignes 22 à 72) pour la juger. France : 9 lignes de déménagement retirées (5 « probables », 4 « à vérifier »), 19 passent de « probable » à « à vérifier » ; 14 textes de départ disent désormais « reste salarié ». Les 7 paires « même rue, autre numéro » jugées sans changement restent dans « À faire » : seul un second avis (Ameli, C3) peut les trancher.
+
+### C3 — Ameli comme second avis (2 à 3 jours)
+
+1. `recoupement.py` : pour chaque mouvement, présence du praticien à l'ancienne et à la nouvelle adresse, dans le premier fichier Ameli et dans le dernier. Réutilise `enrich/ameli.py` ; homonymes au même code postal : aucun avis.
+2. Effets :
+
+   | Constat Ameli | Effet |
+   | --- | --- |
+   | Nouvelle adresse seule, absente du premier fichier | « confirmé par une seconde source » |
+   | Déjà à la nouvelle adresse dans le premier fichier | mention « en place avant le [date] », priorité abaissée |
+   | Ancienne adresse seule | pas de confirmation ; « à vérifier » si cela dure plus de 2 fichiers (hypothèse) |
+   | Départ, mais toujours à l'adresse | « à vérifier » |
+   | Arrivée absente puis présente | sort du masquage, « probable » |
+
+3. **À établir d'abord : Ameli est-il indépendant du RPPS ?** Plusieurs adresses ont changé dans les deux pendant la même période. Si l'un alimente l'autre, leur accord confirme une déclaration, pas un fait : la colonne dirait « aussi dans Ameli », pas « confirmé ».
+4. Interrupteur unique, comme `COMMUNE_AMELI`, tant que l'avocat n'a pas répondu.
+5. Relire à la main 15 des 41 arrivées confirmées avant de les afficher.
+
+Cette étape remplace le recalcul K0.3 prévu après le 19/12/2026.
+
+### C4 — Téléphones Ameli dans l'export (0,5 à 1 jour, **avocat avant tout envoi**)
+
+Le code existe pour le fichier client. Le brancher sur les mouvements, avec une colonne `telephone_source`. Version interne tout de suite ; version client seulement après l'avis de l'avocat. C'est l'étape qui rapporte le plus à la prospection.
+
+### C5 — BAN, réduite au nécessaire (1 à 1,5 jour)
+
+- Seulement pour : code postal changé, type de voie changé, commune inconnue (12 lignes à faire).
+- Service vérifié dans la documentation le 14/12/2026 : `https://data.geopf.fr/geocodage`, `POST /search/csv` (champ `data`, 50 Mo au plus), 50 requêtes par seconde et par adresse IP. [Documentation IGN](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/), [openapi](https://data.geopf.fr/geocodage/openapi.yaml). Le service lui-même **n'a pas été appelé** : à tester en début d'étape.
+- Adresses seules envoyées, résultats en cache dans `data/cache/ban/`. Sans réseau : [fichiers par département](https://adresse.data.gouv.fr/data/ban/adresses/latest/csv), testés ici.
+- Distance en mètres donnée comme information, jamais comme critère, comme le demande la spec.
+
+### C6 — Mesure finale (0,5 jour)
+
+Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README (les deux langues), `CLAUDE.md`, `projet.md` (nouvelle version).
+
+**LLM : non retenu.** Le critère de la spec est de 5 % de lignes ambiguës. Après C2 et C5, il en reste 11 sur 179 (6 %), mais cela ne fait que **4 paires**, et Ameli renseigne ces 11 lignes : les dates de changement y sont lisibles, ce qu'un LLM ne saurait pas. À rouvrir seulement si C6 montre plus de 20 paires ambiguës par mois (hypothèse).
+
+| Étape | Effet pour le labo | Dépend de |
+| --- | --- | --- |
+| C1 | aucun, mais rend la suite vérifiable | votre relecture |
+| C2 | moins de fausses pistes | C1 |
+| C3 | lignes confirmées, plus récentes, plus nombreuses | C1, D1 |
+| C4 | deux fois plus de lignes joignables | avocat pour la version client |
+| C5 | quelques cas de plus, communes manquantes | C2 |
+| C6 | bilan | toutes |
+
+## 6. Décisions (prises le 14/12/2026, comme proposé)
+
+| N° | Question | Proposition |
+| --- | --- | --- |
+| **D1** | Se servir d'Ameli comme second avis avant l'accord de l'avocat ? | Oui en interne ; en version client, désactivé jusqu'à sa réponse |
+| **D2** | Sens de « sûr » | Garder les trois valeurs et leur sens ; ajouter une colonne « confirmé par » (Ameli). Cette colonne visible est à valider |
+| **D3** | Appliquer les corrections d'adresse à toutes les pages (fichier client, zone active de Recrutement) ? | Oui, comme décidé le 14/12 pour les adresses réécrites |
+| **D4** | Afficher les arrivées confirmées par Ameli ? | Oui, après relecture de 15 cas |
+| **D5** | Abandonner l'étape LLM ? | Oui |
+
+## 7. Limites
+
+- 25 jours d'historique et 4 fichiers Ameli : les proportions bougeront.
+- Aucun verdict « correction » n'a été vérifié sur le terrain. C'est le rôle de C1.
+- Un meilleur classement ne crée pas de volume : 9 lignes autour de Toulouse, 5 autour d'Argentan en 25 jours. Seule l'ouverture des arrivées (C3) en ajoute.
+- La spec vient d'une relecture et d'une simulation. **Montrer le fichier à de vrais labos reste prioritaire** ; C1, C2 et C4 suffisent pour cela.

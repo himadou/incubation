@@ -219,6 +219,18 @@ def cmd_mesure_classification(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluer_mouvements(args: argparse.Namespace) -> int:
+    from . import evaluation
+
+    try:
+        for p in evaluation.run(prepare=args.preparer, fige=args.figer):
+            log.info("Écrit : %s", p)
+    except (ValueError, FileExistsError) as e:
+        log.error("%s", e)
+        return 1
+    return 0
+
+
 def cmd_a_completer(args: argparse.Namespace) -> int:
     from . import completer, fichier
 
@@ -475,6 +487,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("mesure-classification",
                        help="Classification (plan K0) : adresses, volume par labo, arrivées, Ameli -> plans/mesure-classification.md")
     p.set_defaults(func=cmd_mesure_classification)
+
+    p = sub.add_parser("evaluer-mouvements",
+                       help="Justesse des mouvements face au jeu vérifié à la main -> plans/mesure-mouvements.md")
+    p.add_argument("--preparer", action="store_true", help="écrire le jeu à vérifier (data/eval/), s'il n'existe pas")
+    p.add_argument("--figer", metavar="NOM", help="garder le classement actuel sous ce nom, pour comparer plus tard")
+    p.set_defaults(func=cmd_evaluer_mouvements)
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)

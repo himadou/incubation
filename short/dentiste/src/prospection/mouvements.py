@@ -35,7 +35,7 @@ import logging
 import re
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -43,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import categories, geo, historique, opposition
+from . import adresses, categories, geo, historique, opposition
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -287,7 +287,8 @@ class _Opposition:
 class Devenir:
     """Ce que fait un praticien à l'extraction où la disparition de son cabinet est constatée, d'après toutes ses
     lignes de dentiste. ``nouvelles`` : cabinets libéraux où il n'était pas à la dernière présence ; ``connues`` : ceux
-    où il exerçait déjà. Un lieu est un dictionnaire de ``_CHAMPS``."""
+    où il exerçait déjà ; de même ``salarie`` (nouveau poste salarié) et ``salarie_deja`` (poste qu'il occupait déjà :
+    il ferme son cabinet et le garde). Un lieu est un dictionnaire de ``_CHAMPS``."""
     rpps: str
     decideur: bool
     nouvelles: list[dict]
@@ -295,6 +296,11 @@ class Devenir:
     salarie: list[dict]
     autre: list[dict]
     inscrit: bool             # a encore au moins une ligne au RPPS
+    salarie_deja: list[dict] = field(default_factory=list)
+
+    @property
+    def salaries(self) -> list[dict]:
+        return [*self.salarie, *self.salarie_deja]
 
 
 def _lieu_activite(ligne: tuple) -> dict:
@@ -336,8 +342,9 @@ def _devenirs(version: str, _modifie: int) -> dict[tuple[str, str], list[Devenir
                         r, r in (s["rpps_decideurs"] or []),
                         nouvelles=lieux(lambda l: l[1] == "L" and (r, l[2]) not in deja),
                         connues=lieux(lambda l: l[1] == "L" and (r, l[2]) in deja),
-                        salarie=lieux(lambda l: l[1] == "S"), autre=lieux(lambda l: l[1] not in ("L", "S")),
-                        inscrit=bool(ls)))
+                        salarie=lieux(lambda l: l[1] == "S" and (r, l[2]) not in deja),
+                        autre=lieux(lambda l: l[1] not in ("L", "S")), inscrit=bool(ls),
+                        salarie_deja=lieux(lambda l: l[1] == "S" and (r, l[2]) in deja)))
     finally:
         con.close()
     return out
@@ -348,7 +355,13 @@ def _devenirs(version: str, _modifie: int) -> dict[tuple[str, str], list[Devenir
 FENETRE = 3                      # extractions, comme ``lien_evenement`` (hypothèse)
 # événements répartis par praticien ; l'ordre dit lequel décrit le mieux un mouvement qui en réunit plusieurs
 ORDRE_TYPES = ("demenage", "apparu", "praticien_nouveau", "arrivee")
-ECART_VOISIN = 2                 # « 23 → 21 » : numéros voisins, possible correction d'adresse
+# règles d'adresse « à vérifier » (``adresses.REGLES``) : ce que la ligne dit au labo
+DOUTES = {
+    "meme_voie_autre_numero": "même rue, autre numéro : peut-être une renumérotation ou une correction d'adresse",
+    "type_de_voie_different": "même numéro, type de voie différent : peut-être une correction d'adresse",
+    "type_et_numero_differents": "même nom de voie, type et numéro différents : peut-être une correction d'adresse",
+    "code_postal_seul": "même adresse, autre code postal : peut-être une correction d'adresse",
+}
 
 
 @dataclass
@@ -362,17 +375,13 @@ class _Mouvement:
     avant: dict | None = None
     devenirs: tuple[Devenir, ...] = ()
     disparu: dict | None = None  # disparition du cabinet quitté
+    regle: str | None = None     # règle d'adresse d'un déménagement (``adresses.comparer``)
 
 
 def _avant(e: dict) -> str | None:
     """Structure d'où vient l'événement. Pour un départ, ``id_ancien_cabinet`` est le **successeur** : pas d'ancien
     cabinet, la ligne est elle-même celle du cabinet quitté."""
     return None if e["type"] == "disparu" else e.get("id_ancien_cabinet")
-
-
-def _numero(adresse: str | None) -> int | None:
-    m = re.match(r"\s*(\d+)", adresse or "")
-    return int(m[1]) if m else None
 
 
 def _meme_adresse(a: dict, b: dict) -> bool:
@@ -386,20 +395,11 @@ def _meme_adresse(a: dict, b: dict) -> bool:
     return cle(a) == cle(b) if cle(a) and cle(b) else _alnum(a["adresse"]) == _alnum(b["adresse"])
 
 
-def _adresse_reecrite(a: dict | None, b: dict) -> bool:
-    """Même adresse écrite autrement par l'ANS (« 118 B » -> « 118 BIS », espace en double) : pas un déménagement."""
-    def cle(x):
-        m = re.match(r"\s*(\d+)\s*(BIS|TER|QUATER|[A-Z])?\b", unicodedata.normalize("NFKD", x["adresse"] or "").upper())
-        indice = {"BIS": "B", "TER": "T", "QUATER": "Q"}.get(m[2], m[2]) if m else None
-        return x["code_postal"], m[1] if m else None, indice, _rue(x["adresse"])
-    return bool(a and _rue(a["adresse"])) and cle(a) == cle(b)
-
-
-def _adresse_voisine(a: dict | None, b: dict) -> bool:
-    if not a or a["code_postal"] != b["code_postal"] or not _rue(a["adresse"]) or _rue(a["adresse"]) != _rue(b["adresse"]):
-        return False
-    n, m = _numero(a["adresse"]), _numero(b["adresse"])
-    return n is None or m is None or abs(n - m) <= ECART_VOISIN      # numéro ajouté ou retiré : la même rue, au mieux
+def _regle_adresse(a: dict | None, b: dict) -> tuple[str, str] | None:
+    """(décision, règle) d'``adresses.comparer`` pour un déménagement de ``a`` vers ``b`` ; None sans ancienne adresse."""
+    if not a:
+        return None
+    return adresses.comparer(a["adresse"], a["code_postal"], b["adresse"], b["code_postal"])
 
 
 def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple[str, str], dict],
@@ -423,8 +423,9 @@ def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple
             continue             # une succession à une autre adresse est déjà dite par son déménagement
         s = ici(e)
         avant = structures.get(_avant(e) or "") or veille.get((str(e["jour_precedent"]), e["id_structure"]))
-        if e["type"] == "demenage" and e["categorie"] != "administratif" and _adresse_reecrite(avant, s):
-            out.append(_Mouvement(None, [e], e, "administratif", "administratif", s, avant))
+        if (e["type"] == "demenage" and e["categorie"] != "administratif"
+                and ((r := _regle_adresse(avant, s)) or ("",))[0] == adresses.CORRECTION):
+            out.append(_Mouvement(None, [e], e, "administratif", "administratif", s, avant, regle=r[1]))
             continue
         qui: list[str | None] = [None]
         if e["categorie"] != "administratif" and e["type"] in ORDRE_TYPES:
@@ -476,7 +477,7 @@ def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple
             if m.sous_type == "arrivee" and _meme_adresse(m.ici, s):
                 m.categorie = m.sous_type = "administratif"      # son cabinet continue sur place, sous un autre identifiant
             elif (m.sous_type == "arrivee" and dv.decideur and not dv.nouvelles
-                  and m.ici["id_structure"] in {x["id_structure"] for x in dv.salarie}):
+                  and m.ici["id_structure"] in {x["id_structure"] for x in dv.salaries}):
                 # titulaire devenu salarié : son cabinet ferme, il ne s'installe pas ailleurs
                 m.e, m.categorie, m.sous_type, m.ici, m.avant = e, "depart", e["sous_type"], s, None
                 continue
@@ -499,14 +500,22 @@ def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple
             elif r and dvs[0].connues and e["sous_type"] != "avec_successeur":
                 m.sous_type = "autre_site"
             out.append(m)
+    # tout déménagement, qu'il vienne d'un événement ou d'une disparition rapprochée, compare ses deux adresses
+    for m in out:
+        if m.regle is None and m.e["type"] == "demenage" and m.sous_type == "administratif":
+            m.regle = (_regle_adresse(m.avant, m.ici) or (None, None))[1]      # déjà écarté par ``historique``
+        elif m.sous_type == "demenage" and (r := _regle_adresse(m.avant, m.ici)):
+            m.regle = r[1]
+            if r[0] == adresses.CORRECTION:
+                m.categorie = m.sous_type = "administratif"
     return out
 
 
-def _fiabilite(m: _Mouvement, commune_connue: bool, voisine: bool) -> str:
-    if m.sous_type != "administratif" and (voisine or not commune_connue):
+def _fiabilite(m: _Mouvement, commune_connue: bool, douteuse: bool) -> str:
+    if m.sous_type != "administratif" and (douteuse or not commune_connue):
         return "a_verifier"
     if m.sous_type == "sans_successeur" and m.devenirs:
-        if any(not (d.nouvelles or d.connues or d.salarie) and (d.inscrit or d.autre) for d in m.devenirs):
+        if any(not (d.nouvelles or d.connues or d.salaries) and (d.inscrit or d.autre) for d in m.devenirs):
             return "a_verifier"                   # lieu d'exercice inconnu
         return "sur" if all(d.inscrit for d in m.devenirs) else "probable"      # cessation : une seule source
     return categories.fiabilite(m.sous_type, "" if m.sous_type != "arrivee" else "arrivee", m.e["detail"])
@@ -621,11 +630,13 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             return f"{nom} ferme ce cabinet et continue à " + " ; ".join(f"{cabinet(x)}{km(x)}" for x in dv.connues)
         if dv.salarie:
             return f"{nom} devient salarié ({cabinet(dv.salarie[0])}{km(dv.salarie[0])})"
+        if dv.salarie_deja:      # salarié là avant la fermeture : rien de nouveau de ce côté
+            return f"{nom} ferme son cabinet ; reste salarié à {cabinet(dv.salarie_deja[0])}{km(dv.salarie_deja[0])}"
         if dv.autre:
             return f"{nom} exerce autrement ({cabinet(dv.autre[0])}{km(dv.autre[0])})"
         return f"{nom} : lieu d'exercice non indiqué" if dv.inscrit else f"{nom} n'exerce plus (raison non précisée)"
 
-    def detail(m: _Mouvement, ici: dict, entrant: bool, voisine: bool) -> str:
+    def detail(m: _Mouvement, ici: dict, entrant: bool, douteuse: bool) -> str:
         nom = praticien(m.rpps) if m.rpps else "Le cabinet"
         ajouts = []
         if m.sous_type == "hors_zone":
@@ -654,11 +665,11 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
                 and (repreneurs := [x for x in s["rpps_decideurs"] or [] if x != m.rpps])):
             ajouts.append("à la même adresse, au même moment : " + ", ".join(noms.get(x, "un confrère") for x in repreneurs)
                           + " (reprise probable)")
-        if voisine:
-            ajouts.append("adresse voisine : possible correction")
+        if douteuse:
+            ajouts.append(DOUTES[m.regle])
         return " ; ".join([t, *ajouts])
 
-    def action(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, voisine: bool, oppose: bool) -> str:
+    def action(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, douteuse: bool, oppose: bool) -> str:
         """Phrase de ``categories.ACTIONS`` remplie pour cette ligne ; jamais de numéro RPPS, même en version interne."""
         if oppose:
             return categories.ACTION_OPPOSITION
@@ -674,14 +685,14 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         destination = successeur = ""
         if m.categorie == "depart" and m.rpps and m.devenirs:
             dv = m.devenirs[0]
-            destination = next((cabinet(x) for x in (*dv.connues, *dv.salarie)), "")
+            destination = next((cabinet(x) for x in (*dv.connues, *dv.salaries)), "")
         if m.sous_type == "avec_successeur":
             s = structures.get((m.disparu or m.e)["id_ancien_cabinet"] or "")
             successeur = " et le ".join(noms[x] for x in (s or {}).get("rpps_decideurs") or [] if x in noms and x != m.rpps)
             successeur = f"son successeur, le {successeur}" if successeur else "son successeur"
         cas = ("entrant" if entrant else "suivi" if destination and m.sous_type in ("autre_site", "sans_successeur")
                else "sans_successeur" if m.sous_type == "autre_site" else m.sous_type)
-        return (categories.ACTION_VOISINE if voisine else "") + categories.ACTIONS[cas].format(
+        return (categories.ACTION_VOISINE if douteuse else "") + categories.ACTIONS[cas].format(
             joindre=joindre, adresse=adresse, au_adresse=au, destination=destination, successeur=successeur)
 
     out, retires = [], 0
@@ -714,8 +725,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             retires += 1
             continue
         cat, st = categories.SOUS_TYPES[m.sous_type]
-        voisine = m.sous_type == "demenage" and _adresse_voisine(m.avant, m.ici)
-        fiabilite = _fiabilite(m, ici["commune"] is not None, voisine)
+        douteuse = m.sous_type in ("demenage", "hors_zone") and m.regle in DOUTES
+        fiabilite = _fiabilite(m, ici["commune"] is not None, douteuse)
         tel = national(m.ici["telephone_rpps"])
         info = None
         if not tel:
@@ -746,10 +757,12 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "praticien": " ; ".join(noms.get(r, "praticien (nom non trouvé)") for r in qui) or None,
             "telephone": tel, "telephone_info": info,
             "ancien_cabinet": cabinet(m.avant) if m.avant else None,
+            "ancienne_adresse": _propre(m.avant["adresse"]) or None if m.avant else None,
+            "ancien_code_postal": m.avant["code_postal"] if m.avant else None,
             "telephone_ancien_cabinet": national(m.avant["telephone_rpps"]) if m.avant else None,
-            "detail": detail(m, ici, entrant, voisine),
-            "action": action(m, ici["adresse"], tel, entrant, voisine, oppose),
-            "opposition": oppose, "rpps": m.rpps if interne else None,
+            "detail": detail(m, ici, entrant, douteuse),
+            "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
+            "opposition": oppose, "rpps": m.rpps if interne else None, "regle_classement": m.regle,
         })
     nb = Counter(x["lieu"] for x in out)
     for x in out:

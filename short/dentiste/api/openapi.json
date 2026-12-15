@@ -7514,6 +7514,18 @@
             "title": "Opposition",
             "description": "praticien ou cabinet dans la liste d'opposition : ne pas contacter",
             "default": false
+          },
+          "regle_classement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regle Classement",
+            "description": "règle d'adresse d'un déménagement (adresses.REGLES) : correction, à vérifier ou déménagement"
           }
         },
         "type": "object",

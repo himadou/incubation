@@ -288,6 +288,8 @@ class Mouvement(BaseModel):
     etablissement: str | None = None
     statut_structure: str | None = None
     opposition: bool = Field(False, description="praticien ou cabinet dans la liste d'opposition : ne pas contacter")
+    regle_classement: str | None = Field(None, description="règle d'adresse d'un déménagement (adresses.REGLES) : "
+                                         "correction, à vérifier ou déménagement")
 
 
 class RequeteMouvements(FiltresMouvements):
