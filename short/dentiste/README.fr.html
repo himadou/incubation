@@ -1247,7 +1247,10 @@ changent pas ; <code>mouvements.TELEPHONES_COMPLETES</code>) ;
 <code>telephone_source</code> dit d’où il vient (« RPPS », ou la source
 et sa date) et « Lisez-moi » compte les numéros complétés ;
 <code>telephone_info</code> dit pourquoi il manque ;
-<code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
+<code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code> (son
+dernier numéro au RPPS, sinon le numéro complété quand l’ancien cabinet
+est encore au périmètre, jamais pour un déménagement sur place) et
+<code>telephone_ancien_cabinet_source</code>.</li>
 <li><strong>Un praticien, un déplacement, une ligne</strong> : les
 événements RPPS qui décrivent le même déplacement sont réunis (même
 praticien, à 3 extractions près). Un cabinet de deux titulaires qui

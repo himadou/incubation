@@ -45,7 +45,9 @@ _TELEPHONE = ("Numéro du cabinet : celui du registre, sinon un numéro complét
               "manuelle) ; « telephone_source » dit d'où il vient. Absent, « telephone_info » dit pourquoi.")
 _TEL_SOURCE = ("D'où vient le numéro : « RPPS » (registre public), sinon la source et sa date. À citer si la personne "
                "demande d'où vous tenez ses coordonnées.")
-_ANCIEN_TEL = "Dernier numéro connu de l'ancien cabinet."
+_ANCIEN_TEL = ("Numéro de l'ancien cabinet : le dernier inscrit au registre, sinon un numéro complété (annuaire santé "
+               "Ameli, vérification manuelle) ; « telephone_ancien_cabinet_source » dit d'où il vient.")
+_ANCIEN_SOURCE = "D'où vient le numéro de l'ancien cabinet : « RPPS », sinon la source et sa date."
 _DISTANCE = ("À vol d'oiseau, entre centres de communes, jusqu'à l'adresse actuelle. Commune inconnue : jusqu'au centre du "
              "code postal, donc approximative.")
 _ID = "Colonne masquée. Identifiant stable d'un mouvement, le même d'un fichier à l'autre : pour retrouver vos notes."
@@ -63,6 +65,8 @@ A_FAIRE = (
     Colonne("telephone_source", "telephone_source", _TEL_SOURCE, largeur=24),
     Colonne("telephone_info", "telephone_info", "Pourquoi le numéro manque.", largeur=20),
     Colonne("telephone_ancien_cabinet", "telephone_ancien_cabinet", _ANCIEN_TEL, largeur=18, defaut=False),
+    Colonne("telephone_ancien_cabinet_source", "telephone_ancien_cabinet_source", _ANCIEN_SOURCE, largeur=24,
+            defaut=False),
     Colonne("action", "action", "Ce que vous pouvez faire pour cette ligne, selon que le cabinet est votre client ou non.",
             largeur=58),
     Colonne("votre_client", None, "À remplir par vous : le fichier ne sait pas qui sont vos clients.", "votre client ?", 14),
@@ -97,6 +101,7 @@ DETAIL = (
     Colonne("telephone_info", "telephone_info", largeur=22),
     Colonne("ancien_cabinet", "ancien_cabinet", largeur=45),
     Colonne("telephone_ancien_cabinet", "telephone_ancien_cabinet", _ANCIEN_TEL, largeur=20),
+    Colonne("telephone_ancien_cabinet_source", "telephone_ancien_cabinet_source", _ANCIEN_SOURCE, largeur=30),
     Colonne("fiabilite", "fiabilite_libelle", _FIABILITE, obligatoire=True),
     Colonne("detail", "detail", "Ce que montre le registre, en clair.", largeur=60),
     Colonne("nb_evenements_lieu", "nb_evenements_lieu", "Mouvements de la même commune (sinon du même code postal) dans ce "
@@ -307,7 +312,8 @@ def exporter(config: ConfigExport | None = None, *, oppositions: Iterable[Path |
                     "vérifier à la main")
     else:
         opp = f"{r['retires_opposition']} ligne(s) retirée(s) : personnes qui ont refusé d'être contactées"
-    completes = [m["telephone_source"] for m in lignes if m["telephone_source"] not in (None, "RPPS")]
+    completes = [s for m in lignes for s in (m["telephone_source"], m["telephone_ancien_cabinet_source"])
+                 if s not in (None, "RPPS")]
     aides, vues = [], set()
     for c in (*(cols_a_faire if config.a_faire else ()), *cols_detail):
         if c.aide and c.code not in vues:

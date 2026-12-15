@@ -7397,6 +7397,18 @@
             ],
             "title": "Telephone Ancien Cabinet"
           },
+          "telephone_ancien_cabinet_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Ancien Cabinet Source",
+            "description": "« RPPS », sinon la source du numéro complété de l'ancien cabinet et sa date"
+          },
           "detail": {
             "type": "string",
             "title": "Detail",

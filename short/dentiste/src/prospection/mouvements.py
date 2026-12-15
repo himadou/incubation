@@ -594,6 +594,18 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     # téléphones de la correction gratuite (C4) : Ameli, même site, vérification manuelle ; les deux versions
     completes = telephones.livres() if TELEPHONES_COMPLETES else {}
 
+    def ancien_tel(m: _Mouvement) -> tuple[str | None, str | None]:
+        """(numéro, source) de l'ancien cabinet : celui du registre à sa dernière présence, sinon le numéro complété
+        s'il est encore au périmètre (C4). Même identifiant que le cabinet actuel (déménagement sur place) : le numéro
+        complété est celui de la nouvelle adresse, jamais repris ici."""
+        if not m.avant:
+            return None, None
+        if tel := national(m.avant["telephone_rpps"]):
+            return tel, telephones.SOURCE_RPPS
+        if m.avant["id_structure"] != m.ici["id_structure"] and (x := completes.get(m.avant["id_structure"] or "")):
+            return x[0], x[1]
+        return None, None
+
     def praticien(numero: str) -> str:
         nom = noms.get(numero)
         if interne:
@@ -685,7 +697,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         au = f"au {adresse}" if adresse[:1].isdigit() else f"à l'adresse {adresse}"
         nom = noms.get(m.rpps or "")
         rs = _propre(m.ici["raison_sociale"] or m.ici["enseigne"])
-        ancien = national(m.avant["telephone_rpps"]) if m.avant and m.sous_type == "demenage" else None
+        ancien = ancien_tel(m)[0] if m.sous_type == "demenage" else None
         if tel:
             joindre = f"appeler {f'le {nom}' if nom else rs or 'le cabinet'} au {tel}"
         else:
@@ -744,6 +756,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         fiabilite, priorite = recoupement.effet(av, fiabilite, st.priorite)
         tel = national(m.ici["telephone_rpps"])
         tel_source = telephones.SOURCE_RPPS if tel else None
+        tel_ancien, tel_ancien_source = ancien_tel(m)
         if not tel and (x := completes.get(m.ici["id_structure"])):
             tel, tel_source = x[0], x[1]
         info = None
@@ -777,7 +790,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "ancien_cabinet": cabinet(m.avant) if m.avant else None,
             "ancienne_adresse": _propre(m.avant["adresse"]) or None if m.avant else None,
             "ancien_code_postal": m.avant["code_postal"] if m.avant else None,
-            "telephone_ancien_cabinet": national(m.avant["telephone_rpps"]) if m.avant else None,
+            "telephone_ancien_cabinet": tel_ancien, "telephone_ancien_cabinet_source": tel_ancien_source,
             "detail": detail(m, ici, entrant, douteuse) + (f" ; Ameli : {av.texte}" if av else ""),
             "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
             "opposition": oppose, "rpps": m.rpps, "regle_classement": m.regle,

@@ -274,6 +274,8 @@ class Mouvement(BaseModel):
     telephone_info: str | None = Field(None, description="pourquoi le téléphone manque")
     ancien_cabinet: str | None = None
     telephone_ancien_cabinet: str | None = None
+    telephone_ancien_cabinet_source: str | None = Field(None, description="« RPPS », sinon la source du numéro complété "
+                                                                          "de l'ancien cabinet et sa date")
     detail: str = ""
     categorie: CategorieEvenement
     categorie_libelle: str

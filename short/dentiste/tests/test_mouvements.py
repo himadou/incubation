@@ -514,3 +514,25 @@ def test_export_sans_filtre_masque_les_arrivees_a_confirmer(env):
     assert "arrivee" not in ConfigExport().arguments()["categories_"]
     assert ConfigExport(categorie=["arrivee"]).arguments()["categories_"] == ["arrivee"]
     assert ConfigExport(sous_type=["arrivee"]).arguments()["categories_"] is None
+
+
+def test_telephone_ancien_cabinet_complete(tmp_path, monkeypatch):
+    """L'ancien cabinet sans numéro au registre reçoit le numéro complété, avec sa source ; jamais pour un
+    déménagement sur place (même identifiant : le numéro complété est celui de la nouvelle adresse)."""
+    from prospection import telephones
+
+    def sans_numero(c):
+        return (*c[:5], None, *c[6:])
+    avant = [C(10, "11 rue Stable", [10], {4: "L"}),
+             *(sans_numero(x) if x[0] in (S(50), S(70)) else x for x in AVANT)]
+    apres = [sans_numero(x) if x[0] == S(70) else x for x in APRES]
+    batir(tmp_path, monkeypatch, {j: avant if i == 0 else apres for i, j in enumerate(JOURS)})
+    source = "Annuaire santé Ameli (CNAM) – extraction du 14/12/2026"
+    monkeypatch.setattr(telephones, "livres", lambda: {S(50): ("02 33 44 55 66", source, "ameli"),
+                                                       S(70): ("02 33 77 88 99", source, "ameli")})
+    m = par_nom(mouvements.lister())
+    denis = m["Dr Denis ROUX"][0]                       # 9 rue E (cabinet 50, fermé) → 2 rue B (cabinet 21)
+    assert (denis["telephone_ancien_cabinet"], denis["telephone_ancien_cabinet_source"]) == ("02 33 44 55 66", source)
+    farid = m["Dr Farid NOIR"][0]                       # sur place : même cabinet 70
+    assert farid["telephone"] == "02 33 77 88 99" and farid["telephone_ancien_cabinet"] is None
+    assert m["Dr Anne-Lise DURAND"][0]["telephone_ancien_cabinet_source"] in (None, "RPPS")

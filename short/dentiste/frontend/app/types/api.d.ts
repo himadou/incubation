@@ -1985,6 +1985,11 @@ export interface components {
             /** Telephone Ancien Cabinet */
             telephone_ancien_cabinet?: string | null;
             /**
+             * Telephone Ancien Cabinet Source
+             * @description « RPPS », sinon la source du numéro complété de l'ancien cabinet et sa date
+             */
+            telephone_ancien_cabinet_source?: string | null;
+            /**
              * Detail
              * @default
              */
