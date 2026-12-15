@@ -31,7 +31,7 @@ import duckdb
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from . import DATA_DIR, PROJECT_ROOT, historique, mouvements
+from . import DATA_DIR, PROJECT_ROOT, categories, historique, mouvements
 from .enrich.siret import address_match, split_address
 from .export import add_table_sheet, date_courte
 from .ingest import ameli
@@ -73,7 +73,7 @@ def classe(m: dict) -> str | None:
     """Classe évaluée d'une ligne de ``mouvements.lister`` ; None pour les arrivées, vérifiées à part (C3)."""
     if m["categorie"] == "nouveau_lieu":
         return "deuxième site" if m["sous_type"] == "deuxieme_site" else "déménagement"
-    if m["categorie"] == "arrivee":
+    if m["categorie"] == "arrivee" or m["sous_type"] == "arrivee_ameli":     # arrivée, même sortie du masquage (C3)
         return None
     return _PAR_CATEGORIE.get(m["categorie"], RIEN)
 
@@ -427,8 +427,82 @@ def rapport(ref: list[dict], jeux: dict[str, list[dict]]) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def run(*, prepare: bool = False, fige: str | None = None) -> list[Path]:
-    """``prepare`` : écrit le jeu à vérifier ; ``fige`` : garde le classement actuel sous ce nom. Puis la note."""
+BILAN = PROJECT_ROOT / "plans" / "bilan-classement-v2.md"
+HORS_UTILES = ("administratif", "contact", "arrivee")     # hors « À faire » : écritures, contacts, arrivées masquées
+
+
+def _utile(m: dict) -> bool:
+    return m["categorie"] not in HORS_UTILES
+
+
+def bilan(ms: list[dict], ref: list[dict] | None = None) -> Path:
+    """Mesure finale du plan d'amélioration v2 (C6) : classement de départ figé face au code actuel, sur les mêmes
+    extractions ; lignes joignables ; ce qui reste ambigu. Comptages seulement."""
+    depart = json.loads((dossier() / "predictions" / "depart.json").read_text(encoding="utf-8"))
+    fin = depart["derniere_extraction"]
+    meme = [m for m in ms if str(m["jour"]) <= fin]
+    avant = Counter(p["classe"] for p in depart["lignes"])
+    apres = Counter(classe(m) or "arrivée" for m in meme)
+    affichees = Counter(m["sous_type"] == "arrivee_ameli" for m in meme if (classe(m) or "arrivée") == "arrivée")
+    fa = Counter(p["fiabilite"] for p in depart["lignes"] if p["classe"] not in (RIEN, "arrivée"))
+    fb = Counter(m["fiabilite"] for m in meme if (classe(m) or "arrivée") not in (RIEN, "arrivée"))
+    lignes = [
+        "# Bilan du plan d'amélioration du classement (v2)", "",
+        f"Généré par `prospection evaluer-mouvements --bilan` (plan `plans/plan-amelioration-classement-v2.md`, C6), le "
+        f"{date_courte(date.today().isoformat())}. France entière, administratif compris. Comparaison sur les mêmes "
+        f"extractions : classement de départ figé le {date_courte(depart['figees_le'])} (dernière extraction "
+        f"{date_courte(fin)}) face au code actuel, mouvements publiés jusqu'au {date_courte(fin)}. Comptages seulement.", "",
+        "## Mouvements par classe", "", "| Classe | Départ | Code actuel |", "| --- | --- | --- |"]
+    for c in (*CLASSES, "arrivée"):
+        lignes.append(f"| {c} | {avant.get(c, 0)} | {apres.get(c, 0)} |")
+    lignes += ["", f"Arrivées : {affichees[True]} affichées (vues aussi dans Ameli, « à vérifier »), {affichees[False]} "
+               "restent masquées ; au départ, toutes l'étaient.", "",
+               "## Fiabilité des changements (hors « aucun changement » et arrivées)", "",
+               "| Fiabilité | Départ | Code actuel |", "| --- | --- | --- |"]
+    for f in ("sur", "probable", "a_verifier"):
+        lignes.append(f"| {categories.FIABILITES[f][0]} | {fa.get(f, 0)} | {fb.get(f, 0)} |")
+    utiles = [m for m in ms if _utile(m)]
+    joignables = Counter()
+    for m in utiles:
+        joignables[(classe(m) or "arrivée", m["telephone_source"] == "RPPS", bool(m["telephone"]))] += 1
+    lignes += ["", f"## Lignes joignables (lignes de « À faire », toutes extractions : {len(utiles)})", "",
+               "| Classe | Lignes | Numéro du RPPS | Avec les numéros complétés |", "| --- | --- | --- | --- |"]
+    for c in sorted({k[0] for k in joignables}, key=lambda c: (*CLASSES, "arrivée").index(c)):
+        n = sum(v for k, v in joignables.items() if k[0] == c)
+        rpps = sum(v for k, v in joignables.items() if k[0] == c and k[1])
+        tous = sum(v for k, v in joignables.items() if k[0] == c and k[2])
+        lignes.append(f"| {c} | {n} | {_part(rpps, n)} | {_part(tous, n)} |")
+    n = len(utiles)
+    lignes.append(f"| **Total** | {n} | {_part(sum(m['telephone_source'] == 'RPPS' for m in utiles), n)} | "
+                  f"{_part(sum(bool(m['telephone']) for m in utiles), n)} |")
+    ambigus = [m for m in utiles if m["fiabilite"] == "a_verifier"]
+    doutes = [m for m in ambigus if m["regle_classement"] in mouvements.DOUTES]
+    par_mois = Counter(str(m["jour"])[:7] for m in doutes)
+    sources = Counter("règle d'adresse" if m in doutes else "Ameli" if m["ameli_avis"] in ("encore_la", "ancienne_seule")
+                      else "arrivée" if m["sous_type"] == "arrivee_ameli" else "commune inconnue" if not m["commune"]
+                      else "autre (départ sans lieu connu…)" for m in ambigus)
+    lignes += ["", "## Ce qui reste ambigu", "",
+               f"{len(ambigus)} lignes de « À faire » sur {n} sont « à vérifier » :", "",
+               "| Pourquoi | Lignes |", "| --- | --- |", *(f"| {k} | {v} |" for k, v in sources.most_common()), "",
+               f"Déménagements à l'adresse douteuse (même rue autre numéro, code postal ou type de voie) : {len(doutes)} "
+               "lignes, " + (", ".join(f"{v} en {k[5:]}/{k[:4]}" for k, v in sorted(par_mois.items())) or "aucune") +
+               ". Critère pour rouvrir la question d'un LLM : plus de 20 paires ambiguës par mois (hypothèse du plan)."]
+    if ref:
+        rd = evaluer(ref, depart["lignes"], "verdict")
+        ra = evaluer(ref, predictions(ms), "verdict")
+        lignes += ["", "## Justesse sur les verdicts de l'auteur", "",
+                   "| Classement | Paires justes | Erreurs affirmées (paires) |", "| --- | --- | --- |",
+                   f"| départ | {_part(rd['paires_justes'], rd['paires'])} | {rd['paires_affirmees']} |",
+                   f"| code actuel | {_part(ra['paires_justes'], ra['paires'])} | {ra['paires_affirmees']} |", "",
+                   "Les règles d'adresse ont été réglées sur une partie de ces paires : ce n'est pas une mesure "
+                   "indépendante."]
+    BILAN.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    return BILAN
+
+
+def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False) -> list[Path]:
+    """``prepare`` : écrit le jeu à vérifier ; ``fige`` : garde le classement actuel sous ce nom. Puis la note ; avec
+    ``bilan_``, aussi le bilan du plan (C6)."""
     if not historique.courant():
         raise ValueError("aucun historique publié")
     ms = lire_mouvements()
@@ -443,5 +517,6 @@ def run(*, prepare: bool = False, fige: str | None = None) -> list[Path]:
     figees.sort(key=lambda j: (j["figees_le"], j["nom"]))
     jeux = {f"{j['nom']} ({date_courte(j['figees_le'])})": j["lignes"] for j in figees}
     jeux["code actuel"] = predictions(ms)
-    NOTE.write_text(rapport(lire_reference(reference()), jeux), encoding="utf-8")
-    return [*ecrits, NOTE]
+    ref = lire_reference(reference())
+    NOTE.write_text(rapport(ref, jeux), encoding="utf-8")
+    return [*ecrits, NOTE, *([bilan(ms, ref)] if bilan_ else [])]

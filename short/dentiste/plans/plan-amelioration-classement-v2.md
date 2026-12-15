@@ -216,6 +216,8 @@ Mesure (France, 15/12/2026) : 31 adresses envoyées (30 trouvées). Sur les 7 d�
 
 Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README (les deux langues), `CLAUDE.md`, `projet.md` (nouvelle version).
 
+**Fait le 15/12/2026** : `prospection evaluer-mouvements --bilan` écrit `plans/bilan-classement-v2.md` (comptages seulement : classes et fiabilité, départ figé face au code actuel sur les mêmes extractions ; lignes joignables ; ce qui reste ambigu ; verdicts de l'auteur) ; classement actuel figé sous `data/eval/predictions/v2.json`. Principaux chiffres : déménagements 80 → 65 ; « à vérifier » parmi les changements 23 → 48 ; 50 arrivées affichées ; lignes de « À faire » joignables 14 % → 45 % ; verdicts 4 → 9 paires justes sur 15, erreurs affirmées 5 → 0 ; 23 lignes de déménagement douteuses (16 du 01 au 14/12). `projet.md` passe en v4.15. Correctif : une arrivée sortie du masquage (`arrivee_ameli`) compte comme arrivée dans l'évaluation, pas comme « nouveau praticien ».
+
 **LLM : non retenu.** Le critère de la spec est de 5 % de lignes ambiguës. Après C2 et C5, il en reste 11 sur 179 (6 %), mais cela ne fait que **4 paires**, et Ameli renseigne ces 11 lignes : les dates de changement y sont lisibles, ce qu'un LLM ne saurait pas. À rouvrir seulement si C6 montre plus de 20 paires ambiguës par mois (hypothèse).
 
 | Étape | Effet pour le labo | Dépend de |
@@ -225,7 +227,7 @@ Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README 
 | C3 | lignes confirmées, plus récentes, plus nombreuses | C1, D1 |
 | C4 | deux fois plus de lignes joignables (fait : 30 % → 65 %) | avocat pour la version client (passé outre le 15/12/2026 pour tester le format) |
 | C5 | quelques cas de plus, communes manquantes (fait : 1 correction, 12 communes retrouvées) | C2 |
-| C6 | bilan | toutes |
+| C6 | bilan (fait : `plans/bilan-classement-v2.md`) | toutes |
 
 ## 6. Décisions (prises le 14/12/2026, comme proposé)
 

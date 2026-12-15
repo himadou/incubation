@@ -223,7 +223,7 @@ def cmd_evaluer_mouvements(args: argparse.Namespace) -> int:
     from . import evaluation
 
     try:
-        for p in evaluation.run(prepare=args.preparer, fige=args.figer):
+        for p in evaluation.run(prepare=args.preparer, fige=args.figer, bilan_=args.bilan):
             log.info("Écrit : %s", p)
     except (ValueError, FileExistsError) as e:
         log.error("%s", e)
@@ -515,6 +515,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="Justesse des mouvements face au jeu vérifié à la main -> plans/mesure-mouvements.md")
     p.add_argument("--preparer", action="store_true", help="écrire le jeu à vérifier (data/eval/), s'il n'existe pas")
     p.add_argument("--figer", metavar="NOM", help="garder le classement actuel sous ce nom, pour comparer plus tard")
+    p.add_argument("--bilan", action="store_true", help="aussi le bilan du plan v2 -> plans/bilan-classement-v2.md")
     p.set_defaults(func=cmd_evaluer_mouvements)
 
     p = sub.add_parser("mesure-ameli",
