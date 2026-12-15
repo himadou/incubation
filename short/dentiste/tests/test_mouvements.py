@@ -506,3 +506,11 @@ def test_arrivee_vue_dans_ameli_sort_du_masquage(tmp_path, monkeypatch, fichiers
     if attendu[1] == "arrivee_ameli":
         assert m["action"].startswith("À confirmer d'abord (site du cabinet)")
         assert "Dr Denis ROUX" not in par_nom(mouvements.lister(categories_=["arrivee"]))
+
+
+def test_export_sans_filtre_masque_les_arrivees_a_confirmer(env):
+    """Décision D4 : sans événement demandé, l'export suit la page (arrivées à confirmer masquées)."""
+    assert ConfigExport().arguments()["categories_"] == list(categories.CODES_PAR_DEFAUT)
+    assert "arrivee" not in ConfigExport().arguments()["categories_"]
+    assert ConfigExport(categorie=["arrivee"]).arguments()["categories_"] == ["arrivee"]
+    assert ConfigExport(sous_type=["arrivee"]).arguments()["categories_"] is None

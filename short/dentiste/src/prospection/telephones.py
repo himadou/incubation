@@ -15,12 +15,14 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 
 from . import DATA_DIR
 
 log = logging.getLogger(__name__)
 
 DOSSIER = "telephones-mouvements"
+VERSION = 2               # à augmenter quand le contenu calculé change : le cache est alors recalculé
 SOURCE_RPPS = "RPPS"
 # méthode de ``correction.PRIORITE`` -> libellé court, pour compter et filtrer
 LIBELLES = {"origine": "RPPS", "propagation": "même site (RPPS)", "finess": "FINESS", "ameli": "annuaire santé Ameli",
@@ -36,7 +38,7 @@ def _cle() -> str | None:
     snaps = rpps.snapshots()
     if not snaps:
         return None
-    return hashlib.sha256(repr((snaps[-1].name, fichier._empreinte_correction(False))).encode()).hexdigest()[:16]
+    return hashlib.sha256(repr((VERSION, snaps[-1].name, fichier._empreinte_correction(False))).encode()).hexdigest()[:16]
 
 
 def _calculer() -> dict[str, tuple[str, str, str]]:
@@ -54,7 +56,9 @@ def _calculer() -> dict[str, tuple[str, str, str]]:
             WHERE s.telephone_rpps IS NULL AND c.telephone IS NOT NULL""").fetchall()
     finally:
         pr.con.close()
-    return {sid: (national(tel) or tel, source, methode) for sid, tel, source, methode in lignes}
+    # propagation : la source porte l'identifiant technique du cabinet d'origine, jamais livré
+    return {sid: (national(tel) or tel, re.sub(r" – même site \([^)]*\)", " – autre cabinet à la même adresse", source),
+                  methode) for sid, tel, source, methode in lignes}
 
 
 def livres() -> dict[str, tuple[str, str, str]]:

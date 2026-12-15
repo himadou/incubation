@@ -160,11 +160,17 @@ class FiltresMouvements(BaseModel):
     def zone(self) -> mouvements.Zone | None:
         return mouvements.Zone(self.code_commune, self.rayon_km) if self.code_commune else None
 
+    @property
+    def par_defaut(self) -> bool:
+        """Ni événement ni sous-type demandé : les événements affichés par défaut sur la page (arrivées à confirmer
+        masquées, décision D4 ; administratif selon sa case)."""
+        return not self.categorie and not self.sous_type
+
     def arguments(self) -> dict:
         """Arguments de ``mouvements.lister``."""
         return {"zone": self.zone, "du": self.du, "au": self.au, "types": self.type, "departements": self.departement,
-                "categories_": self.categorie, "sous_types": self.sous_type, "administratif": self.administratif,
-                "tri": self.tri}
+                "categories_": list(categories.CODES_PAR_DEFAUT) if self.par_defaut else self.categorie,
+                "sous_types": self.sous_type, "administratif": self.administratif, "tri": self.tri}
 
 
 def _choisir(tableau: tuple[Colonne, ...], voulues: list[str] | None, version: str, avec_zone: bool) -> list[Colonne]:
@@ -289,7 +295,7 @@ def exporter(config: ConfigExport | None = None, *, oppositions: Iterable[Path |
         "sous-types : " + ", ".join(categories.SOUS_TYPES[s][1].libelle for s in config.sous_type) if config.sous_type else "",
         "changements RPPS : " + ", ".join(historique.LIBELLES.get(t, t) for t in config.type) if config.type else "",
         "départements : " + ", ".join(config.departement) if config.departement else "",
-    ) if x) or "aucun (tous les événements)"
+    ) if x) or "aucun : événements affichés par défaut (arrivées dans une équipe à confirmer masquées)"
     p1, p2 = etat.get("premiere"), etat.get("derniere")
     debut = max(config.du.isoformat() if config.du else "", p1 or "")
     fin = min(config.au.isoformat() if config.au else "9999", p2 or "9999")
