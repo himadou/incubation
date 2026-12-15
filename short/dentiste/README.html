@@ -562,6 +562,20 @@ Ameli » (Équipe qui s’agrandit, « à vérifier »); the others stay
 hidden</td>
 </tr>
 <tr class="odd">
+<td>BAN for movements (plan v2, C5)</td>
+<td><code>uv run prospection ban</code></td>
+<td><code>data/cache/ban/geocodage.json</code>: geocodes, through the
+IGN service <code>data.geopf.fr/geocodage</code>, only the addresses
+movements need (moves whose postal code or street type changed, rows
+without a commune); <strong>only addresses are sent</strong>. Movements
+read this cache only. Same BAN address point for both addresses →
+correction (<code>regle_classement</code> =
+<code>meme_adresse_ban</code>); unknown commune taken from the BAN
+point; <code>distance_adresses_m</code> in metres, information only. The
+worker runs it after every history rebuild (task <code>ban</code>, a
+follow-up of <code>historique</code>)</td>
+</tr>
+<tr class="even">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -570,7 +584,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -579,7 +593,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

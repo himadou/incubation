@@ -43,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, categories, geo, historique, opposition, recoupement, telephones
+from . import adresses, ban, categories, geo, historique, opposition, recoupement, telephones
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -397,10 +397,11 @@ def _meme_adresse(a: dict, b: dict) -> bool:
 
 
 def _regle_adresse(a: dict | None, b: dict) -> tuple[str, str] | None:
-    """(décision, règle) d'``adresses.comparer`` pour un déménagement de ``a`` vers ``b`` ; None sans ancienne adresse."""
+    """(décision, règle) d'``adresses.comparer`` pour un déménagement de ``a`` vers ``b``, puis de la BAN en cache
+    (``ban.comparer``) ; None sans ancienne adresse."""
     if not a:
         return None
-    return adresses.comparer(a["adresse"], a["code_postal"], b["adresse"], b["code_postal"])
+    return ban.comparer(a["adresse"], a["code_postal"], b["adresse"], b["code_postal"])
 
 
 def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple[str, str], dict],
@@ -601,6 +602,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
 
     def lieu(s: dict) -> dict:
         code, nom, src = c.resoudre(s["code_postal"], s["adresse"], s["code_commune"], s["commune"])
+        if code is None and (trouvee := ban.commune(s["adresse"], s["code_postal"])):     # C5 : cache seulement
+            (code, nom), src = trouvee, ban.SOURCE_COMMUNE
         return {"code_commune": code, "commune": nom, "commune_source": src,
                 "adresse": _adresse(s["adresse"], s["code_postal"], nom)}
 
@@ -778,6 +781,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "detail": detail(m, ici, entrant, douteuse) + (f" ; Ameli : {av.texte}" if av else ""),
             "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
             "opposition": oppose, "rpps": m.rpps, "regle_classement": m.regle,
+            "distance_adresses_m": ban.distance_m(m.avant["adresse"], m.avant["code_postal"], m.ici["adresse"],
+                                                  m.ici["code_postal"]) if m.avant else None,
             "ameli": av.texte if av else None, "ameli_avis": av.code if av else None,
         })
     nb = Counter(x["lieu"] for x in out)

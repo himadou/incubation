@@ -245,6 +245,15 @@ def cmd_mesure_ameli(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ban(args: argparse.Namespace) -> int:
+    from . import ban, taches
+
+    n = taches.ban({}, lambda texte: log.info("%s", texte))
+    log.info("BAN : %d adresse(s) géocodée(s) (%d trouvée(s), %d introuvable(s)), %d déjà en cache -> %s",
+             n["demandees"], n["trouvees"], n["introuvables"], n["deja"], ban.fichier())
+    return 0
+
+
 def cmd_a_completer(args: argparse.Namespace) -> int:
     from . import completer, fichier
 
@@ -512,6 +521,9 @@ def main(argv: list[str] | None = None) -> int:
                        help="Ameli face au RPPS et avis donnés aux mouvements -> plans/mesure-ameli.md")
     p.add_argument("--arrivees", action="store_true", help="écrire les arrivées à relire (data/eval/), s'il n'existe pas")
     p.set_defaults(func=cmd_mesure_ameli)
+
+    p = sub.add_parser("ban", help="géocode (BAN) les adresses utiles aux mouvements ; adresses seules envoyées")
+    p.set_defaults(func=cmd_ban)
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)

@@ -79,7 +79,7 @@ from typing import Callable
 
 import duckdb
 
-from . import DATA_DIR, adresses, categories
+from . import DATA_DIR, adresses, ban, categories
 from .diff import NUMERO, meme_adresse_sql, partage_sql
 from .ingest import rpps
 
@@ -1024,14 +1024,15 @@ def _table_ou_vide(d: Path, table: str) -> str:
 
 
 def _corrections(con: duckdb.DuckDBPyConnection, d: Path) -> None:
-    """Table temporaire ``adresse_corrigee`` : déménagements dont les deux adresses sont la même (``adresses``)."""
+    """Table temporaire ``adresse_corrigee`` : déménagements dont les deux adresses sont la même (``adresses``, puis
+    la BAN en cache pour un code postal ou un type de voie changé : ``ban.comparer``)."""
     con.execute("CREATE TEMP TABLE adresse_corrigee (id_structure VARCHAR, jour DATE)")
     lignes = con.execute(
         f"SELECT e.id_structure, e.jour, e.detail, e.code_postal, s.adresse FROM read_parquet('{d / 'evenement.parquet'}') e "
         f"JOIN read_parquet('{d / 'structure.parquet'}') s USING (id_structure) "
-        f"WHERE e.type = 'demenage' AND s.code_postal = e.code_postal").fetchall()
+        f"WHERE e.type = 'demenage'").fetchall()
     corrigees = [(i, j) for i, j, detail, cp, adresse in lignes
-                 if (m := re.match(_PRECEDENTE, detail or "")) and adresses.comparer(m[1], m[2], adresse, cp)[0]
+                 if (m := re.match(_PRECEDENTE, detail or "")) and ban.comparer(m[1], m[2], adresse, cp)[0]
                  == adresses.CORRECTION]
     if corrigees:
         con.executemany("INSERT INTO adresse_corrigee VALUES (?, ?)", corrigees)

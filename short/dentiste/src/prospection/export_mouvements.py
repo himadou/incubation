@@ -114,6 +114,9 @@ DETAIL = (
                               "indépendante du registre.", largeur=40),
     Colonne("regle_classement", "regle_classement", "Déménagement : comment les deux adresses ont été comparées (même rue "
                                                     "autre numéro, autre voie…). À garder pour vérifier.", largeur=24),
+    Colonne("distance_adresses_m", "distance_adresses_m", "Déménagement : distance entre les deux adresses, en mètres, "
+                                                          "quand la Base adresse nationale les trouve toutes deux. Une "
+                                                          "information, pas une preuve de déménagement.", largeur=14),
     Colonne("id_mouvement", "id_mouvement", _ID, largeur=18, obligatoire=True, masquee=True),
     Colonne("rpps", "rpps", "Numéro RPPS du praticien concerné.", defaut=False),
 )

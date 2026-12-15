@@ -7544,6 +7544,18 @@
             "title": "Regle Classement",
             "description": "règle d'adresse d'un déménagement (adresses.REGLES) : correction, à vérifier ou déménagement"
           },
+          "distance_adresses_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Adresses M",
+            "description": "déménagement : distance entre les deux adresses trouvées par la BAN, en mètres ; une information, jamais un critère"
+          },
           "ameli": {
             "anyOf": [
               {
@@ -7554,7 +7566,7 @@
               }
             ],
             "title": "Ameli",
-            "description": "second avis de l'annuaire santé Ameli, version interne seulement"
+            "description": "second avis de l'annuaire santé Ameli"
           },
           "ameli_avis": {
             "anyOf": [

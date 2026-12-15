@@ -40,9 +40,10 @@ REGLES = {
     "numero_ajoute": CORRECTION,               # numéro ajouté (ou retiré) à la même voie
     "indice_ajoute": CORRECTION,               # « 11 » → « 11 bis »
     "meme_voie_autre_numero": A_VERIFIER,
-    "type_de_voie_different": A_VERIFIER,      # même numéro, « route » → « avenue » : la BAN tranchera (C5)
+    "type_de_voie_different": A_VERIFIER,      # même numéro, « route » → « avenue » : la BAN peut trancher (C5)
     "type_et_numero_differents": A_VERIFIER,
     "code_postal_seul": A_VERIFIER,            # même adresse, autre code postal
+    "meme_adresse_ban": CORRECTION,            # une des trois règles ci-dessus, même point adresse de la BAN (``ban.py``)
     "autre_voie": DEMENAGEMENT,
     "autre_commune": DEMENAGEMENT,
 }

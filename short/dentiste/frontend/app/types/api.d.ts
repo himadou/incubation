@@ -2055,8 +2055,13 @@ export interface components {
              */
             regle_classement?: string | null;
             /**
+             * Distance Adresses M
+             * @description déménagement : distance entre les deux adresses trouvées par la BAN, en mètres ; une information, jamais un critère
+             */
+            distance_adresses_m?: number | null;
+            /**
              * Ameli
-             * @description second avis de l'annuaire santé Ameli, version interne seulement
+             * @description second avis de l'annuaire santé Ameli
              */
             ameli?: string | null;
             /**

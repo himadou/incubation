@@ -195,7 +195,7 @@ def test_export_client_et_interne(env):
     assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
     assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
-    assert infos["entetes"][-4:] == ("id_precedent", "ameli", "regle_classement", "id_mouvement")
+    assert infos["entetes"][-4:] == ("ameli", "regle_classement", "distance_adresses_m", "id_mouvement")
     garde = infos["garde"]
     assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
     assert garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(lignes))

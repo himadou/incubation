@@ -1,6 +1,6 @@
 # Justesse des mouvements
 
-Généré le 15/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. Historique du 19/11/2026 au 14/12/2026. Comptages seulement ; le jeu nominatif est dans `data/eval/` (non versionné).
+Généré le 15/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. Historique du 19/11/2026 au 15/12/2026. Comptages seulement ; le jeu nominatif est dans `data/eval/` (non versionné).
 
 Jeu de référence : **72 paires**, 87 lignes. Par zone : petite commune 29, métropole 21, ville 16, inconnu 6. Par mouvement affiché au départ : déménagement 43, départ 11, installation 10, reprise 8.
 
@@ -15,7 +15,7 @@ Vérifiées à la main : **20** (dont 5 incertaines, 5 sans source). Avec une hy
 | Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |
 | --- | --- | --- | --- | --- | --- |
 | depart (14/12/2026) | 4 sur 15 (27 %) | 4 sur 23 (17 %) | 5 | 12 | 7 |
-| code actuel | 8 sur 15 (53 %) | 8 sur 23 (35 %) | 0 | 0 | 10 |
+| code actuel | 9 sur 15 (60 %) | 9 sur 23 (39 %) | 0 | 0 | 8 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 
@@ -23,7 +23,7 @@ Matrice de confusion, classement « code actuel », en paires (lignes : attendu 
 | --- | --- | --- | --- | --- |
 | déménagement | 3 |  |  | 3 sur 3 (100 %) |
 | installation |  | 1 |  | 1 sur 1 (100 %) |
-| aucun changement | 7 |  | 4 | 4 sur 11 (36 %) |
+| aucun changement | 6 |  | 5 | 5 sur 11 (45 %) |
 
 Hypothèses confirmées par un humain : —.
 
@@ -32,7 +32,7 @@ Hypothèses confirmées par un humain : —.
 | Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |
 | --- | --- | --- | --- | --- | --- |
 | depart (14/12/2026) | 25 sur 33 (76 %) | 27 sur 38 (71 %) | 7 | 9 | 3 |
-| code actuel | 29 sur 33 (88 %) | 32 sur 38 (84 %) | 2 | 2 | 7 |
+| code actuel | 29 sur 33 (88 %) | 32 sur 38 (84 %) | 2 | 2 | 5 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 

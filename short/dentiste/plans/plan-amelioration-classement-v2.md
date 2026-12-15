@@ -204,6 +204,14 @@ Mesure (France, 440 lignes, 15/12/2026) : lignes avec un numéro **131 → 286**
 - Adresses seules envoyées, résultats en cache dans `data/cache/ban/`. Sans réseau : [fichiers par département](https://adresse.data.gouv.fr/data/ban/adresses/latest/csv), testés ici.
 - Distance en mètres donnée comme information, jamais comme critère, comme le demande la spec.
 
+**Fait le 15/12/2026** : `ban.py`, commande `prospection ban` (service de l'IGN appelé ce jour-là : il répond ; code postal respecté ; une adresse au type de voie faux est rattachée à celle qui existe, avec un score plus bas). Adresses seules envoyées, 10 requêtes par seconde, cache `data/cache/ban/geocodage.json` ; **les mouvements ne lisent que le cache**, jamais le réseau. Règles :
+
+- code postal ou type de voie changé (`code_postal_seul`, `type_de_voie_different`, `type_et_numero_differents`) : les deux adresses rattachées au **même point adresse** de la BAN, l'une trouvée telle quelle (score ≥ 0,8, ou même adresse au sens d'`adresses.comparer`), l'autre à un score ≥ 0,3 (hypothèses) → correction, règle `meme_adresse_ban`, pour tous les lecteurs (`historique._corrections` lit désormais tous les déménagements, pas seulement ceux au même code postal) ; deux points différents → rien ne change ;
+- commune inconnue : celle du point trouvé (score ≥ 0,6, même code postal), `commune_source` « adresse géocodée (BAN) » ;
+- `distance_adresses_m` (fin de « Détail », API) : distance entre les deux adresses trouvées au numéro près ; information seulement.
+
+Mesure (France, 15/12/2026) : 31 adresses envoyées (30 trouvées). Sur les 7 déménagements concernés, **1** devient une correction (type de voie), 6 restent « à vérifier » (4 codes postaux dont une adresse est introuvable ou trouvée à la rue seulement, 2 numéros et types différents à 100 et 132 m). Lignes visibles sans commune : **14 → 2** ; « à vérifier » 224 → 215, « sûr » 126 → 131. Verdicts humains : **9 paires justes sur 15** (8 avant), toujours aucune erreur affirmée. Le worker lance la tâche `ban` après chaque tâche `historique` (`taches.SUITES`) : les nouveaux mouvements sont géocodés sans y penser.
+
 ### C6 — Mesure finale (0,5 jour)
 
 Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README (les deux langues), `CLAUDE.md`, `projet.md` (nouvelle version).
@@ -216,7 +224,7 @@ Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README 
 | C2 | moins de fausses pistes | C1 |
 | C3 | lignes confirmées, plus récentes, plus nombreuses | C1, D1 |
 | C4 | deux fois plus de lignes joignables (fait : 30 % → 65 %) | avocat pour la version client (passé outre le 15/12/2026 pour tester le format) |
-| C5 | quelques cas de plus, communes manquantes | C2 |
+| C5 | quelques cas de plus, communes manquantes (fait : 1 correction, 12 communes retrouvées) | C2 |
 | C6 | bilan | toutes |
 
 ## 6. Décisions (prises le 14/12/2026, comme proposé)

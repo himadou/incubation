@@ -292,7 +292,9 @@ class Mouvement(BaseModel):
     opposition: bool = Field(False, description="praticien ou cabinet dans la liste d'opposition : ne pas contacter")
     regle_classement: str | None = Field(None, description="règle d'adresse d'un déménagement (adresses.REGLES) : "
                                          "correction, à vérifier ou déménagement")
-    ameli: str | None = Field(None, description="second avis de l'annuaire santé Ameli, version interne seulement")
+    distance_adresses_m: int | None = Field(None, description="déménagement : distance entre les deux adresses trouvées "
+                                            "par la BAN, en mètres ; une information, jamais un critère")
+    ameli: str | None = Field(None, description="second avis de l'annuaire santé Ameli")
     ameli_avis: str | None = Field(None, description="avant_registre, aussi_dans_ameli, ancienne_seule ou encore_la")
 
 

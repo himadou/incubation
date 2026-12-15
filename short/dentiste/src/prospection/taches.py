@@ -164,6 +164,17 @@ def labos_import(params: dict, progres: Progres) -> dict:
         con.close()
 
 
+def ban(params: dict, progres: Progres) -> dict:
+    """Géocode (BAN) les adresses utiles aux mouvements qui manquent au cache ; adresses seules envoyées (plan
+    amélioration v2, C5). Suite de ``historique`` : les nouveaux mouvements sont géocodés sans y penser."""
+    from . import ban as b
+    from . import mouvements
+
+    progres("BAN : adresses des mouvements")
+    lignes = mouvements.lister(version="interne", administratif=True)["mouvements"]
+    return b.completer(b.a_geocoder(lignes))
+
+
 TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "ping": ping,
     "extrait": extrait,
@@ -171,6 +182,7 @@ TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "historique": historique,
     "fichier": fichier,
     "labos_import": labos_import,
+    "ban": ban,
 }
 # Après une tâche réussie, le worker dépose ces tâches de suite.
-SUITES: dict[str, list[str]] = {"archive": ["historique"]}
+SUITES: dict[str, list[str]] = {"archive": ["historique"], "historique": ["ban"]}

@@ -580,6 +580,21 @@ aussi dans Ameli » (Équipe qui s’agrandit, « à vérifier ») ; les autres
 restent masquées</td>
 </tr>
 <tr class="odd">
+<td>BAN pour les mouvements (plan v2, C5)</td>
+<td><code>uv run prospection ban</code></td>
+<td><code>data/cache/ban/geocodage.json</code> : géocode, par le service
+de l’IGN <code>data.geopf.fr/geocodage</code>, les seules adresses
+utiles aux mouvements (déménagements dont le code postal ou le type de
+voie change, lignes sans commune) ; <strong>seules des adresses sont
+envoyées</strong>. Les mouvements ne lisent que ce cache. Même point
+adresse BAN pour les deux adresses → correction
+(<code>regle_classement</code> = <code>meme_adresse_ban</code>) ;
+commune inconnue reprise du point BAN ; <code>distance_adresses_m</code>
+en mètres, information seulement. Le worker la lance après chaque
+reconstruction de l’historique (tâche <code>ban</code>, suite de
+<code>historique</code>)</td>
+</tr>
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -588,7 +603,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -597,7 +612,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>
