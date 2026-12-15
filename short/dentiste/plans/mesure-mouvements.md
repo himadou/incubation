@@ -2,9 +2,9 @@
 
 Généré le 15/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. Historique du 19/11/2026 au 15/12/2026. Comptages seulement ; le jeu nominatif est dans `data/eval/` (non versionné).
 
-Jeu de référence : **72 paires**, 87 lignes. Par zone : petite commune 29, métropole 21, ville 16, inconnu 6. Par mouvement affiché au départ : déménagement 43, départ 11, installation 10, reprise 8.
+Jeu de référence : **105 paires**, 120 lignes. Par zone : petite commune 48, ville 28, métropole 23, inconnu 6. Par mouvement affiché au départ : déménagement 43, départ 34, reprise 18, installation 10.
 
-Vérifiées à la main : **20** (dont 5 incertaines, 5 sans source). Avec une hypothèse de l'outil : 33.
+Vérifiées à la main : **20** (dont 5 incertaines, 5 sans source). Avec une hypothèse de l'outil : 37.
 
 « Erreur affirmée » : classement faux alors que la fiabilité est « sûr » ou « probable ». Les paires douteuses sont toutes dans le jeu, pas les autres : ces taux ne sont **pas** ceux de l'export entier.
 
@@ -32,15 +32,16 @@ Hypothèses confirmées par un humain : —.
 
 | Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |
 | --- | --- | --- | --- | --- | --- |
-| depart (14/12/2026) | 25 sur 33 (76 %) | 27 sur 38 (71 %) | 7 | 9 | 3 |
-| v2 (15/12/2026) | 29 sur 33 (88 %) | 32 sur 38 (84 %) | 2 | 2 | 5 |
-| code actuel | 29 sur 33 (88 %) | 32 sur 38 (84 %) | 2 | 2 | 5 |
+| depart (14/12/2026) | 29 sur 37 (78 %) | 31 sur 42 (74 %) | 7 | 9 | 3 |
+| v2 (15/12/2026) | 33 sur 37 (89 %) | 36 sur 42 (86 %) | 2 | 2 | 6 |
+| code actuel | 33 sur 37 (89 %) | 36 sur 42 (86 %) | 2 | 2 | 6 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 
-| Attendu | déménagement | installation | départ | aucun changement | Justes |
-| --- | --- | --- | --- | --- | --- |
-| déménagement | 18 |  |  |  | 18 sur 18 (100 %) |
-| installation |  | 3 |  |  | 3 sur 3 (100 %) |
-| départ |  |  | 4 |  | 4 sur 4 (100 %) |
-| aucun changement | 4 |  |  | 4 | 4 sur 8 (50 %) |
+| Attendu | déménagement | installation | reprise | départ | aucun changement | Justes |
+| --- | --- | --- | --- | --- | --- | --- |
+| déménagement | 18 |  |  |  |  | 18 sur 18 (100 %) |
+| installation |  | 3 |  |  |  | 3 sur 3 (100 %) |
+| reprise |  |  | 3 |  |  | 3 sur 3 (100 %) |
+| départ |  |  |  | 5 |  | 5 sur 5 (100 %) |
+| aucun changement | 4 |  |  |  | 4 | 4 sur 8 (50 %) |

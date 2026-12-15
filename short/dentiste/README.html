@@ -534,7 +534,7 @@ hand)</td>
 </tr>
 <tr class="odd">
 <td>Movement accuracy (plan v2, C1)</td>
-<td><code>uv run prospection evaluer-mouvements [--preparer] [--figer NAME] [--bilan]</code></td>
+<td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--figer NAME] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (counts only: correct rows,
 confusion matrix, errors stated as reliable). <code>--preparer</code>
 writes the pairs to check by hand in
@@ -542,7 +542,12 @@ writes the pairs to check by hand in
 never over an existing file; <code>--figer</code> freezes the current
 classification in <code>data/eval/predictions/</code>, so later verdicts
 can also judge the older code (<code>depart</code> = before plan v2,
-<code>v2</code> = after it); <code>--bilan</code> also writes
+<code>v2</code> = after it); <code>--departs</code> writes a second set,
+every departure and reprise not in the first one, to
+<code>data/eval/reference-departs-reprises.xlsx</code> with its HTML
+guide (what the file says, Sirene, Ameli, company link; hypothesis from
+Sirene only); verdicts of both sets are counted together;
+<code>--bilan</code> also writes
 <code>plans/bilan-classement-v2.md</code> (C6: classes and reliability
 before / after on the same extractions, reachable rows, what stays
 ambiguous)</td>

@@ -104,3 +104,33 @@ def test_verdict_inconnu_refuse(env):
     with pytest.raises(ValueError, match="peut-être"):
         ev.lire_reference(ev.reference())
     assert json.loads(load_workbook(ev.reference())[ev.FEUILLE].cell(2, len(ev.COLONNES)).value)[0][0] == "a"
+
+
+def test_second_jeu_departs_et_reprises(env, monkeypatch):
+    """Départs et reprises absents du premier jeu, hypothèse tirée de Sirene seulement ; les verdicts comptent avec
+    ceux du premier jeu ; jamais réécrit."""
+    ev.run(prepare=True)
+    autres = dict(detail="Dr X FICTIF n'exerce plus", sirene=None, sirene_avis=None, siret=None, ameli=None)
+    lignes = [mouvement("a", **autres), mouvement("b", **autres),
+              mouvement("d1", **{**autres, "categorie": "depart", "sous_type": "sans_successeur", "sirene_avis": "ferme",
+                                 "sirene": "établissement fermé le 30/11/2026", "siret": "12345678900011"}),
+              mouvement("d2", **{**autres, "categorie": "depart", "sous_type": "sans_successeur"}),
+              mouvement("r1", **{**autres, "categorie": "reprise", "sous_type": "passage_titulaire"})]
+    monkeypatch.setattr(ev.mouvements, "lister", lambda **k: {"mouvements": [] if k.get("zone") else lignes})
+    ev.run(departs=True)
+    ref = ev.lire_reference(ev.reference_departs())
+    assert [(r["mouvement"], r["hypothese"], r["cles"][0][0]) for r in ref] == [
+        ("départ", None, "d2"), ("reprise", None, "r1"), ("départ", "départ", "d1")]   # sans hypothèse d'abord
+    wb = load_workbook(ev.reference_departs())
+    entetes = [c.value for c in wb[ev.FEUILLE][1]]
+    assert entetes == list(ev.COLONNES_DEPARTS)
+    assert wb[ev.FEUILLE].cell(4, entetes.index("fiche_entreprise") + 1).hyperlink.target.endswith("12345678900011")
+    wb[ev.FEUILLE].cell(2, entetes.index("verdict") + 1).value = "aucun changement"
+    wb.save(ev.reference_departs())
+    assert len(ev.lire_references()) == 4                                    # 1 paire + 3, sans doublon
+    ev.run()
+    note = (env / "note.md").read_text()
+    assert "**4 paires**" in note and "Vérifiées à la main : **1**" in note and "FICTIF" not in note
+    with pytest.raises(FileExistsError):
+        ev.run(departs=True)
+    assert (env / "eval" / "LISEZMOI-departs-reprises.html").exists()

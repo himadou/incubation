@@ -53,10 +53,16 @@ _PAR_CATEGORIE = {"installation": "installation", "reprise": "reprise", "equipe"
 COLONNES = ("n", "mouvement", "praticiens", "ancienne_adresse", "nouvelle_adresse", "commune", "date_rpps",
             "indice", "hypothese", "recherche", "carte", "verdict", "source_verification", "commentaire",
             "type_zone", "raison_sociale", "classement_depart", "nb_lignes", "cles")
+# second jeu : ce que dit le fichier, Sirene et Ameli à la place de l'indice d'Ameli seul ; fiche entreprise
+COLONNES_DEPARTS = ("n", "mouvement", "praticiens", "ancienne_adresse", "nouvelle_adresse", "commune", "date_rpps",
+                    "ce_que_dit_le_fichier", "sirene", "ameli", "hypothese", "recherche", "fiche_entreprise", "carte",
+                    "verdict", "source_verification", "commentaire", "type_zone", "raison_sociale", "classement_depart",
+                    "nb_lignes", "cles")
 A_REMPLIR = ("verdict", "source_verification", "commentaire")
 LARGEURS = {"n": 5, "mouvement": 20, "praticiens": 30, "ancienne_adresse": 38, "nouvelle_adresse": 38, "commune": 20,
             "date_rpps": 12, "indice": 60, "hypothese": 20, "recherche": 14, "carte": 14, "verdict": 22,
-            "source_verification": 40, "commentaire": 30, "raison_sociale": 30, "classement_depart": 22}
+            "source_verification": 40, "commentaire": 30, "raison_sociale": 30, "classement_depart": 22,
+            "ce_que_dit_le_fichier": 60, "sirene": 30, "ameli": 30, "fiche_entreprise": 14}
 
 
 def dossier() -> Path:
@@ -65,6 +71,23 @@ def dossier() -> Path:
 
 def reference() -> Path:
     return dossier() / "reference-mouvements.xlsx"
+
+
+def reference_departs() -> Path:
+    """Second jeu (15/12/2026) : départs et reprises absents du premier, même format, mêmes verdicts."""
+    return dossier() / "reference-departs-reprises.xlsx"
+
+
+def lire_references() -> list[dict]:
+    """Les deux jeux réunis ; une paire déjà dans le premier n'est pas comptée deux fois."""
+    out, vues = [], set()
+    for chemin in (reference(), reference_departs()):
+        if chemin.exists():
+            for r in lire_reference(chemin):
+                if (k := tuple(r["cles"])) not in vues:
+                    vues.add(k)
+                    out.append(r)
+    return out
 
 
 # --- prédictions ------------------------------------------------------------------------------------
@@ -321,6 +344,125 @@ et mettez <code>{INCERTAIN}</code>.</li>
 """
 
 
+def _lignes_departs(ms: list[dict], deja: set[str]) -> list[dict]:
+    """Tous les départs et reprises (dont passages au statut de titulaire) absents du premier jeu. L'hypothèse vient de
+    Sirene seulement (fermé : départ ; créé : reprise) ; ce qui reste sans hypothèse vient d'abord."""
+    d = historique.courant()
+    con = duckdb.connect()
+    try:
+        cabinets = Counter(dict(con.execute(f"SELECT code_commune, count(*) FROM read_parquet('{d / 'structure.parquet'}') "
+                                            "WHERE code_commune IS NOT NULL GROUP BY 1").fetchall()))
+    finally:
+        con.close()
+    out = []
+    for p in _paires(ms):
+        m = p[0]
+        c = classe(m)
+        if c not in ("départ", "reprise") or deja & {x["id_mouvement"] for x in p} or m["categorie"] == "administratif":
+            continue
+        depart = c == "départ"
+        lieu = f"{m['adresse'] or ''}, {m['code_postal'] or ''} {m['commune'] or ''}".strip()
+        ancienne = f"{m['ancienne_adresse'] or ''}, {m['ancien_code_postal'] or ''}" if m["ancienne_adresse"] else ""
+        noms = list(dict.fromkeys(x["praticien"] or "(cabinet, sans praticien nommé)" for x in p))
+        hyp = {"ferme": "départ"}.get(m["sirene_avis"]) if depart else ("reprise" if m["sirene_avis"] == "cree" else None)
+        out.append({
+            "mouvement": c, "praticiens": " ; ".join(noms),
+            "ancienne_adresse": lieu if depart else ancienne, "nouvelle_adresse": "" if depart else lieu,
+            "commune": m["commune"] or "", "date_rpps": date_courte(str(m["jour"])),
+            "ce_que_dit_le_fichier": m["detail"], "sirene": m["sirene"] or ("pas de SIRET" if not m["siret"] else ""),
+            "ameli": m["ameli"] or "", "hypothese": hyp,
+            "recherche": "https://www.google.com/search?q=" + quote_plus(
+                f"{noms[0].removeprefix('Dr ') if m['praticien'] else m['raison_sociale'] or ''} dentiste "
+                f"{m['commune'] or m['code_postal'] or ''}"),
+            "fiche_entreprise": f"https://annuaire-entreprises.data.gouv.fr/etablissement/{m['siret']}" if m["siret"] else None,
+            "carte": f"https://www.google.com/maps/search/?api=1&query={quote_plus(lieu)}",
+            "type_zone": type_zone(m["code_commune"], cabinets), "raison_sociale": m["raison_sociale"],
+            "classement_depart": f"{m['sous_type_libelle']} ({m['fiabilite_libelle']})", "nb_lignes": len(p),
+            "cles": json.dumps([[x["id_mouvement"], x["id_structure"], str(x["jour"])] for x in p])})
+    out.sort(key=lambda r: (r["hypothese"] is not None, r["mouvement"] != "départ", r["type_zone"], r["praticiens"]))
+    return [{"n": i, **r} for i, r in enumerate(out, 1)]
+
+
+def preparer_departs(ms: list[dict]) -> Path:
+    """Second jeu à vérifier et son guide. Jamais par-dessus un fichier existant : il contient des verdicts."""
+    chemin = reference_departs()
+    if chemin.exists():
+        raise FileExistsError(f"{chemin} existe déjà et peut contenir des verdicts : le déplacer d'abord")
+    deja = {i for r in (lire_reference(reference()) if reference().exists() else []) for i, _, _ in r["cles"]}
+    lignes = _lignes_departs(ms, deja)
+    wb = Workbook()
+    ws = add_table_sheet(wb, FEUILLE, COLONNES_DEPARTS, [[l.get(c) for c in COLONNES_DEPARTS] for l in lignes],
+                         widths=LARGEURS, choices={"verdict": VERDICTS})
+    wb.remove(wb["Sheet"])
+    col = {c: i for i, c in enumerate(COLONNES_DEPARTS, 1)}
+    jaune = PatternFill("solid", fgColor="FFF6D6")
+    for ligne in range(2, ws.max_row + 1):
+        for c in ws[ligne]:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+        for c, libelle in (("recherche", "Rechercher"), ("fiche_entreprise", "Fiche entreprise"), ("carte", "Voir la carte")):
+            cell = ws.cell(ligne, col[c])
+            if cell.value:
+                cell.hyperlink, cell.value = cell.value, libelle
+                cell.font = Font(color="0563C1", underline="single")
+        for c in A_REMPLIR:
+            ws.cell(ligne, col[c]).fill = jaune
+    ws.freeze_panes = "D2"
+    ws.column_dimensions[ws.cell(1, col["cles"]).column_letter].hidden = True
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(chemin)
+    (chemin.parent / "LISEZMOI-departs-reprises.html").write_text(_guide_departs(lignes), encoding="utf-8")
+    return chemin
+
+
+def _guide_departs(lignes: list[dict]) -> str:
+    nd = sum(l["mouvement"] == "départ" for l in lignes)
+    sans = sum(not l["hypothese"] for l in lignes)
+    cas = [("Le cabinet a fermé, ou le dentiste n'y exerce plus (retraite, vente, salariat, ailleurs)", "départ"),
+           ("Le dentiste a seulement changé d'adresse et exerce toujours, ailleurs", "déménagement"),
+           ("Le dentiste est toujours là, à la même adresse", RIEN),
+           ("Un nouveau titulaire a repris le cabinet, ou un collaborateur est devenu titulaire ou associé", "reprise"),
+           ("Le dentiste ouvre son propre cabinet, sans prendre la suite de personne", "installation"),
+           ("Rien de clair après 3 minutes", INCERTAIN)]
+    tableau = "".join(f"<tr><td>{escape(a)}</td><td><code>{escape(b)}</code></td></tr>" for a, b in cas)
+    return f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment remplir reference-departs-reprises.xlsx</title>
+<style>body{{font:16px/1.55 system-ui,sans-serif;max-width:44em;margin:2em auto;padding:0 1em;color:#1a1a1a;background:#fff}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #bbb;padding:.4em .6em;text-align:left;vertical-align:top}}
+code{{background:#f1f1f1;padding:0 .25em}}.ex{{background:#fff6d6;padding:.6em 1em}}</style></head><body>
+<h1>Comment remplir <code>reference-departs-reprises.xlsx</code></h1>
+<p><strong>But :</strong> vérifier des départs et des reprises que les règles n'ont jamais vus. Vos réponses mesurent si
+l'outil classe bien ces cas, aujourd'hui les plus faibles.</p>
+<p>Il y a <strong>{len(lignes)} lignes</strong> : {nd} départs, puis {len(lignes) - nd} reprises. Les {sans} premières
+n'ont aucune hypothèse de l'outil : votre réponse y vaut le plus. Une ligne vide est ignorée ; arrêtez-vous quand vous
+voulez.</p>
+<h2>Pour chaque ligne</h2>
+<ol><li>Lisez <code>mouvement</code> et <code>ce_que_dit_le_fichier</code> (ce que l'outil affirme), puis
+<code>sirene</code> et <code>ameli</code> (ce que disent les deux autres sources).</li>
+<li>Cliquez sur <strong>Rechercher</strong> : ouvrez une page <strong>du cabinet, Doctolib ou l'annuaire Ameli</strong>, pas
+le résumé IA de Google. <strong>Fiche entreprise</strong> ouvre l'établissement dans l'annuaire des entreprises (actif,
+fermé, date de création, dirigeant).</li>
+<li>Choisissez le <code>verdict</code> dans la liste (cases jaunes) et collez l'adresse de la page dans
+<code>source_verification</code>.</li></ol>
+<table><tr><th>Vous constatez…</th><th><code>verdict</code></th></tr>{tableau}</table>
+<p>Trois minutes par ligne au plus : <code>{INCERTAIN}</code> est une bonne réponse. <strong>N'appelez pas les
+cabinets.</strong></p>
+<h2>Exemple (inventé)</h2>
+<div class="ex"><p>Départ « sans successeur » du Dr Paul Exemple, 8 rue des Écoles. <code>sirene</code> : « établissement encore
+actif ». Sa page de rendez-vous en ligne propose des créneaux la semaine prochaine, au 8 rue des Écoles.</p>
+<p><code>verdict</code> : <code>{RIEN}</code>. <code>source_verification</code> : l'adresse de la page.</p></div>
+<h2>À savoir</h2>
+<ul><li><code>hypothese</code> vient de Sirene seulement (établissement fermé : départ ; créé : reprise). Ne la recopiez pas
+sans vérifier.</li>
+<li>Un départ « encore actif » dans Sirene n'est pas forcément faux : Sirene peut être en retard. Cherchez une trace
+récente (créneaux de rendez-vous, avis datés).</li>
+<li>Pour un départ, l'adresse quittée est dans <code>ancienne_adresse</code>.</li></ul>
+<h2>Quand c'est fini</h2>
+<p>Enregistrez au format <strong>.xlsx</strong>, sous le même nom, puis dites à Claude : « les départs sont vérifiés ».</p>
+</body></html>
+"""
+
+
 def lire_reference(chemin: Path) -> list[dict]:
     """Lignes du classeur ; ``verdict`` inconnu : erreur, plutôt qu'une ligne ignorée en silence."""
     wb = load_workbook(chemin, read_only=True)
@@ -500,7 +642,7 @@ def bilan(ms: list[dict], ref: list[dict] | None = None) -> Path:
     return BILAN
 
 
-def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False) -> list[Path]:
+def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False, departs: bool = False) -> list[Path]:
     """``prepare`` : écrit le jeu à vérifier ; ``fige`` : garde le classement actuel sous ce nom. Puis la note ; avec
     ``bilan_``, aussi le bilan du plan (C6)."""
     if not historique.courant():
@@ -509,6 +651,8 @@ def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False)
     ecrits = []
     if prepare:
         ecrits.append(preparer(ms))
+    if departs:
+        ecrits.append(preparer_departs(ms))
     if fige:
         ecrits.append(figer(fige, ms))
     if not reference().exists():
@@ -517,6 +661,6 @@ def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False)
     figees.sort(key=lambda j: (j["figees_le"], j["nom"]))
     jeux = {f"{j['nom']} ({date_courte(j['figees_le'])})": j["lignes"] for j in figees}
     jeux["code actuel"] = predictions(ms)
-    ref = lire_reference(reference())
+    ref = lire_references()
     NOTE.write_text(rapport(ref, jeux), encoding="utf-8")
     return [*ecrits, NOTE, *([bilan(ms, ref)] if bilan_ else [])]

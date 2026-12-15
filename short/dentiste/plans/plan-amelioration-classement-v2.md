@@ -226,6 +226,8 @@ Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README 
 
 Mesure (France, 235 lignes de « À faire ») : 126 ont un SIRET (les SIRET retrouvés n'en ajoutent qu'un) ; 790 établissements cherchés, tous trouvés. « Sûr » **44 → 72**, « probable » 93 → 64, « à vérifier » 98 → 99 (un départ encore actif). Confirmés : 16 déménagements, 7 installations à une adresse déjà occupée, 3 à une nouvelle adresse, 2 reprises, 1 passage au statut de titulaire. 9 départs sans successeur sont encore actifs dans Sirene, 3 fermés. Verdicts de l'auteur : inchangés (9 paires justes sur 15, aucune erreur affirmée). À vérifier : 18 déménagements dont l'établissement est ancien (SIRET pas mis à jour, correction d'adresse ou déménagement ancien).
 
+**Second jeu de référence (15/12/2026)** : `evaluer-mouvements --departs` écrit `data/eval/reference-departs-reprises.xlsx` et son guide : les **33** départs et reprises absents du premier jeu (23 départs : 17 sans successeur, 6 « ferme ce cabinet, exerce ailleurs » ; 10 reprises : 8 passages au statut de titulaire, 2 reprises), avec ce que dit le fichier, l'avis de Sirene (21 sans SIRET, 8 encore actifs, 3 créés, 1 fermé), l'avis d'Ameli et un lien vers la fiche entreprise. Hypothèse tirée de Sirene seulement (4 lignes). Les verdicts des deux jeux comptent ensemble (105 paires). En attente des verdicts de l'auteur.
+
 **LLM : non retenu.** Le critère de la spec est de 5 % de lignes ambiguës. Après C2 et C5, il en reste 11 sur 179 (6 %), mais cela ne fait que **4 paires**, et Ameli renseigne ces 11 lignes : les dates de changement y sont lisibles, ce qu'un LLM ne saurait pas. À rouvrir seulement si C6 montre plus de 20 paires ambiguës par mois (hypothèse).
 
 | Étape | Effet pour le labo | Dépend de |
