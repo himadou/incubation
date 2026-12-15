@@ -273,8 +273,9 @@ CODES_SOUS_TYPE = tuple(SOUS_TYPES)
 # Fiabilité d'un événement, trois valeurs (plan export historique, H4 ; deux valeurs en v4.13, K2.3). « sûr » veut dire
 # **lu tel quel dans le RPPS**, pas vérifié sur place. Ne pas confondre avec ``confiance_contact`` (A/B/C, contacts).
 FIABILITES = {
-    "sur": ("sûr", "Lu tel quel dans le registre (RPPS), sans rapprochement. Le registre peut être en retard ou se tromper : "
-                   "ce n'est pas une vérification sur place."),
+    "sur": ("sûr", "Lu tel quel dans le registre (RPPS), sans rapprochement, ou confirmé par le répertoire Sirene de "
+                   "l'Insee (établissement créé à la même adresse, ou fermé). Le registre peut être en retard ou se "
+                   "tromper : ce n'est pas une vérification sur place."),
     "probable": ("probable", "Déduit d'un rapprochement, par l'adresse ou par une fenêtre de temps : la lecture la plus "
                              "vraisemblable, pas un constat."),
     "a_verifier": ("à vérifier", "Indice faible ou information manquante (arrivée dans une équipe, autre numéro dans la "

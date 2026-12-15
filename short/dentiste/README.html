@@ -580,6 +580,21 @@ worker runs it after every history rebuild (task <code>ban</code>, a
 follow-up of <code>historique</code>)</td>
 </tr>
 <tr class="even">
+<td>Sirene for movements (after plan v2)</td>
+<td><code>uv run prospection sirene</code></td>
+<td><code>data/cache/sirene-mouvements/</code>: the Sirene establishment
+of each movement’s practice, through the API Recherche d’entreprises
+(<strong>SIRET only sent</strong>; RPPS SIRET, else the one recovered by
+the free correction). Movements read this cache only; the worker runs it
+after every history rebuild (task <code>sirene</code>). Sirene (Insee)
+does not copy the RPPS: an establishment created within the year before
+the registry at the same address confirms an installation, reprise,
+second site or move, a closed one confirms a departure, and « probable »
+becomes « sûr » (author’s decision, 15/12/2026); a departure still
+active becomes « à vérifier ». Columns <code>sirene</code> (end of «
+Détail ») and <code>siret</code> (on request)</td>
+</tr>
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -588,7 +603,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -597,7 +612,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

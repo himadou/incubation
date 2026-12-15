@@ -600,6 +600,22 @@ reconstruction de l’historique (tâche <code>ban</code>, suite de
 <code>historique</code>)</td>
 </tr>
 <tr class="even">
+<td>Sirene pour les mouvements (après le plan v2)</td>
+<td><code>uv run prospection sirene</code></td>
+<td><code>data/cache/sirene-mouvements/</code> : l’établissement Sirene
+du cabinet de chaque mouvement, par l’API Recherche d’entreprises
+(<strong>SIRET seul envoyé</strong> ; SIRET du RPPS, sinon celui
+retrouvé par la correction gratuite). Les mouvements ne lisent que ce
+cache ; le worker la lance après chaque reconstruction de l’historique
+(tâche <code>sirene</code>). Sirene (Insee) ne copie pas le RPPS : un
+établissement créé dans l’année avant le registre à la même adresse
+confirme une installation, une reprise, un deuxième site ou un
+déménagement, un établissement fermé confirme un départ, et « probable »
+devient « sûr » (décision de l’auteur, 15/12/2026) ; un départ encore
+actif devient « à vérifier ». Colonnes <code>sirene</code> (fin de «
+Détail ») et <code>siret</code> (sur demande)</td>
+</tr>
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -608,7 +624,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -617,7 +633,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

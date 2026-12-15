@@ -254,6 +254,15 @@ def cmd_ban(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sirene(args: argparse.Namespace) -> int:
+    from . import sirene, taches
+
+    n = taches.sirene({}, lambda texte: log.info("%s", texte))
+    log.info("Sirene : %d SIRET cherché(s) (%d trouvé(s), %d introuvable(s)), %d déjà en cache -> %s",
+             n["demandes"], n["trouves"], n["introuvables"], n["deja"], sirene.dossier())
+    return 0
+
+
 def cmd_a_completer(args: argparse.Namespace) -> int:
     from . import completer, fichier
 
@@ -525,6 +534,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("ban", help="géocode (BAN) les adresses utiles aux mouvements ; adresses seules envoyées")
     p.set_defaults(func=cmd_ban)
+
+    p = sub.add_parser("sirene", help="cherche dans Sirene les établissements des mouvements ; SIRET seul envoyé")
+    p.set_defaults(func=cmd_sirene)
 
     p = sub.add_parser("fiche-offre", help="Fiche d'offre d'une page (PDF)")
     p.set_defaults(func=cmd_fiche_offre)

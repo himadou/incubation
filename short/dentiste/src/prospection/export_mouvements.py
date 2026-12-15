@@ -115,6 +115,10 @@ DETAIL = (
                                                   "vérifier.", largeur=22),
     Colonne("code_changement_rpps", "type"), Colonne("id_structure", "id_structure", largeur=18),
     Colonne("id_precedent", "id_precedent", largeur=18),
+    Colonne("sirene", "sirene", "Répertoire Sirene de l'Insee, indépendant du registre : date de création de "
+                                "l'établissement, fermeture, ou départ encore actif. Une création à la même adresse ou "
+                                "une fermeture confirme le changement (fiabilité « sûr »).", largeur=34),
+    Colonne("siret", "siret", "SIRET du cabinet (registre, sinon retrouvé dans Sirene).", largeur=16, defaut=False),
     Colonne("ameli", "ameli", "Annuaire santé Ameli : à la même adresse avant ou après le registre. Pas une source "
                               "indépendante du registre.", largeur=40),
     Colonne("regle_classement", "regle_classement", "Déménagement : comment les deux adresses ont été comparées (même rue "

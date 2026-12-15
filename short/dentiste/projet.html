@@ -246,9 +246,10 @@ mouvements est <strong>mesuré et corrigé</strong> (comparaison des
 adresses, annuaire Ameli comme second avis, Base adresse nationale), et
 l’export reçoit les <strong>téléphones complétés</strong> : lignes de «
 À faire » joignables <strong>14 % → 45 %</strong>, aucune erreur
-affirmée sur les verdicts de l’auteur. Pour tester le format, l’auteur a
-levé deux réserves en attendant l’avocat (section 0, « Ce qui change par
-rapport à la v4.14 » ;
+affirmée sur les verdicts de l’auteur ; <strong>Sirene</strong>,
+première source indépendante du RPPS, confirme 29 mouvements (« sûr » 44
+→ 72). Pour tester le format, l’auteur a levé deux réserves en attendant
+l’avocat (section 0, « Ce qui change par rapport à la v4.14 » ;
 <code>plans/plan-amelioration-classement-v2.md</code>,
 <code>plans/bilan-classement-v2.md</code>). La v4.14 rendait
 l’historique lisible par un labo (une ligne par praticien et par
@@ -452,61 +453,77 @@ Maintien ou levée du recadrage : <strong>non tranché</strong>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.14">Ce qui change par rapport
 à la v4.14</h3>
 <ol type="1">
-<li><strong>Un jeu de référence vérifié à la main</strong>
+<li><p><strong>Un jeu de référence vérifié à la main</strong>
 (<code>data/eval/reference-mouvements.xlsx</code>, rempli par l’auteur
 seul) et un classement de départ figé le 14/12/2026 mesurent chaque
 changement. Sur 15 paires tranchées : <strong>4 justes et 5 erreurs
 affirmées au départ, 9 justes et aucune erreur affirmée</strong> après
 les étapes C2 à C5. Les règles d’adresse ont été réglées sur une partie
 de ces paires : ce n’est <strong>pas une mesure indépendante</strong> ;
-il faut des verdicts sur d’autres paires (départs, reprises).</li>
-<li><strong>Comparaison des adresses</strong> (numéro, indice, type de
-voie, nom de voie) : un numéro ou un indice ajouté est une correction
+il faut des verdicts sur d’autres paires (départs, reprises).</p></li>
+<li><p><strong>Comparaison des adresses</strong> (numéro, indice, type
+de voie, nom de voie) : un numéro ou un indice ajouté est une correction
 d’écriture, pas un déménagement ; même rue et autre numéro, autre code
 postal ou autre type de voie restent « à vérifier ». Déménagements en
 France (mêmes extractions) : <strong>80 → 65</strong>. Un titulaire déjà
 salarié ailleurs « ferme son cabinet ; reste salarié », il ne « devient
-» plus salarié.</li>
-<li><strong>Annuaire santé Ameli : pas une source indépendante.</strong>
-Le descriptif de la CNAM dit que son système est « alimenté par des
-informations en provenance du répertoire RPPS » ; Ameli a pourtant
-souvent une adresse <strong>avant</strong> le RPPS public (176 des 568
-adresses apparues au RPPS du 19/11 au 14/12/2026). Il ne « confirme »
-donc jamais : il abaisse une priorité (changement peut-être ancien) ou
-met « à vérifier » (départ encore listé, ancienne adresse seule).
-Relecture de 15 arrivées masquées : 6 réelles, 2 déjà là, aucune adresse
-fausse sur 8 cas tranchés ; <strong>50 arrivées</strong> qu’Ameli montre
-à la même adresse sortent du masquage, toujours « à vérifier », 110
-restent masquées.</li>
-<li><strong>Téléphones complétés dans l’export</strong> : les numéros de
-la correction gratuite (surtout Ameli) pour les cabinets sans téléphone
-au RPPS, avec une colonne <code>telephone_source</code>. Lignes de « À
-faire » joignables : <strong>33 → 106 sur 235</strong> (14 % → 45 %) ;
-reprises 83 %, arrivées affichées 72 %, déménagements 32 %, deuxièmes
-sites 0 %.</li>
-<li><strong>Base adresse nationale, réduite</strong> : seules des
+» plus salarié.</p></li>
+<li><p><strong>Annuaire santé Ameli : pas une source
+indépendante.</strong> Le descriptif de la CNAM dit que son système est
+« alimenté par des informations en provenance du répertoire RPPS » ;
+Ameli a pourtant souvent une adresse <strong>avant</strong> le RPPS
+public (176 des 568 adresses apparues au RPPS du 19/11 au 14/12/2026).
+Il ne « confirme » donc jamais : il abaisse une priorité (changement
+peut-être ancien) ou met « à vérifier » (départ encore listé, ancienne
+adresse seule). Relecture de 15 arrivées masquées : 6 réelles, 2 déjà
+là, aucune adresse fausse sur 8 cas tranchés ; <strong>50
+arrivées</strong> qu’Ameli montre à la même adresse sortent du masquage,
+toujours « à vérifier », 110 restent masquées.</p></li>
+<li><p><strong>Téléphones complétés dans l’export</strong> : les numéros
+de la correction gratuite (surtout Ameli) pour les cabinets sans
+téléphone au RPPS, avec une colonne <code>telephone_source</code>.
+Lignes de « À faire » joignables : <strong>33 → 106 sur 235</strong> (14
+% → 45 %) ; reprises 83 %, arrivées affichées 72 %, déménagements 32 %,
+deuxièmes sites 0 %.</p></li>
+<li><p><strong>Base adresse nationale, réduite</strong> : seules des
 adresses sont envoyées au service de géocodage de l’IGN. Même point
 adresse pour les deux adresses d’un déménagement → correction (1 cas en
 France) ; commune retrouvée pour 12 des 14 lignes qui n’en avaient pas ;
 distance entre les deux adresses donnée comme information, jamais comme
-critère.</li>
-<li><strong>Fiabilité plus prudente</strong> : parmi les changements
+critère.</p></li>
+<li><p><strong>Fiabilité plus prudente</strong> : parmi les changements
 (hors arrivées), « à vérifier » passe de <strong>23 à 48</strong>, « sûr
 » de 50 à 43. Il reste 98 lignes « à vérifier » sur 235 dans « À faire »
 (50 arrivées, 23 adresses douteuses, 20 avis Ameli, 5 départs sans lieu
 connu). <strong>LLM non retenu</strong> : moins de 20 déménagements
 douteux par mois (16 lignes du 01 au 14/12/2026 ;
-<strong>hypothèse</strong> de seuil du plan).</li>
-<li><strong>Décisions de l’auteur du 15/12/2026, pour tester le format
-en attendant l’avocat</strong> : l’avis d’Ameli et ses téléphones vont
-aussi dans la version client ; <strong>toutes les colonnes peuvent être
-choisies dans les deux versions</strong>, numéro RPPS compris (jamais
-par défaut en version client). Cela <strong>contredit</strong> la
-décision D6 de la v4.13 (« numéro RPPS non livré avant avis ») et la
+<strong>hypothèse</strong> de seuil du plan).</p></li>
+<li><p><strong>Décisions de l’auteur du 15/12/2026, pour tester le
+format en attendant l’avocat</strong> : l’avis d’Ameli et ses téléphones
+vont aussi dans la version client ; <strong>toutes les colonnes peuvent
+être choisies dans les deux versions</strong>, numéro RPPS compris
+(jamais par défaut en version client). Cela <strong>contredit</strong>
+la décision D6 de la v4.13 (« numéro RPPS non livré avant avis ») et la
 réserve de la v4.5 sur la revente des téléphones Ameli : <strong>non
 résolu</strong>, à trancher avec l’avocat <strong>avant tout envoi à un
 labo</strong> (section 3.14). Les personnes opposées restent retirées de
-la version client.</li>
+la version client.</p></li>
+<li><p><strong>Sirene comme confirmation (décision de l’auteur,
+15/12/2026, option A).</strong> Le répertoire Sirene de l’Insee ne copie
+pas le RPPS : c’est la première source indépendante. Un établissement
+créé dans l’année avant le registre, à la même adresse, confirme une
+installation, une reprise, un deuxième site ou un déménagement ; un
+établissement fermé confirme un départ ; un mouvement « probable » ainsi
+confirmé passe en <strong>« sûr »</strong>, qui veut désormais dire « lu
+dans le registre, ou confirmé par Sirene » (cela
+<strong>remplace</strong> la définition de la v4.14). Un départ dont
+l’établissement est encore actif passe en « à vérifier ». Seul le SIRET
+est envoyé à l’API Recherche d’entreprises. France, 235 lignes de « À
+faire » : 126 ont un SIRET ; « sûr » <strong>44 → 72</strong>, «
+probable » 93 → 64 ; 9 départs encore actifs dans Sirene, 3 fermés ;
+verdicts de l’auteur inchangés. Les dates de création de Sirene
+précèdent souvent le RPPS de plusieurs mois (<strong>hypothèse</strong>
+à mesurer sur plus de cas).</p></li>
 </ol>
 <p>Le reste de la v4.14 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.13">Ce qui change par rapport
@@ -3762,10 +3779,13 @@ lignes 22 à 72 du jeu de référence) ; canal par lequel Ameli devance le
 RPPS public (déclarations à la CPAM ou RPPS interne avant publication :
 <strong>hypothèse</strong>) ; retard normal d’Ameli sur une ancienne
 adresse (2 fichiers, <strong>hypothèse</strong>) ; seuils de score de la
-BAN (0,8 / 0,3 / 0,6, <strong>hypothèses</strong>) ; justesse des
-téléphones Ameli sur les mouvements (aucun appel de vérification) ; 8
-arrivées seulement tranchées à la main, réticence des praticiens au
-téléphone.</li>
+BAN (0,8 / 0,3 / 0,6, <strong>hypothèses</strong>) ; fenêtre de
+confirmation Sirene (création au plus un an avant le registre, 31 jours
+après : <strong>hypothèses</strong>) et sens des 18 déménagements dont
+l’établissement Sirene est ancien ; part des lignes sans SIRET (109 sur
+235) ; justesse des téléphones Ameli sur les mouvements (aucun appel de
+vérification) ; 8 arrivées seulement tranchées à la main, réticence des
+praticiens au téléphone.</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>

@@ -2070,6 +2070,21 @@ export interface components {
              */
             ameli?: string | null;
             /**
+             * Siret
+             * @description SIRET du cabinet : celui du RPPS, sinon celui retrouvé par la correction
+             */
+            siret?: string | null;
+            /**
+             * Sirene
+             * @description ce que dit le répertoire Sirene de l'établissement (créé le, fermé, encore actif) ; une confirmation fait passer « probable » en « sûr »
+             */
+            sirene?: string | null;
+            /**
+             * Sirene Avis
+             * @description cree, ferme, actif, ancien
+             */
+            sirene_avis?: string | null;
+            /**
              * Ameli Avis
              * @description avant_registre, aussi_dans_ameli, ancienne_seule ou encore_la
              */

@@ -7580,6 +7580,42 @@
             "title": "Ameli",
             "description": "second avis de l'annuaire santé Ameli"
           },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret",
+            "description": "SIRET du cabinet : celui du RPPS, sinon celui retrouvé par la correction"
+          },
+          "sirene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sirene",
+            "description": "ce que dit le répertoire Sirene de l'établissement (créé le, fermé, encore actif) ; une confirmation fait passer « probable » en « sûr »"
+          },
+          "sirene_avis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sirene Avis",
+            "description": "cree, ferme, actif, ancien"
+          },
           "ameli_avis": {
             "anyOf": [
               {

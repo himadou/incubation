@@ -21,9 +21,9 @@ Arrivées : 50 affichées (vues aussi dans Ameli, « à vérifier »), 110 reste
 
 | Fiabilité | Départ | Code actuel |
 | --- | --- | --- |
-| sûr | 50 | 43 |
-| probable | 120 | 87 |
-| à vérifier | 23 | 48 |
+| sûr | 50 | 71 |
+| probable | 120 | 58 |
+| à vérifier | 23 | 49 |
 
 ## Lignes joignables (lignes de « À faire », toutes extractions : 235)
 
@@ -40,14 +40,14 @@ Arrivées : 50 affichées (vues aussi dans Ameli, « à vérifier »), 110 reste
 
 ## Ce qui reste ambigu
 
-98 lignes de « À faire » sur 235 sont « à vérifier » :
+99 lignes de « À faire » sur 235 sont « à vérifier » :
 
 | Pourquoi | Lignes |
 | --- | --- |
 | arrivée | 50 |
 | règle d'adresse | 23 |
 | Ameli | 20 |
-| autre (départ sans lieu connu…) | 5 |
+| autre (départ sans lieu connu…) | 6 |
 
 Déménagements à l'adresse douteuse (même rue autre numéro, code postal ou type de voie) : 23 lignes, 7 en 11/2026, 16 en 12/2026. Critère pour rouvrir la question d'un LLM : plus de 20 paires ambiguës par mois (hypothèse du plan).
 

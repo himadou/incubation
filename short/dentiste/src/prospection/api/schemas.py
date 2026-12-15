@@ -297,6 +297,10 @@ class Mouvement(BaseModel):
     distance_adresses_m: int | None = Field(None, description="déménagement : distance entre les deux adresses trouvées "
                                             "par la BAN, en mètres ; une information, jamais un critère")
     ameli: str | None = Field(None, description="second avis de l'annuaire santé Ameli")
+    siret: str | None = Field(None, description="SIRET du cabinet : celui du RPPS, sinon celui retrouvé par la correction")
+    sirene: str | None = Field(None, description="ce que dit le répertoire Sirene de l'établissement (créé le, fermé, "
+                                                 "encore actif) ; une confirmation fait passer « probable » en « sûr »")
+    sirene_avis: str | None = Field(None, description="cree, ferme, actif, ancien")
     ameli_avis: str | None = Field(None, description="avant_registre, aussi_dans_ameli, ancienne_seule ou encore_la")
 
 

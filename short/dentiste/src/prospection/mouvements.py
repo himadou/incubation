@@ -43,13 +43,14 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, ban, categories, geo, historique, opposition, recoupement, telephones
+from . import adresses, ban, categories, geo, historique, opposition, recoupement, sirene, telephones
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
 
 log = logging.getLogger(__name__)
 
+SIRENE = True                  # confirmation par Sirene (``sirene.py``), cache seulement
 TELEPHONES_COMPLETES = True    # C4 : numéros de la correction gratuite quand le RPPS n'en a pas (``telephones.py``)
 VERSIONS = ("client", "interne")
 TRIS = ("date", "lieu", "depart")
@@ -593,6 +594,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     homonymes = recoupement.homonymes() if am else frozenset()
     # téléphones de la correction gratuite (C4) : Ameli, même site, vérification manuelle ; les deux versions
     completes = telephones.livres() if TELEPHONES_COMPLETES else {}
+    sirets_retrouves = telephones.sirets() if SIRENE else {}
 
     def ancien_tel(m: _Mouvement) -> tuple[str | None, str | None]:
         """(numéro, source) de l'ancien cabinet : celui du registre à sa dernière présence, sinon le numéro complété
@@ -753,6 +755,11 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         cat, st = categories.SOUS_TYPES[m.sous_type]
         douteuse = m.sous_type in ("demenage", "hors_zone") and m.regle in DOUTES
         fiabilite = _fiabilite(m, ici["commune"] is not None, douteuse)
+        # Sirene (Insee, indépendant du RPPS) : confirme -> « sûr », départ encore actif -> « à vérifier »
+        siret = (m.ici["siret_rpps"] or "").replace(" ", "") or sirets_retrouves.get(m.ici["id_structure"] or "")
+        sv = sirene.avis(sirene.etablissement(siret), m.sous_type, str(e["jour"]), m.ici["adresse"],
+                         m.ici["code_postal"]) if SIRENE and siret else None
+        fiabilite = sirene.effet(sv, fiabilite)
         fiabilite, priorite = recoupement.effet(av, fiabilite, st.priorite)
         tel = national(m.ici["telephone_rpps"])
         tel_source = telephones.SOURCE_RPPS if tel else None
@@ -791,12 +798,14 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "ancienne_adresse": _propre(m.avant["adresse"]) or None if m.avant else None,
             "ancien_code_postal": m.avant["code_postal"] if m.avant else None,
             "telephone_ancien_cabinet": tel_ancien, "telephone_ancien_cabinet_source": tel_ancien_source,
-            "detail": detail(m, ici, entrant, douteuse) + (f" ; Ameli : {av.texte}" if av else ""),
+            "detail": detail(m, ici, entrant, douteuse) + (f" ; Sirene : {sv.texte}" if sv else "")
+            + (f" ; Ameli : {av.texte}" if av else ""),
             "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
             "opposition": oppose, "rpps": m.rpps, "regle_classement": m.regle,
             "distance_adresses_m": ban.distance_m(m.avant["adresse"], m.avant["code_postal"], m.ici["adresse"],
                                                   m.ici["code_postal"]) if m.avant else None,
             "ameli": av.texte if av else None, "ameli_avis": av.code if av else None,
+            "siret": siret or None, "sirene": sv.texte if sv else None, "sirene_avis": sv.code if sv else None,
         })
     nb = Counter(x["lieu"] for x in out)
     for x in out:

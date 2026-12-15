@@ -175,6 +175,17 @@ def ban(params: dict, progres: Progres) -> dict:
     return b.completer(b.a_geocoder(lignes))
 
 
+def sirene(params: dict, progres: Progres) -> dict:
+    """Cherche dans Sirene les établissements des mouvements qui manquent au cache ; SIRET seul envoyé. Suite de
+    ``historique``, comme ``ban``."""
+    from . import mouvements
+    from . import sirene as s
+
+    progres("Sirene : établissements des mouvements")
+    lignes = mouvements.lister(version="interne", administratif=True)["mouvements"]
+    return s.completer(m["siret"] for m in lignes if m.get("siret"))
+
+
 TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "ping": ping,
     "extrait": extrait,
@@ -183,6 +194,7 @@ TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "fichier": fichier,
     "labos_import": labos_import,
     "ban": ban,
+    "sirene": sirene,
 }
 # Après une tâche réussie, le worker dépose ces tâches de suite.
-SUITES: dict[str, list[str]] = {"archive": ["historique"], "historique": ["ban"]}
+SUITES: dict[str, list[str]] = {"archive": ["historique"], "historique": ["ban", "sirene"]}
