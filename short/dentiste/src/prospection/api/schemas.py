@@ -269,6 +269,8 @@ class Mouvement(BaseModel):
     dans_zone: bool | None = Field(None, description="l'adresse actuelle est dans la zone (sinon, l'ancienne l'est)")
     distance_source: str | None = Field(None, description="commune, code postal (approximatif) ou inconnue")
     telephone: str | None = None
+    telephone_source: str | None = Field(None, description="« RPPS », sinon la source du numéro complété (annuaire santé "
+                                                           "Ameli, vérification manuelle…) et sa date")
     telephone_info: str | None = Field(None, description="pourquoi le téléphone manque")
     ancien_cabinet: str | None = None
     telephone_ancien_cabinet: str | None = None

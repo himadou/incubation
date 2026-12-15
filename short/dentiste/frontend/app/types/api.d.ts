@@ -1971,6 +1971,11 @@ export interface components {
             /** Telephone */
             telephone?: string | null;
             /**
+             * Telephone Source
+             * @description « RPPS », sinon la source du numéro complété (annuaire santé Ameli, vérification manuelle…) et sa date
+             */
+            telephone_source?: string | null;
+            /**
              * Telephone Info
              * @description pourquoi le téléphone manque
              */
@@ -3385,13 +3390,13 @@ export interface operations {
                 administratif?: boolean;
                 /** @description date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord */
                 tri?: "date" | "lieu" | "depart";
-                /** @description client : lignes opposées retirées, aucun numéro RPPS ; interne : tout, à ne pas transmettre */
+                /** @description client : lignes opposées retirées ; interne : toutes les lignes et, par défaut, toutes les colonnes */
                 version?: "client" | "interne";
                 /** @description feuille « À faire » */
                 a_faire?: boolean;
                 /** @description feuille « Guide » */
                 guide?: boolean;
-                /** @description version client : colonnes à livrer (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut */
+                /** @description colonnes à livrer, dans les deux versions (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut (toutes en version interne) */
                 colonnes_a_faire?: string[] | null;
                 /** @description idem pour « Détail » */
                 colonnes_detail?: string[] | null;

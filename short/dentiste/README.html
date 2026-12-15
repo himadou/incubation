@@ -1166,7 +1166,14 @@ on 13/12/2026 over 446 useful events: 161 empty, 17 left.</li>
 <li><strong>Names and phones</strong>: « Dr Prénom NOM » and the
 practice’s name replace RPPS numbers and structure identifiers, also
 inside <code>detail</code>; <code>telephone</code> is in national
-format; <code>telephone_info</code> says why it is missing;
+format: the RPPS number, else (plan v2, C4, 15/12/2026) the number of
+the free correction (Ameli directory, same site, manual check;
+<code>telephones.py</code>, computed without network and kept in
+<code>data/cache/telephones-mouvements/</code> until its inputs change;
+<code>mouvements.TELEPHONES_COMPLETES</code>);
+<code>telephone_source</code> says where it comes from (« RPPS » or the
+source and its date) and « Lisez-moi » counts the completed numbers;
+<code>telephone_info</code> says why it is missing;
 <code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
 <li><strong>One practitioner, one move, one row</strong>: RPPS events
 describing the same move are merged (same practitioner, within 3
@@ -1229,14 +1236,16 @@ rows, source, reminder about prospecting, delivered columns.</li>
 <p>Settings (<code>ConfigExport</code>, the same everywhere): period
 (everything by default), « À faire » and « Guide » sheets, columns of
 each sheet. The page keeps the last settings in the browser. Two
-versions: <strong>client</strong> (default), with no RPPS number
-(decision D6, waiting for the lawyer) and without opted-out people;
-asking for an internal column is refused (422).
-<strong>Interne</strong>, complete, not to be passed on.
-<code>fiabilite</code> is always delivered, and so is
-<code>id_mouvement</code>, in a hidden column: each export is a new file
-with empty follow-up columns, and this identifier finds a row again from
-one file to the next.</p>
+versions: <strong>client</strong> (default), without opted-out people,
+usual columns by default; <strong>interne</strong>, every row, every
+column by default, not to be passed on. Since 15/12/2026 (author’s
+decision, to test the format before the lawyer) <strong>every column can
+be chosen in both versions</strong>, the RPPS number and
+<code>opposition</code> included (never by default in the client
+version); an unknown column is refused (422). <code>fiabilite</code> is
+always delivered, and so is <code>id_mouvement</code>, in a hidden
+column: each export is a new file with empty follow-up columns, and this
+identifier finds a row again from one file to the next.</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),

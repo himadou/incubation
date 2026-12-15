@@ -214,14 +214,14 @@ def test_feuille_a_faire(env):
     wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
     ws = wb["À faire"]
     entetes, *lignes = list(ws.iter_rows(values_only=True))
-    assert entetes == ("date", "evenement", "praticien", "commune", "distance_km", "telephone", "telephone_info", "action",
-                       "votre client ?", "fiabilite", "contacté le", "résultat", "id_mouvement")
+    assert entetes == ("date", "evenement", "praticien", "commune", "distance_km", "telephone", "telephone_source",
+                       "telephone_info", "action", "votre client ?", "fiabilite", "contacté le", "résultat", "id_mouvement")
     phrases = [l[1] for l in lignes]
     assert phrases[0].startswith("Départ, hors zone. Dr Bruno DE LA TOUR") and len(lignes) == 3
     assert all(p.startswith("Déménagement. ") for p in phrases[1:]) and not any("Contact" in p for p in phrases)
-    assert all(l[8] is l[10] is l[11] is None for l in lignes)
-    assert ws.column_dimensions["M"].hidden and not ws.column_dimensions["L"].hidden
-    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"I2", "L2"}
+    assert all(l[9] is l[11] is l[12] is None for l in lignes)
+    assert ws.column_dimensions["N"].hidden and not ws.column_dimensions["M"].hidden
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"J2", "M2"}
     ids = {l[-1] for l in wb["Détail"].iter_rows(min_row=2, values_only=True)}
     assert {l[-1] for l in lignes} < ids                                         # mêmes identifiants dans les deux feuilles
 
@@ -236,20 +236,47 @@ def test_colonnes_choisies(env):
     garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
     assert "action" in garde and "etablissement" not in garde                    # seules les colonnes livrées sont expliquées
     assert load_workbook(export_mouvements.exporter(ConfigExport(a_faire=False))).sheetnames == ["Détail", "Guide", "Lisez-moi"]
-    for champs, message in (({"colonnes_detail": ["rpps"]}, "réservée à la version interne"),
-                            ({"colonnes_a_faire": ["xyz"]}, "Colonne inconnue"),
-                            ({"version": "interne", "colonnes_detail": ["commune"]}, "version client"),
+    # version interne : colonnes au choix aussi
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne", colonnes_detail=["rpps"], a_faire=False)))
+    assert [x.value for x in wb["Détail"][1]] == ["fiabilite", "id_mouvement", "rpps"]
+    for champs, message in (({"colonnes_a_faire": ["xyz"]}, "Colonne inconnue"),
                             ({"code_commune": "99999"}, "Commune inconnue"), ({"autre": 1}, "Extra")):
         with pytest.raises(ValidationError, match=message):
             ConfigExport(**champs)
 
 
-def test_aucun_numero_rpps_en_version_client(env):
+def test_toutes_les_colonnes_dans_les_deux_versions(env):
+    """Décision du 15/12/2026 (tester le format) : toute colonne est exportable en version client, numéro RPPS compris ;
+    il n'y est pas par défaut, et les lignes opposées restent retirées."""
     toutes = {nom: [c["code"] for c in cols] for nom, cols in export_mouvements.referentiel().items()}
-    assert "rpps" not in toutes["detail"] and "opposition" not in toutes["detail"]
-    infos, _ = textes(export_mouvements.exporter(ConfigExport(
+    assert {"rpps", "opposition", "ameli", "telephone_source"} <= set(toutes["detail"])
+    infos, _ = textes(export_mouvements.exporter(ConfigExport(administratif=True)))
+    assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # par défaut : aucun numéro RPPS
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(
         administratif=True, colonnes_detail=toutes["detail"], colonnes_a_faire=toutes["a_faire"])))
-    assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])
+    assert "rpps" in infos["entetes"] and any(l["rpps"] == P(1) for l in lignes)
+    assert {l["opposition"] for l in lignes} == {"non"}
+
+
+def test_telephone_complete_et_sa_source(tmp_path, monkeypatch):
+    """C4 : sans numéro au registre, celui de la correction gratuite, avec sa source ; jamais à la place du RPPS."""
+    from prospection import telephones
+    sans_numero = (*C(70, "21 rue G", [6, 7])[:5], None, *C(70, "21 rue G", [6, 7])[6:])
+    apres = [sans_numero if x[0] == S(70) else x for x in APRES]
+    batir(tmp_path, monkeypatch, {j: v if i == 0 else apres for i, (j, v) in enumerate(suite(6).items())})
+    sans = {m["id_structure"]: m for m in mouvements.lister()["mouvements"]}
+    vide, plein = S(70), S(21)
+    assert sans[vide]["telephone"] is None and sans[plein]["telephone"]
+    source = "Annuaire santé Ameli (CNAM) – extraction du 14/12/2026"
+    monkeypatch.setattr(telephones, "livres", lambda: {vide: ("02 33 11 22 33", source, "ameli"),
+                                                       plein: ("06 00 00 00 00", source, "ameli")})
+    avec = {m["id_structure"]: m for m in mouvements.lister()["mouvements"]}
+    assert (avec[vide]["telephone"], avec[vide]["telephone_source"], avec[vide]["telephone_info"]) == (
+        "02 33 11 22 33", source, None)
+    assert "au 02 33 11 22 33" in avec[vide]["action"]
+    assert avec[plein]["telephone"] == sans[plein]["telephone"] and avec[plein]["telephone_source"] == "RPPS"
+    monkeypatch.setattr(mouvements, "TELEPHONES_COMPLETES", False)
+    assert {m["id_structure"]: m for m in mouvements.lister()["mouvements"]}[vide]["telephone"] is None
 
 
 def test_opposition_absente_de_a_faire_en_interne(env):

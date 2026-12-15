@@ -1219,7 +1219,14 @@ restantes.</li>
 <li><strong>Noms et téléphones</strong> : « Dr Prénom NOM » et le nom du
 cabinet remplacent les numéros RPPS et les identifiants de structure,
 jusque dans <code>detail</code> ; <code>telephone</code> est au format
-national ; <code>telephone_info</code> dit pourquoi il manque ;
+national : le numéro du RPPS, sinon (plan v2, C4, 15/12/2026) celui de
+la correction gratuite (annuaire santé Ameli, même site, vérification
+manuelle ; <code>telephones.py</code>, calculé sans réseau et gardé dans
+<code>data/cache/telephones-mouvements/</code> tant que ses entrées ne
+changent pas ; <code>mouvements.TELEPHONES_COMPLETES</code>) ;
+<code>telephone_source</code> dit d’où il vient (« RPPS », ou la source
+et sa date) et « Lisez-moi » compte les numéros complétés ;
+<code>telephone_info</code> dit pourquoi il manque ;
 <code>ancien_cabinet</code>, <code>telephone_ancien_cabinet</code>.</li>
 <li><strong>Un praticien, un déplacement, une ligne</strong> : les
 événements RPPS qui décrivent le même déplacement sont réunis (même
@@ -1288,14 +1295,18 @@ livrées.</li>
 <p>Réglages (<code>ConfigExport</code>, les mêmes partout) : période
 (tout par défaut), feuilles « À faire » et « Guide », colonnes de chaque
 feuille. La page garde les derniers réglages dans le navigateur. Deux
-versions : <strong>client</strong> (par défaut), sans aucun numéro RPPS
-(décision D6, en attente de l’avocat) et sans les personnes opposées ;
-une colonne interne demandée est refusée (422).
-<strong>Interne</strong>, complète, à ne pas transmettre.
-<code>fiabilite</code> est toujours livrée, comme
-<code>id_mouvement</code>, dans une colonne masquée : chaque export est
-un nouveau fichier, aux colonnes de suivi vides, et cet identifiant
-permet de retrouver une ligne d’un fichier à l’autre.</p>
+versions : <strong>client</strong> (par défaut), sans les personnes
+opposées, colonnes habituelles par défaut ; <strong>interne</strong>,
+toutes les lignes et par défaut toutes les colonnes, à ne pas
+transmettre. Depuis le 15/12/2026 (décision de l’auteur, pour tester le
+format avant l’avocat), <strong>toutes les colonnes peuvent être
+choisies dans les deux versions</strong>, numéro RPPS et
+<code>opposition</code> compris (jamais par défaut en version client) ;
+une colonne inconnue est refusée (422). <code>fiabilite</code> est
+toujours livrée, comme <code>id_mouvement</code>, dans une colonne
+masquée : chaque export est un nouveau fichier, aux colonnes de suivi
+vides, et cet identifiant permet de retrouver une ligne d’un fichier à
+l’autre.</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code

@@ -193,6 +193,10 @@ Sur les 8 cas tranchés : 6 arrivées réelles, 2 déjà là avant, aucune adres
 
 Le code existe pour le fichier client. Le brancher sur les mouvements, avec une colonne `telephone_source`. Version interne tout de suite ; version client seulement après l'avis de l'avocat. C'est l'étape qui rapporte le plus à la prospection.
 
+**Fait le 15/12/2026, sans attendre l'avocat (décision de l'auteur : tester le format, choisir les colonnes ensuite)** : `telephones.py` reprend les numéros de la correction gratuite (même site, FINESS, annuaire santé Ameli, vérification manuelle ; sans réseau, sans l'étape SIRET ; ≈ 16 s, gardé dans `data/cache/telephones-mouvements/` tant que les entrées ne changent pas) pour les structures sans téléphone au RPPS ; colonne `telephone_source` (« RPPS » ou source et date) dans « À faire » (après `telephone`, **colonne visible ajoutée**) et « Détail » ; ligne « Téléphones complétés » dans « Lisez-moi » ; les deux versions. Pas fait : le téléphone de l'ancien cabinet reste celui du RPPS. Même jour : toutes les colonnes sont exportables dans les deux versions (numéro RPPS et opposition compris, jamais par défaut en client ; les lignes opposées restent retirées de la version client).
+
+Mesure (France, 440 lignes, 15/12/2026) : lignes avec un numéro **131 → 286** (30 % → 65 %) ; ajoutés : 149 annuaire santé Ameli, 6 vérification manuelle ; 154 restent sans numéro. Par événement, RPPS → avec les numéros complétés : nouveau lieu 3 → 24 sur 90, installation 5 → 9 sur 26, reprise 3 → 15 sur 18, équipe 12 → 48 sur 68, départ 10 → 11 sur 34, arrivée masquée 16 → 95 sur 117.
+
 ### C5 — BAN, réduite au nécessaire (1 à 1,5 jour)
 
 - Seulement pour : code postal changé, type de voie changé, commune inconnue (12 lignes à faire).
@@ -211,7 +215,7 @@ Avant / après par type, nombre de lignes joignables, reste ambigu. Puis README 
 | C1 | aucun, mais rend la suite vérifiable | votre relecture |
 | C2 | moins de fausses pistes | C1 |
 | C3 | lignes confirmées, plus récentes, plus nombreuses | C1, D1 |
-| C4 | deux fois plus de lignes joignables | avocat pour la version client |
+| C4 | deux fois plus de lignes joignables (fait : 30 % → 65 %) | avocat pour la version client (passé outre le 15/12/2026 pour tester le format) |
 | C5 | quelques cas de plus, communes manquantes | C2 |
 | C6 | bilan | toutes |
 

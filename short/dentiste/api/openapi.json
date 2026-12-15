@@ -1136,11 +1136,11 @@
                 "interne"
               ],
               "type": "string",
-              "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout, à ne pas transmettre",
+              "description": "client : lignes opposées retirées ; interne : toutes les lignes et, par défaut, toutes les colonnes",
               "default": "client",
               "title": "Version"
             },
-            "description": "client : lignes opposées retirées, aucun numéro RPPS ; interne : tout, à ne pas transmettre"
+            "description": "client : lignes opposées retirées ; interne : toutes les lignes et, par défaut, toutes les colonnes"
           },
           {
             "name": "a_faire",
@@ -1182,10 +1182,10 @@
                   "type": "null"
                 }
               ],
-              "description": "version client : colonnes à livrer (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut",
+              "description": "colonnes à livrer, dans les deux versions (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut (toutes en version interne)",
               "title": "Colonnes A Faire"
             },
-            "description": "version client : colonnes à livrer (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut"
+            "description": "colonnes à livrer, dans les deux versions (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut (toutes en version interne)"
           },
           {
             "name": "colonnes_detail",
@@ -7350,6 +7350,18 @@
               }
             ],
             "title": "Telephone"
+          },
+          "telephone_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Source",
+            "description": "« RPPS », sinon la source du numéro complété (annuaire santé Ameli, vérification manuelle…) et sa date"
           },
           "telephone_info": {
             "anyOf": [

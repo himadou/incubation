@@ -43,13 +43,14 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, categories, geo, historique, opposition, recoupement
+from . import adresses, categories, geo, historique, opposition, recoupement, telephones
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
 
 log = logging.getLogger(__name__)
 
+TELEPHONES_COMPLETES = True    # C4 : numéros de la correction gratuite quand le RPPS n'en a pas (``telephones.py``)
 VERSIONS = ("client", "interne")
 TRIS = ("date", "lieu", "depart")
 # « départs d'abord » (décision D3) : ne pas perdre un client sans le voir venir
@@ -589,6 +590,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     # second avis d'Ameli (plan amélioration v2, C3) : les deux versions, pour tester le format (D1 levé le 15/12/2026)
     am = recoupement.charger() if recoupement.SECOND_AVIS else None
     homonymes = recoupement.homonymes() if am else frozenset()
+    # téléphones de la correction gratuite (C4) : Ameli, même site, vérification manuelle ; les deux versions
+    completes = telephones.livres() if TELEPHONES_COMPLETES else {}
 
     def praticien(numero: str) -> str:
         nom = noms.get(numero)
@@ -737,6 +740,9 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         fiabilite = _fiabilite(m, ici["commune"] is not None, douteuse)
         fiabilite, priorite = recoupement.effet(av, fiabilite, st.priorite)
         tel = national(m.ici["telephone_rpps"])
+        tel_source = telephones.SOURCE_RPPS if tel else None
+        if not tel and (x := completes.get(m.ici["id_structure"])):
+            tel, tel_source = x[0], x[1]
         info = None
         if not tel:
             info = ("en déménagement" if m.sous_type in ("demenage", "hors_zone") or m.ici["id_structure"] in demenagent else
@@ -764,14 +770,14 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "commune": ici["commune"], "code_commune": ici["code_commune"], "commune_source": ici["commune_source"],
             "lieu": ici["code_commune"] or m.ici["code_postal"], **situe,
             "praticien": " ; ".join(noms.get(r, "praticien (nom non trouvé)") for r in qui) or None,
-            "telephone": tel, "telephone_info": info,
+            "telephone": tel, "telephone_source": tel_source, "telephone_info": info,
             "ancien_cabinet": cabinet(m.avant) if m.avant else None,
             "ancienne_adresse": _propre(m.avant["adresse"]) or None if m.avant else None,
             "ancien_code_postal": m.avant["code_postal"] if m.avant else None,
             "telephone_ancien_cabinet": national(m.avant["telephone_rpps"]) if m.avant else None,
             "detail": detail(m, ici, entrant, douteuse) + (f" ; Ameli : {av.texte}" if av else ""),
             "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
-            "opposition": oppose, "rpps": m.rpps if interne else None, "regle_classement": m.regle,
+            "opposition": oppose, "rpps": m.rpps, "regle_classement": m.regle,
             "ameli": av.texte if av else None, "ameli_avis": av.code if av else None,
         })
     nb = Counter(x["lieu"] for x in out)

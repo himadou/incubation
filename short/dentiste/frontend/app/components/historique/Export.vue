@@ -9,10 +9,11 @@ const au = defineModel<string>('au', { required: true })
 const { referentiels } = useReferentiels()
 
 type Feuille = 'a_faire' | 'detail'
-// colonnes absentes : celles par défaut
-type Reglages = { version: 'client' | 'interne', a_faire: boolean, guide: boolean, colonnes: Partial<Record<Feuille, string[]>> }
+type Version = 'client' | 'interne'
+// colonnes choisies par version ; absentes : celles par défaut (toutes en version interne)
+type Reglages = { version: Version, a_faire: boolean, guide: boolean, choix: Partial<Record<Version, Partial<Record<Feuille, string[]>>>> }
 const CLE = 'historique-export'
-const DEFAUT = (): Reglages => ({ version: 'client', a_faire: true, guide: true, colonnes: {} })
+const DEFAUT = (): Reglages => ({ version: 'client', a_faire: true, guide: true, choix: {} })
 const reglages = ref<Reglages>(DEFAUT())
 try {
   reglages.value = { ...DEFAUT(), ...JSON.parse(localStorage.getItem(CLE) ?? '{}') }
@@ -22,17 +23,19 @@ watch(reglages, (r) => {
 }, { deep: true })
 
 const VERSIONS = [
-  { value: 'client', label: 'Client', description: 'Aucun numéro RPPS ; lignes des personnes opposées retirées.' },
-  { value: 'interne', label: 'Interne', description: 'Toutes les colonnes et toutes les lignes : ne pas transmettre.' }
+  { value: 'client', label: 'Client', description: 'Lignes des personnes opposées retirées ; colonnes habituelles par défaut.' },
+  { value: 'interne', label: 'Interne', description: 'Toutes les lignes et, par défaut, toutes les colonnes : ne pas transmettre.' }
 ]
 const FEUILLES: { code: Feuille, titre: string }[] = [{ code: 'a_faire', titre: 'Colonnes de « À faire »' }, { code: 'detail', titre: 'Colonnes de « Détail »' }]
 const avecZone = computed(() => !!props.filtres.code_commune)
 const proposees = (f: Feuille): ColonneExport[] => referentiels.value?.export_mouvements[f] ?? []
 const visibles = (f: Feuille) => proposees(f).filter(c => avecZone.value || !c.zone)
-const cochee = (f: Feuille, c: ColonneExport) => c.obligatoire || (reglages.value.colonnes[f]?.includes(c.code) ?? c.defaut)
+const colonnes = computed(() => reglages.value.choix[reglages.value.version] ?? {})
+const cochee = (f: Feuille, c: ColonneExport) => c.obligatoire
+  || (colonnes.value[f]?.includes(c.code) ?? (reglages.value.version === 'interne' || c.defaut))
 function cocher(f: Feuille, code: string, oui: boolean) {
   const choisies = proposees(f).filter(c => c.code === code ? oui : cochee(f, c)).map(c => c.code)
-  reglages.value.colonnes = { ...reglages.value.colonnes, [f]: choisies }
+  reglages.value.choix = { ...reglages.value.choix, [reglages.value.version]: { ...colonnes.value, [f]: choisies } }
 }
 
 const lien = computed(() => {
@@ -40,12 +43,10 @@ const lien = computed(() => {
   const q = new URLSearchParams({ version: r.version })
   if (!r.a_faire) q.append('a_faire', 'false')
   if (!r.guide) q.append('guide', 'false')
-  if (r.version === 'client') {
-    for (const { code: f } of FEUILLES) {
-      // une colonne gardée dans le navigateur mais retirée du backend serait refusée
-      const connues = new Set(proposees(f).map(c => c.code))
-      for (const c of r.colonnes[f] ?? []) if (connues.has(c)) q.append(`colonnes_${f}`, c)
-    }
+  for (const { code: f } of FEUILLES) {
+    // une colonne gardée dans le navigateur mais retirée du backend serait refusée
+    const connues = new Set(proposees(f).map(c => c.code))
+    for (const c of colonnes.value[f] ?? []) if (connues.has(c)) q.append(`colonnes_${f}`, c)
   }
   for (const [cle, v] of Object.entries(props.filtres)) {
     for (const x of Array.isArray(v) ? v : [v]) if (x !== undefined && x !== false) q.append(cle, String(x))
@@ -63,7 +64,7 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
         <URadioGroup v-model="reglages.version" legend="Version" :items="VERSIONS" orientation="horizontal" variant="card" :ui="{ item: 'flex-1' }" />
         <UAlert
           v-if="reglages.version === 'interne'" color="warning" variant="subtle" icon="i-lucide-lock"
-          title="Ne pas transmettre" description="Ce fichier contient les numéros RPPS et les personnes qui ont refusé d'être contactées."
+          title="Ne pas transmettre" description="Ce fichier contient les personnes qui ont refusé d'être contactées."
         />
         <div class="flex flex-wrap items-end gap-3">
           <UFormField label="Depuis le" size="sm"><UInput v-model="du" type="date" /></UFormField>
@@ -78,7 +79,7 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
           <UCheckbox v-model="reglages.guide" label="Guide" />
           <UCheckbox :model-value="true" disabled label="Lisez-moi" />
         </fieldset>
-        <template v-if="reglages.version === 'client'">
+        <div class="space-y-6">
           <template v-for="f in FEUILLES" :key="f.code">
             <fieldset v-if="f.code === 'detail' || reglages.a_faire">
               <legend class="text-sm font-medium mb-2">{{ f.titre }}</legend>
@@ -91,7 +92,7 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
             </fieldset>
           </template>
           <p class="text-xs text-muted">La fiabilité est toujours livrée. « id_mouvement » aussi, dans une colonne masquée : il permet de retrouver une ligne d'un fichier à l'autre.</p>
-        </template>
+        </div>
       </div>
     </template>
     <template #footer>

@@ -3,9 +3,11 @@
 ``ConfigExport`` est la seule source des réglages : API, page Historique et commande ``historique-export``. Quatre
 feuilles : « À faire » (vue courte, à remplir par le labo), « Détail » (tout, pour vérifier), « Guide », « Lisez-moi ».
 
-Version ``client`` : colonnes au choix ; une colonne interne demandée est **refusée**, jamais retirée en silence. Une
-incertitude est toujours signalée : ``fiabilite`` est livrée même décochée, comme ``id_mouvement`` (masquée), qui permet
-de retrouver ses lignes d'un fichier à l'autre. Version ``interne`` : toutes les colonnes, numéros RPPS compris.
+Toutes les colonnes sont exportables dans les deux versions (décision de l'auteur du 15/12/2026, pour tester le format
+avant l'avocat ; numéro RPPS et opposition compris). Par défaut : version ``client``, les colonnes ``defaut`` ; version
+``interne``, toutes. Une colonne inconnue est refusée, jamais retirée en silence. Une incertitude est toujours signalée :
+``fiabilite`` est livrée même décochée, comme ``id_mouvement`` (masquée), qui permet de retrouver ses lignes d'un fichier
+à l'autre. La version client retire toujours les lignes des personnes qui ont refusé d'être contactées.
 """
 
 from __future__ import annotations
@@ -27,7 +29,6 @@ class Colonne:
     aide: str = ""                # « Lisez-moi » et fenêtre d'export
     titre: str = ""               # en-tête, si différent du code
     largeur: int = 14
-    interne: bool = False         # jamais en version client
     zone: bool = False            # seulement quand une zone est choisie
     defaut: bool = True
     obligatoire: bool = False
@@ -40,7 +41,10 @@ class Colonne:
 
 _PRATICIEN = "Praticien concerné. Une ligne par praticien et par mouvement ; vide : le mouvement concerne tout le cabinet."
 _FIABILITE = " ".join(f"{lib} : {texte}" for lib, texte in categories.FIABILITES.values())
-_TELEPHONE = "Numéro inscrit au registre. Absent, « telephone_info » dit pourquoi."
+_TELEPHONE = ("Numéro du cabinet : celui du registre, sinon un numéro complété (annuaire santé Ameli, vérification "
+              "manuelle) ; « telephone_source » dit d'où il vient. Absent, « telephone_info » dit pourquoi.")
+_TEL_SOURCE = ("D'où vient le numéro : « RPPS » (registre public), sinon la source et sa date. À citer si la personne "
+               "demande d'où vous tenez ses coordonnées.")
 _ANCIEN_TEL = "Dernier numéro connu de l'ancien cabinet."
 _DISTANCE = ("À vol d'oiseau, entre centres de communes, jusqu'à l'adresse actuelle. Commune inconnue : jusqu'au centre du "
              "code postal, donc approximative.")
@@ -56,6 +60,7 @@ A_FAIRE = (
     Colonne("commune", "commune", "Vide : plusieurs communes possibles pour ce code postal.", largeur=20),
     Colonne("distance_km", "distance_km", _DISTANCE, largeur=12, zone=True),
     Colonne("telephone", "telephone", _TELEPHONE, largeur=16),
+    Colonne("telephone_source", "telephone_source", _TEL_SOURCE, largeur=24),
     Colonne("telephone_info", "telephone_info", "Pourquoi le numéro manque.", largeur=20),
     Colonne("telephone_ancien_cabinet", "telephone_ancien_cabinet", _ANCIEN_TEL, largeur=18, defaut=False),
     Colonne("action", "action", "Ce que vous pouvez faire pour cette ligne, selon que le cabinet est votre client ou non.",
@@ -87,7 +92,9 @@ DETAIL = (
     Colonne("distance_km", "distance_km", _DISTANCE, zone=True),
     Colonne("dans_zone", "dans_zone", "Adresse actuelle du cabinet. Une ligne est gardée si l'ancienne ou la nouvelle "
                                       "adresse est dans la zone.", zone=True),
-    Colonne("telephone", "telephone", _TELEPHONE, largeur=16), Colonne("telephone_info", "telephone_info", largeur=22),
+    Colonne("telephone", "telephone", _TELEPHONE, largeur=16),
+    Colonne("telephone_source", "telephone_source", _TEL_SOURCE, largeur=30),
+    Colonne("telephone_info", "telephone_info", largeur=22),
     Colonne("ancien_cabinet", "ancien_cabinet", largeur=45),
     Colonne("telephone_ancien_cabinet", "telephone_ancien_cabinet", _ANCIEN_TEL, largeur=20),
     Colonne("fiabilite", "fiabilite_libelle", _FIABILITE, obligatoire=True),
@@ -96,7 +103,8 @@ DETAIL = (
                                                         "fichier."),
     Colonne("statut_structure", "statut_structure", "Dernière présence connue du cabinet (présente, absente, détachée, "
                                                     "disparue, remplacée)."),
-    Colonne("opposition", "opposition", "« oui » : ne pas contacter, ne pas transmettre.", interne=True),
+    Colonne("opposition", "opposition", "« oui » : ne pas contacter, ne pas transmettre. Toujours « non » en version "
+                                        "client : ces lignes en sont retirées.", defaut=False),
     Colonne("commune_source", "commune_source", largeur=26),
     Colonne("changement_rpps", "changement_rpps", "Ce que le registre montre, d'où l'événement est déduit ; à garder pour "
                                                   "vérifier.", largeur=22),
@@ -107,7 +115,7 @@ DETAIL = (
     Colonne("regle_classement", "regle_classement", "Déménagement : comment les deux adresses ont été comparées (même rue "
                                                     "autre numéro, autre voie…). À garder pour vérifier.", largeur=24),
     Colonne("id_mouvement", "id_mouvement", _ID, largeur=18, obligatoire=True, masquee=True),
-    Colonne("rpps", "rpps", interne=True),
+    Colonne("rpps", "rpps", "Numéro RPPS du praticien concerné.", defaut=False),
 )
 # catégories absentes de « À faire » : rien à y faire dans l'immédiat, elles restent dans « Détail »
 HORS_A_FAIRE = ("contact", "administratif")
@@ -157,19 +165,23 @@ class FiltresMouvements(BaseModel):
 
 
 def _choisir(tableau: tuple[Colonne, ...], voulues: list[str] | None, version: str, avec_zone: bool) -> list[Colonne]:
-    """Colonnes livrées, dans l'ordre du tableau. Une colonne de zone n'existe que si une zone est choisie."""
-    return [c for c in tableau if (avec_zone or not c.zone) and (
-        version == "interne" or (not c.interne and (c.obligatoire or (c.defaut if voulues is None else c.code in voulues))))]
+    """Colonnes livrées, dans l'ordre du tableau. Une colonne de zone n'existe que si une zone est choisie. Sans choix :
+    les colonnes par défaut en version client, toutes en version interne."""
+    def voulue(c: Colonne) -> bool:
+        if voulues is not None:
+            return c.code in voulues
+        return version == "interne" or c.defaut
+    return [c for c in tableau if (avec_zone or not c.zone) and (c.obligatoire or voulue(c))]
 
 
 class ConfigExport(FiltresMouvements):
     """Réglages de l'export. Par défaut : toute la période, toutes les feuilles, colonnes habituelles."""
-    version: Literal[mouvements.VERSIONS] = Field("client", description="client : lignes opposées retirées, aucun numéro "
-                                                  "RPPS ; interne : tout, à ne pas transmettre")
+    version: Literal[mouvements.VERSIONS] = Field("client", description="client : lignes opposées retirées ; interne : "
+                                                  "toutes les lignes et, par défaut, toutes les colonnes")
     a_faire: bool = Field(True, description="feuille « À faire »")
     guide: bool = Field(True, description="feuille « Guide »")
-    colonnes_a_faire: list[str] | None = Field(None, description="version client : colonnes à livrer (GET /v1/referentiels : "
-                                               "export_mouvements) ; vide : celles par défaut")
+    colonnes_a_faire: list[str] | None = Field(None, description="colonnes à livrer, dans les deux versions (GET /v1/referentiels : "
+                                               "export_mouvements) ; vide : celles par défaut (toutes en version interne)")
     colonnes_detail: list[str] | None = Field(None, description="idem pour « Détail »")
 
     @model_validator(mode="after")
@@ -177,13 +189,9 @@ class ConfigExport(FiltresMouvements):
         for tableau, voulues in ((A_FAIRE, self.colonnes_a_faire), (DETAIL, self.colonnes_detail)):
             if voulues is None:
                 continue
-            if self.version == "interne":
-                raise ValueError("Le choix des colonnes n'existe qu'en version client : la version interne les contient toutes")
             connues = {c.code: c for c in tableau}
             if inconnues := [v for v in voulues if v not in connues]:
                 raise ValueError(f"Colonne inconnue : {', '.join(inconnues)}")
-            if refusees := [v for v in voulues if connues[v].interne]:
-                raise ValueError(f"Colonne réservée à la version interne : {', '.join(refusees)}")
         return self
 
     def feuille_a_faire(self) -> list[Colonne]:
@@ -194,9 +202,9 @@ class ConfigExport(FiltresMouvements):
 
 
 def referentiel() -> dict:
-    """Colonnes proposées en version client, pour la fenêtre d'export."""
+    """Colonnes proposées, pour la fenêtre d'export (les mêmes dans les deux versions)."""
     return {nom: [{"code": c.code, "libelle": c.entete, "aide": c.aide, "defaut": c.defaut, "obligatoire": c.obligatoire,
-                   "zone": c.zone} for c in tableau if not c.interne]
+                   "zone": c.zone} for c in tableau]
             for nom, tableau in (("a_faire", A_FAIRE), ("detail", DETAIL))}
 
 
@@ -290,6 +298,7 @@ def exporter(config: ConfigExport | None = None, *, oppositions: Iterable[Path |
                     "vérifier à la main")
     else:
         opp = f"{r['retires_opposition']} ligne(s) retirée(s) : personnes qui ont refusé d'être contactées"
+    completes = [m["telephone_source"] for m in lignes if m["telephone_source"] not in (None, "RPPS")]
     aides, vues = [], set()
     for c in (*(cols_a_faire if config.a_faire else ()), *cols_detail):
         if c.aide and c.code not in vues:
@@ -297,7 +306,7 @@ def exporter(config: ConfigExport | None = None, *, oppositions: Iterable[Path |
             aides.append((c.entete, c.aide))
     wb.active = wb.index(wb.create_sheet())
     add_cover_sheet(wb, "Lisez-moi", [
-        ("Mouvements de cabinets dentaires", "Version interne complète : ne pas transmettre (numéros RPPS, lignes opposées)."
+        ("Mouvements de cabinets dentaires", "Version interne : ne pas transmettre (lignes des personnes opposées comprises)."
          if interne else "Changements repérés en comparant les publications successives d'un registre public."),
         ("Zone", r["zone"] or "France entière"),
         ("Période", f"du {date_courte(debut)} au {date_courte(fin)}" if debut and fin != "9999" else "aucune extraction"),
@@ -312,9 +321,12 @@ def exporter(config: ConfigExport | None = None, *, oppositions: Iterable[Path |
         ("Source", "RPPS : registre public des professionnels de santé, publié par l'Agence du numérique en santé"
                    + (f" ; dernière extraction utilisée : {date_courte(p2)}." if p2 else ".")
                    + " Il ne donne jamais la raison d'un changement."),
+        *([("Téléphones complétés", f"{len(completes)} numéro(s) absent(s) du registre, repris de : "
+                                    + ", ".join(sorted({s.split(' – ')[0] for s in completes})) + ".")] if completes else []),
         # à faire valider par un avocat avant tout envoi (dossier, section 3.14)
-        ("Avant de contacter", "Ces lignes concernent des personnes. Dites d'où viennent leurs coordonnées (le RPPS, "
-                               "registre public) ; si quelqu'un refuse d'être contacté, notez-le et ne le recontactez plus."),
+        ("Avant de contacter", "Ces lignes concernent des personnes. Dites d'où viennent leurs coordonnées (colonne "
+                               "« telephone_source » : le RPPS, registre public, ou l'annuaire santé Ameli de l'Assurance "
+                               "maladie) ; si quelqu'un refuse d'être contacté, notez-le et ne le recontactez plus."),
         *([("Vos notes", "Chaque export est un nouveau fichier : les colonnes à remplir y sont vides. Gardez l'ancien ; la "
                          "colonne masquée « id_mouvement » permet de retrouver une ligne d'un fichier à l'autre.")]
           if config.a_faire else []),

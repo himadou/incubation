@@ -480,15 +480,17 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert "Nouveau cabinet" in garde["Filtres"] and garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(attendus))
     assert "clinique" in garde["etablissement"] and "etablissement" in lignes[0]
     assert all("etablissement" in e and "complement_adresse" in e for e in ev)
-    # colonnes au choix : une colonne interne est refusée, pas retirée en silence
+    # colonnes au choix, toutes proposées dans les deux versions (numéro RPPS compris, jamais par défaut en client)
     choix = client.get("/v1/referentiels").json()["export_mouvements"]
-    assert {"action", "fiabilite"} <= {c["code"] for c in choix["a_faire"]} and "rpps" not in {c["code"] for c in choix["detail"]}
+    assert {"action", "fiabilite"} <= {c["code"] for c in choix["a_faire"]}
+    assert {c["code"]: c["defaut"] for c in choix["detail"]}["rpps"] is False
     r = client.get("/v1/evenements/export", params={"colonnes_detail": ["commune", "detail"], "a_faire": False, "guide": False})
     wb = load_workbook(BytesIO(r.content), read_only=True)
     assert wb.sheetnames == ["Détail", "Lisez-moi"]
     assert next(wb["Détail"].iter_rows(values_only=True)) == ("commune", "fiabilite", "detail", "id_mouvement")
     r = client.get("/v1/evenements/export", params={"colonnes_detail": "rpps"})
-    assert r.status_code == 422 and "interne" in str(r.json())
+    assert r.status_code == 200
+    assert client.get("/v1/evenements/export", params={"colonnes_detail": "xyz"}).status_code == 422
     assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
 
     # tri par lieu : communes qui ont le plus d'événements d'abord ; compteurs sur tous les événements filtrés
