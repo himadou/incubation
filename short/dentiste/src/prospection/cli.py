@@ -270,7 +270,12 @@ def cmd_a_completer(args: argparse.Namespace) -> int:
         n, refus = completer.importer(Path(args.importer), auteur=args.auteur)
         log.info("%d ligne(s) ajoutée(s) à data/contacts-manuels.csv ; %d refusée(s)", n, len(refus))
         return 1 if refus else 0
-    if args.national:
+    if args.mouvements:
+        path, stats = completer.ecrire_mouvements()
+        log.info("Lignes de « À faire » sans téléphone : %s", stats)
+        log.info("À vérifier à la main : %s (+ guide HTML)", path)
+        return 0
+    elif args.national:
         path = completer.ecrire(None, centres=args.centres, network=args.reseau)
     elif args.depts or args.rayon:
         path = completer.ecrire(fichier.parse_zone(args.depts, args.rayon), centres=args.centres,
@@ -504,6 +509,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--depts", help="départements séparés par des virgules (ex. 21,71)")
     g.add_argument("--rayon", help="CODE_POSTAL:KM (ex. 21000:40)")
     g.add_argument("--importer", metavar="XLSX", help="ajouter à contacts-manuels.csv les lignes remplies d'une liste")
+    g.add_argument("--mouvements", action="store_true",
+                   help="cabinets des lignes de « À faire » de l'export de l'historique sans téléphone (+ guide HTML)")
     p.add_argument("--centres", action="store_true", help="centres de santé seulement, regroupés par gestionnaire")
     p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
     p.add_argument("--reseau", action="store_true", help="--national : interroger l'API SIRET et les MX (long)")

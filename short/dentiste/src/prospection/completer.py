@@ -133,8 +133,9 @@ def _aide(priorite: int, r: dict) -> str:
             "(Google, Pages Jaunes, Doctolib exclus) ; renseigner seulement un retour ou un appel d'un client.")
 
 
-def lignes(zone: Zone | None, *, centres: bool = False, network: bool = False) -> tuple[list[list], object]:
-    """Lignes de la liste (format ``COLONNES``) ; ``zone=None`` = France entière."""
+def lignes(zone: Zone | None, *, centres: bool = False, network: bool = False,
+           ids: set[str] | None = None) -> tuple[list[list], object]:
+    """Lignes de la liste (format ``COLONNES``) ; ``zone=None`` = France entière ; ``ids`` : ces structures seulement."""
     pr = None
     if zone is None:
         from .perimetre import prepare
@@ -146,7 +147,7 @@ def lignes(zone: Zone | None, *, centres: bool = False, network: bool = False) -
     motifs = dict(pr.con.execute("SELECT id_structure, motif FROM ameli_essais").fetchall())
     avec_tel = {r[idx["groupe_id"]] for r in rows if r[idx["telephone"]]}
     sans = [r for r in rows if r[idx["groupe_id"]] not in avec_tel
-            and (not centres or r[idx["est_centre"]] == "oui")]
+            and (not centres or r[idx["est_centre"]] == "oui") and (ids is None or r[idx["id_structure"]] in ids)]
     a_verifier = {r[idx["id_structure"]] for r in sans
                   if motifs.get(r[idx["id_structure"]]) in ("adresse discordante", "plusieurs numéros")}
     propositions = _propositions(pr, a_verifier)
@@ -281,3 +282,117 @@ def importer(source: Path, *, auteur: str | None = None, today: date | None = No
     for n, motif in refus:
         log.warning("ligne %d refusée : %s", n, motif)
     return len(ajout), refus
+
+
+# --- lignes de « À faire » de l'export de l'historique sans téléphone (16/12/2026) ------------------
+
+CONTEXTE = ["mouvement", "fiabilite", "praticien_mouvement", "date_rpps", "telephone_ancien_cabinet"]
+
+
+def ecrire_mouvements(out_dir: Path | None = None) -> tuple[Path, dict]:
+    """XLSX + guide HTML : les structures des lignes de « À faire » (export France par défaut) sans téléphone, au
+    format de ``a-completer`` (même import), avec le mouvement en tête. Les structures absentes du périmètre
+    courant (cabinet quitté, inscription trop récente) ne peuvent pas être complétées : comptées seulement."""
+    from . import export_mouvements, mouvements
+
+    ms = mouvements.lister(**export_mouvements.ConfigExport().arguments())["mouvements"]
+    a_faire = [m for m in ms if m["categorie"] not in export_mouvements.HORS_A_FAIRE]
+    sans = [m for m in a_faire if not m["telephone"] and m["id_structure"]]
+    par_id: dict[str, list[dict]] = {}
+    for m in sans:
+        par_id.setdefault(m["id_structure"], []).append(m)
+    rows, pr = lignes(None, ids=set(par_id))
+    k = COLONNES.index("id_structure")
+    out = []
+    for r in rows:
+        mm = par_id[r[k]]
+        out.append([" ; ".join(dict.fromkeys(f"{m['categorie_libelle']} – {m['sous_type_libelle']}" for m in mm)),
+                    " ; ".join(dict.fromkeys(m["fiabilite_libelle"] for m in mm)),
+                    " ; ".join(dict.fromkeys(m["praticien"] or "" for m in mm)),
+                    " ; ".join(dict.fromkeys(date_courte(str(m["jour"])) for m in mm)),
+                    " ; ".join(dict.fromkeys(m["telephone_ancien_cabinet"] or "" for m in mm)).strip(" ;"), *r])
+    trouves = {r[k] for r in rows}
+    p = COLONNES.index("priorite")
+    stats = {"a_faire": len(a_faire), "sans_telephone": len(sans), "structures": len(par_id),
+             "dans_la_liste": len(trouves), "hors_perimetre": len(set(par_id) - trouves),
+             "par_priorite": dict(sorted(Counter(r[p] for r in rows).items()))}
+    dossier = out_dir or DATA_DIR / "out" / "a-completer" / pr.snapshot
+    dossier.mkdir(parents=True, exist_ok=True)
+    path = dossier / "a-completer-mouvements.xlsx"
+    if path.exists():
+        raise FileExistsError(f"{path} existe déjà et peut contenir des lignes remplies : le déplacer d'abord")
+    colonnes = CONTEXTE + COLONNES
+    wb = Workbook()
+    ws = add_table_sheet(wb, FEUILLE, colonnes, out,
+                         widths={"mouvement": 34, "praticien_mouvement": 26, "raison_priorite": 28, "raison_sociale": 30,
+                                 "adresse": 30, "praticiens": 30, "ameli_candidats": 40, "aide_verification": 50,
+                                 "lien_annuaire_entreprises": 30, "source_url": 40, "commentaire": 30},
+                         choices={"motif": manuel.MOTIFS, "action": manuel.ACTIONS, "champ": manuel.CHAMPS,
+                                  "confirme": CONFIRMATIONS})
+    wb.remove(wb["Sheet"])
+    from openpyxl.styles import Font, PatternFill
+    jaune, gris = PatternFill("solid", fgColor="FFF6D6"), Font(color="808080")
+    col = {c: i for i, c in enumerate(colonnes, 1)}
+    for ligne in range(2, ws.max_row + 1):
+        prio = ws.cell(ligne, col["priorite"]).value
+        for c in ("confirme", "valeur", "motif", "source_url", "date_verification", "auteur", "commentaire"):
+            if prio != 4:
+                ws.cell(ligne, col[c]).fill = jaune
+        if prio == 4:
+            for cell in ws[ligne]:
+                cell.font = gris
+        for c in ("lien_annuaire_entreprises", "lien_finess"):
+            cell = ws.cell(ligne, col[c])
+            if cell.value:
+                cell.hyperlink = cell.value
+    ws.freeze_panes = "D2"
+    wb.save(path)
+    (dossier / "LISEZMOI-a-completer-mouvements.html").write_text(_guide_mouvements(stats), encoding="utf-8")
+    manuel.ensure_file()
+    return path, stats
+
+
+def _guide_mouvements(s: dict) -> str:
+    from html import escape
+    n = s["par_priorite"]
+    utiles = sum(v for p, v in n.items() if p != 4)
+    motifs = "".join(f"<li>{escape(m)}</li>" for m in manuel.MOTIFS)
+    return f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment remplir a-completer-mouvements.xlsx</title>
+<style>body{{font:16px/1.55 system-ui,sans-serif;max-width:44em;margin:2em auto;padding:0 1em;color:#1a1a1a;background:#fff}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #bbb;padding:.4em .6em;text-align:left;vertical-align:top}}
+code{{background:#f1f1f1;padding:0 .25em}}.ex{{background:#fff6d6;padding:.6em 1em}}</style></head><body>
+<h1>Comment remplir <code>a-completer-mouvements.xlsx</code></h1>
+<p><strong>But :</strong> trouver le téléphone des cabinets des lignes de « À faire » qui n'en ont pas, avec les seules
+sources admises. Un numéro importé sert à la fois l'export de l'historique et le fichier client.</p>
+<table><tr><th></th><th>Lignes</th></tr>
+<tr><td>Lignes de « À faire » (France)</td><td>{s['a_faire']}</td></tr>
+<tr><td>… sans téléphone</td><td>{s['sans_telephone']} ({s['structures']} cabinets)</td></tr>
+<tr><td>Cabinets absents du registre actuel (cabinet quitté, inscription trop récente) : rien à faire</td><td>{s['hors_perimetre']}</td></tr>
+<tr><td><strong>Lignes du classeur</strong></td><td><strong>{s['dans_la_liste']}</strong></td></tr>
+<tr><td>… dont à traiter (priorités 1 à 3, cases jaunes)</td><td><strong>{utiles}</strong></td></tr>
+<tr><td>… dont en gris (priorité 4) : aucun numéro publié, retour client seulement</td><td>{n.get(4, 0)}</td></tr></table>
+<h2>Pour chaque ligne jaune</h2>
+<ol><li><strong>Priorité 1</strong> ({n.get(1, 0)} lignes) : un numéro Ameli est déjà dans <code>valeur</code>. Vérifiez-le
+avec <code>ameli_candidats</code> et l'adresse sur l'annuaire santé Ameli, puis mettez <code>oui</code> dans
+<code>confirme</code>. S'il est faux, corrigez <code>valeur</code> ou mettez <code>non</code>.</li>
+<li><strong>Priorité 2 et 3</strong> ({n.get(2, 0) + n.get(3, 0)} lignes) : centre de santé. Cherchez la page du centre
+sur le site public de son gestionnaire ; numéro dans <code>valeur</code>, adresse de la page dans
+<code>source_url</code>, motif « {escape(manuel.MOTIF_SITE)} ».</li>
+<li>Mettez votre nom dans <code>auteur</code>. <code>date_verification</code> vide = date de l'import.</li></ol>
+<p>Les colonnes à gauche (<code>mouvement</code>, <code>praticien_mouvement</code>…) disent pourquoi la ligne est là.
+<code>telephone_ancien_cabinet</code> : le numéro de l'ancien cabinet, s'il est connu ; ce n'est pas celui du
+nouveau.</p>
+<h2>Sources admises</h2>
+<ul>{motifs}</ul>
+<p><strong>Jamais</strong> Google, Pages Jaunes, Doctolib, l'annuaire de l'Ordre, Facebook ni LinkedIn : ces lignes
+sont refusées à l'import. Ne cherchez pas un numéro qu'un praticien n'a pas publié (lignes grises).</p>
+<h2>Exemple (inventé)</h2>
+<div class="ex"><p>Priorité 1, Dr Anne Exemple, nouvelle adresse « 8 rue des Écoles ». <code>valeur</code> = 03 80 00 00 00.
+L'annuaire santé Ameli donne ce numéro au 8 rue des Écoles.</p><p><code>confirme</code> : <code>oui</code>.</p></div>
+<h2>Quand c'est fini</h2>
+<p>Enregistrez au format <strong>.xlsx</strong>, puis dites à Claude : « la liste des téléphones est remplie ».
+(Commande : <code>uv run prospection a-completer --importer &lt;ce fichier&gt;</code>.)</p>
+</body></html>
+"""

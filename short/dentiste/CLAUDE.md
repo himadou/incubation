@@ -52,6 +52,7 @@ uv run prospection archive --source ameli    # CNAM Annuaire santé Ameli (weekl
 uv run prospection archive --source finess-structures   # ANS daily FINESS JSON (one copy a week)
 uv run prospection a-completer --national | --depts 21 [--centres]   # sites without a phone, to check by hand (XLSX + CSV)
 uv run prospection a-completer --importer <liste.xlsx> [--auteur X]   # append filled rows to data/contacts-manuels.csv
+uv run prospection a-completer --mouvements   # practices of history-export « À faire » rows without a phone (completer.ecrire_mouvements, XLSX + HTML guide)
 uv run prospection fichier --depts 21 | --rayon 21000:40 [--periode A:B] [--commande ID] [--sans-reseau]
 uv run prospection historique-export [--commune 61006 --rayon 40 | --france] [--du D] [--version interne] [--colonnes-detail a,b]
 uv run prospection mesure --depts 21,23,69   # Phase A measurement -> plans/phaseA-mesures.md

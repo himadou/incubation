@@ -834,6 +834,32 @@ def test_a_completer_valeur_modifiee_sans_confirmation(v4env):
     assert completer.importer(path, auteur="test") == (1, [])
 
 
+def test_a_completer_mouvements(v4env, monkeypatch):
+    """Cabinets des lignes de « À faire » sans téléphone, au format de a-completer, mouvement en tête ; un cabinet
+    absent du registre actuel est seulement compté ; même import."""
+    from prospection import mouvements
+
+    def mv(sid, cat="nouveau_lieu", tel=None):
+        return {"id_structure": sid, "categorie": cat, "telephone": tel, "categorie_libelle": "Nouveau lieu",
+                "sous_type_libelle": "Déménagement", "fiabilite_libelle": "probable", "praticien": "Dr Jean FICTIF",
+                "jour": "2026-12-01", "telephone_ancien_cabinet": "03 80 99 99 99"}
+    monkeypatch.setattr(mouvements, "lister", lambda **k: {"mouvements": [
+        mv("S4"), mv("S99"), mv("S1", tel="03 80 00 00 01"), mv("S2", cat="administratif")]})
+    path, stats = completer.ecrire_mouvements(out_dir=v4env / "a-completer")
+    assert stats == {"a_faire": 3, "sans_telephone": 2, "structures": 2, "dans_la_liste": 1, "hors_perimetre": 1,
+                     "par_priorite": {1: 1}}
+    ws = load_workbook(path)["À compléter"]
+    col = {c.value: i + 1 for i, c in enumerate(ws[1])}
+    assert [c.value for c in ws[1]][:5] == completer.CONTEXTE and ws.max_row == 2
+    assert ws.cell(2, col["id_structure"]).value == "S4" and ws.cell(2, col["mouvement"]).value == "Nouveau lieu – Déménagement"
+    assert (path.parent / "LISEZMOI-a-completer-mouvements.html").exists() and not path.with_suffix(".csv").exists()
+    ws.cell(2, col["confirme"], "oui")
+    ws.parent.save(path)
+    assert completer.importer(path, auteur="test") == (1, [])
+    with pytest.raises(FileExistsError):
+        completer.ecrire_mouvements(out_dir=v4env / "a-completer")
+
+
 def test_ameli_regles_seul_fixe_et_adresse_vide():
     from prospection.enrich import ameli as A
     index = {("DUPONT", "21000"): [("Jean", "03 80 10 10 10", "1 RUE A"), ("Jean", "06 10 10 10 10", "1 RUE A")],

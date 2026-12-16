@@ -1665,7 +1665,15 @@ liens officiels (Annuaire des entreprises, FINESS). Remplir
 ajoute les lignes remplies à <code>data/contacts-manuels.csv</code>
 après les mêmes contrôles (les refus sont listés avec leur motif ; rien
 n’est ajouté deux fois). La lecture des sites des gestionnaires et
-l’usage de leurs fichiers sont des points pour l’avocat.</p>
+l’usage de leurs fichiers sont des points pour l’avocat.
+<code>uv run prospection a-completer --mouvements</code> écrit la même
+liste pour les cabinets des lignes de « À faire » de l’export de
+l’historique qui n’ont pas de téléphone (France, filtres par défaut), le
+mouvement en tête (<code>mouvement</code>, <code>fiabilite</code>,
+<code>praticien_mouvement</code>, <code>date_rpps</code>,
+<code>telephone_ancien_cabinet</code>), avec un guide HTML et sans CSV ;
+les cabinets absents du registre actuel sont seulement comptés ; jamais
+réécrite ; même <code>--importer</code>.</p>
 <p><strong>Recherche de téléphone dans Ameli.</strong> Le fichier Ameli
 n’a pas de numéro RPPS. Pour une structure sans téléphone RPPS, un
 praticien est retrouvé par nom + prénom + code postal, et la ligne Ameli

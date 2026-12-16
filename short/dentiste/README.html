@@ -1584,7 +1584,15 @@ feedback only), a <code>aide_verification</code> text and official links
 appends the filled rows to <code>data/contacts-manuels.csv</code> after
 the same checks (refused rows are listed with their reason; nothing is
 added twice). Reading operator websites and using operator files are
-points for the lawyer.</p>
+points for the lawyer.
+<code>uv run prospection a-completer --mouvements</code> writes the same
+list for the practices of the history export’s « À faire » rows that
+have no phone (France, default filters), with the movement first
+(<code>mouvement</code>, <code>fiabilite</code>,
+<code>praticien_mouvement</code>, <code>date_rpps</code>,
+<code>telephone_ancien_cabinet</code>), plus an HTML guide and no CSV;
+practices no longer in the current registry are only counted; never
+written over; same <code>--importer</code>.</p>
 <p><strong>Ameli phone lookup.</strong> The Ameli file has no RPPS
 number. For a structure without an RPPS phone, a practitioner is found
 by surname + first name + postal code, and the Ameli line is kept only
