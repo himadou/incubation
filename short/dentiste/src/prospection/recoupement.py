@@ -15,7 +15,9 @@ Avis (``Avis.code``) :
 - ``aussi_dans_ameli`` : à cette adresse dans Ameli, seulement après le registre. Rien ne change ;
 - ``ancienne_seule`` : déménagement, Ameli ne connaît que l'ancienne adresse. « À vérifier » au-delà de
   ``FICHIERS_RETARD`` fichiers publiés depuis le changement (hypothèse : retard normal d'Ameli) ;
-- ``encore_la`` : départ, le praticien est encore à l'adresse dans un fichier Ameli publié après : « à vérifier ».
+- ``encore_la`` : départ, le praticien est encore à l'adresse dans un fichier Ameli publié après : « à vérifier » ;
+- ``aussi_ailleurs`` : déménagement ou installation, le dernier fichier Ameli a le praticien à la nouvelle adresse et à
+  une autre : peut-être un deuxième site ou une correction, « à vérifier » (``AUSSI_AILLEURS``, 16/12/2026).
 
 Interrupteur ``SECOND_AVIS`` : dans les deux versions depuis le 15/12/2026, pour tester le format avant la réponse
 de l'avocat (l'auteur revient sur D1). Une arrivée masquée qu'Ameli montre à la même adresse, avant ou après le
@@ -74,6 +76,13 @@ class Ameli:
 
     def __init__(self, fiches: dict[str, dict[str, set[tuple[str, str]]]], jours: list[str]):
         self.fiches, self.jours = fiches, jours
+
+    def ailleurs(self, nom: str | None, adresse: str | None, code_postal: str | None) -> list[tuple[str, str]]:
+        """Autres adresses du praticien dans le dernier fichier, s'il y est aussi à cette adresse ; sinon []."""
+        f = self.fiches.get(cle_nom(nom), {}).get(self.jours[-1], set()) if self.jours else set()
+        meme = [(v, c) == (adresse, code_postal) or adresses.comparer(v, c, adresse, code_postal)[0] == adresses.CORRECTION
+                for v, c in f]
+        return sorted(x for x, m in zip(f, meme) if not m) if adresse and any(meme) else []
 
     def presences(self, nom: str | None, adresse: str | None, code_postal: str | None) -> list[bool] | None:
         """Présence à cette adresse dans chaque fichier ; None si le nom n'est dans aucun."""
@@ -142,6 +151,12 @@ NOUVEAU_A_L_ADRESSE = ("demenage", "hors_zone", "nouvelle_adresse", "adresse_occ
                        "nouveau_praticien")
 
 
+# déménagement ou installation dont le praticien est, dans le dernier fichier Ameli, à la nouvelle adresse **et** à
+# une autre : jamais un vrai déménagement sur 20 vérifiés, un deuxième site ou une correction sur 2 (décision de
+# l'auteur, 16/12/2026 ; **hypothèse** fragile) -> « à vérifier »
+AUSSI_AILLEURS = ("demenage", "nouvelle_adresse", "adresse_occupee")
+
+
 def avis(a: Ameli, nom: str | None, sous_type: str, jour: str, ici: dict, avant: dict | None = None) -> Avis | None:
     """Avis d'Ameli sur une ligne de mouvement. ``jour`` : publication du registre où le changement est vu ;
     ``ici`` / ``avant`` : {adresse, code_postal}."""
@@ -154,6 +169,10 @@ def avis(a: Ameli, nom: str | None, sous_type: str, jour: str, ici: dict, avant:
     if sous_type in DEPARTS:
         derniers = [i for i in apres if p[i]]
         return Avis("encore_la", f"encore à cette adresse dans Ameli le {_court(a.jours[derniers[-1]])}") if derniers else None
+    if sous_type in AUSSI_AILLEURS and (autres := a.ailleurs(nom, ici["adresse"], ici["code_postal"])):
+        v, c = autres[0]
+        return Avis("aussi_ailleurs", f"Ameli le montre aussi au {v.title()}, {c} le {_court(a.jours[-1])} : peut-être un "
+                                      "deuxième site ou une correction d'adresse")
     if any(p[i] for i, j in enumerate(a.jours) if j < jour):
         premier = a.jours[p.index(True)]
         texte = (f"à cette adresse dans Ameli dès le {_court(premier)}, avant le registre"
@@ -177,7 +196,7 @@ def effet(av: Avis | None, fiabilite: str, priorite: int | None) -> tuple[str, i
         return fiabilite, priorite
     if av.code == "avant_registre":
         return fiabilite, 3
-    if av.code == "encore_la" or (av.code == "ancienne_seule" and av.fichiers > FICHIERS_RETARD):
+    if av.code in ("encore_la", "aussi_ailleurs") or (av.code == "ancienne_seule" and av.fichiers > FICHIERS_RETARD):
         return "a_verifier", priorite
     return fiabilite, priorite
 

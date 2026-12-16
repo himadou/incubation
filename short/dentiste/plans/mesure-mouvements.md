@@ -16,7 +16,7 @@ Vérifiées à la main : **76** (dont 26 incertaines, 5 sans source). Avec une h
 | --- | --- | --- | --- | --- | --- |
 | depart (14/12/2026) | 28 sur 50 (56 %) | 34 sur 69 (49 %) | 15 | 27 | 9 |
 | v2 (15/12/2026) | 33 sur 50 (66 %) | 43 sur 69 (62 %) | 9 | 10 | 16 |
-| code actuel | 35 sur 50 (70 %) | 52 sur 69 (75 %) | 9 | 10 | 12 |
+| code actuel | 35 sur 50 (70 %) | 52 sur 69 (75 %) | 7 | 8 | 14 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 
@@ -38,7 +38,7 @@ Hypothèses confirmées par un humain : 2 sur 2 (100 %).
 | --- | --- | --- | --- | --- | --- |
 | depart (14/12/2026) | 29 sur 37 (78 %) | 31 sur 42 (74 %) | 7 | 9 | 3 |
 | v2 (15/12/2026) | 33 sur 37 (89 %) | 36 sur 42 (86 %) | 2 | 2 | 6 |
-| code actuel | 33 sur 37 (89 %) | 36 sur 42 (86 %) | 2 | 2 | 6 |
+| code actuel | 33 sur 37 (89 %) | 36 sur 42 (86 %) | 2 | 2 | 10 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 

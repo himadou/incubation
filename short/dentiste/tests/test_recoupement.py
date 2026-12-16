@@ -57,6 +57,23 @@ def test_effet_jamais_sur_et_retard_toleré():
     assert effet(None, "sur", 1) == ("sur", 1)
 
 
+def test_aussi_ailleurs_dans_le_dernier_fichier():
+    """Décision de l'auteur (16/12/2026) : déménagement ou installation, le dernier fichier Ameli a la praticienne à la
+    nouvelle adresse et à une autre -> peut-être un deuxième site ou une correction, « à vérifier »."""
+    av = avis(fiches({L}, {L}, {L, P}, {L, P}), "Dr Anne EXEMPLE", "demenage", "2026-12-01", NOUVEAU, ANCIEN)
+    assert av.code == "aussi_ailleurs" and "3 Rue Des Lilas, 14700" in av.texte
+    assert effet(av, "sur", 2) == ("a_verifier", 2)
+    assert avis(fiches({L, P}, {L, P}, {L, P}, {L, P}), "Dr Anne EXEMPLE", "adresse_occupee", "2026-12-01",
+                NOUVEAU).code == "aussi_ailleurs"
+    # seulement dans le dernier fichier : une ancienne adresse gardée avant ne compte pas
+    assert avis(fiches({L, P}, {L, P}, {P}, {P}), "Dr Anne EXEMPLE", "demenage", "2026-12-01", NOUVEAU,
+                ANCIEN).code == "avant_registre"
+    # pas à la nouvelle adresse : rien à dire de plus ; un deuxième site déjà dit n'est pas concerné
+    assert avis(fiches({L}, {L}, {L}, {L}), "Dr Anne EXEMPLE", "demenage", "2026-11-20", NOUVEAU, ANCIEN).code == "ancienne_seule"
+    assert avis(fiches({L, P}, {L, P}, {L, P}, {L, P}), "Dr Anne EXEMPLE", "deuxieme_site", "2026-12-01",
+                NOUVEAU).code == "avant_registre"
+
+
 def test_independance_compte_qui_a_l_adresse_le_premier():
     a = Ameli({"ANNEEXEMPLE": {"2026-11-09": {L}, "2026-11-30": {P}},
                "BRUNOFICTIF": {"2026-11-09": {("1 RUE A", "21000")}, "2026-11-30": {("1 RUE A", "21000")}}},
