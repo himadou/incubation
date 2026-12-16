@@ -198,6 +198,8 @@ def test_export_client_et_interne(env):
     assert infos["entetes"][-4:] == ("ameli", "regle_classement", "distance_adresses_m", "id_mouvement")
     garde = infos["garde"]
     assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
+    assert garde["Justesse mesurée"] == categories.JUSTESSE_MESUREE                 # aussi dans le Guide
+    assert any(r[0] == "Fiabilité : justesse mesurée" for r in infos["wb"]["Guide"].iter_rows(values_only=True))
     assert garde["Lignes « Administratif »"].startswith("masquées") and garde["Lignes"] == str(len(lignes))
     assert re.fullmatch(r"\d\d/\d\d/\d{4}", garde["Export du"]) and not any("094214163800Z" in t for t in infos["tout"])
     assert {l["dans_zone"] for l in lignes} == {"oui", "non", None}

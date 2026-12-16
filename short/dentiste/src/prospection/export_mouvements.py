@@ -340,6 +340,7 @@ def exporter(config: ConfigExport | None = None, *, oppositions: Iterable[Path |
         ("Source", "RPPS : registre public des professionnels de santé, publié par l'Agence du numérique en santé"
                    + (f" ; dernière extraction utilisée : {date_courte(p2)}." if p2 else ".")
                    + " Il ne donne jamais la raison d'un changement."),
+        ("Justesse mesurée", categories.JUSTESSE_MESUREE),
         *([("Téléphones complétés", f"{len(completes)} numéro(s) absent(s) du registre, repris de : "
                                     + ", ".join(sorted({s.split(' – ')[0] for s in completes})) + ".")] if completes else []),
         # à faire valider par un avocat avant tout envoi (dossier, section 3.14)

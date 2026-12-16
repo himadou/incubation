@@ -240,6 +240,8 @@ Mesure (France, 235 lignes de « À faire ») : 126 ont un SIRET (les SIRET retr
 
 **Ameli et les deuxièmes sites manqués (16/12/2026)** : signal mesuré = praticien à la nouvelle adresse **et** à une autre dans le dernier fichier Ameli. Sur les verdicts : 1 des 2 deuxièmes sites manqués, 1 des 4 corrections, **aucun des 20 vrais déménagements**, aucune des 2 vraies installations. Il ne distingue pas deuxième site et correction, mais ne touche jamais un vrai déménagement. **Décision de l'auteur** : avis Ameli `aussi_ailleurs` → « à vérifier » (déménagement, installation à une nouvelle adresse ou à une adresse occupée). 7 lignes touchées (4 déménagements, 3 installations) ; « À faire » : « sûr » 67 → 66, « probable » 71 → 65, « à vérifier » 88 → 95. Erreurs affirmées sur les trois jeux : 9 → 7 (paires justes inchangées, 35 sur 50) — en partie circulaire (2 des cas jugés ont servi à décider). **Hypothèse** fragile, à rejuger.
 
+**Justesse mesurée dans l'export (16/12/2026, demande de l'auteur)** : `categories.JUSTESSE_MESUREE` (« sûr » confirmé par Sirene 6 sur 7, « sûr » du registre seul 3 sur 5, « probable » environ une fois sur deux, petit échantillon) figure dans le « Guide » et le « Lisez-moi » de l'export de l'historique ; à mettre à jour après chaque mesure sur des cas neufs.
+
 **LLM : non retenu.** Le critère de la spec est de 5 % de lignes ambiguës. Après C2 et C5, il en reste 11 sur 179 (6 %), mais cela ne fait que **4 paires**, et Ameli renseigne ces 11 lignes : les dates de changement y sont lisibles, ce qu'un LLM ne saurait pas. À rouvrir seulement si C6 montre plus de 20 paires ambiguës par mois (hypothèse).
 
 | Étape | Effet pour le labo | Dépend de |

@@ -282,6 +282,14 @@ FIABILITES = {
     "a_verifier": ("à vérifier", "Indice faible ou information manquante (arrivée dans une équipe, autre numéro dans la "
                                  "même rue, commune ou lieu d'exercice inconnu) : à vérifier avant d'en parler."),
 }
+# Justesse mesurée des mouvements (export de l'historique), sur les cas neufs vérifiés par l'auteur le 16/12/2026
+# (``plans/mesure-mouvements.md``, dossier v4.15 point 9). À mettre à jour à chaque nouvelle mesure indépendante.
+JUSTESSE_MESUREE = (
+    "Vérification à la main, le 16/12/2026, de 21 mouvements que l'outil n'avait jamais vus (petit échantillon : ordres "
+    "de grandeur seulement). « sûr » confirmé par le répertoire Sirene (colonne « sirene » : établissement créé ou "
+    "fermé) : juste 6 fois sur 7. « sûr » lu dans le registre seul : 3 fois sur 5. « probable » : environ une fois sur "
+    "deux (4 sur 9). Une ligne « probable » ou « à vérifier » est une piste à vérifier avant d'en parler, pas un fait.")
+
 _FIABILITE_SOUS_TYPE = {
     "nouvelle_adresse": "sur", "deuxieme_site": "sur", "nouveau_praticien": "sur", "contact": "sur", "administratif": "sur",
     "autre_site": "sur", "hors_zone": "sur", "adresse_occupee": "probable", "reprise": "probable",
@@ -357,6 +365,7 @@ def guide_mouvements(*, administratif: bool = False) -> tuple[list[str], list[li
                c.causes_possibles, c.a_verifier]
               for c in (*CATEGORIES, *((ADMINISTRATIF,) if administratif else ())) for s in c.sous_types]
     lignes += [[f"Fiabilité : {lib}", "", "", texte, "", "", "", "", ""] for lib, texte in FIABILITES.values()]
+    lignes.append(["Fiabilité : justesse mesurée", "", "", JUSTESSE_MESUREE, "", "", "", "", ""])
     return entetes, lignes
 
 

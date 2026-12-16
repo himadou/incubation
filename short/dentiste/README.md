@@ -73,7 +73,7 @@ The CLI calls the same functions as the API and remains available for every outp
 
 | What | Command | Output |
 |---|---|---|
-| Moves around a lab | `uv run prospection historique-export --commune 61006 --rayon 40` (also `--france`, `--du`, `--version interne`, `--colonnes-detail a,b`) | `data/out/historique/`: XLSX (sheets À faire, Détail, Guide, Lisez-moi) |
+| Moves around a lab | `uv run prospection historique-export --commune 61006 --rayon 40` (also `--france`, `--du`, `--version interne`, `--colonnes-detail a,b`) | `data/out/historique/`: XLSX (sheets À faire, Détail, Guide, Lisez-moi; Guide and Lisez-moi give the measured accuracy of each reliability level, `categories.JUSTESSE_MESUREE`) |
 | File for a zone | `uv run prospection fichier --depts 21` or `--rayon 21000:40` | `data/out/fichiers/<commande or zone>/<extract date>/`: CSV + XLSX (sheets Lisez-moi, Cabinets, Remplissage) |
 | Extract previews (checking, never sent) | `uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]` | `data/out/apercu-extrait/prospect-<id>-<zone>/<date>/`: `APERCU-extrait-gratuit-….xlsx` + CSV, same content as the extract to send, marked « NE PAS ENVOYER »; prospects who refused contact are skipped |
 | Free 20-line extract | `uv run prospection gratuit --dept 21` (or `--rayon`) | `data/out/gratuit/<zone>/<date>/`: extract (18 columns, `vente.EXTRAIT_COLONNES`; rows picked to show the product, fill-rate table computed on the **whole zone**), letter C1 "nouvel installé", empty follow-up sheet |

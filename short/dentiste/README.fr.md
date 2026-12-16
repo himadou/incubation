@@ -73,7 +73,7 @@ La CLI appelle les mêmes fonctions que l'API et reste disponible pour toutes le
 
 | Quoi | Commande | Sortie |
 |---|---|---|
-| Mouvements autour d'un labo | `uv run prospection historique-export --commune 61006 --rayon 40` (aussi `--france`, `--du`, `--version interne`, `--colonnes-detail a,b`) | `data/out/historique/` : XLSX (feuilles À faire, Détail, Guide, Lisez-moi) |
+| Mouvements autour d'un labo | `uv run prospection historique-export --commune 61006 --rayon 40` (aussi `--france`, `--du`, `--version interne`, `--colonnes-detail a,b`) | `data/out/historique/` : XLSX (feuilles À faire, Détail, Guide, Lisez-moi ; Guide et Lisez-moi donnent la justesse mesurée de chaque fiabilité, `categories.JUSTESSE_MESUREE`) |
 | Fichier d'une zone | `uv run prospection fichier --depts 21` ou `--rayon 21000:40` | `data/out/fichiers/<commande ou zone>/<date d'extraction>/` : CSV + XLSX (feuilles Lisez-moi, Cabinets, Remplissage) |
 | Aperçus des extraits (vérification, jamais envoyés) | `uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]` | `data/out/apercu-extrait/prospect-<id>-<zone>/<date>/` : `APERCU-extrait-gratuit-….xlsx` + CSV, même contenu que l'extrait à envoyer, marqués « NE PAS ENVOYER » ; les prospects qui ont refusé d'être recontactés sont ignorés |
 | Extrait gratuit de 20 lignes | `uv run prospection gratuit --dept 21` (ou `--rayon`) | `data/out/gratuit/<zone>/<date>/` : extrait (18 colonnes, `vente.EXTRAIT_COLONNES` ; lignes choisies pour montrer le produit, tableau de remplissage calculé sur **toute la zone**), courrier C1 « nouvel installé », tableau de suivi vide |

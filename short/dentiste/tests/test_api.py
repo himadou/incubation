@@ -456,10 +456,10 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     assert len(lignes) - 1 == len(attendus) > 0 and all("Nouveau cabinet" in l[i_ev] for l in lignes[1:])
     assert wb.sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and lignes[0][:4] == ("evenement", "sous_type", "priorite", "action")
     guide = list(wb["Guide"].iter_rows(values_only=True))
-    # une ligne par sous-type (v4.13), sans l'administratif (masqué), puis les trois fiabilités
+    # une ligne par sous-type (v4.13), sans l'administratif (masqué), puis les trois fiabilités et la justesse mesurée
     assert guide[0][3:] == ("ce_que_ca_veut_dire", "ce_que_vous_pouvez_en_faire", "exemple_invente",
                             "ce_que_montre_le_registre", "causes_possibles", "a_verifier")
-    sens, fiabilites = guide[1:-3], guide[-3:]
+    sens, fiabilites = guide[1:-4], guide[-4:]
     assert [l[0] for l in sens] == [c.libelle for c in categories.CATEGORIES for _ in c.sous_types]
     assert all(all(v for i, v in enumerate(l) if i != 1) for l in sens)        # définition, exemple… remplis
     assert all(l[0].startswith("Fiabilité : ") and l[3] for l in fiabilites)
