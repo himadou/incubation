@@ -87,3 +87,14 @@ def test_confirmation_dans_les_mouvements(tmp_path, monkeypatch):
     assert bruno["fiabilite"] == "a_verifier" and bruno["sirene"] == "établissement encore actif"
     monkeypatch.setattr(mouvements, "SIRENE", False)
     assert par_nom(mouvements.lister())["Dr Denis ROUX"][0]["fiabilite"] == "probable"
+
+
+def test_depart_sur_seulement_si_sirene_le_dit_ferme(tmp_path, monkeypatch):
+    """Décision de l'auteur (16/12/2026) : un départ lu dans le RPPS seul est au plus « probable »."""
+    batir(tmp_path, monkeypatch, suite(6))
+    chloe = par_nom(mouvements.lister())["Dr Chloe PETIT"][0]
+    assert chloe["fiabilite"] == "probable" and chloe["siret"]
+    monkeypatch.setattr(sirene, "etablissement",
+                        lambda s: E(etat="F", fermeture="2026-11-30") if s == chloe["siret"] else None)
+    chloe = par_nom(mouvements.lister())["Dr Chloe PETIT"][0]
+    assert chloe["fiabilite"] == "sur" and chloe["sirene_avis"] == "ferme"

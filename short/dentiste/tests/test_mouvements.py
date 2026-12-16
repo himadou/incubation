@@ -350,8 +350,8 @@ def test_un_praticien_un_mouvement_une_ligne(tmp_path, monkeypatch):
     assert all(len(v) == 1 for v in m.values()), {k: [x["detail"] for x in v] for k, v in m.items()}
     vu = {k: (v[0]["sous_type"], v[0]["fiabilite"]) for k, v in m.items()}
     assert vu == {
-        "Dr Anne-Lise DURAND": ("autre_site", "sur"), "Dr Bruno DE LA TOUR": ("sans_successeur", "probable"),
-        "Dr Chloe PETIT": ("sans_successeur", "sur"), "Dr Denis ROUX": ("demenage", "probable"),
+        "Dr Anne-Lise DURAND": ("autre_site", "probable"), "Dr Bruno DE LA TOUR": ("sans_successeur", "probable"),
+        "Dr Chloe PETIT": ("sans_successeur", "probable"), "Dr Denis ROUX": ("demenage", "probable"),
         "Dr Farid NOIR": ("demenage", "a_verifier"), "Dr Gaelle VERT": ("demenage", "a_verifier"),
         None: ("sans_successeur", "probable")}
     assert "ferme ce cabinet et continue à CABINET 21, 2 rue B, 14700 Falaise" in m["Dr Anne-Lise DURAND"][0]["detail"]

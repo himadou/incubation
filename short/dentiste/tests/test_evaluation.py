@@ -27,6 +27,19 @@ def test_erreur_affirmee_seulement_si_sur_ou_probable():
     assert r["matrice"][ev.RIEN, "déménagement"] == 1 and r["matrice"][ev.RIEN, "départ"] == 1
 
 
+def test_ferme_ce_cabinet_exerce_ailleurs_vaut_demenagement():
+    """Décision de l'auteur (16/12/2026) : verdict « déménagement » juste pour un départ « autre_site » ; prédictions
+    figées sans sous-type : celui affiché quand le jeu a été écrit."""
+    p = {**pred("a", "départ", "sur"), "sous_type": "autre_site"}
+    r = ev.evaluer([ligne("déménagement")], [p], "verdict")
+    assert (r["paires_justes"], r["paires_affirmees"]) == (1, 0) and r["matrice"]["déménagement", "déménagement"] == 1
+    assert ev.evaluer([ligne("déménagement")], [{**p, "sous_type": "sans_successeur"}], "verdict")["paires_affirmees"] == 1
+    fige = {**ligne("déménagement"), "classement_depart": "Ferme ce cabinet, exerce ailleurs (sûr)"}
+    assert ev.evaluer([fige], [pred("a", "départ", "sur")], "verdict")["paires_justes"] == 1
+    assert ev.evaluer([ligne("déménagement")], [pred("a", "départ", "sur")], "verdict")["paires_justes"] == 0
+    assert ev.evaluer([ligne("aucun changement")], [p], "verdict")["paires_affirmees"] == 1
+
+
 def test_mouvement_retire_vaut_aucun_changement():
     """Une correction retirée est juste ; un vrai déménagement retiré est une erreur affirmée (le labo ne voit rien)."""
     assert ev.evaluer([ligne("correction d'adresse")], [], "verdict")["paires_justes"] == 1

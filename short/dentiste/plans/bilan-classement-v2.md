@@ -1,6 +1,6 @@
 # Bilan du plan d'amélioration du classement (v2)
 
-Généré par `prospection evaluer-mouvements --bilan` (plan `plans/plan-amelioration-classement-v2.md`, C6), le 15/12/2026. France entière, administratif compris. Comparaison sur les mêmes extractions : classement de départ figé le 14/12/2026 (dernière extraction 14/12/2026) face au code actuel, mouvements publiés jusqu'au 14/12/2026. Comptages seulement.
+Généré par `prospection evaluer-mouvements --bilan` (plan `plans/plan-amelioration-classement-v2.md`, C6), le 16/12/2026. France entière, administratif compris. Comparaison sur les mêmes extractions : classement de départ figé le 14/12/2026 (dernière extraction 14/12/2026) face au code actuel, mouvements publiés jusqu'au 14/12/2026. Comptages seulement.
 
 ## Mouvements par classe
 
@@ -21,8 +21,8 @@ Arrivées : 50 affichées (vues aussi dans Ameli, « à vérifier »), 110 reste
 
 | Fiabilité | Départ | Code actuel |
 | --- | --- | --- |
-| sûr | 50 | 71 |
-| probable | 120 | 58 |
+| sûr | 50 | 66 |
+| probable | 120 | 63 |
 | à vérifier | 23 | 49 |
 
 ## Lignes joignables (lignes de « À faire », toutes extractions : 235)
@@ -55,7 +55,7 @@ Déménagements à l'adresse douteuse (même rue autre numéro, code postal ou t
 
 | Classement | Paires justes | Erreurs affirmées (paires) |
 | --- | --- | --- |
-| départ | 4 sur 15 (27 %) | 5 |
-| code actuel | 9 sur 15 (60 %) | 0 |
+| départ | 15 sur 29 (52 %) | 7 |
+| code actuel | 20 sur 29 (69 %) | 1 |
 
 Les règles d'adresse ont été réglées sur une partie de ces paires : ce n'est pas une mesure indépendante.

@@ -1,10 +1,10 @@
 # Justesse des mouvements
 
-Généré le 15/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. Historique du 19/11/2026 au 15/12/2026. Comptages seulement ; le jeu nominatif est dans `data/eval/` (non versionné).
+Généré le 16/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. Historique du 19/11/2026 au 15/12/2026. Comptages seulement ; le jeu nominatif est dans `data/eval/` (non versionné).
 
 Jeu de référence : **105 paires**, 120 lignes. Par zone : petite commune 48, ville 28, métropole 23, inconnu 6. Par mouvement affiché au départ : déménagement 43, départ 34, reprise 18, installation 10.
 
-Vérifiées à la main : **20** (dont 5 incertaines, 5 sans source). Avec une hypothèse de l'outil : 37.
+Vérifiées à la main : **53** (dont 24 incertaines, 5 sans source). Avec une hypothèse de l'outil : 37.
 
 « Erreur affirmée » : classement faux alors que la fiabilité est « sûr » ou « probable ». Les paires douteuses sont toutes dans le jeu, pas les autres : ces taux ne sont **pas** ceux de l'export entier.
 
@@ -14,19 +14,21 @@ Vérifiées à la main : **20** (dont 5 incertaines, 5 sans source). Avec une hy
 
 | Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |
 | --- | --- | --- | --- | --- | --- |
-| depart (14/12/2026) | 4 sur 15 (27 %) | 4 sur 23 (17 %) | 5 | 12 | 7 |
-| v2 (15/12/2026) | 9 sur 15 (60 %) | 9 sur 23 (39 %) | 0 | 0 | 8 |
-| code actuel | 9 sur 15 (60 %) | 9 sur 23 (39 %) | 0 | 0 | 8 |
+| depart (14/12/2026) | 15 sur 29 (52 %) | 15 sur 37 (41 %) | 7 | 14 | 8 |
+| v2 (15/12/2026) | 20 sur 29 (69 %) | 20 sur 37 (54 %) | 1 | 1 | 16 |
+| code actuel | 20 sur 29 (69 %) | 20 sur 37 (54 %) | 1 | 1 | 16 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 
-| Attendu | déménagement | installation | aucun changement | Justes |
-| --- | --- | --- | --- | --- |
-| déménagement | 3 |  |  | 3 sur 3 (100 %) |
-| installation |  | 1 |  | 1 sur 1 (100 %) |
-| aucun changement | 6 |  | 5 | 5 sur 11 (45 %) |
+| Attendu | déménagement | installation | reprise | départ | aucun changement | Justes |
+| --- | --- | --- | --- | --- | --- | --- |
+| déménagement | 5 |  |  |  |  | 5 sur 5 (100 %) |
+| installation |  | 1 |  |  |  | 1 sur 1 (100 %) |
+| reprise |  |  | 2 |  |  | 2 sur 2 (100 %) |
+| départ |  |  |  | 7 |  | 7 sur 7 (100 %) |
+| aucun changement | 6 |  |  | 3 | 5 | 5 sur 14 (36 %) |
 
-Hypothèses confirmées par un humain : —.
+Hypothèses confirmées par un humain : 2 sur 2 (100 %).
 
 ### Hypothèses de l'outil (indicatif, pas une vérité)
 

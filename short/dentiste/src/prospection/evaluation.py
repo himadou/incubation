@@ -108,7 +108,16 @@ def lire_mouvements() -> list[dict]:
 
 def predictions(ms: list[dict]) -> list[dict]:
     return [{"id_mouvement": m["id_mouvement"], "id_structure": m["id_structure"], "jour": str(m["jour"]),
-             "classe": classe(m) or "arrivée", "fiabilite": m["fiabilite"]} for m in ms]
+             "classe": classe(m) or "arrivée", "fiabilite": m["fiabilite"], "sous_type": m["sous_type"]} for m in ms]
+
+
+# « Ferme ce cabinet, exerce ailleurs » décrit un déménagement : ce verdict compte juste (auteur, 16/12/2026).
+EQUIVALENTS = {("déménagement", "départ", "autre_site")}
+_LIBELLE_AUTRE_SITE = categories.SOUS_TYPES["autre_site"][1].libelle
+
+
+def _juste(attendu: str, obtenu: str, sous_type: str | None) -> bool:
+    return obtenu == attendu or (attendu, obtenu, sous_type) in EQUIVALENTS
 
 
 def figer(nom: str, ms: list[dict]) -> Path:
@@ -501,8 +510,12 @@ def evaluer(ref: list[dict], preds: list[dict], colonne: str) -> dict:
             r["incertains"] += 1
             continue
         attendu = RIEN if attendu == "correction d'adresse" else attendu
-        obtenus = [(p["classe"], p["fiabilite"]) if (p := par_id.get(i)) else (RIEN, "sur") for i, _, _ in ligne["cles"]]
-        faux = [(c, f) for c, f in obtenus if c != attendu]
+        # prédictions figées avant le 16/12/2026 : sans sous-type, celui affiché quand le jeu a été écrit
+        defaut = "autre_site" if str(ligne.get("classement_depart") or "").startswith(_LIBELLE_AUTRE_SITE) else None
+        obtenus = [(p["classe"], p["fiabilite"], p.get("sous_type", defaut)) if (p := par_id.get(i)) else (RIEN, "sur", None)
+                   for i, _, _ in ligne["cles"]]
+        faux = [(c, f) for c, f, s in obtenus if not _juste(attendu, c, s)]
+        obtenus = [(c, f) for c, f, _ in obtenus]
         affirmes = [x for x in faux if x[1] != "a_verifier"]
         r["paires"] += 1
         r["lignes"] += len(obtenus)
@@ -511,7 +524,7 @@ def evaluer(ref: list[dict], preds: list[dict], colonne: str) -> dict:
         r["paires_affirmees"] += bool(affirmes)
         r["lignes_affirmees"] += len(affirmes)
         r["paires_a_verifier"] += any(f == "a_verifier" for _, f in obtenus)
-        obtenu = (faux or obtenus)[0][0]
+        obtenu = faux[0][0] if faux else attendu       # une équivalence admise compte dans la colonne attendue
         matrice[attendu, obtenu] += 1
         par_classe[attendu]["paires"] += 1
         par_classe[attendu]["justes"] += not faux

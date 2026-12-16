@@ -755,6 +755,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         cat, st = categories.SOUS_TYPES[m.sous_type]
         douteuse = m.sous_type in ("demenage", "hors_zone") and m.regle in DOUTES
         fiabilite = _fiabilite(m, ici["commune"] is not None, douteuse)
+        if cat.code == "depart" and fiabilite == "sur":
+            fiabilite = "probable"      # le RPPS seul peut perdre un cabinet ouvert (auteur, 16/12/2026) : « sûr » si Sirene le dit fermé
         # Sirene (Insee, indépendant du RPPS) : confirme -> « sûr », départ encore actif -> « à vérifier »
         siret = (m.ici["siret_rpps"] or "").replace(" ", "") or sirets_retrouves.get(m.ici["id_structure"] or "")
         sv = sirene.avis(sirene.etablissement(siret), m.sous_type, str(e["jour"]), m.ici["adresse"],
