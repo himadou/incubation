@@ -618,8 +618,13 @@ confirme une installation, une reprise, un deuxième site ou un
 déménagement, un établissement fermé confirme un départ, et « probable »
 devient « sûr » (décision de l’auteur, 15/12/2026) ; un départ lu dans
 le RPPS seul est au plus « probable », « sûr » seulement si Sirene le
-montre fermé (16/12/2026) ; un départ encore actif devient « à vérifier
-». Colonnes <code>sirene</code> (fin de « Détail ») et
+montre fermé (16/12/2026) ; un déménagement douteux (même rue autre
+numéro, autre type de voie) dont l’établissement actif est à la nouvelle
+adresse depuis plus de 2 ans devient une correction d’adresse
+(administratif), depuis moins de 18 mois un déménagement « probable »
+(<code>regle_classement</code> <code>sirene_adresse_ancienne</code> /
+<code>sirene_adresse_recente</code>) ; un départ encore actif devient «
+à vérifier ». Colonnes <code>sirene</code> (fin de « Détail ») et
 <code>siret</code> (sur demande)</td>
 </tr>
 <tr class="odd">

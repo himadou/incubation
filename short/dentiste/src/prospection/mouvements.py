@@ -405,6 +405,21 @@ def _regle_adresse(a: dict | None, b: dict) -> tuple[str, str] | None:
     return ban.comparer(a["adresse"], a["code_postal"], b["adresse"], b["code_postal"])
 
 
+def _arbitrer_sirene(ms: list[_Mouvement], sirets: dict[str, str]) -> None:
+    """Déménagement douteux : établissement Sirene du nouveau cabinet à la nouvelle adresse depuis plus de 2 ans ->
+    correction d'adresse (administratif) ; depuis moins de 18 mois -> déménagement, plus « à vérifier »."""
+    for m in ms:
+        if m.sous_type != "demenage" or m.regle not in DOUTES:
+            continue
+        siret = (m.ici["siret_rpps"] or "").replace(" ", "") or sirets.get(m.ici["id_structure"] or "")
+        r = sirene.arbitrer(sirene.etablissement(siret), str(m.e["jour"]), m.ici["adresse"], m.ici["code_postal"]) \
+            if siret else None
+        if r:
+            m.regle = r
+            if r == sirene.REGLE_CORRECTION:
+                m.categorie = m.sous_type = "administratif"
+
+
 def _rassembler(evs: list[dict], structures: dict[str, dict], veille: dict[tuple[str, str], dict],
                 devenirs: dict[tuple[str, str], list[Devenir]]) -> list[_Mouvement]:
     """Événements de tout l'historique -> mouvements, avant toute zone."""
@@ -569,6 +584,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             if p.exists():
                 veille.update({(jour, i): s for i, s in _structures(con, str(p), ids).items()})
         mouvements = _rassembler(evs, structures, veille, _devenirs(str(d), (d / "evenement.parquet").stat().st_mtime_ns))
+        if SIRENE:
+            _arbitrer_sirene(mouvements, telephones.sirets())
         # « en déménagement » : la structure a un déménagement dans la période, quel que soit l'événement de la ligne
         demenagent = {m.ici["id_structure"] for m in mouvements
                       if m.sous_type == "demenage" and any(id(e) in dans_periode for e in m.evs)}

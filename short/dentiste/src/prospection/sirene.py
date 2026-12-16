@@ -108,6 +108,28 @@ def avis(e: Etablissement | None, sous_type: str, jour: str, adresse: str | None
     return Avis("ancien", texte)
 
 
+# Déménagement douteux (même rue, autre numéro ; autre type de voie) : l'établissement Sirene du nouveau cabinet,
+# actif, à la nouvelle adresse, tranche (décision de l'auteur, 16/12/2026, sur 4 groupes vérifiés : **hypothèses**).
+CORRECTION_AU_MOINS_JOURS = 730          # créé plus de 2 ans avant le registre : l'adresse était déjà celle-là
+DEMENAGEMENT_AU_PLUS_JOURS = 548         # créé moins de 18 mois avant : vrai déménagement
+REGLE_CORRECTION = "sirene_adresse_ancienne"
+REGLE_DEMENAGEMENT = "sirene_adresse_recente"
+
+
+def arbitrer(e: Etablissement | None, jour: str, adresse: str | None, code_postal: str | None) -> str | None:
+    """``REGLE_CORRECTION``, ``REGLE_DEMENAGEMENT`` ou None (rien à dire, la règle d'adresse reste)."""
+    if e is None or e.etat != "A" or not e.date_creation:
+        return None
+    if adresses.comparer(e.adresse, e.code_postal, adresse, code_postal)[0] != adresses.CORRECTION:
+        return None
+    ecart = (date.fromisoformat(jour) - date.fromisoformat(e.date_creation)).days
+    if ecart > CORRECTION_AU_MOINS_JOURS:
+        return REGLE_CORRECTION
+    if -APRES_JOURS <= ecart <= DEMENAGEMENT_AU_PLUS_JOURS:
+        return REGLE_DEMENAGEMENT
+    return None
+
+
 def effet(av: Avis | None, fiabilite: str) -> str:
     """Fiabilité après l'avis : « probable » confirmé -> « sûr » ; départ encore actif -> « à vérifier »."""
     if av is None:

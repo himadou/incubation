@@ -98,3 +98,34 @@ def test_depart_sur_seulement_si_sirene_le_dit_ferme(tmp_path, monkeypatch):
                         lambda s: E(etat="F", fermeture="2026-11-30") if s == chloe["siret"] else None)
     chloe = par_nom(mouvements.lister())["Dr Chloe PETIT"][0]
     assert chloe["fiabilite"] == "sur" and chloe["sirene_avis"] == "ferme"
+
+
+@pytest.mark.parametrize("e, attendu", [
+    (E(creation="2014-01-06"), sirene.REGLE_CORRECTION),            # déjà là depuis des années : correction
+    (E(creation="2025-10-01"), sirene.REGLE_DEMENAGEMENT),          # 14 mois avant le registre : vrai déménagement
+    (E(creation="2025-03-01"), None),                               # entre 18 mois et 2 ans : rien
+    (E(creation="2014-01-06", adresse="40 rue Z"), None),           # pas à la nouvelle adresse
+    (E(creation="2014-01-06", etat="F"), None),
+])
+def test_arbitrer(e, attendu):
+    assert sirene.arbitrer(e, "2026-12-11", "2 rue B", "14700") == attendu
+
+
+def test_demenagement_douteux_tranche_par_sirene(tmp_path, monkeypatch):
+    """Décision de l'auteur (16/12/2026) : un déménagement « à vérifier » (règle d'adresse douteuse) dont
+    l'établissement est à la nouvelle adresse depuis plus de 2 ans devient une correction (administratif)."""
+    batir(tmp_path, monkeypatch, suite(6))
+    douteux = [m for m in mouvements.lister()["mouvements"] if m["sous_type"] == "demenage"
+               and m["regle_classement"] in mouvements.DOUTES and m["siret"]]
+    assert douteux
+    m0 = douteux[0]
+    ancien = E(creation="2014-01-06", adresse=m0["adresse"], cp=m0["code_postal"])
+    monkeypatch.setattr(sirene, "etablissement", lambda s: ancien if s == m0["siret"] else None)
+    ids = {m["id_mouvement"] for m in mouvements.lister()["mouvements"]}
+    assert m0["id_mouvement"] not in ids
+    adm = next(m for m in mouvements.lister(administratif=True)["mouvements"] if m["id_mouvement"] == m0["id_mouvement"])
+    assert adm["categorie"] == "administratif" and adm["regle_classement"] == sirene.REGLE_CORRECTION
+    recent = E(creation="2025-10-01", adresse=m0["adresse"], cp=m0["code_postal"])
+    monkeypatch.setattr(sirene, "etablissement", lambda s: recent if s == m0["siret"] else None)
+    m1 = next(m for m in mouvements.lister()["mouvements"] if m["id_mouvement"] == m0["id_mouvement"])
+    assert m1["regle_classement"] == sirene.REGLE_DEMENAGEMENT and m1["fiabilite"] == "probable"

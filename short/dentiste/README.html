@@ -597,9 +597,14 @@ the registry at the same address confirms an installation, reprise,
 second site or move, a closed one confirms a departure, and « probable »
 becomes « sûr » (author’s decision, 15/12/2026); a departure read from
 the RPPS alone is at most « probable », « sûr » only when Sirene shows
-it closed (16/12/2026); a departure still active becomes « à vérifier ».
-Columns <code>sirene</code> (end of « Détail ») and <code>siret</code>
-(on request)</td>
+it closed (16/12/2026); a doubtful move (same street other number, other
+street type) whose active establishment has been at the new address for
+more than 2 years becomes an address correction (administratif), less
+than 18 months a « probable » move (<code>regle_classement</code>
+<code>sirene_adresse_ancienne</code> /
+<code>sirene_adresse_recente</code>); a departure still active becomes «
+à vérifier ». Columns <code>sirene</code> (end of « Détail ») and
+<code>siret</code> (on request)</td>
 </tr>
 <tr class="odd">
 <td>Classification measurements (plan K0)</td>
