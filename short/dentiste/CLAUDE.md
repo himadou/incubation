@@ -55,6 +55,7 @@ uv run prospection a-completer --importer <liste.xlsx> [--auteur X]   # append f
 uv run prospection a-completer --mouvements   # practices of history-export « À faire » rows without a phone (completer.ecrire_mouvements, XLSX + HTML guide)
 uv run prospection fichier --depts 21 | --rayon 21000:40 [--periode A:B] [--commande ID] [--sans-reseau]
 uv run prospection historique-export [--commune 61006 --rayon 40 | --france] [--du D] [--version interne] [--colonnes-detail a,b]
+uv run prospection presentation --commune 92050 [--rayon 40]   # presentation.py: lab dossier (first message without personal data, one-page sheet, client export, cover message, LISEZMOI); nothing sent
 uv run prospection mesure --depts 21,23,69   # Phase A measurement -> plans/phaseA-mesures.md
 uv run prospection mesure-classification     # plan K0 (classification) -> plans/mesure-classification.md
 uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NOM] [--bilan]   # movement accuracy -> plans/mesure-mouvements.md (+ bilan-classement-v2.md)

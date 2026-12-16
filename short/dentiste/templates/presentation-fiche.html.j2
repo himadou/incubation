@@ -1,0 +1,44 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+@page { size: A4; margin: 14mm 16mm 12mm 16mm; }
+body { font-size: 9pt; line-height: 1.35; } h1 { font-size: 14pt; margin-bottom: 2mm; } h2 { font-size: 11pt; margin: 3mm 0 1mm; }
+p { margin-bottom: 1.5mm; } ul { margin-bottom: 1.5mm; } li { margin-bottom: .3mm; } .note { margin: 1.5mm 0; }</style></head><body>
+<h1>Les changements des cabinets dentaires autour de vous</h1>
+<p><strong>Pour les laboratoires de prothèse</strong> qui veulent savoir, chaque semaine, qui s'installe, reprend, déménage,
+rejoint une équipe ou part, près de chez eux.</p>
+
+<h2>Ce qu'il y avait {{ p.zone }}, du {{ du }} au {{ au }}</h2>
+<ul>{% for x in liste %}<li>{{ x }}</li>{% endfor %}</ul>
+<p>Soit <strong>{{ lignes }} changements à regarder</strong>, dont {{ sur }} « sûr » et {{ telephone }} avec un téléphone
+(du cabinet actuel ou de l'ancien).</p>
+
+<h2>Ce que vous recevez</h2>
+<ul>
+<li><strong>« À faire »</strong> : une ligne par praticien et par changement, avec ce que vous pouvez en faire
+  (« Se présenter vite, avant le choix d'un labo », « Si c'est votre client : le suivre à sa nouvelle adresse »…), l'adresse et le téléphone quand il existe.</li>
+<li><strong>« Détail »</strong> : tout ce que montre le registre, pour vérifier une ligne avant d'appeler.</li>
+<li><strong>« Guide »</strong> : ce que veut dire chaque type de changement, avec un exemple inventé.</li>
+<li>Pour chaque téléphone, <strong>sa source</strong> (registre public, ou annuaire santé de l'Assurance maladie), à citer si
+  la personne vous demande d'où vous tenez ses coordonnées.</li>
+</ul>
+
+<h2>Ce que vaut une ligne</h2>
+<p>Chaque ligne a une fiabilité : <strong>sûr</strong>, <strong>probable</strong> ou <strong>à vérifier</strong>.</p>
+<p class="note">{{ justesse }}</p>
+<p>Le registre ne donne jamais la raison d'un changement, et il peut être en retard de plusieurs semaines.</p>
+
+<h2>D'où ça vient</h2>
+<p>Le registre public des professionnels de santé (RPPS), relu à chaque publication et comparé à la précédente ; le
+répertoire Sirene de l'Insee pour confirmer une ouverture ou une fermeture ; l'annuaire santé de l'Assurance maladie pour
+les téléphones. Aucune valeur devinée.</p>
+
+<h2>Ce que nous ne faisons pas</h2>
+<ul>
+<li>Aucun appel ni envoi en votre nom ; aucune garantie de résultat.</li>
+<li>Aucun cadeau ni avantage aux dentistes ; les personnes qui ont refusé d'être contactées sont retirées du fichier.</li>
+</ul>
+
+<h2>Prix de lancement (HT, à tester)</h2>
+<p>Les changements de votre zone chaque mois : <strong>{{ prix.abonnement }} €/mois</strong> ; chaque semaine ou dès
+qu'ils arrivent : <strong>{{ prix.alerte_rapide }} €/mois</strong>. Sans engagement.</p>
+<p><strong>{{ vendeur.nom }}</strong>{% if vendeur.email %} · {{ vendeur.email }}{% endif %}{% if vendeur.telephone %} · {{ vendeur.telephone }}{% endif %}</p>
+</body></html>

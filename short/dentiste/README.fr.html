@@ -461,13 +461,24 @@ Guide, Lisez-moi ; Guide et Lisez-moi donnent la justesse mesurée de
 chaque fiabilité, <code>categories.JUSTESSE_MESUREE</code>)</td>
 </tr>
 <tr class="even">
+<td>Présentation pour un labo</td>
+<td><code>uv run prospection presentation --commune 92050 --rayon 40</code></td>
+<td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>
+: un premier message avec des comptes et des noms de communes seulement
+(il demande de répondre « exemple »), une fiche PDF d’une page (contenu,
+sources, justesse mesurée, limites, prix de lancement), l’export client
+de la zone, le message qui les accompagne (trois questions) et un
+<code>LISEZMOI.html</code> pour l’auteur. Rien n’est envoyé ; l’exemple
+contient des noms et des téléphones : avocat d’abord</td>
+</tr>
+<tr class="odd">
 <td>Fichier d’une zone</td>
 <td><code>uv run prospection fichier --depts 21</code> ou
 <code>--rayon 21000:40</code></td>
 <td><code>data/out/fichiers/&lt;commande ou zone&gt;/&lt;date d'extraction&gt;/</code>
 : CSV + XLSX (feuilles Lisez-moi, Cabinets, Remplissage)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Aperçus des extraits (vérification, jamais envoyés)</td>
 <td><code>uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]</code></td>
 <td><code>data/out/apercu-extrait/prospect-&lt;id&gt;-&lt;zone&gt;/&lt;date&gt;/</code>
@@ -475,7 +486,7 @@ chaque fiabilité, <code>categories.JUSTESSE_MESUREE</code>)</td>
 l’extrait à envoyer, marqués « NE PAS ENVOYER » ; les prospects qui ont
 refusé d’être recontactés sont ignorés</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Extrait gratuit de 20 lignes</td>
 <td><code>uv run prospection gratuit --dept 21</code> (ou
 <code>--rayon</code>)</td>
@@ -485,24 +496,24 @@ montrer le produit, tableau de remplissage calculé sur <strong>toute la
 zone</strong>), courrier C1 « nouvel installé », tableau de suivi
 vide</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Contenus C1–C3</td>
 <td><code>uv run prospection contenus</code></td>
 <td><code>data/out/contenus/&lt;date&gt;/</code> : 3 courriers (PDF +
 DOCX), tableau de suivi, kit</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Devis</td>
 <td><code>uv run prospection devis-fichier &lt;client.toml&gt; --numero D2026-001 --depts 21 [--abonnement]</code></td>
 <td><code>&lt;dossier du client&gt;/devis/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Tableur de suivi des conversations (export)</td>
 <td><code>uv run prospection suivi-conversations</code>
 (<code>--vierge</code> pour un tableur vide de 30 lignes)</td>
 <td><code>data/out/conversations/suivi-conversations-&lt;date&gt;.xlsx</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Messages LinkedIn</td>
 <td><code>uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]</code>
 (modèle dans <code>templates/prospects-linkedin.example.csv</code> ;
@@ -512,45 +523,45 @@ DOCX), tableau de suivi, kit</td>
 la zone du prospect, sans donnée personnelle, puis « répondez « extrait
 » » ; une relance)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Relances par courriel</td>
 <td><code>uv run prospection relances-courriel</code> (lit la base ;
 <code>--suivi fichier.xlsx</code> pour lire un tableur)</td>
 <td><code>data/out/relances/&lt;date&gt;/</code> : un brouillon
 <code>.eml</code> par courriel + récapitulatif CSV/Markdown</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Relances téléphoniques</td>
 <td><code>uv run prospection relances-telephone</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-telephone.md</code> +
 CSV : phrase d’ouverture, réponses, messagerie, ce qu’il faut noter</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Relances SMS (après une conversation seulement, mobiles
 seulement)</td>
 <td><code>uv run prospection relances-sms</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-sms.md</code> + CSV
 (longueur, encodage, segments)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Fiche d’offre (1 page)</td>
 <td><code>uv run prospection fiche-offre</code></td>
 <td><code>data/out/fiche-offre.pdf</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Sites encore sans téléphone (vérification manuelle)</td>
 <td><code>uv run prospection a-completer --national \| --depts 21 [--centres]</code></td>
 <td><code>data/out/a-completer/&lt;date&gt;/a-completer-&lt;zone&gt;.xlsx</code>
 (+ CSV)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesure de la phase A</td>
 <td><code>uv run prospection mesure --depts 21,23,69</code></td>
 <td><code>plans/phaseA-mesures.md</code> (comptages seulement) +
 <code>data/out/mesure/&lt;date&gt;/</code> (échantillons à vérifier à la
 main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Justesse des mouvements (plan v2, C1)</td>
 <td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NOM] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (comptages seulement :
@@ -576,7 +587,7 @@ ensemble ; <code>--bilan</code> écrit aussi
 avant / après sur les mêmes extractions, lignes joignables, ce qui reste
 ambigu)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Ameli comme second avis (plan v2, C3)</td>
 <td><code>uv run prospection mesure-ameli [--arrivees]</code></td>
 <td><code>plans/mesure-ameli.md</code> (comptages seulement : quelle
@@ -599,7 +610,7 @@ montre à la même adresse s’affiche en « Arrivée vue aussi dans Ameli »
 (Équipe qui s’agrandit, « à vérifier ») ; les autres restent
 masquées</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>BAN pour les mouvements (plan v2, C5)</td>
 <td><code>uv run prospection ban</code></td>
 <td><code>data/cache/ban/geocodage.json</code> : géocode, par le service
@@ -614,7 +625,7 @@ en mètres, information seulement. Le worker la lance après chaque
 reconstruction de l’historique (tâche <code>ban</code>, suite de
 <code>historique</code>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Sirene pour les mouvements (après le plan v2)</td>
 <td><code>uv run prospection sirene</code></td>
 <td><code>data/cache/sirene-mouvements/</code> : l’établissement Sirene
@@ -637,7 +648,7 @@ adresse depuis plus de 2 ans devient une correction d’adresse
 à vérifier ». Colonnes <code>sirene</code> (fin de « Détail ») et
 <code>siret</code> (sur demande)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -646,7 +657,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -655,7 +666,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

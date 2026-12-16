@@ -287,6 +287,13 @@ def cmd_a_completer(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_presentation(args: argparse.Namespace) -> int:
+    from . import presentation
+
+    log.info("Dossier de présentation (rien n'est envoyé) : %s", presentation.preparer(args.commune, args.rayon))
+    return 0
+
+
 def cmd_fiche_offre(args: argparse.Namespace) -> int:
     from . import vente
 
@@ -502,6 +509,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--colonnes-a-faire", help="version client : colonnes de « À faire », séparées par des virgules")
     p.add_argument("--colonnes-detail", help="version client : colonnes de « Détail », séparées par des virgules")
     p.set_defaults(func=cmd_historique_export)
+
+    p = sub.add_parser("presentation", help="dossier de présentation de l'export de l'historique pour un labo")
+    p.add_argument("--commune", required=True, help="code INSEE de la commune du labo (ex. 92050)")
+    p.add_argument("--rayon", type=float, default=40, help="rayon en km (défaut 40)")
+    p.set_defaults(func=cmd_presentation)
 
     p = sub.add_parser("a-completer", help="Sites encore sans téléphone, à vérifier à la main (contacts-manuels.csv)")
     g = p.add_mutually_exclusive_group(required=True)
