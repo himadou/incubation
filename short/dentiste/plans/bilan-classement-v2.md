@@ -55,7 +55,7 @@ Déménagements à l'adresse douteuse (même rue autre numéro, code postal ou t
 
 | Classement | Paires justes | Erreurs affirmées (paires) |
 | --- | --- | --- |
-| départ | 15 sur 29 (52 %) | 7 |
-| code actuel | 22 sur 29 (76 %) | 1 |
+| départ | 28 sur 50 (56 %) | 15 |
+| code actuel | 35 sur 50 (70 %) | 9 |
 
 Les règles d'adresse ont été réglées sur une partie de ces paires : ce n'est pas une mesure indépendante.

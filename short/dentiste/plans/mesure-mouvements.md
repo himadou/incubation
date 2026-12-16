@@ -4,7 +4,7 @@ Généré le 16/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan
 
 Jeu de référence : **128 paires**, 154 lignes. Par zone : petite commune 58, ville 39, métropole 25, inconnu 6. Par mouvement affiché au départ : déménagement 55, départ 34, reprise 18, installation 14, nouveau praticien 4, deuxième site 3.
 
-Vérifiées à la main : **53** (dont 24 incertaines, 5 sans source). Avec une hypothèse de l'outil : 37.
+Vérifiées à la main : **76** (dont 26 incertaines, 5 sans source). Avec une hypothèse de l'outil : 37.
 
 « Erreur affirmée » : classement faux alors que la fiabilité est « sûr » ou « probable ». Les paires douteuses sont toutes dans le jeu, pas les autres : ces taux ne sont **pas** ceux de l'export entier.
 
@@ -14,19 +14,21 @@ Vérifiées à la main : **53** (dont 24 incertaines, 5 sans source). Avec une h
 
 | Classement | Paires justes | Lignes justes | **Erreurs affirmées** (paires) | Erreurs affirmées (lignes) | Paires « à vérifier » |
 | --- | --- | --- | --- | --- | --- |
-| depart (14/12/2026) | 15 sur 29 (52 %) | 15 sur 37 (41 %) | 7 | 14 | 8 |
-| v2 (15/12/2026) | 20 sur 29 (69 %) | 20 sur 37 (54 %) | 1 | 1 | 16 |
-| code actuel | 22 sur 29 (76 %) | 29 sur 37 (78 %) | 1 | 1 | 12 |
+| depart (14/12/2026) | 28 sur 50 (56 %) | 34 sur 69 (49 %) | 15 | 27 | 9 |
+| v2 (15/12/2026) | 33 sur 50 (66 %) | 43 sur 69 (62 %) | 9 | 10 | 16 |
+| code actuel | 35 sur 50 (70 %) | 52 sur 69 (75 %) | 9 | 10 | 12 |
 
 Matrice de confusion, classement « code actuel », en paires (lignes : attendu ; colonnes : obtenu).
 
-| Attendu | déménagement | installation | reprise | départ | aucun changement | Justes |
-| --- | --- | --- | --- | --- | --- | --- |
-| déménagement | 5 |  |  |  |  | 5 sur 5 (100 %) |
-| installation |  | 1 |  |  |  | 1 sur 1 (100 %) |
-| reprise |  |  | 2 |  |  | 2 sur 2 (100 %) |
-| départ |  |  |  | 7 |  | 7 sur 7 (100 %) |
-| aucun changement | 4 |  |  | 3 | 7 | 7 sur 14 (50 %) |
+| Attendu | déménagement | deuxième site | installation | reprise | nouveau praticien | départ | aucun changement | Justes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| déménagement | 12 |  |  |  |  |  |  | 12 sur 12 (100 %) |
+| deuxième site |  | 2 | 2 |  |  |  |  | 2 sur 4 (50 %) |
+| installation |  |  | 2 |  |  |  |  | 2 sur 2 (100 %) |
+| reprise |  |  |  | 2 |  |  |  | 2 sur 2 (100 %) |
+| nouveau praticien |  |  | 1 |  | 3 |  |  | 3 sur 4 (75 %) |
+| départ |  |  |  |  |  | 7 |  | 7 sur 7 (100 %) |
+| aucun changement | 7 | 1 |  |  | 1 | 3 | 7 | 7 sur 19 (37 %) |
 
 Hypothèses confirmées par un humain : 2 sur 2 (100 %).
 
