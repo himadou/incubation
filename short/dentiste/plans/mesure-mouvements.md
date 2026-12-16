@@ -2,7 +2,7 @@
 
 Généré le 16/12/2026 par `prospection evaluer-mouvements`. Plan : `plans/plan-amelioration-classement-v2.md`, étape C1. Historique du 19/11/2026 au 15/12/2026. Comptages seulement ; le jeu nominatif est dans `data/eval/` (non versionné).
 
-Jeu de référence : **105 paires**, 120 lignes. Par zone : petite commune 48, ville 28, métropole 23, inconnu 6. Par mouvement affiché au départ : déménagement 43, départ 34, reprise 18, installation 10.
+Jeu de référence : **128 paires**, 154 lignes. Par zone : petite commune 58, ville 39, métropole 25, inconnu 6. Par mouvement affiché au départ : déménagement 55, départ 34, reprise 18, installation 14, nouveau praticien 4, deuxième site 3.
 
 Vérifiées à la main : **53** (dont 24 incertaines, 5 sans source). Avec une hypothèse de l'outil : 37.
 

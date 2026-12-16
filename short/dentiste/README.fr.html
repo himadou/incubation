@@ -551,7 +551,7 @@ main)</td>
 </tr>
 <tr class="odd">
 <td>Justesse des mouvements (plan v2, C1)</td>
-<td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--figer NOM] [--bilan]</code></td>
+<td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NOM] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (comptages seulement :
 lignes justes, matrice de confusion, erreurs affirmées).
 <code>--preparer</code> écrit les paires à vérifier à la main dans
@@ -564,8 +564,13 @@ verdicts donnés plus tard jugent aussi l’ancien code
 absents du premier, dans
 <code>data/eval/reference-departs-reprises.xlsx</code> avec son guide
 HTML (ce que dit le fichier, Sirene, Ameli, lien vers la fiche
-entreprise ; hypothèse tirée de Sirene seulement) ; les verdicts des
-deux jeux comptent ensemble ; <code>--bilan</code> écrit aussi
+entreprise ; hypothèse tirée de Sirene seulement) ; <code>--neufs</code>
+écrit un troisième jeu, <code>data/eval/reference-cas-neufs.xlsx</code>,
+de paires jamais vues par les deux premiers (tous les déménagements et
+départs, ailleurs une paire par sous-type × fiabilité × avis Sirene),
+dans un ordre tiré au hasard et sans hypothèse, pour juger les règles
+tirées des premiers verdicts ; les verdicts de tous les jeux comptent
+ensemble ; <code>--bilan</code> écrit aussi
 <code>plans/bilan-classement-v2.md</code> (C6 : classes et fiabilité
 avant / après sur les mêmes extractions, lignes joignables, ce qui reste
 ambigu)</td>

@@ -73,6 +73,11 @@ def reference() -> Path:
     return dossier() / "reference-mouvements.xlsx"
 
 
+def reference_neufs() -> Path:
+    """Troisième jeu (16/12/2026) : cas jamais vus, sans hypothèse."""
+    return dossier() / "reference-cas-neufs.xlsx"
+
+
 def reference_departs() -> Path:
     """Second jeu (15/12/2026) : départs et reprises absents du premier, même format, mêmes verdicts."""
     return dossier() / "reference-departs-reprises.xlsx"
@@ -81,7 +86,7 @@ def reference_departs() -> Path:
 def lire_references() -> list[dict]:
     """Les deux jeux réunis ; une paire déjà dans le premier n'est pas comptée deux fois."""
     out, vues = [], set()
-    for chemin in (reference(), reference_departs()):
+    for chemin in (reference(), reference_departs(), reference_neufs()):
         if chemin.exists():
             for r in lire_reference(chemin):
                 if (k := tuple(r["cles"])) not in vues:
@@ -353,52 +358,60 @@ et mettez <code>{INCERTAIN}</code>.</li>
 """
 
 
-def _lignes_departs(ms: list[dict], deja: set[str]) -> list[dict]:
-    """Tous les départs et reprises (dont passages au statut de titulaire) absents du premier jeu. L'hypothèse vient de
-    Sirene seulement (fermé : départ ; créé : reprise) ; ce qui reste sans hypothèse vient d'abord."""
+def _cabinets() -> Counter:
     d = historique.courant()
     con = duckdb.connect()
     try:
-        cabinets = Counter(dict(con.execute(f"SELECT code_commune, count(*) FROM read_parquet('{d / 'structure.parquet'}') "
-                                            "WHERE code_commune IS NOT NULL GROUP BY 1").fetchall()))
+        return Counter(dict(con.execute(f"SELECT code_commune, count(*) FROM read_parquet('{d / 'structure.parquet'}') "
+                                        "WHERE code_commune IS NOT NULL GROUP BY 1").fetchall()))
     finally:
         con.close()
+
+
+def _ligne_jeu(p: list[dict], cabinets: Counter, hyp: str | None) -> dict:
+    """Une paire au format ``COLONNES_DEPARTS`` (second et troisième jeux)."""
+    m = p[0]
+    c = classe(m)
+    depart = c == "départ"
+    lieu = f"{m['adresse'] or ''}, {m['code_postal'] or ''} {m['commune'] or ''}".strip()
+    ancienne = f"{m['ancienne_adresse'] or ''}, {m['ancien_code_postal'] or ''}" if m["ancienne_adresse"] else ""
+    noms = list(dict.fromkeys(x["praticien"] or "(cabinet, sans praticien nommé)" for x in p))
+    return {
+        "mouvement": c, "praticiens": " ; ".join(noms),
+        "ancienne_adresse": lieu if depart else ancienne, "nouvelle_adresse": "" if depart else lieu,
+        "commune": m["commune"] or "", "date_rpps": date_courte(str(m["jour"])),
+        "ce_que_dit_le_fichier": m["detail"], "sirene": m["sirene"] or ("pas de SIRET" if not m["siret"] else ""),
+        "ameli": m["ameli"] or "", "hypothese": hyp,
+        "recherche": "https://www.google.com/search?q=" + quote_plus(
+            f"{noms[0].removeprefix('Dr ') if m['praticien'] else m['raison_sociale'] or ''} dentiste "
+            f"{m['commune'] or m['code_postal'] or ''}"),
+        "fiche_entreprise": f"https://annuaire-entreprises.data.gouv.fr/etablissement/{m['siret']}" if m["siret"] else None,
+        "carte": (f"https://www.google.com/maps/dir/?api=1&origin={quote_plus(ancienne)}&destination={quote_plus(lieu)}"
+                  if ancienne and not depart else f"https://www.google.com/maps/search/?api=1&query={quote_plus(lieu)}"),
+        "type_zone": type_zone(m["code_commune"], cabinets), "raison_sociale": m["raison_sociale"],
+        "classement_depart": f"{m['sous_type_libelle']} ({m['fiabilite_libelle']})", "nb_lignes": len(p),
+        "cles": json.dumps([[x["id_mouvement"], x["id_structure"], str(x["jour"])] for x in p])}
+
+
+def _lignes_departs(ms: list[dict], deja: set[str]) -> list[dict]:
+    """Tous les départs et reprises (dont passages au statut de titulaire) absents du premier jeu. L'hypothèse vient de
+    Sirene seulement (fermé : départ ; créé : reprise) ; ce qui reste sans hypothèse vient d'abord."""
+    cabinets = _cabinets()
     out = []
     for p in _paires(ms):
         m = p[0]
         c = classe(m)
         if c not in ("départ", "reprise") or deja & {x["id_mouvement"] for x in p} or m["categorie"] == "administratif":
             continue
-        depart = c == "départ"
-        lieu = f"{m['adresse'] or ''}, {m['code_postal'] or ''} {m['commune'] or ''}".strip()
-        ancienne = f"{m['ancienne_adresse'] or ''}, {m['ancien_code_postal'] or ''}" if m["ancienne_adresse"] else ""
-        noms = list(dict.fromkeys(x["praticien"] or "(cabinet, sans praticien nommé)" for x in p))
-        hyp = {"ferme": "départ"}.get(m["sirene_avis"]) if depart else ("reprise" if m["sirene_avis"] == "cree" else None)
-        out.append({
-            "mouvement": c, "praticiens": " ; ".join(noms),
-            "ancienne_adresse": lieu if depart else ancienne, "nouvelle_adresse": "" if depart else lieu,
-            "commune": m["commune"] or "", "date_rpps": date_courte(str(m["jour"])),
-            "ce_que_dit_le_fichier": m["detail"], "sirene": m["sirene"] or ("pas de SIRET" if not m["siret"] else ""),
-            "ameli": m["ameli"] or "", "hypothese": hyp,
-            "recherche": "https://www.google.com/search?q=" + quote_plus(
-                f"{noms[0].removeprefix('Dr ') if m['praticien'] else m['raison_sociale'] or ''} dentiste "
-                f"{m['commune'] or m['code_postal'] or ''}"),
-            "fiche_entreprise": f"https://annuaire-entreprises.data.gouv.fr/etablissement/{m['siret']}" if m["siret"] else None,
-            "carte": f"https://www.google.com/maps/search/?api=1&query={quote_plus(lieu)}",
-            "type_zone": type_zone(m["code_commune"], cabinets), "raison_sociale": m["raison_sociale"],
-            "classement_depart": f"{m['sous_type_libelle']} ({m['fiabilite_libelle']})", "nb_lignes": len(p),
-            "cles": json.dumps([[x["id_mouvement"], x["id_structure"], str(x["jour"])] for x in p])})
+        hyp = {"ferme": "départ"}.get(m["sirene_avis"]) if c == "départ" else ("reprise" if m["sirene_avis"] == "cree" else None)
+        out.append(_ligne_jeu(p, cabinets, hyp))
     out.sort(key=lambda r: (r["hypothese"] is not None, r["mouvement"] != "départ", r["type_zone"], r["praticiens"]))
     return [{"n": i, **r} for i, r in enumerate(out, 1)]
 
 
-def preparer_departs(ms: list[dict]) -> Path:
-    """Second jeu à vérifier et son guide. Jamais par-dessus un fichier existant : il contient des verdicts."""
-    chemin = reference_departs()
+def _ecrire_jeu(chemin: Path, lignes: list[dict], guide: str, html: str) -> Path:
     if chemin.exists():
         raise FileExistsError(f"{chemin} existe déjà et peut contenir des verdicts : le déplacer d'abord")
-    deja = {i for r in (lire_reference(reference()) if reference().exists() else []) for i, _, _ in r["cles"]}
-    lignes = _lignes_departs(ms, deja)
     wb = Workbook()
     ws = add_table_sheet(wb, FEUILLE, COLONNES_DEPARTS, [[l.get(c) for c in COLONNES_DEPARTS] for l in lignes],
                          widths=LARGEURS, choices={"verdict": VERDICTS})
@@ -419,8 +432,98 @@ def preparer_departs(ms: list[dict]) -> Path:
     ws.column_dimensions[ws.cell(1, col["cles"]).column_letter].hidden = True
     chemin.parent.mkdir(parents=True, exist_ok=True)
     wb.save(chemin)
-    (chemin.parent / "LISEZMOI-departs-reprises.html").write_text(_guide_departs(lignes), encoding="utf-8")
+    (chemin.parent / guide).write_text(html, encoding="utf-8")
     return chemin
+
+
+def _deja_vus(*chemins: Path) -> set[str]:
+    return {i for c in chemins if c.exists() for r in lire_reference(c) for i, _, _ in r["cles"]}
+
+
+def preparer_departs(ms: list[dict]) -> Path:
+    """Second jeu à vérifier et son guide. Jamais par-dessus un fichier existant : il contient des verdicts."""
+    if reference_departs().exists():
+        raise FileExistsError(f"{reference_departs()} existe déjà et peut contenir des verdicts : le déplacer d'abord")
+    lignes = _lignes_departs(ms, _deja_vus(reference()))
+    return _ecrire_jeu(reference_departs(), lignes, "LISEZMOI-departs-reprises.html", _guide_departs(lignes))
+
+
+# troisième jeu (16/12/2026) : cas jamais vus, pour juger les règles tirées des deux premiers jeux
+NEUFS_PAR_STRATE = {"déménagement": None, "installation": 1, "deuxième site": 1, "nouveau praticien": 1,
+                    "reprise": 1, "départ": None}       # None : toutes les paires ; sinon tant par (sous-type, fiabilité, Sirene)
+
+
+def _choisir_neufs(ms: list[dict], deja: set[str], rng: random.Random) -> list[list[dict]]:
+    """Toutes les paires neuves des classes dont une règle a changé (déménagement, départ), une par strate
+    (sous-type, fiabilité, avis Sirene) ailleurs. Ordre tiré au hasard : rien ne dit au vérificateur ce qu'on attend."""
+    strates: dict[tuple, list] = defaultdict(list)
+    for p in _paires(ms):
+        m = p[0]
+        c = classe(m)
+        if c in NEUFS_PAR_STRATE and not deja & {x["id_mouvement"] for x in p} and m["categorie"] != "administratif":
+            strates[(c, m["sous_type"], m["fiabilite"], m["sirene_avis"])].append(p)
+    pris = []
+    for k in sorted(strates, key=str):
+        ps = sorted(strates[k], key=lambda p: p[0]["id_mouvement"])
+        n = NEUFS_PAR_STRATE[k[0]]
+        pris += ps if n is None else rng.sample(ps, min(n, len(ps)))
+    rng.shuffle(pris)
+    return pris
+
+
+def preparer_neufs(ms: list[dict]) -> Path:
+    """Troisième jeu : cas neufs, sans hypothèse, même format que le second. Jamais réécrit."""
+    if reference_neufs().exists():
+        raise FileExistsError(f"{reference_neufs()} existe déjà et peut contenir des verdicts : le déplacer d'abord")
+    cabinets = _cabinets()
+    paires = _choisir_neufs(ms, _deja_vus(reference(), reference_departs()), random.Random(GRAINE))
+    lignes = [{"n": i, **_ligne_jeu(p, cabinets, None)} for i, p in enumerate(paires, 1)]
+    return _ecrire_jeu(reference_neufs(), lignes, "LISEZMOI-cas-neufs.html", _guide_neufs(lignes))
+
+
+def _guide_neufs(lignes: list[dict]) -> str:
+    cas = [("Le cabinet a vraiment changé d'adresse", "déménagement"),
+           ("C'est le même cabinet : l'adresse est seulement écrite autrement, ou la rue a été renumérotée", "correction d'adresse"),
+           ("Le dentiste garde son cabinet et en ouvre un autre", "deuxième site"),
+           ("Le dentiste ouvre son propre cabinet", "installation"),
+           ("Il prend la suite d'un confrère, ou devient titulaire ou associé là où il travaillait déjà", "reprise"),
+           ("Un dentiste débutant ou venu d'ailleurs rejoint un cabinet", "nouveau praticien"),
+           ("Le cabinet a fermé, ou le dentiste n'y est plus", "départ"),
+           ("Rien n'a bougé", RIEN), ("Rien de clair après 3 minutes", INCERTAIN)]
+    tableau = "".join(f"<tr><td>{escape(a)}</td><td><code>{escape(b)}</code></td></tr>" for a, b in cas)
+    par = Counter(l["mouvement"] for l in lignes)
+    return f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment remplir reference-cas-neufs.xlsx</title>
+<style>body{{font:16px/1.55 system-ui,sans-serif;max-width:44em;margin:2em auto;padding:0 1em;color:#1a1a1a;background:#fff}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #bbb;padding:.4em .6em;text-align:left;vertical-align:top}}
+code{{background:#f1f1f1;padding:0 .25em}}.ex{{background:#fff6d6;padding:.6em 1em}}</style></head><body>
+<h1>Comment remplir <code>reference-cas-neufs.xlsx</code></h1>
+<p><strong>But :</strong> juger les dernières règles sur des cas qu'elles n'ont jamais vus. Les règles récentes ont été
+tirées de vos premiers verdicts : seuls des cas neufs disent si elles tiennent.</p>
+<p>Il y a <strong>{len(lignes)} lignes</strong> ({", ".join(f"{n} {escape(c)}" for c, n in par.most_common())}), dans un
+ordre tiré au hasard. <strong>Aucune hypothèse de l'outil</strong> cette fois. Une ligne vide est ignorée ; arrêtez-vous
+quand vous voulez.</p>
+<h2>Pour chaque ligne</h2>
+<ol><li>Lisez <code>mouvement</code> et <code>ce_que_dit_le_fichier</code> (ce que l'outil affirme), puis
+<code>sirene</code> et <code>ameli</code>.</li>
+<li>Cliquez sur <strong>Rechercher</strong> : une page <strong>du cabinet, Doctolib ou l'annuaire Ameli</strong>, pas le
+résumé IA de Google. <strong>Voir la carte</strong> montre les deux adresses d'un déménagement ;
+<strong>Fiche entreprise</strong> ouvre l'établissement (date de création, adresse).</li>
+<li>Choisissez le <code>verdict</code> (cases jaunes) et collez l'adresse de la page dans
+<code>source_verification</code>.</li></ol>
+<table><tr><th>Vous constatez…</th><th><code>verdict</code></th></tr>{tableau}</table>
+<p>Trois minutes par ligne au plus : <code>{INCERTAIN}</code> est une bonne réponse. <strong>N'appelez pas les
+cabinets.</strong></p>
+<h2>Exemple (inventé)</h2>
+<div class="ex"><p>Déménagement du Dr Anne Exemple, « 3 rue Haute » → « 18 avenue Foch », même ville. Le site du cabinet
+annonce « nouveau cabinet avenue Foch depuis octobre ».</p>
+<p><code>verdict</code> : <code>déménagement</code>. <code>source_verification</code> : l'adresse de la page.</p></div>
+<h2>Quand c'est fini</h2>
+<p>Enregistrez au format <strong>.xlsx</strong>, sous le même nom, puis dites à Claude : « les cas neufs sont
+vérifiés ».</p>
+</body></html>
+"""
 
 
 def _guide_departs(lignes: list[dict]) -> str:
@@ -655,7 +758,8 @@ def bilan(ms: list[dict], ref: list[dict] | None = None) -> Path:
     return BILAN
 
 
-def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False, departs: bool = False) -> list[Path]:
+def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False, departs: bool = False,
+        neufs: bool = False) -> list[Path]:
     """``prepare`` : écrit le jeu à vérifier ; ``fige`` : garde le classement actuel sous ce nom. Puis la note ; avec
     ``bilan_``, aussi le bilan du plan (C6)."""
     if not historique.courant():
@@ -666,6 +770,8 @@ def run(*, prepare: bool = False, fige: str | None = None, bilan_: bool = False,
         ecrits.append(preparer(ms))
     if departs:
         ecrits.append(preparer_departs(ms))
+    if neufs:
+        ecrits.append(preparer_neufs(ms))
     if fige:
         ecrits.append(figer(fige, ms))
     if not reference().exists():

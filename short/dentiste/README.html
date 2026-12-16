@@ -534,7 +534,7 @@ hand)</td>
 </tr>
 <tr class="odd">
 <td>Movement accuracy (plan v2, C1)</td>
-<td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--figer NAME] [--bilan]</code></td>
+<td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NAME] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (counts only: correct rows,
 confusion matrix, errors stated as reliable). <code>--preparer</code>
 writes the pairs to check by hand in
@@ -546,8 +546,12 @@ can also judge the older code (<code>depart</code> = before plan v2,
 every departure and reprise not in the first one, to
 <code>data/eval/reference-departs-reprises.xlsx</code> with its HTML
 guide (what the file says, Sirene, Ameli, company link; hypothesis from
-Sirene only); verdicts of both sets are counted together;
-<code>--bilan</code> also writes
+Sirene only); <code>--neufs</code> writes a third set,
+<code>data/eval/reference-cas-neufs.xlsx</code>, of pairs never seen by
+the first two (every move and departure, one pair per sub-type ×
+reliability × Sirene opinion elsewhere), in random order and without
+hypotheses, to judge the rules drawn from the first verdicts; verdicts
+of all sets are counted together; <code>--bilan</code> also writes
 <code>plans/bilan-classement-v2.md</code> (C6: classes and reliability
 before / after on the same extractions, reachable rows, what stays
 ambiguous)</td>

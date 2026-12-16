@@ -147,3 +147,24 @@ def test_second_jeu_departs_et_reprises(env, monkeypatch):
     with pytest.raises(FileExistsError):
         ev.run(departs=True)
     assert (env / "eval" / "LISEZMOI-departs-reprises.html").exists()
+
+
+def test_troisieme_jeu_cas_neufs(env, monkeypatch):
+    """Cas jamais vus par les deux premiers jeux, sans hypothèse ; tous les déménagements, une paire par strate
+    ailleurs ; compté avec les autres jeux ; jamais réécrit."""
+    ev.run(prepare=True)                                                     # a et b : déjà dans le premier jeu
+    autres = dict(detail="Dr X FICTIF", sirene=None, sirene_avis=None, siret=None, ameli=None)
+    lignes = [mouvement("a", **autres), mouvement("b", **autres),
+              mouvement("c", **{**autres, "adresse": "40 avenue Foch", "ancienne_adresse": "3 rue Haute"}),
+              mouvement("i1", **{**autres, "categorie": "installation", "sous_type": "nouvelle_adresse"}),
+              mouvement("i2", **{**autres, "categorie": "installation", "sous_type": "nouvelle_adresse"}),
+              mouvement("x", **{**autres, "categorie": "administratif", "sous_type": "administratif"})]
+    monkeypatch.setattr(ev.mouvements, "lister", lambda **k: {"mouvements": [] if k.get("zone") else lignes})
+    ev.run(neufs=True)
+    ref = ev.lire_reference(ev.reference_neufs())
+    assert sorted(r["mouvement"] for r in ref) == ["déménagement", "installation"]   # i1 ou i2, jamais a, b ni x
+    assert all(r["hypothese"] is None for r in ref)
+    assert len(ev.lire_references()) == 3
+    assert (env / "eval" / "LISEZMOI-cas-neufs.html").exists()
+    with pytest.raises(FileExistsError):
+        ev.run(neufs=True)
