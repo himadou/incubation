@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import DATA_DIR, RAW_DIR, export_mouvements, profils, segment, store, taches
+from .. import DATA_DIR, RAW_DIR, export_mouvements, profil_fichier, profils, segment, store, taches
 from .. import mouvements as mouvements_
 from ..worker import alertes as alertes_donnees
 from ..worker import couverture as couverture_rpps
@@ -30,6 +30,8 @@ from . import schemas as s
 from .schemas import CategorieEvenement, SousTypeEvenement
 
 VERSION = "1.0.0"
+# profils d'export : historique (lot 1) ou fichier client (lot 1 bis) ; au niveau du module pour les annotations
+UnProfil = export_mouvements.Profil | profil_fichier.ProfilFichier
 PROBLEM = "application/problem+json"
 DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SORTIES = DATA_DIR / "out"
@@ -250,24 +252,23 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     # --- profils d'export (plans/plan-export-terrain.md, lot 1) -------------------------------------
 
-    @app.get("/v1/profils-export/{export}", response_model=list[export_mouvements.Profil], tags=["historique"])
+    @app.get("/v1/profils-export/{export}", response_model=list[UnProfil], tags=["historique"])
     def liste_profils(export: profils.Export, version: Literal[mouvements_.VERSIONS] = "client",
                       c: sqlite3.Connection = Depends(con)):
-        """Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. « Complet » dépend de la
-        version (sans numéro RPPS ni opposition en version client)."""
+        """Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. ``mouvements`` : export de
+        l'historique ; ``fichier`` : fichier client du Configurateur (``version`` ignorée)."""
         return profils.lister(c, export, version)
 
-    @app.post("/v1/profils-export/{export}", response_model=export_mouvements.Profil, status_code=201,
-              tags=["historique"])
-    def creer_profil(export: profils.Export, p: export_mouvements.Profil, c: sqlite3.Connection = Depends(con)):
+    @app.post("/v1/profils-export/{export}", response_model=UnProfil, status_code=201, tags=["historique"])
+    def creer_profil(export: profils.Export, p: UnProfil, c: sqlite3.Connection = Depends(con)):
         """Enregistre un profil (souvent la copie d'un profil intégré). Nom déjà pris ou profil intégré : 409."""
         try:
             return profils.enregistrer(c, p, export=export)
         except profils.ProfilRefuse as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.put("/v1/profils-export/{export}/{nom}", response_model=export_mouvements.Profil, tags=["historique"])
-    def maj_profil(export: profils.Export, nom: str, p: export_mouvements.Profil, c: sqlite3.Connection = Depends(con)):
+    @app.put("/v1/profils-export/{export}/{nom}", response_model=UnProfil, tags=["historique"])
+    def maj_profil(export: profils.Export, nom: str, p: UnProfil, c: sqlite3.Connection = Depends(con)):
         """Remplace le profil enregistré ``nom`` (renommage compris). Profil intégré ou nom pris : 409 ; inconnu : 404."""
         try:
             return profils.enregistrer(c, p, remplace=nom, export=export)
@@ -288,13 +289,13 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     # --- segments : validation et aperçu (L2) ------------------------------------------------------
 
-    @app.post("/v1/segments/valider", response_model=segment.SpecV2, tags=["segments"])
+    @app.post("/v1/segments/valider", response_model=segment.Spec, tags=["segments"])
     def valider(spec: dict[str, Any]):
         """Normalise une spécification (montée de version comprise) ; 422 si elle est invalide."""
         return _charger_spec(spec)
 
     @app.post("/v1/apercu", response_model=s.Apercu, tags=["segments"])
-    def apercu(spec: dict[str, Any] = Body(..., description="spécification de segment (SpecV2 ; une version "
+    def apercu(spec: dict[str, Any] = Body(..., description="spécification de segment (SpecV3 ; une version "
                                                                "antérieure est montée, voir /v1/segments/valider)")):
         """Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,
         sans appel réseau (quelques secondes)."""
@@ -306,7 +307,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     return app
 
 
-def _charger_spec(spec: dict[str, Any]) -> segment.SpecV2:
+def _charger_spec(spec: dict[str, Any]) -> segment.Spec:
     from pydantic import ValidationError
 
     try:

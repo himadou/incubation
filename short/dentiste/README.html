@@ -747,7 +747,27 @@ phone / e-mail / SIRET, excluded specialties), columns
 (<code>standard</code>, <code>essentielles</code> or a list), format,
 mode (ponctuel, abonnement, alerte + frequency). Its version is written
 in every delivered file. <code>POST /v1/segments/valider</code>
-normalises a spec.</li>
+normalises a spec. <strong>v3</strong> (plan export terrain, lot 1 bis,
+17/12/2026): <strong>client-file profiles</strong>
+(<code>profil_fichier.py</code>,
+<code>GET /v1/profils-export/fichier</code>, same saved-profile
+mechanism as the history export, <code>export = fichier</code>). The
+Configurateur offers a profile instead of « Toutes / Essentielles /
+Choisir »: <strong>Terrain</strong> (default: commune, distance, event,
+practitioners, practitioner concerned, the three follow-up columns «
+Votre client ? », « Contacté le », « Résultat » (empty, drop-down lists;
+author’s decision D8), phones, what to do, reliability, practice,
+address, type, « Vu le », phone source; <code>id_structure</code>
+hidden), <strong>Complet</strong> (the former standard file, unchanged)
+and saved profiles (« Dupliquer et modifier »). The spec stores the
+<strong>resolved</strong> profile (<code>profil</code> for the record,
+<code>colonnes</code> in the profile’s order, <code>libelles</code>,
+<code>commune_repli</code>, <code>id_masque</code>) so a delivered order
+stays reproducible if the profile changes; a v2 spec is read as before
+(<code>essentielles</code> still accepted). Labels are used in the
+headers of « Cabinets » and « Changements », the Lisez-moi definitions
+and the Guide; <code>id_structure</code> is mandatory in every
+profile.</li>
 <li><strong>Preview:</strong> <code>POST /v1/apercu</code> returns
 distinct sites, fill rate by source, price (one tier on the total of
 sites; national = licence on quote) and rows removed by opt-out or

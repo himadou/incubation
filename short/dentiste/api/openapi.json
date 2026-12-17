@@ -1251,7 +1251,7 @@
           "historique"
         ],
         "summary": "Liste Profils",
-        "description": "Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. « Complet » dépend de la\nversion (sans numéro RPPS ni opposition en version client).",
+        "description": "Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. ``mouvements`` : export de\nl'historique ; ``fichier`` : fichier client du Configurateur (``version`` ignorée).",
         "operationId": "liste_profils_v1_profils_export__export__get",
         "parameters": [
           {
@@ -1259,7 +1259,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "mouvements",
+              "enum": [
+                "mouvements",
+                "fichier"
+              ],
               "type": "string",
               "title": "Export"
             }
@@ -1287,7 +1290,14 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Profil"
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Profil"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ProfilFichier"
+                      }
+                    ]
                   },
                   "title": "Response Liste Profils V1 Profils Export  Export  Get"
                 }
@@ -1319,7 +1329,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "mouvements",
+              "enum": [
+                "mouvements",
+                "fichier"
+              ],
               "type": "string",
               "title": "Export"
             }
@@ -1330,7 +1343,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Profil"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Profil"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProfilFichier"
+                  }
+                ],
+                "title": "P"
               }
             }
           }
@@ -1341,7 +1362,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profil"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Profil"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProfilFichier"
+                    }
+                  ],
+                  "title": "Response Creer Profil V1 Profils Export  Export  Post"
                 }
               }
             }
@@ -1373,7 +1402,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "mouvements",
+              "enum": [
+                "mouvements",
+                "fichier"
+              ],
               "type": "string",
               "title": "Export"
             }
@@ -1393,7 +1425,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Profil"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Profil"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProfilFichier"
+                  }
+                ],
+                "title": "P"
               }
             }
           }
@@ -1404,7 +1444,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profil"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Profil"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProfilFichier"
+                    }
+                  ],
+                  "title": "Response Maj Profil V1 Profils Export  Export   Nom  Put"
                 }
               }
             }
@@ -1433,7 +1481,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "mouvements",
+              "enum": [
+                "mouvements",
+                "fichier"
+              ],
               "type": "string",
               "title": "Export"
             }
@@ -1491,7 +1542,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpecV2"
+                  "$ref": "#/components/schemas/SpecV3"
                 }
               }
             }
@@ -1524,7 +1575,7 @@
                 "additionalProperties": true,
                 "type": "object",
                 "title": "Spec",
-                "description": "spécification de segment (SpecV2 ; une version antérieure est montée, voir /v1/segments/valider)"
+                "description": "spécification de segment (SpecV3 ; une version antérieure est montée, voir /v1/segments/valider)"
               }
             }
           },
@@ -4747,6 +4798,23 @@
         ],
         "title": "ColonnesExport",
         "description": "Colonnes de l'export de l'historique, par feuille, pour l'éditeur de profils."
+      },
+      "ColonnesFichier": {
+        "properties": {
+          "cabinets": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneExport"
+            },
+            "type": "array",
+            "title": "Cabinets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cabinets"
+        ],
+        "title": "ColonnesFichier",
+        "description": "Colonnes du fichier client (feuille « Cabinets »), pour l'éditeur de profils (plan export terrain, lot 1 bis)."
       },
       "Commande": {
         "properties": {
@@ -8291,6 +8359,57 @@
         "title": "Profil",
         "description": "Profil d'export : colonnes de « À faire » et « Détail », dans l'ordre, avec leur libellé ; feuille « Guide »."
       },
+      "ProfilFichier": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nom"
+          },
+          "cabinets": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneProfil"
+            },
+            "type": "array",
+            "title": "Cabinets"
+          },
+          "commune_repli": {
+            "type": "boolean",
+            "title": "Commune Repli",
+            "description": "commune vide : « code postal (plusieurs communes) »",
+            "default": false
+          },
+          "id_masque": {
+            "type": "boolean",
+            "title": "Id Masque",
+            "description": "colonne id_structure masquée dans le classeur",
+            "default": false
+          },
+          "lecture_seule": {
+            "type": "boolean",
+            "title": "Lecture Seule",
+            "description": "profil intégré (Terrain, Complet) : à dupliquer pour le modifier",
+            "default": false
+          },
+          "avertissements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avertissements",
+            "description": "colonnes retirées de l'outil depuis l'enregistrement : elles ne sont plus livrées"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nom",
+          "cabinets"
+        ],
+        "title": "ProfilFichier",
+        "description": "Profil du fichier client : colonnes de « Cabinets », dans l'ordre, avec leur libellé."
+      },
       "Prospect": {
         "properties": {
           "id": {
@@ -8968,6 +9087,9 @@
           },
           "export_mouvements": {
             "$ref": "#/components/schemas/ColonnesExport"
+          },
+          "export_fichier": {
+            "$ref": "#/components/schemas/ColonnesFichier"
           }
         },
         "type": "object",
@@ -8984,7 +9106,8 @@
           "categories_evenement",
           "prix",
           "labos",
-          "export_mouvements"
+          "export_mouvements",
+          "export_fichier"
         ],
         "title": "Referentiels",
         "description": "Listes de valeurs pour l'interface : une seule source, le backend."
@@ -9397,13 +9520,13 @@
         "title": "SousTypeLabo",
         "description": "Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe."
       },
-      "SpecV2": {
+      "SpecV3": {
         "properties": {
           "version": {
             "type": "integer",
-            "const": 2,
+            "const": 3,
             "title": "Version",
-            "default": 2
+            "default": 3
           },
           "zone": {
             "oneOf": [
@@ -9474,6 +9597,35 @@
           },
           "mode": {
             "$ref": "#/components/schemas/Mode"
+          },
+          "profil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profil"
+          },
+          "libelles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Libelles"
+          },
+          "commune_repli": {
+            "type": "boolean",
+            "title": "Commune Repli",
+            "default": false
+          },
+          "id_masque": {
+            "type": "boolean",
+            "title": "Id Masque",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -9481,7 +9633,8 @@
         "required": [
           "zone"
         ],
-        "title": "SpecV2"
+        "title": "SpecV3",
+        "description": "v3 (plan export terrain, lot 1 bis) : profil du fichier client. ``profil`` garde le nom pour mémoire, la liste\n``colonnes`` (dans l'ordre du profil, colonnes de suivi comprises), ``libelles`` et les options sont la version\n**résolue** : la commande reste reproductible si le profil change ensuite."
       },
       "StatsLabos": {
         "properties": {

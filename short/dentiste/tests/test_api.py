@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -215,8 +216,8 @@ from prospection import export_mouvements, historique, segment  # noqa: E402
 
 def test_spec_validation_et_derives():
     s = segment.charger({"zone": {"type": "region", "code": "27"}, "mode": {"type": "alerte"}})
-    assert s.version == 2 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
-    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 2      # montée v1 -> v2
+    assert s.version == 3 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
+    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 3      # montée v1 -> v2 -> v3
     assert s.libelle_zone() == "région Bourgogne-Franche-Comté" and not s.licence_requise
     assert segment.charger({"zone": {"type": "national"}}).licence_requise
     assert segment.charger({"zone": {"type": "departements", "codes": ["2a", "21", "21"]}}).zone.codes == ["2A", "21"]
@@ -271,8 +272,72 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
     entete = next(wb["Cabinets"].iter_rows(values_only=True))
     assert list(entete) == segment.COLONNES_ESSENTIELLES
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert garde["Spécification"] == "segment v2" and garde["Commande"] == "C-TEST"
+    assert garde["Spécification"] == "segment v3" and garde["Commande"] == "C-TEST"
     assert "centre de santé" in garde["Filtres"]
+
+
+def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
+    """Plan export terrain, lot 1 bis (D1, D8) : la spécification garde la liste résolue du profil ; le fichier suit
+    l'ordre et les libellés du profil, avec les colonnes de suivi vides en listes déroulantes et l'identifiant masqué."""
+    from openpyxl import load_workbook
+
+    from prospection import profil_fichier
+
+    zone = {"type": "departements", "codes": ["21"]}
+    spec = segment.charger({"zone": zone, **profil_fichier.TERRAIN.spec()})
+    assert spec.colonnes_livrees()[:3] == ["commune", "distance_km", "evenement"]                 # ordre du profil
+    assert segment.charger(spec.model_dump(mode="json")) == spec                                  # relue à l'identique
+    monkeypatch.setattr(segment.fichier, "DATA_DIR", v4env)
+    principal, _ = segment.produire(spec, out_dir=v4env / "out" / "t", network=False, siret=False)
+    wb = load_workbook(principal)
+    ws = wb["Cabinets"]
+    entete = [c.value for c in ws[1]]
+    assert entete == [c.libelle or c.code for c in profil_fichier.TERRAIN.cabinets]
+    assert entete[5:8] == ["Votre client ?", "Contacté le", "Résultat"]
+    lignes = list(ws.iter_rows(min_row=2, values_only=True))
+    assert lignes and all(l[5] is l[6] is l[7] is None for l in lignes)
+    assert ws.column_dimensions["R"].hidden and entete[17] == "id_structure"
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"F2", "H2"}
+    garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
+    assert garde["Spécification"] == "segment v3, profil « Terrain »"
+    assert "« Votre client ? », « Contacté le », « Résultat »" in garde["Colonnes de suivi"]
+    assert "« Vu le »" in garde                                                                   # définition renommée
+    guide = " ".join(str(c) for r in wb["Guide"].iter_rows(values_only=True) for c in r if c)
+    assert "« Tél. ancien cabinet »" in guide or "telephone_ancien_cabinet" not in guide
+    assert not re.search(r"« (telephone|praticien_concerne|telephone_ancien_cabinet) »", guide)   # libellés affichés
+    # « Complet » : le fichier standard d'avant, inchangé
+    complet = segment.charger({"zone": zone, **profil_fichier.COMPLET.spec()})
+    assert complet.colonnes_livrees() == segment.charger({"zone": zone}).colonnes_livrees()
+
+
+def test_spec_v3_refuse_les_libelles_incoherents():
+    zone = {"type": "national"}
+    with pytest.raises(ValueError, match="non livrée"):
+        segment.charger({"zone": zone, "profil": "X", "colonnes": ["id_structure"], "libelles": {"commune": "Ville"}})
+    with pytest.raises(ValueError, match="en double"):
+        segment.charger({"zone": zone, "profil": "X", "colonnes": ["commune", "adresse"],
+                         "libelles": {"commune": "Lieu", "adresse": "Lieu"}})
+    with pytest.raises(ValueError, match="inconnues"):
+        segment.charger({"zone": zone, "colonnes": ["n_existe_pas"]})
+    # « Choisir » sans profil : ordre du fichier standard, colonnes de suivi à la fin
+    s = segment.charger({"zone": zone, "colonnes": ["resultat", "telephone", "commune"]})
+    assert s.colonnes_livrees() == ["commune", "telephone", "resultat"]
+
+
+def test_profils_du_fichier_enregistres(tmp_path):
+    from prospection import profil_fichier, profils
+
+    db = store.connect(tmp_path / "app.sqlite")
+    copie = profil_fichier.ProfilFichier(**{**profil_fichier.TERRAIN.definition(), "nom": "Labo"})
+    profils.enregistrer(db, copie, export="fichier")
+    assert [p.nom for p in profils.lister(db, "fichier")] == ["Terrain", "Complet", "Labo"]
+    assert [p.nom for p in profils.lister(db, "mouvements")] == ["Terrain", "Complet"]            # séparés par export
+    with pytest.raises(profils.ProfilRefuse):
+        profils.enregistrer(db, copie, export="mouvements")
+    with pytest.raises(ValueError, match="obligatoire"):
+        profil_fichier.ProfilFichier(nom="Sans id", cabinets=[{"code": "commune"}])
+    db.execute("UPDATE profil_export SET definition = json_insert(definition, '$.cabinets[#]', json('{\"code\": \"vieux\"}'))")
+    assert "vieux" in profils.trouver(db, "Labo", "fichier").avertissements[0]
 
 
 def _snapshots(tmp_path, jours: dict[str, list[tuple]], sans: dict[str, dict[str, int]] | None = None) -> dict[str, Path]:
@@ -607,7 +672,7 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True
     r = client.post("/v1/segments/valider", json={"zone": {"type": "region", "code": "00"}})
     assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
-    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 2
+    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 3
 
 
 def test_apercu_reutilise_la_correction(v4env, tmp_path, monkeypatch):  # noqa: F811
@@ -1260,7 +1325,10 @@ def test_profils_export_api(client):
     r = client.put("/v1/profils-export/mouvements/Labo Dupont", json={**copie, "nom": "Labo Durand"})
     assert r.status_code == 200
     assert [p["nom"] for p in client.get("/v1/profils-export/mouvements").json()] == ["Terrain", "Complet", "Labo Durand"]
-    assert client.get("/v1/profils-export/fichier").status_code == 422           # fichier client : lot 1 bis
+    fichier_ = client.get("/v1/profils-export/fichier").json()                   # fichier client : lot 1 bis
+    assert [p["nom"] for p in fichier_] == ["Terrain", "Complet"] and "cabinets" in fichier_[0]
+    assert client.post("/v1/profils-export/fichier", json=copie).status_code == 409  # profil d'historique : refusé
+    assert client.get("/v1/profils-export/autre").status_code == 422
     assert client.delete("/v1/profils-export/mouvements/Complet").status_code == 409
     assert client.delete("/v1/profils-export/mouvements/labo durand").status_code == 204
     assert client.delete("/v1/profils-export/mouvements/labo durand").status_code == 404

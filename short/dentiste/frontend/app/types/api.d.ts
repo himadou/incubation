@@ -271,8 +271,8 @@ export interface paths {
         };
         /**
          * Liste Profils
-         * @description Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. « Complet » dépend de la
-         *     version (sans numéro RPPS ni opposition en version client).
+         * @description Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. ``mouvements`` : export de
+         *     l'historique ; ``fichier`` : fichier client du Configurateur (``version`` ignorée).
          */
         get: operations["liste_profils_v1_profils_export__export__get"];
         put?: never;
@@ -1122,6 +1122,14 @@ export interface components {
             a_faire: components["schemas"]["ColonneExport"][];
             /** Detail */
             detail: components["schemas"]["ColonneExport"][];
+        };
+        /**
+         * ColonnesFichier
+         * @description Colonnes du fichier client (feuille « Cabinets »), pour l'éditeur de profils (plan export terrain, lot 1 bis).
+         */
+        ColonnesFichier: {
+            /** Cabinets */
+            cabinets: components["schemas"]["ColonneExport"][];
         };
         /** Commande */
         Commande: {
@@ -2347,6 +2355,39 @@ export interface components {
              */
             avertissements?: string[];
         };
+        /**
+         * ProfilFichier
+         * @description Profil du fichier client : colonnes de « Cabinets », dans l'ordre, avec leur libellé.
+         */
+        ProfilFichier: {
+            /** Nom */
+            nom: string;
+            /** Cabinets */
+            cabinets: components["schemas"]["ColonneProfil"][];
+            /**
+             * Commune Repli
+             * @description commune vide : « code postal (plusieurs communes) »
+             * @default false
+             */
+            commune_repli: boolean;
+            /**
+             * Id Masque
+             * @description colonne id_structure masquée dans le classeur
+             * @default false
+             */
+            id_masque: boolean;
+            /**
+             * Lecture Seule
+             * @description profil intégré (Terrain, Complet) : à dupliquer pour le modifier
+             * @default false
+             */
+            lecture_seule: boolean;
+            /**
+             * Avertissements
+             * @description colonnes retirées de l'outil depuis l'enregistrement : elles ne sont plus livrées
+             */
+            avertissements?: string[];
+        };
         /** Prospect */
         Prospect: {
             /** Id */
@@ -2607,6 +2648,7 @@ export interface components {
             };
             labos: components["schemas"]["ReferentielsLabos"];
             export_mouvements: components["schemas"]["ColonnesExport"];
+            export_fichier: components["schemas"]["ColonnesFichier"];
         };
         /** ReferentielsLabos */
         ReferentielsLabos: {
@@ -2772,14 +2814,19 @@ export interface components {
              */
             validite_jours?: number | null;
         };
-        /** SpecV2 */
-        SpecV2: {
+        /**
+         * SpecV3
+         * @description v3 (plan export terrain, lot 1 bis) : profil du fichier client. ``profil`` garde le nom pour mémoire, la liste
+         *     ``colonnes`` (dans l'ordre du profil, colonnes de suivi comprises), ``libelles`` et les options sont la version
+         *     **résolue** : la commande reste reproductible si le profil change ensuite.
+         */
+        SpecV3: {
             /**
              * Version
-             * @default 2
+             * @default 3
              * @constant
              */
-            version: 2;
+            version: 3;
             /** Zone */
             zone: components["schemas"]["ZoneDepartements"] | components["schemas"]["ZoneRegion"] | components["schemas"]["ZoneRayon"] | components["schemas"]["ZoneNationale"];
             periode?: components["schemas"]["Periode"] | null;
@@ -2796,6 +2843,22 @@ export interface components {
              */
             format: "xlsx" | "csv";
             mode?: components["schemas"]["Mode"];
+            /** Profil */
+            profil?: string | null;
+            /** Libelles */
+            libelles?: {
+                [key: string]: string;
+            };
+            /**
+             * Commune Repli
+             * @default false
+             */
+            commune_repli: boolean;
+            /**
+             * Id Masque
+             * @default false
+             */
+            id_masque: boolean;
         };
         /** StatsLabos */
         StatsLabos: {
@@ -3572,7 +3635,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                export: "mouvements";
+                export: "mouvements" | "fichier";
             };
             cookie?: never;
         };
@@ -3584,7 +3647,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Profil"][];
+                    "application/json": (components["schemas"]["Profil"] | components["schemas"]["ProfilFichier"])[];
                 };
             };
             /** @description Validation Error */
@@ -3603,13 +3666,13 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                export: "mouvements";
+                export: "mouvements" | "fichier";
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Profil"];
+                "application/json": components["schemas"]["Profil"] | components["schemas"]["ProfilFichier"];
             };
         };
         responses: {
@@ -3619,7 +3682,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Profil"];
+                    "application/json": components["schemas"]["Profil"] | components["schemas"]["ProfilFichier"];
                 };
             };
             /** @description Validation Error */
@@ -3638,14 +3701,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                export: "mouvements";
+                export: "mouvements" | "fichier";
                 nom: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Profil"];
+                "application/json": components["schemas"]["Profil"] | components["schemas"]["ProfilFichier"];
             };
         };
         responses: {
@@ -3655,7 +3718,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Profil"];
+                    "application/json": components["schemas"]["Profil"] | components["schemas"]["ProfilFichier"];
                 };
             };
             /** @description Validation Error */
@@ -3674,7 +3737,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                export: "mouvements";
+                export: "mouvements" | "fichier";
                 nom: string;
             };
             cookie?: never;
@@ -3720,7 +3783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpecV2"];
+                    "application/json": components["schemas"]["SpecV3"];
                 };
             };
             /** @description Validation Error */

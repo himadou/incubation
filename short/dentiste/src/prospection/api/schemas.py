@@ -549,6 +549,11 @@ class ColonnesExport(BaseModel):
     detail: list[ColonneExport]
 
 
+class ColonnesFichier(BaseModel):
+    """Colonnes du fichier client (feuille « Cabinets »), pour l'éditeur de profils (plan export terrain, lot 1 bis)."""
+    cabinets: list[ColonneExport]
+
+
 class Referentiels(BaseModel):
     """Listes de valeurs pour l'interface : une seule source, le backend."""
     champs_conversation: list[ChampConversation]
@@ -564,6 +569,7 @@ class Referentiels(BaseModel):
     prix: dict[str, float]
     labos: ReferentielsLabos
     export_mouvements: ColonnesExport
+    export_fichier: ColonnesFichier
 
 
 # --- labos (page « Recrutement ») ----------------------------------------------------------------------

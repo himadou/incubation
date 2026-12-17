@@ -33,7 +33,7 @@ const profils = ref<ProfilExport[]>([])
 async function chargerProfils() {
   const r = await appel(api.GET('/v1/profils-export/{export}', { params: { path: { export: 'mouvements' }, query: { version: reglages.value.version } } }))
   if (!r) return
-  profils.value = r
+  profils.value = r as ProfilExport[]
   // profil enregistré supprimé depuis : retour au défaut
   if (reglages.value.profil && !r.some(p => p.nom === reglages.value.profil)) reglages.value.profil = ''
 }

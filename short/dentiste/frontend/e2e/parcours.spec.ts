@@ -52,6 +52,9 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
   await page.goto('/configurateur')
   await expect(page.getByText('sites distincts', { exact: true })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('39 € HT')).toBeVisible()
+  // profil du fichier client (plan export terrain, lot 1 bis) : Terrain par défaut, colonnes de suivi comprises
+  await expect(page.getByText(/Commune, Événement, Praticiens, Praticien concerné, Votre client \?, Contacté le, Résultat/)).toBeVisible()
+  await expect(page.getByText(/"profil": "Terrain"/)).toBeAttached()
   await page.getByRole('button', { name: 'Créer la commande' }).click()
   const modale = page.getByRole('dialog', { name: 'Créer la commande' })
   await modale.getByRole('combobox').first().click()

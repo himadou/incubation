@@ -779,7 +779,29 @@ statut, avec téléphone / courriel / SIRET, spécialités exclues),
 colonnes (<code>standard</code>, <code>essentielles</code> ou une
 liste), format, mode (ponctuel, abonnement, alerte + fréquence). Sa
 version est écrite dans chaque fichier livré.
-<code>POST /v1/segments/valider</code> normalise une spécification.</li>
+<code>POST /v1/segments/valider</code> normalise une spécification.
+<strong>v3</strong> (lot 1 bis du plan export terrain, 17/12/2026) :
+<strong>profils du fichier client</strong>
+(<code>profil_fichier.py</code>,
+<code>GET /v1/profils-export/fichier</code>, même mécanisme de profils
+enregistrés que l’export de l’historique,
+<code>export = fichier</code>). Le Configurateur propose un profil au
+lieu de « Toutes / Essentielles / Choisir » : <strong>Terrain</strong>
+(défaut : commune, distance, événement, praticiens, praticien concerné,
+les trois colonnes de suivi « Votre client ? », « Contacté le », «
+Résultat » (vides, listes déroulantes ; décision D8 de l’auteur),
+téléphones, que faire, fiabilité, cabinet, adresse, type, « Vu le »,
+source du numéro ; <code>id_structure</code> masquée),
+<strong>Complet</strong> (l’ancien fichier standard, inchangé) et les
+profils enregistrés (« Dupliquer et modifier »). La spécification garde
+le profil <strong>résolu</strong> (<code>profil</code> pour mémoire,
+<code>colonnes</code> dans l’ordre du profil, <code>libelles</code>,
+<code>commune_repli</code>, <code>id_masque</code>) : une commande
+livrée reste reproductible si le profil change ; une spécification v2 se
+lit comme avant (<code>essentielles</code> toujours accepté). Les
+libellés servent aux en-têtes de « Cabinets » et « Changements », aux
+définitions du Lisez-moi et au Guide ; <code>id_structure</code> est
+obligatoire dans tout profil.</li>
 <li><strong>Aperçu :</strong> <code>POST /v1/apercu</code> renvoie les
 sites distincts, le remplissage par source, le prix (un palier sur le
 total des sites ; national = licence sur devis) et les lignes retirées

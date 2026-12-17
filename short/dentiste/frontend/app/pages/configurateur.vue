@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Configurateur de commande (remplace le formulaire Tally) : spécification de segment v1,
-// aperçu et prix en direct, puis création de la commande pour un client.
-import type { Apercu, Client } from '~/types'
+// Configurateur de commande (remplace le formulaire Tally) : spécification de segment (v3 : profil du fichier client,
+// plans/plan-export-terrain.md, lot 1 bis), aperçu et prix en direct, puis création de la commande pour un client.
+import type { Apercu, Client, ProfilFichier } from '~/types'
 
 const api = useApi()
 const router = useRouter()
@@ -24,8 +24,8 @@ const avecEmail = ref(false)
 const avecSiret = ref(false)
 // v4.13 (D1) : le fichier reste le périmètre complet ; option : seulement les cabinets avec un changement
 const seulementChangements = ref(false)
-const colonnes = ref<'standard' | 'essentielles' | 'liste'>('standard')
-const colonnesListe = ref<string[]>([])
+// la spécification garde la liste résolue du profil : une commande reste reproductible si le profil change ensuite
+const profil = ref<ProfilFichier>()
 const format = ref<'xlsx' | 'csv'>('xlsx')
 const mode = ref<'ponctuel' | 'abonnement' | 'alerte'>('ponctuel')
 const frequence = ref<'quotidienne' | 'hebdomadaire' | 'mensuelle'>('mensuelle')
@@ -47,11 +47,19 @@ const spec = computed(() => {
   if (avecSiret.value) filtres.avec_siret = true
   if (seulementChangements.value) filtres.seulement_changements = true
   return {
-    version: 2,
+    version: 3,
     zone,
     ...(avecPeriode.value && du.value && au.value ? { periode: { type: 'apparus_entre', du: du.value, au: au.value } } : {}),
     filtres,
-    colonnes: colonnes.value === 'liste' ? colonnesListe.value : colonnes.value,
+    ...(profil.value
+      ? {
+          profil: profil.value.nom,
+          colonnes: profil.value.cabinets.map(c => c.code),
+          libelles: Object.fromEntries(profil.value.cabinets.filter(c => c.libelle).map(c => [c.code, c.libelle])),
+          commune_repli: profil.value.commune_repli,
+          id_masque: profil.value.id_masque
+        }
+      : { colonnes: 'standard' }),
     format: format.value,
     mode: mode.value === 'ponctuel' ? { type: 'ponctuel' } : { type: mode.value, frequence: frequence.value }
   }
@@ -95,7 +103,6 @@ const departementsItems = computed(() => (zones.value?.departements ?? []).map(d
 const regionsItems = computed(() => (zones.value?.regions ?? []).map(r => ({ label: r.nom, value: r.code })))
 const typesItems = computed(() => (referentiels.value?.types_structure ?? []).map(t => ({ label: t.libelle, value: t.valeur })))
 const statutsItems = computed(() => (referentiels.value?.statuts ?? []).map(t => ({ label: t.libelle, value: t.valeur })))
-const colonnesItems = computed(() => referentiels.value?.colonnes ?? [])
 
 // --- commande --------------------------------------------------------------------------------------
 const ENGAGEMENTS = [
@@ -199,11 +206,7 @@ async function commander() {
             <p class="font-medium">3. Colonnes, format et mode</p>
           </template>
           <div class="space-y-4">
-            <URadioGroup
-              v-model="colonnes" orientation="horizontal"
-              :items="[{ label: 'Toutes (standard)', value: 'standard' }, { label: 'Essentielles', value: 'essentielles' }, { label: 'Choisir', value: 'liste' }]"
-            />
-            <USelectMenu v-if="colonnes === 'liste'" v-model="colonnesListe" :items="colonnesItems" multiple class="w-full" placeholder="Colonnes…" />
+            <ConfigurateurProfil v-model="profil" :avec-zone="typeZone === 'rayon'" />
             <div class="flex flex-wrap gap-8">
               <UFormField label="Format">
                 <URadioGroup v-model="format" orientation="horizontal" :items="[{ label: 'Excel (XLSX)', value: 'xlsx' }, { label: 'CSV', value: 'csv' }]" />

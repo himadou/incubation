@@ -20,10 +20,10 @@ from typing import Annotated, Any, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import categories, fichier
+from . import categories, fichier, profil_fichier
 from .geo import DEPARTEMENTS_LOCATIF, REGIONS
 
-VERSION = 2
+VERSION = 3
 TYPES_STRUCTURE = {
     "individuel": "cabinet individuel",
     "groupe": "cabinet de groupe",
@@ -212,9 +212,48 @@ class SpecV2(SpecV1):
     filtres: FiltresV2 = Field(default_factory=FiltresV2)
 
 
-Spec = SpecV2
-# version n -> fonction qui rend la version n+1 ; v1 -> v2 : mêmes champs, nouveaux filtres absents (tout garder)
-MONTEES: dict[int, Callable[[dict], dict]] = {1: lambda d: {**d, "version": 2}}
+class SpecV3(SpecV2):
+    """v3 (plan export terrain, lot 1 bis) : profil du fichier client. ``profil`` garde le nom pour mémoire, la liste
+    ``colonnes`` (dans l'ordre du profil, colonnes de suivi comprises), ``libelles`` et les options sont la version
+    **résolue** : la commande reste reproductible si le profil change ensuite."""
+    version: Literal[3] = 3
+    profil: str | None = Field(None, max_length=60)
+    libelles: dict[str, str] = Field(default_factory=dict)
+    commune_repli: bool = False
+    id_masque: bool = False
+
+    @field_validator("colonnes")
+    @classmethod
+    def _colonnes(cls, v):
+        if isinstance(v, list):
+            if inconnues := [c for c in v if c not in profil_fichier.CONNUES]:
+                raise ValueError(f"colonnes inconnues : {', '.join(inconnues)}")
+            if not v:
+                raise ValueError("au moins une colonne")
+        return v
+
+    @model_validator(mode="after")
+    def _libelles(self):
+        cols = self.colonnes_livrees()
+        if inconnus := [c for c in self.libelles if c not in cols]:
+            raise ValueError(f"libellé d'une colonne non livrée : {', '.join(inconnus)}")
+        entetes = [self.libelles.get(c, c) for c in cols]
+        if doubles := sorted({e for e in entetes if entetes.count(e) > 1}):
+            raise ValueError(f"libellé en double : {', '.join(doubles)}")
+        return self
+
+    def colonnes_livrees(self) -> list[str]:
+        if isinstance(self.colonnes, list) and self.profil:
+            return list(self.colonnes)                                  # ordre du profil
+        if isinstance(self.colonnes, list):                             # « Choisir » : ordre du fichier standard
+            return [c for c in profil_fichier.CONNUES if c in self.colonnes]
+        return super().colonnes_livrees()
+
+
+Spec = SpecV3
+# version n -> fonction qui rend la version n+1 ; v1 -> v2 : mêmes champs, nouveaux filtres absents (tout garder) ;
+# v2 -> v3 : pas de profil (colonnes et libellés d'avant)
+MONTEES: dict[int, Callable[[dict], dict]] = {1: lambda d: {**d, "version": 2}, 2: lambda d: {**d, "version": 3}}
 
 
 def charger(data: dict[str, Any] | Spec) -> Spec:
@@ -227,7 +266,7 @@ def charger(data: dict[str, Any] | Spec) -> Spec:
         raise ValueError(f"version de spécification inconnue : {v} (courante : {VERSION})")
     while d["version"] < VERSION:
         d = MONTEES[d["version"]](d)
-    return SpecV2.model_validate(d)
+    return Spec.model_validate(d)
 
 
 # --- exécution ------------------------------------------------------------------------------------
@@ -287,8 +326,8 @@ def executer(spec: Spec, *, pr=None, opposition=None, network: bool = True, sire
 def projeter(spec: Spec, rows: list[list]) -> tuple[list[str], list[list]]:
     """Colonnes livrées et lignes réduites à ces colonnes."""
     cols = spec.colonnes_livrees()
-    pos = [fichier.COLUMNS.index(c) for c in cols]
-    return cols, [[r[i] for i in pos] for r in rows]
+    pos = [fichier.COLUMNS.index(c) if c in fichier.COLUMNS else None for c in cols]   # suivi : vide
+    return cols, [[None if i is None else r[i] for i in pos] for r in rows]
 
 
 def resume_filtres(spec: Spec) -> str:
@@ -326,7 +365,9 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
     xlsx = fichier.write(out, f"cabinets-dentaires-{slug}", rows, pr=pr, zone=zone, stats=stats,
                          periode=(spec.periode.du, spec.periode.au) if spec.periode else None, commande=commande,
                          siret=siret, colonnes=spec.colonnes_livrees(), spec_version=spec.libelle_version,
-                         zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None)
+                         zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None,
+                         libelles=spec.libelles, commune_repli=spec.commune_repli, id_masque=spec.id_masque,
+                         profil=spec.profil)
     principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
     ids = [r[fichier.COLUMNS.index("id_structure")] for r in rows]
     return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out), "ids": ids}

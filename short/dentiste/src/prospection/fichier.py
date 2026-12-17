@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
 
 from . import DATA_DIR, categories, geo
 from . import opposition as opp
@@ -507,8 +508,10 @@ def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
     return sources
 
 
-def definitions(cols: list[str]) -> list[tuple[str, str]]:
-    """Définitions utiles au fichier livré : celles qui ne nomment que des colonnes absentes sont omises."""
+def definitions(cols: list[str], libelles: dict[str, str] | None = None) -> list[tuple[str, str]]:
+    """Définitions utiles au fichier livré : celles qui ne nomment que des colonnes absentes sont omises. ``libelles`` :
+    une colonne renommée par le profil est nommée par son libellé affiché."""
+    libelles = libelles or {}
     garder = []
     for libelle, texte in DEFINITIONS:
         noms = [n.strip() for n in libelle.split(",")]
@@ -519,8 +522,17 @@ def definitions(cols: list[str]) -> list[tuple[str, str]]:
         else:                                       # notion générale (Unité, Décideur, Contacts…)
             present = True
         if present:
-            garder.append((libelle, texte))
+            noms_affiches = [f"« {libelles[n]} »" if n in libelles else n for n in noms]
+            garder.append((", ".join(noms_affiches) if libelle != "Colonnes *_rpps" else libelle, texte))
     return garder
+
+
+def _repli_commune(code_postal: str | None) -> str | None:
+    """« 06800 (plusieurs communes) » ou « (commune inconnue) » pour une commune vide (profil Terrain)."""
+    if not code_postal:
+        return None
+    n = sum(code_postal in (c.get("codes_postaux") or ()) for c in geo.communes().values())
+    return f"{code_postal} ({'plusieurs communes' if n > 1 else 'commune inconnue'})"
 
 
 def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, stats: dict,
@@ -528,22 +540,34 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
           titre: str | None = None, colonnes: list[str] | None = None, spec_version: str | None = None,
           zone_libelle: str | None = None, filtres: str | None = None,
           remplissage_de: list[list] | None = None, note_remplissage: str | None = None,
-          lisez_moi: list[tuple[str, str]] | None = None, avertissement: str | None = None) -> Path:
+          lisez_moi: list[tuple[str, str]] | None = None, avertissement: str | None = None,
+          libelles: dict[str, str] | None = None, commune_repli: bool = False, id_masque: bool = False,
+          profil: str | None = None) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
     les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
     ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
     sélection (extrait) ; ``note_remplissage`` le dit sur la page de garde. Les définitions de colonnes
     absentes du fichier livré sont omises ; ``lisez_moi`` ajoute des lignes à la page de garde ;
-    ``avertissement`` est écrit en première ligne de la page de garde et du CSV."""
+    ``avertissement`` est écrit en première ligne de la page de garde et du CSV. Profil du fichier client
+    (``profil_fichier``, lot 1 bis) : ``colonnes`` dans l'ordre du profil, colonnes de suivi comprises (vides, listes
+    déroulantes), ``libelles`` affichés dans les en-têtes, le Lisez-moi et le Guide, ``commune_repli``, ``id_masque``."""
+    from .profil_fichier import CHOIX, SUIVI
+    libelles = libelles or {}
     sources = sources_lines(pr, siret=siret)
     spec_version = spec_version or SPEC_VERSION
     zone_txt = zone_libelle or zone.libelle
     cols = colonnes or COLUMNS
-    pos = [COLUMNS.index(c) for c in cols]
-    livrees = [[r[i] for i in pos] for r in rows]
+    pos = [COLUMNS.index(c) if c in COLUMNS else None for c in cols]        # suivi : vide
+    livrees = [[None if i is None else r[i] for i in pos] for r in rows]
+    if commune_repli and "commune" in cols:
+        ic, icp = cols.index("commune"), COLUMNS.index("code_postal")
+        for r, l in zip(rows, livrees):
+            if not l[ic]:
+                l[ic] = _repli_commune(r[icp])
+    entetes = [libelles.get(c, c) for c in cols]
     periode_txt = (f"structures apparues dans nos données entre le {date_courte(periode[0].isoformat())} et le "
                    f"{date_courte(periode[1].isoformat())}" if periode else "tout le périmètre (stock et nouveaux)")
-    write_csv(out / f"{name}.csv", cols, livrees, preamble=[
+    write_csv(out / f"{name}.csv", entetes, livrees, preamble=[
         *([avertissement] if avertissement else []),
         *sources, f"Zone : {zone_txt} ; période : {periode_txt}",
         f"Commande : {commande or '—'} ; spécification : {spec_version}",
@@ -562,23 +586,31 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         ("Structures", str(stats["structures"])),
         ("Sites distincts", str(stats["sites"])),
         ("Opposition", f"{stats['retirees_opposition']} structure(s) retirée(s) (liste d'opposition appliquée)"),
-        ("Spécification", spec_version),
+        ("Spécification", spec_version + (f", profil « {profil} »" if profil else "")),
         ("Remplissage", note_remplissage or "voir l'onglet « Remplissage » (par champ et par source)"),
         *(lisez_moi or []),
-        *definitions(cols),
+        *([("Colonnes de suivi", "« " + " », « ".join(libelles.get(c, c) for c in cols if c in SUIVI) + " » : à "
+             "remplir par vous ; elles sont vides à chaque livraison. Gardez vos notes et retrouvez une ligne d'une "
+             "livraison à l'autre par la colonne id_structure" + (" (masquée : clic droit sur les en-têtes, « "
+             "Afficher »)" if id_masque else "") + ".")] if any(c in SUIVI for c in cols) else []),
+        *definitions(cols, libelles),
         *CONFORMITE,
     ])
-    add_table_sheet(wb, "Cabinets", cols, livrees, widths=WIDTHS)
+    ws = add_table_sheet(wb, "Cabinets", entetes, livrees,
+                         widths={libelles.get(c, c): w for c, w in WIDTHS.items()},
+                         choices={libelles.get(c, c): v for c, v in CHOIX.items() if c in cols})
+    if id_masque and "id_structure" in cols:
+        ws.column_dimensions[get_column_letter(cols.index("id_structure") + 1)].hidden = True
     if "evenement" in cols and stats.get("changements") is not None:      # D1 (v4.13) : une ligne par événement
         garder = {r[COLUMNS.index("id_structure")] for r in rows}
-        add_table_sheet(wb, "Changements", COLONNES_CHANGEMENTS,
+        add_table_sheet(wb, "Changements", [libelles.get(c, c) for c in COLONNES_CHANGEMENTS],
                         [c for c in stats["changements"] if c[COLONNES_CHANGEMENTS.index("id_structure")] in garder],
-                        widths=WIDTHS)
+                        widths={libelles.get(c, c): w for c, w in WIDTHS.items()})
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     if "evenement" in cols:
         # renvois du Guide : seulement aux colonnes livrées (Cabinets, Changements)
         livrees = [*cols, *(COLONNES_CHANGEMENTS if "Changements" in wb.sheetnames else ())]
-        categories.ajouter_guide(wb, categories.guide({c: c for c in livrees}))
+        categories.ajouter_guide(wb, categories.guide({c: libelles.get(c, c) for c in livrees}))
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")
     return out / f"{name}.xlsx"

@@ -69,6 +69,14 @@ réel Cagnes-sur-Mer du 17/12/2026 (critères 2 et 10 ; les autres dépendent de
 
 ### Lot 1 bis — Profils du Configurateur (D1)
 
+**Fait le 17/12/2026.** `profil_fichier.py` (Terrain du § 2 bis avec les colonnes de suivi après « Praticien concerné »,
+D8 ; Complet = l'ancien fichier standard), profils enregistrés par export (`fichier` / `mouvements`), `SpecV3` qui garde
+la liste résolue. Écarts : « Essentielles » disparaît de l'interface mais reste acceptée par la spécification ; « Choisir »
+devient « Dupliquer et modifier » ; les libellés renomment aussi les en-têtes de « Changements », les définitions du
+Lisez-moi et les renvois du Guide ; `id_structure` est obligatoire dans tout profil (masquée dans Terrain). **Non fait** :
+contrôle des numéros (`telephone_info`) dans le fichier client, qui demande de brancher `controle_tel` sur les lignes du
+périmètre corrigé.
+
 Même mécanisme que le lot 1 pour le fichier client, voir § 2 bis (D8 tranchée le 17/12/2026 : colonnes de suivi ajoutées à Terrain).
 
 ### Lot 2 — Lisibilité de « À faire » (§ 5, § 6, § 7, § 8, § 2 texte)
