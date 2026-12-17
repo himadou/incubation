@@ -240,6 +240,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mouvements/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resume Zone
+         * @description Synthèse de la zone d'un labo et texte du premier courriel (rien n'est envoyé).
+         */
+        get: operations["resume_zone_v1_mouvements_resume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evenements/export": {
         parameters: {
             query?: never;
@@ -2174,6 +2194,25 @@ export interface components {
             /** Mouvements */
             mouvements: components["schemas"]["Mouvement"][];
         };
+        /** NombreCategorie */
+        NombreCategorie: {
+            /** Categorie */
+            categorie: string;
+            /**
+             * Libelle
+             * @description en clair, accordé au nombre (« 2 déménagements ou nouveaux lieux d'exercice »)
+             */
+            libelle: string;
+            /** Nombre */
+            nombre: number;
+        };
+        /** NombreCommune */
+        NombreCommune: {
+            /** Nom */
+            nom: string;
+            /** Nombre */
+            nombre: number;
+        };
         /** NouvelleTache */
         NouvelleTache: {
             /**
@@ -2710,6 +2749,53 @@ export interface components {
             pct_sites: number;
             /** Par Source */
             par_source: components["schemas"]["SourceContact"][];
+        };
+        /**
+         * ResumeZone
+         * @description Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans
+         *     fiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection
+         *     presentation``.
+         */
+        ResumeZone: {
+            /**
+             * Zone
+             * @description « dans un rayon de 40 km autour de … »
+             */
+            zone: string;
+            /**
+             * Du
+             * @description première extraction suivie (AAAA-MM-JJ)
+             */
+            du: string | null;
+            /**
+             * Au
+             * @description dernière extraction suivie
+             */
+            au: string | null;
+            /**
+             * Total
+             * @description lignes « À faire » de la zone
+             */
+            total: number;
+            /** Par Categorie */
+            par_categorie: components["schemas"]["NombreCategorie"][];
+            /**
+             * Communes
+             * @description communes d'au moins 2 changements, les plus actives d'abord
+             */
+            communes: components["schemas"]["NombreCommune"][];
+            /**
+             * Faible
+             * @description moins de seuil_faible lignes : accroche faible, élargir le rayon
+             */
+            faible: boolean;
+            /** Seuil Faible */
+            seuil_faible: number;
+            /**
+             * Texte
+             * @description texte du premier courriel (objet compris), à copier ; None sans ligne
+             */
+            texte: string | null;
         };
         /** SegmentSynthese */
         SegmentSynthese: {
@@ -3580,6 +3666,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Mouvements"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_zone_v1_mouvements_resume_get: {
+        parameters: {
+            query: {
+                /** @description commune du labo (code INSEE) */
+                code_commune: string;
+                /** @description rayon à vol d'oiseau */
+                rayon_km?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeZone"];
                 };
             };
             /** @description Validation Error */

@@ -916,6 +916,66 @@
         }
       }
     },
+    "/v1/mouvements/resume": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Resume Zone",
+        "description": "Synthèse de la zone d'un labo et texte du premier courriel (rien n'est envoyé).",
+        "operationId": "resume_zone_v1_mouvements_resume_get",
+        "parameters": [
+          {
+            "name": "code_commune",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9][0-9AB][0-9]{3}$",
+              "description": "commune du labo (code INSEE)",
+              "title": "Code Commune"
+            },
+            "description": "commune du labo (code INSEE)"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "description": "rayon à vol d'oiseau",
+              "default": 40,
+              "title": "Rayon Km"
+            },
+            "description": "rayon à vol d'oiseau"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeZone"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/evenements/export": {
       "get": {
         "tags": [
@@ -8016,6 +8076,48 @@
         ],
         "title": "Mouvements"
       },
+      "NombreCategorie": {
+        "properties": {
+          "categorie": {
+            "type": "string",
+            "title": "Categorie"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle",
+            "description": "en clair, accordé au nombre (« 2 déménagements ou nouveaux lieux d'exercice »)"
+          },
+          "nombre": {
+            "type": "integer",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categorie",
+          "libelle",
+          "nombre"
+        ],
+        "title": "NombreCategorie"
+      },
+      "NombreCommune": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "nombre": {
+            "type": "integer",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "nombre"
+        ],
+        "title": "NombreCommune"
+      },
       "NouvelleTache": {
         "properties": {
           "type": {
@@ -9271,6 +9373,94 @@
           "par_source"
         ],
         "title": "Remplissage"
+      },
+      "ResumeZone": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone",
+            "description": "« dans un rayon de 40 km autour de … »"
+          },
+          "du": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Du",
+            "description": "première extraction suivie (AAAA-MM-JJ)"
+          },
+          "au": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Au",
+            "description": "dernière extraction suivie"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "lignes « À faire » de la zone"
+          },
+          "par_categorie": {
+            "items": {
+              "$ref": "#/components/schemas/NombreCategorie"
+            },
+            "type": "array",
+            "title": "Par Categorie"
+          },
+          "communes": {
+            "items": {
+              "$ref": "#/components/schemas/NombreCommune"
+            },
+            "type": "array",
+            "title": "Communes",
+            "description": "communes d'au moins 2 changements, les plus actives d'abord"
+          },
+          "faible": {
+            "type": "boolean",
+            "title": "Faible",
+            "description": "moins de seuil_faible lignes : accroche faible, élargir le rayon"
+          },
+          "seuil_faible": {
+            "type": "integer",
+            "title": "Seuil Faible"
+          },
+          "texte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texte",
+            "description": "texte du premier courriel (objet compris), à copier ; None sans ligne"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "du",
+          "au",
+          "total",
+          "par_categorie",
+          "communes",
+          "faible",
+          "seuil_faible",
+          "texte"
+        ],
+        "title": "ResumeZone",
+        "description": "Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans\nfiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection\npresentation``."
       },
       "SegmentSynthese": {
         "properties": {

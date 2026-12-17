@@ -1512,6 +1512,17 @@ périmètre, ≈ 2 s ; Dijon, 30 km : 169 lignes, 98 avec un numéro, 2
 portables et 1 numéro partagé signalés). Les tests ne lisent jamais
 l’archive Ameli réelle (<code>controle_tel.dernier_ameli</code> vidé
 dans <code>tests/conftest.py</code>).</p>
+<p><strong>Résumé de la zone.</strong> Une commune choisie, la vue «
+Mouvements » affiche au-dessus du tableau une carte « Résumé de la zone
+» : le nombre de changements sur toute la période suivie, par événement,
+et les communes où il se passe le plus de choses (événements par défaut,
+indépendamment des autres filtres de la page). Elle sert à éveiller la
+curiosité : ni fiabilité, ni téléphone, ni nom. Ses chiffres sont ceux
+du premier courriel de <code>prospection presentation</code>, dont le
+texte s’affiche et se copie depuis la carte (« Copier le courriel ») ;
+sous 8 changements, elle avertit « Accroche faible ». API :
+<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…</code>
+(<code>presentation.resume</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code

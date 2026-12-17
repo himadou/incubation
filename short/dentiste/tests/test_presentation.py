@@ -36,3 +36,24 @@ def test_commune_du_code_postal(monkeypatch):
         presentation.commune_du_code_postal("14000")
     with pytest.raises(ValueError, match="inconnu"):
         presentation.commune_du_code_postal("99999")
+
+
+def test_resume_de_zone_sans_fiabilite_ni_donnee_personnelle(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from prospection.api import create_app
+
+    batir(tmp_path, monkeypatch, suite(6))
+    client = TestClient(create_app(tmp_path / "app.sqlite"))
+    r = client.get("/v1/mouvements/resume", params={"code_commune": "14258", "rayon_km": 40})
+    assert r.status_code == 200
+    z = r.json()
+    assert z["zone"].startswith("dans un rayon de 40 km autour") and z["total"] > 0 and z["du"] and z["au"]
+    assert sum(c["nombre"] for c in z["par_categorie"]) == z["total"]
+    assert z["faible"] == (z["total"] < z["seuil_faible"])
+    assert z["texte"] == presentation.premier_message(presentation.portrait("14258", 40))   # mêmes chiffres
+    brut = r.text
+    assert "fiabilit" not in brut and "sûr" not in brut and "telephone" not in brut          # curiosité, pas détail
+    assert not re.search(r"FICTIF|DURAND|ROUX|PETIT|\b0\d{9}\b", brut)
+    assert client.get("/v1/mouvements/resume", params={"code_commune": "99999"}).status_code == 422
+    assert client.get("/v1/mouvements/resume").status_code == 422

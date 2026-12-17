@@ -237,6 +237,16 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return mouvements.lister(**f.arguments(), version="interne", limite=f.limite,
                                  oppositions=[cache.oppositions(app.state.db_path)])
 
+    @app.get("/v1/mouvements/resume", response_model=s.ResumeZone, tags=["historique"])
+    def resume_zone(r: Annotated[s.RequeteResumeZone, Query()]):
+        """Synthèse de la zone d'un labo et texte du premier courriel (rien n'est envoyé)."""
+        from .. import presentation
+
+        try:
+            return presentation.resume(r.code_commune, r.rayon_km)
+        except ValueError as e:          # commune inconnue
+            raise HTTPException(422, str(e)) from e
+
     @app.get("/v1/evenements/export", tags=["historique"], response_class=FileResponse)
     def export_evenements(f: Annotated[export_mouvements.ConfigExport, Query()], c: sqlite3.Connection = Depends(con)):
         """Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,

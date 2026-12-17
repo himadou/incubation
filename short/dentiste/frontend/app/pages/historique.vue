@@ -225,6 +225,7 @@ function aideMiseAJour() {
       <HistoriqueZone v-if="vue === 'mouvements'" v-model="zone" />
       <UCheckbox v-model="administratif" label="Afficher l'administratif" class="pb-2" />
     </div>
+    <HistoriqueResume v-if="vue === 'mouvements'" :zone="zone" />
     <div class="flex flex-wrap gap-3 mb-4">
       <USelectMenu
         v-model="categories" multiple class="w-72" placeholder="Tous les événements" value-key="value" aria-label="Événements"

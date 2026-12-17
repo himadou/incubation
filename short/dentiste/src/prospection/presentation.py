@@ -151,6 +151,18 @@ def relance(p: dict) -> str:
         f"{STOP}\n\n" + _signature() + "\n")
 
 
+def resume(code_commune: str, rayon_km: float) -> dict:
+    """Synthèse de la zone d'un labo pour la page Historique : ce qui bouge, où, sur quelle période, et le texte du
+    premier courriel. Pour éveiller la curiosité : ni fiabilité ni téléphones, aucune donnée personnelle."""
+    p = portrait(code_commune, rayon_km)
+    return {"zone": p["zone"], "du": p["du"], "au": p["au"], "total": p["lignes"],
+            "par_categorie": [{"categorie": c, "libelle": DIT[c][n > 1], "nombre": n}
+                              for c in ORDRE if (n := p["par_categorie"].get(c))],
+            "communes": [{"nom": nom, "nombre": n} for nom, n in p["communes"]],
+            "faible": p["lignes"] < MIN_LIGNES, "seuil_faible": MIN_LIGNES,
+            "texte": premier_message(p) if p["lignes"] else None}
+
+
 def fiche_html(p: dict) -> str:
     return render_html("presentation-fiche.html.j2", p=p, liste=_liste(p), lignes=_n(p["lignes"]),
                        sur=_n(p["sur"]), telephone=_n(p["telephone"]), justesse=categories.JUSTESSE_MESUREE,

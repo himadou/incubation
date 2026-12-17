@@ -1439,6 +1439,17 @@ per perimeter, ≈ 2 s; Dijon 30 km: 169 rows, 98 with a number, 2 mobiles
 and 1 shared number flagged). Tests never read the real Ameli archive
 (<code>controle_tel.dernier_ameli</code> emptied in
 <code>tests/conftest.py</code>).</p>
+<p><strong>Zone summary.</strong> With a commune chosen, the «
+Mouvements » view shows a « Résumé de la zone » card above the table:
+the number of changes over the whole tracked period, per event, and the
+communes where most happens (default events, independent of the page’s
+other filters). It is meant to spark curiosity: no reliability, no
+phone, no name. It gives the same figures as the first e-mail of
+<code>prospection presentation</code>, whose text can be shown and
+copied from the card (« Copier le courriel »); under 8 changes it warns
+« Accroche faible ». API:
+<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…</code>
+(<code>presentation.resume</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),

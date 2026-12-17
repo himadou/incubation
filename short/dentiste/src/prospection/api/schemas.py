@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..export_mouvements import FiltresMouvements
 
@@ -312,6 +312,39 @@ class Mouvements(BaseModel):
     zone: str | None = Field(None, description="zone en clair ; None : France entière")
     total: int = Field(description="lignes après filtres, avant la limite")
     mouvements: list[Mouvement]
+
+
+class RequeteResumeZone(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code_commune: str = Field(pattern=r"^[0-9][0-9AB][0-9]{3}$", description="commune du labo (code INSEE)")
+    rayon_km: float = Field(40, gt=0, le=300, description="rayon à vol d'oiseau")
+
+
+class NombreCategorie(BaseModel):
+    categorie: str
+    libelle: str = Field(description="en clair, accordé au nombre (« 2 déménagements ou nouveaux lieux d'exercice »)")
+    nombre: int
+
+
+class NombreCommune(BaseModel):
+    nom: str
+    nombre: int
+
+
+class ResumeZone(BaseModel):
+    """Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans
+    fiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection
+    presentation``."""
+    zone: str = Field(description="« dans un rayon de 40 km autour de … »")
+    du: str | None = Field(description="première extraction suivie (AAAA-MM-JJ)")
+    au: str | None = Field(description="dernière extraction suivie")
+    total: int = Field(description="lignes « À faire » de la zone")
+    par_categorie: list[NombreCategorie]
+    communes: list[NombreCommune] = Field(description="communes d'au moins 2 changements, les plus actives d'abord")
+    faible: bool = Field(description="moins de seuil_faible lignes : accroche faible, élargir le rayon")
+    seuil_faible: int
+    texte: str | None = Field(description="texte du premier courriel (objet compris), à copier ; None sans ligne")
 
 
 class SourceContact(BaseModel):
