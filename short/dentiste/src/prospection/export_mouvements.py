@@ -20,6 +20,7 @@ suivi ; en version interne, ``opposition`` est ajoutée à « Détail ». Les te
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -27,7 +28,7 @@ from typing import Iterable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import DATA_DIR, categories, historique, mouvements, renvois
+from . import DATA_DIR, categories, historique, mouvements, renvois, vocabulaire
 
 
 @dataclass(frozen=True)
@@ -51,8 +52,8 @@ _PRATICIEN = "Praticien concerné. Une ligne par praticien et par mouvement ; vi
 _FIABILITE = " ".join(f"{lib} : {texte}" for lib, texte in categories.FIABILITES.values())
 _TELEPHONE = ("Numéro du cabinet : celui du registre, sinon un numéro complété (annuaire santé Ameli, vérification "
               "manuelle)[ ; <telephone_source> dit d'où il vient][ ; absent, <telephone_info> dit pourquoi].")
-_TEL_SOURCE = ("D'où vient le numéro : « RPPS » (registre public), sinon la source et sa date. À citer si la personne "
-               "demande d'où vous tenez ses coordonnées.")
+_TEL_SOURCE = ("D'où vient le numéro : le registre public des professionnels de santé (« RPPS »), sinon la source et sa "
+               "date. À citer si la personne demande d'où vous tenez ses coordonnées.")
 _ANCIEN_TEL = ("Numéro de l'ancien cabinet : le dernier inscrit au registre, sinon un numéro complété (annuaire santé "
                "Ameli, vérification manuelle)[ ; <telephone_ancien_cabinet_source> dit d'où il vient].")
 _ANCIEN_SOURCE = "D'où vient le numéro de l'ancien cabinet : « RPPS », sinon la source et sa date."
@@ -73,6 +74,8 @@ RESULTATS = ("à rappeler", "rendez-vous", "pas intéressé", "ne plus contacter
 A_FAIRE = (
     Colonne("date", "jour", _VU_LE, largeur=12),
     Colonne("evenement", "phrase", "Ce qui s'est passé, en une phrase.", largeur=58),
+    Colonne("evenement_court", "evenement_court", "Ce qui s'est passé, en une phrase courte, sans nom de praticien[ (voir "
+            "<praticien>)][ ; tout le détail : <detail>].", largeur=50),
     Colonne("praticien", "qui", "Praticien concerné, sinon le cabinet.", largeur=28),
     Colonne("raison_sociale", "raison_sociale", "Nom du cabinet.", largeur=34),
     Colonne("adresse", "adresse", "Adresse actuelle.", largeur=34),
@@ -226,6 +229,12 @@ class Profil(BaseModel):
     detail: list[ColonneProfil]
     guide: bool = True
     commune_repli: bool = Field(False, description="commune vide : « code postal (plusieurs communes) »")
+    regrouper: bool = Field(False, description="« À faire » : une ligne par visite (même événement, même précision, même "
+                            "adresse) ; « Détail » garde une ligne par mouvement")
+    tri_priorite: bool = Field(False, description="« À faire » : priorité, puis distance, puis date la plus récente ; "
+                               "sinon les départs d'abord")
+    vocabulaire_simple: bool = Field(False, description="« À faire » et « Lisez-moi » sans sigle (registre public des "
+                                     "professionnels de santé, répertoire officiel des entreprises…)")
     lecture_seule: bool = Field(False, description="profil intégré (Terrain, Complet) : à dupliquer pour le modifier")
     avertissements: list[str] = Field(default_factory=list, description="colonnes retirées de l'outil depuis "
                                       "l'enregistrement : elles ne sont plus livrées")
@@ -269,9 +278,10 @@ def _colonnes(*paires: tuple[str, str | None]) -> list[ColonneProfil]:
 # Profil « Terrain » (proposition amelioration-v3, § 1) : une ligne se lit dans l'ordre des questions du prospecteur :
 # est-ce chez moi ? que s'est-il passé ? qui ? mes notes, quel numéro ? que dire ?
 TERRAIN = Profil(
-    nom="Terrain", lecture_seule=True, commune_repli=True,
+    nom="Terrain", lecture_seule=True, commune_repli=True, regrouper=True, tri_priorite=True, vocabulaire_simple=True,
     a_faire=_colonnes(
-        ("commune", "Commune"), ("distance_km", "Distance (km)"), ("evenement", "Événement"), ("praticien", "Praticien"),
+        ("commune", "Commune"), ("distance_km", "Distance (km)"), ("evenement_court", "Événement"),
+        ("praticien", "Praticien"),
         ("votre_client", "Votre client ?"), ("contacte_le", "Contacté le"), ("resultat", "Résultat"),
         ("telephone", "Téléphone"), ("telephone_info", "Info téléphone"), ("telephone_ancien_cabinet", "Tél. ancien cabinet"),
         ("action", "Que faire"), ("fiabilite", "Fiabilité"), ("date", "Vu le"), ("telephone_source", "Source du numéro"),
@@ -392,6 +402,76 @@ def _phrase(m: dict) -> str:
     return f"{f'{prefixe}, {st[0].lower()}{st[1:]}' if prefixe else st}. {m['detail']}".strip()
 
 
+_FIABILITE_ORDRE = ("a_verifier", "probable", "sur")       # la moins sûre d'abord : c'est elle qui reste au regroupement
+SEPARATEUR_IDS = " ; "
+
+
+def _cle_visite(m: dict) -> tuple:
+    """Même visite : même événement, même précision, même adresse, même action hors noms (plan export terrain, lot 2)."""
+    a = m["_action"]
+    adresse = re.sub(r"[^0-9A-Z]", "", (m["adresse"] or "").upper())
+    return (m["categorie"], m["sous_type"], adresse, m["code_postal"], a["cas"], a["douteuse"], a["tel"],
+            (a["ancien"] or {}).get("tel"), a["destination"], a["successeur"], a["hors_zone"])
+
+
+def _regrouper(lignes: list[dict], simple: bool) -> list[dict]:
+    """Une ligne par visite. Praticiens listés, action écrite une fois pour tous, identifiants gardés (colonne masquée),
+    fiabilité la moins sûre, première date vue ; l'événement court garde ses compléments s'ils sont communs."""
+    groupes: dict[tuple, list[dict]] = {}
+    for m in lignes:
+        groupes.setdefault(_cle_visite(m), []).append(m)
+    out = []
+    for ms in groupes.values():
+        if len(ms) == 1:
+            out.append(ms[0])
+            continue
+        noms = list(dict.fromkeys(n for m in ms for n in m["_action"]["noms"]))
+        rs = {m["_action"]["rs"] for m in ms}
+        parts = {**ms[0]["_action"], "rs": rs.pop() if len(rs) == 1 else ""}
+        fiab = min((m["fiabilite"] for m in ms), key=_FIABILITE_ORDRE.index)
+        courts = {m["evenement_court"] for m in ms}
+        premier = min(ms, key=lambda m: m["jour"])
+        out.append({**premier, "_action": parts,
+                    "praticien": ", ".join(dict.fromkeys(m["praticien"] for m in ms if m["praticien"])) or None,
+                    "qui": ", ".join(dict.fromkeys(m["qui"] for m in ms if m["qui"])) or None,
+                    "action": mouvements.ecrire_action(parts, noms=noms, simple=simple),
+                    "evenement_court": courts.pop() if len(courts) == 1 else ms[0]["evenement_base"],
+                    "fiabilite": fiab, "fiabilite_libelle": categories.FIABILITES[fiab][0],
+                    "priorite": min(m["priorite"] for m in ms if m["priorite"] is not None),
+                    "id_mouvement": SEPARATEUR_IDS.join(m["id_mouvement"] for m in ms), "regroupees": len(ms)})
+    return out
+
+
+def _lignes_a_faire(lignes: list[dict], profil: Profil, cols: list[Livree]) -> list[dict]:
+    """Lignes de « À faire » : sans contacts ni administratif ni opposition ; numéro de l'ancien cabinet seulement quand
+    celui du cabinet manque et qu'il peut servir ; puis, selon le profil, vocabulaire simple, regroupement et tri."""
+    codes = {x.code for x in cols}
+    out = []
+    for m in lignes:
+        if m["categorie"] in HORS_A_FAIRE or m["opposition"]:
+            continue
+        x = {**m, "phrase": _phrase(m), "qui": m["praticien"] or m["raison_sociale"] or m["enseigne"]}
+        if m["telephone"] or not m["telephone_ancien_utile"]:
+            x["telephone_ancien_cabinet"] = x["telephone_ancien_cabinet_source"] = None
+        elif m["telephone_ancien_cabinet"] and "telephone_ancien_cabinet_source" not in codes:
+            # la source affichée est celle du numéro montré : celui de l'ancien cabinet
+            x["telephone_source"] = f"ancien cabinet : {m['telephone_ancien_cabinet_source']}"
+        if profil.vocabulaire_simple:
+            x["action"] = mouvements.ecrire_action(m["_action"], simple=True)
+            x["telephone_source"] = vocabulaire.source(x["telephone_source"])
+            x["telephone_ancien_cabinet_source"] = vocabulaire.source(x["telephone_ancien_cabinet_source"])
+        out.append(x)
+    if profil.regrouper:
+        out = _regrouper(out, profil.vocabulaire_simple)
+    if profil.tri_priorite:
+        out.sort(key=lambda m: (m["priorite"] if m["priorite"] is not None else 9,
+                                m["distance_km"] if m["distance_km"] is not None else float("inf"),
+                                -(m["jour"].toordinal() if m["jour"] else 0)))
+    else:
+        out.sort(key=lambda m: mouvements.ORDRE_DEPART.index(m["categorie"]))   # tri stable : les plus récents d'abord
+    return out
+
+
 def _feuille(wb, titre: str, cols: list[Livree], lignes: list[dict], vide: str, repli: bool = False):
     from openpyxl.styles import Alignment
 
@@ -425,7 +505,8 @@ def _feuille(wb, titre: str, cols: list[Livree], lignes: list[dict], vide: str, 
 def _aide(x: Livree, libelles: dict[str, str], profil: Profil, guide: bool) -> str:
     """Aide d'une colonne pour le « Lisez-moi », renvois rendus pour les colonnes livrées."""
     texte = x.col.aide.replace(_COMMUNE_VIDE, _REPLI if profil.commune_repli else _VIDE)
-    return renvois.resoudre(texte + (x.col.aide_guide if guide else ""), libelles)
+    texte = renvois.resoudre(texte + (x.col.aide_guide if guide else ""), libelles)
+    return vocabulaire.simple(texte) if profil.vocabulaire_simple else texte
 
 
 def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None,
@@ -441,9 +522,6 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
     zone, interne = config.zone, config.version == "interne"
     r = mouvements.lister(**config.arguments(), version=config.version, oppositions=oppositions)
     lignes = r["mouvements"]
-    courtes = [{**m, "phrase": _phrase(m), "qui": m["praticien"] or m["raison_sociale"] or m["enseigne"]}
-               for m in lignes if m["categorie"] not in HORS_A_FAIRE and not m["opposition"]]
-    courtes.sort(key=lambda m: mouvements.ORDRE_DEPART.index(m["categorie"]))       # tri stable : les plus récents d'abord
     admin = config.administratif or "administratif" in (config.categorie or [])
     guide = config.guide and profil.guide
     etat = historique.etat_courant() or {}
@@ -455,6 +533,12 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
     livrees = config.livrees(profil)
     cols_a_faire = livrees["a_faire"] if config.a_faire else []
     cols_detail = livrees["detail"]
+    courtes = _lignes_a_faire(lignes, profil, livrees["a_faire"])
+    regroupees = sum(m.get("regroupees", 0) for m in courtes)
+    simple = profil.vocabulaire_simple
+
+    def texte(t: str) -> str:
+        return vocabulaire.simple(t) if simple else t
     # libellé de chaque colonne livrée, pour les renvois des textes (celui de « À faire » d'abord)
     libelles: dict[str, str] = {}
     for x in (*cols_a_faire, *cols_detail):
@@ -508,24 +592,33 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
          else "masquées (changements d'écriture sans réalité sur le terrain)"),
         ("Opposition", opp),
         ("Lignes", str(len(lignes))),
-        *([("Lignes dans « À faire »", f"{len(courtes)} (sans les contacts mis à jour ; les départs d'abord)")]
+        *([("Lignes dans « À faire »", f"{len(courtes)} (sans les contacts mis à jour"
+            + (f" ; {regroupees} mouvements à la même adresse regroupés : une ligne par visite, « Détail » garde une ligne "
+               "par praticien" if regroupees else "")
+            + (" ; par priorité, puis distance, puis date la plus récente)" if profil.tri_priorite
+               else " ; les départs d'abord)"))]
           if config.a_faire else []),
         ("Export du", date_courte(aujourd_hui)),
         ("Présentation", f"profil « {profil.nom} »"),
-        ("Source", "RPPS : registre public des professionnels de santé, publié par l'Agence du numérique en santé"
-                   + (f" ; dernière extraction utilisée : {date_courte(p2)}." if p2 else ".")
+        ("Source", (f"Registre public des professionnels de santé (RPPS), publié par l'Agence du numérique en santé"
+                    + (f" ; dernière publication utilisée : {date_courte(p2)}." if p2 else ".")
+                    if simple else "RPPS : registre public des professionnels de santé, publié par l'Agence du numérique "
+                    "en santé" + (f" ; dernière extraction utilisée : {date_courte(p2)}." if p2 else "."))
                    + " Il ne donne jamais la raison d'un changement."),
-        ("Justesse mesurée", categories.justesse_mesuree(libelles)),
+        ("Justesse mesurée", texte(categories.justesse_mesuree(libelles))),
         *([("Téléphones complétés", f"{len(completes)} numéro(s) absent(s) du registre, repris de : "
-                                    + ", ".join(sorted({s.split(' – ')[0] for s in completes})) + ".")] if completes else []),
+                                    + ", ".join(sorted({texte(s.split(' – ')[0]) for s in completes})) + ".")]
+          if completes else []),
         # à faire valider par un avocat avant tout envoi (dossier, section 3.14)
-        ("Avant de contacter", renvois.resoudre(
+        ("Avant de contacter", texte(renvois.resoudre(
             "Ces lignes concernent des personnes. Dites d'où viennent leurs coordonnées ([colonne <telephone_source> : ]"
-            "le RPPS, registre public, ou l'annuaire santé Ameli de l'Assurance maladie) ; si quelqu'un refuse d'être "
-            "contacté, notez-le et ne le recontactez plus.", libelles)),
+            "le registre public des professionnels de santé (RPPS) ou l'annuaire santé Ameli de l'Assurance maladie) ; si "
+            "quelqu'un refuse d'être contacté, notez-le et ne le recontactez plus.", libelles))),
         *([("Vos notes", renvois.resoudre(
             "Chaque export est un nouveau fichier : les colonnes à remplir y sont vides. Gardez l'ancien ; la colonne "
-            "masquée <id_mouvement> permet de retrouver une ligne d'un fichier à l'autre.", libelles))]
+            "masquée <id_mouvement> permet de retrouver une ligne d'un fichier à l'autre"
+            + (f" (ligne regroupée : ses identifiants séparés par « {SEPARATEUR_IDS.strip()} »)" if regroupees else "")
+            + ".", libelles))]
           if config.a_faire else []),
         *colonnes])
     wb.active = 0

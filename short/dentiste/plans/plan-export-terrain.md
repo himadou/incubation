@@ -73,6 +73,16 @@ Même mécanisme que le lot 1 pour le fichier client, voir § 2 bis (à valider 
 
 ### Lot 2 — Lisibilité de « À faire » (§ 5, § 6, § 7, § 8, § 2 texte)
 
+**Fait le 17/12/2026.** Écarts : l'événement court est une nouvelle colonne `evenement_court` (Terrain l'affiche sous
+« Événement », Complet garde aussi `evenement`) et ne contient aucun nom (les noms sont dans « Praticien », ce qui permet
+de regrouper) ; la règle « numéro de l'ancien cabinet seulement sans numéro » et le refus du numéro d'un cabinet sorti
+du registre valent pour « À faire » dans **tous** les profils (« Détail » garde tout) ; l'action « appeler son ancien
+cabinet » vaut aussi pour les installations et arrivées venues d'un autre cabinet, « cabinet principal » pour un
+deuxième site ; le regroupement exige aussi la même action hors noms (même numéro, même destination), sinon deux lignes.
+Vocabulaire simple : remplacements sur les modèles d'action, les aides et les sources de numéro, jamais sur une phrase
+remplie (noms de cabinets). Export réel Cagnes-sur-Mer du 17/12/2026 : 17 → 13 lignes ; critères 3, 4, 5, 7, 8, 9 tenus
+(Vauban : 12 praticiens dans les données, pas 13) ; critère 6 : événement court oui, indicatif au lot 3.
+
 Clé de la réalisation : **refactoriser `mouvements.action`** en une fonction de module qui prend des champs structurés
 (cas, nom(s), cabinet, téléphone, adresse, ancien numéro et son contrôle, destination et sa distance, successeur), et
 faire porter par chaque ligne de `lister` ces champs (clé masquée `_action`). L'export peut alors réécrire l'action

@@ -1337,6 +1337,33 @@ describes only the delivered columns, under their label, and no text
 (author’s decision, to test the format before the lawyer) every column
 can be chosen in both versions; an unknown column or profile is refused
 (422).</p>
+<p><strong>Field reading of « À faire »</strong> (plan lot 2,
+17/12/2026). In every profile, the old practice’s number appears in « À
+faire » only when the practice’s own number is missing and the old
+practice is still in the registry (never the number of a practice that
+left it), and the action then says what it is for (« appeler son ancien
+cabinet (…) au … pour avoir ses nouvelles coordonnées », or « son
+cabinet principal » for a second site); a « follow them to … » action is
+only offered when the destination is within the radius, otherwise « il
+part exercer hors de votre zone (Mallemort, 158 km) ». Column
+<code>evenement_court</code>: the event in one name-free sentence of at
+most 150 characters (<code>mouvements.COURT_MAX</code>; e.g. « Le centre
+de santé a quitté le registre ; 12 praticiens concernés, 6 exercent
+ailleurs (voir Détail) », « société créée le 25/08/2026 » when Sirene
+confirms it). Three profile options, all on in Terrain:
+<code>regrouper</code> (one « À faire » row per visit: same event,
+sub-type, address and action; practitioners listed, action written once
+in the plural, every <code>id_mouvement</code> kept in the hidden column
+separated by « ; »; « Détail » keeps one row per practitioner),
+<code>tri_priorite</code> (priority, then distance, then most recent
+date; otherwise departures first) and <code>vocabulaire_simple</code>
+(<code>vocabulaire.py</code>: no RPPS / Sirene / CNAM / « extraction »
+in « À faire » actions and phone sources nor in the Lisez-moi; the Guide
+and Complet keep the acronyms). Actions are written from their parts
+(<code>_action</code> of each row,
+<code>mouvements.ecrire_action</code>) so that a grouped row or a
+plain-vocabulary profile rewrites them without touching a finished
+sentence.</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),

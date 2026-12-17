@@ -66,6 +66,9 @@ async function enregistrer() {
     <div class="flex flex-wrap gap-x-6 gap-y-2">
       <UCheckbox v-model="p.guide" label="Feuille « Guide »" />
       <UCheckbox v-model="p.commune_repli" label="Commune inconnue : afficher le code postal" />
+      <UCheckbox v-model="p.regrouper" label="« À faire » : une ligne par visite (même adresse)" />
+      <UCheckbox v-model="p.tri_priorite" label="« À faire » : priorité, puis distance" />
+      <UCheckbox v-model="p.vocabulaire_simple" label="Sans sigles (RPPS, Sirene…)" />
     </div>
     <fieldset v-for="f in FEUILLES" :key="f.code" class="space-y-2">
       <legend class="text-sm font-medium mb-1">

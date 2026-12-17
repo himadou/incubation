@@ -2318,6 +2318,24 @@ export interface components {
              */
             commune_repli: boolean;
             /**
+             * Regrouper
+             * @description « À faire » : une ligne par visite (même événement, même précision, même adresse) ; « Détail » garde une ligne par mouvement
+             * @default false
+             */
+            regrouper: boolean;
+            /**
+             * Tri Priorite
+             * @description « À faire » : priorité, puis distance, puis date la plus récente ; sinon les départs d'abord
+             * @default false
+             */
+            tri_priorite: boolean;
+            /**
+             * Vocabulaire Simple
+             * @description « À faire » et « Lisez-moi » sans sigle (registre public des professionnels de santé, répertoire officiel des entreprises…)
+             * @default false
+             */
+            vocabulaire_simple: boolean;
+            /**
              * Lecture Seule
              * @description profil intégré (Terrain, Complet) : à dupliquer pour le modifier
              * @default false

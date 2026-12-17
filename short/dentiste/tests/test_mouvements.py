@@ -34,7 +34,8 @@ def P(n: int) -> str:
 
 PRENOMS = {P(1): ("ANNE-LISE", "DURAND"), P(2): ("BRUNO", "DE LA TOUR"), P(3): ("CHLOE", "PETIT"), P(4): ("DENIS", "ROUX"),
            P(5): ("EVA", "BLANC"), P(6): ("FARID", "NOIR"), P(7): ("GAELLE", "VERT"), P(8): ("HUGO", "GRIS"),
-           P(9): ("INES", "ROSE"), P(10): ("JEAN", "BRUN"), P(11): ("KARIM", "BLEU")}
+           P(9): ("INES", "ROSE"), P(10): ("JEAN", "BRUN"), P(11): ("KARIM", "BLEU"), P(12): ("LEA", "MAUVE"),
+           P(14): ("NINA", "OCRE"), P(15): ("OSCAR", "BEIGE"), P(16): ("PAUL", "CYAN")}
 # (id, raison sociale, adresse, cp, code commune, téléphone, titulaires)
 VILLE = (S(1), "CABINET DU DR DURAND", "23 RUE DE CHAMPAGNE", "61200", "61006", "+33 0233000001", [P(1)])
 VILLE2 = (S(1), "CABINET DU DR DURAND", "8 rue de Champagne", "61200", None, None, [P(1)])        # déménage sur place
@@ -217,16 +218,16 @@ def test_feuille_a_faire(env):
     wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet")))
     ws = wb["À faire"]
     entetes, *lignes = list(ws.iter_rows(values_only=True))
-    assert entetes == ("date", "evenement", "praticien", "raison_sociale", "adresse", "commune", "distance_km",
+    assert entetes == ("date", "evenement", "evenement_court", "praticien", "raison_sociale", "adresse", "commune", "distance_km",
                        "telephone", "telephone_source", "telephone_info", "telephone_ancien_cabinet",
                        "telephone_ancien_cabinet_source", "action", "votre client ?", "fiabilite", "contacté le",
                        "résultat", "id_mouvement")
     phrases = [l[1] for l in lignes]
     assert phrases[0].startswith("Départ, hors zone. Dr Bruno DE LA TOUR") and len(lignes) == 3
     assert all(p.startswith("Déménagement. ") for p in phrases[1:]) and not any("Contact" in p for p in phrases)
-    assert all(l[13] is l[15] is l[16] is None for l in lignes)
-    assert ws.column_dimensions["R"].hidden and not ws.column_dimensions["Q"].hidden
-    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"N2", "Q2"}
+    assert all(l[14] is l[16] is l[17] is None for l in lignes)
+    assert ws.column_dimensions["S"].hidden and not ws.column_dimensions["R"].hidden
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"O2", "R2"}
     ids = {l[-1] for l in wb["Détail"].iter_rows(min_row=2, values_only=True)}
     assert {l[-1] for l in lignes} < ids                                         # mêmes identifiants dans les deux feuilles
 
@@ -668,3 +669,92 @@ def test_telephone_ancien_cabinet_complete(tmp_path, monkeypatch):
     farid = m["Dr Farid NOIR"][0]                       # sur place : même cabinet 70
     assert farid["telephone"] == "02 33 77 88 99" and farid["telephone_ancien_cabinet"] is None
     assert m["Dr Anne-Lise DURAND"][0]["telephone_ancien_cabinet_source"] in (None, "RPPS")
+
+
+# --- plan export terrain, lot 2 : lisibilité de « À faire » --------------------------------------------------------
+
+def _sans_tel(c: tuple) -> tuple:
+    return (*c[:5], None, *c[6:])
+
+
+TERRAIN_AVANT = [C(90, "1 rue Centre", [], {11: "S", 12: "S", 14: "S"}),        # centre : P11 et P12 salariés
+                 C(94, "3 rue Loin", [15]), C(95, "2 rue Dijon", [15], cp="21000"),   # P15 : ferme, garde Dijon
+                 C(96, "6 rue Vieille", [16])]                                  # P16 : son cabinet quitte le registre
+TERRAIN_APRES = [C(90, "1 rue Centre", [], {14: "S"}),
+                 _sans_tel(C(92, "5 rue Neuve", [11])), _sans_tel(C(93, "5 rue Neuve", [12])),  # même adresse
+                 C(95, "2 rue Dijon", [15], cp="21000"), _sans_tel(C(97, "9 rue Autre", [16]))]
+
+
+@pytest.fixture
+def terrain(tmp_path, monkeypatch):
+    return batir(tmp_path, monkeypatch, {j: TERRAIN_AVANT if i == 0 else TERRAIN_APRES for i, j in enumerate(JOURS)})
+
+
+def _feuilles(path) -> tuple[list[dict], list[dict], dict]:
+    wb = load_workbook(path)
+    def lignes(ws):
+        h, *rs = list(ws.iter_rows(values_only=True))
+        return [dict(zip(h, r)) for r in rs]
+    return lignes(wb["À faire"]), lignes(wb["Détail"]), dict(wb["Lisez-moi"].iter_rows(values_only=True))
+
+
+def test_terrain_regroupe_par_visite_et_trie_par_priorite(terrain):
+    """Proposition § 5 et § 6 : une ligne par adresse pour un même événement, praticiens listés, action au pluriel,
+    identifiants gardés ; priorité 1 d'abord ; « Détail » garde une ligne par praticien."""
+    a_faire, detail, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40)))
+    neuve = [x for x in a_faire if x["Praticien"] and "BLEU" in x["Praticien"]]
+    assert len(neuve) == 1 and neuve[0]["Praticien"] == "Dr Karim BLEU, Dr Lea MAUVE"
+    assert a_faire[0] is not None and a_faire.index(neuve[0]) == 0                     # priorité 1 en tête
+    ligne = neuve[0]
+    assert ligne["Tél. ancien cabinet"] == "02 33 00 00 90" and ligne["Téléphone"] is None
+    assert "leur ancien cabinet (CABINET 90) au 02 33 00 00 90 pour avoir leurs nouvelles coordonnées" in ligne["Que faire"]
+    assert "demander le Dr Karim BLEU ou le Dr Lea MAUVE" in ligne["Que faire"]
+    assert ligne["Source du numéro"] == "ancien cabinet : registre public des professionnels de santé"
+    ids = ligne["id_mouvement"].split(" ; ")
+    assert len(ids) == 2 and set(ids) <= {x["id_mouvement"] for x in detail}
+    assert sum("rue Neuve" in (x["Adresse"] or "") for x in detail) == 2
+    assert "regroupés" in garde["Lignes dans « À faire »"] and "par priorité" in garde["Lignes dans « À faire »"]
+    assert all(len(x["Événement"]) <= mouvements.COURT_MAX for x in a_faire)
+    assert all(not x["Tél. ancien cabinet"] for x in a_faire if x["Téléphone"])            # § 2 : seulement sans numéro
+    # vocabulaire simple : ni sigle ni jargon dans « À faire »
+    assert not any(re.search(r"\bRPPS\b|Sirene|CNAM|extraction", str(v)) for x in a_faire for v in x.values())
+    # Complet : pas de regroupement, départs d'abord, noms techniques
+    a_faire, _, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40,
+                                                                          profil="Complet")))
+    assert sum("BLEU" in (x["praticien"] or "") or "MAUVE" in (x["praticien"] or "") for x in a_faire) == 2
+    assert a_faire[0]["evenement"].startswith("Départ") and "les départs d'abord" in garde["Lignes dans « À faire »"]
+
+
+def test_action_hors_zone_et_ancien_cabinet_ferme(terrain):
+    """§ 7 : pas de « le retrouver » hors du rayon ; § 2 : jamais le numéro d'un ancien cabinet qui a quitté le
+    registre."""
+    m = par_nom(mouvements.lister(zone=mouvements.Zone("14258", 40)))
+    oscar = m["Dr Oscar BEIGE"][0]
+    assert "hors de votre zone (Dijon, " in oscar["action"] and "retrouver" not in oscar["action"]
+    assert "continue à Dijon" in oscar["evenement_court"]
+    paul = m["Dr Paul CYAN"][0]
+    assert not paul["telephone_ancien_utile"] and "02 33 00 00 96" not in paul["action"]
+    sans_zone = par_nom(mouvements.lister())["Dr Oscar BEIGE"][0]
+    assert "le retrouver à CABINET 95" in sans_zone["action"]                          # sans zone : rien n'est hors zone
+
+
+def test_ecrire_action_regroupee_et_simple():
+    p = {"oppose": False, "cas": "arrivee", "douteuse": True, "adresse": "5 rue Neuve, 14700 Falaise", "noms": ["Dr A"],
+         "rs": "SELARL X", "tel": "02 33 00 00 01", "ancien": None, "destination": "", "successeur": "", "hors_zone": ""}
+    assert mouvements.ecrire_action(p) == ("Vérifier d'abord : c'est peut-être une simple correction d'adresse. À confirmer "
+                                           "d'abord (site du cabinet, annuaire santé Ameli). Ensuite : appeler le Dr A au "
+                                           "02 33 00 00 01.")
+    assert "annuaire santé de l'Assurance maladie" in mouvements.ecrire_action(p, simple=True)
+    assert mouvements.ecrire_action(p, noms=["Dr A", "Dr B"]).endswith(
+        "appeler SELARL X au 02 33 00 00 01, demander le Dr A ou le Dr B.")
+    assert mouvements.ecrire_action({**p, "oppose": True}) == categories.ACTION_OPPOSITION
+
+
+def test_vocabulaire_simple():
+    from prospection import vocabulaire as v
+    assert v.simple(categories.FIABILITES["sur"][1]).startswith("Lu tel quel dans le registre, sans rapprochement, ou "
+                                                                 "confirmé par le répertoire officiel des entreprises")
+    assert "que si le répertoire officiel des entreprises montre" in v.simple(categories.FIABILITES["sur"][1])
+    assert v.source("Annuaire santé Ameli (CNAM) – extraction du 14/12/2026 – règle : seul fixe") == \
+        "annuaire santé de l'Assurance maladie – liste du 14/12/2026"
+    assert v.source("RPPS") == "registre public des professionnels de santé"

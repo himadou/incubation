@@ -349,6 +349,9 @@ ACTIONS = {
     "sans_successeur": "Si c'est votre client : faire le point sur les travaux en cours. Sinon : rien à faire.",
     "suivi": "Si c'est votre client : faire le point sur les travaux en cours, puis le retrouver à {destination}. Sinon : "
              "rien à faire.",
+    # la destination est hors du rayon choisi (proposition amelioration-v3, § 7) : ne pas proposer de le suivre
+    "suivi_hors_zone": "Si c'est votre client : faire le point sur les travaux en cours ; il part exercer hors de votre "
+                       "zone ({hors_zone}). Sinon : rien à faire.",
     "hors_zone": "Si c'est votre client : lui demander si son labo change ; nouvelle adresse : {adresse}. Sinon : rien à "
                  "faire, départ de votre zone.",
     "contact": "Mettre à jour le numéro dans votre fichier.",

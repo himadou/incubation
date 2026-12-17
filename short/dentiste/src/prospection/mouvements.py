@@ -43,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, ban, categories, geo, historique, opposition, recoupement, sirene, telephones
+from . import adresses, ban, categories, geo, historique, opposition, recoupement, sirene, telephones, vocabulaire
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -539,6 +539,55 @@ def _fiabilite(m: _Mouvement, commune_connue: bool, douteuse: bool) -> str:
     return categories.fiabilite(m.sous_type, "" if m.sous_type != "arrivee" else "arrivee", m.e["detail"])
 
 
+# --- action et événement court (plans/plan-export-terrain.md, lot 2) ---------------------------------------------
+# L'action est écrite à partir de ses éléments (``_action`` de chaque ligne), pour qu'une ligne regroupée de « À faire »
+# ou un profil en vocabulaire simple la réécrive sans retoucher une phrase déjà faite.
+
+COURT_MAX = 150           # caractères de l'événement court (proposition amelioration-v3, § 6)
+
+
+def _ou(x: list[str]) -> str:
+    return x[0] if len(x) == 1 else f"{', '.join(x[:-1])} ou {x[-1]}"
+
+
+def ecrire_action(p: dict, *, noms: list[str] | None = None, simple: bool = False) -> str:
+    """Phrase de ``categories.ACTIONS`` remplie avec les éléments ``p`` d'une ligne ; ``noms`` : praticiens d'une ligne
+    regroupée (à la place de ceux de ``p``) ; ``simple`` : modèles en vocabulaire simple (``vocabulaire.py``). Jamais de
+    numéro RPPS."""
+    if p["oppose"]:
+        return categories.ACTION_OPPOSITION
+    noms = [n for n in (p["noms"] if noms is None else noms) if n]
+    les = [f"le {n}" for n in noms]
+    adresse, rs = p["adresse"], p["rs"]
+    au = f"au {adresse}" if adresse[:1].isdigit() else f"à l'adresse {adresse}"
+    passer = f"passer {au}" + (f", demander {_ou(les)}" if les else f" ({rs})" if rs else "")
+    son, ses = ("leur", "leurs") if len(noms) > 1 else ("son", "ses")
+    if p["tel"]:
+        joindre = (f"appeler {les[0]} au {p['tel']}" if len(les) == 1 else
+                   f"appeler {rs or 'le cabinet'} au {p['tel']}" + (f", demander {_ou(les)}" if les else ""))
+    elif a := p["ancien"]:
+        joindre = {
+            "demenage": f"essayer l'ancien numéro ({a['tel']}) ou {passer}",
+            "principal": f"appeler {son} cabinet principal ({a['cabinet']}) au {a['tel']}, ou {passer}",
+        }.get(a["role"], f"appeler {son} ancien cabinet ({a['cabinet']}) au {a['tel']} pour avoir {ses} nouvelles "
+                         f"coordonnées (pas encore de numéro pour le nouveau cabinet), ou {passer}")
+    else:
+        joindre = passer
+    modele, avant = categories.ACTIONS[p["cas"]], categories.ACTION_VOISINE if p["douteuse"] else ""
+    if simple:
+        modele, avant = vocabulaire.simple(modele), vocabulaire.simple(avant)
+    return avant + modele.format(joindre=joindre, adresse=adresse, au_adresse=au, destination=p["destination"],
+                                 successeur=p["successeur"], hors_zone=p["hors_zone"])
+
+
+def _raccourcir(base: str, complements: list[str]) -> str:
+    """Base et compléments séparés par « ; », compléments retirés depuis la fin au-delà de ``COURT_MAX``."""
+    while complements and len(" ; ".join([base, *complements])) > COURT_MAX:
+        complements = complements[:-1]
+    t = " ; ".join([base, *complements])
+    return t if len(t) <= COURT_MAX else t[:COURT_MAX - 1].rstrip() + "…"
+
+
 # --- lecture ----------------------------------------------------------------------------------------
 
 def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None = None,
@@ -709,31 +758,112 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             ajouts.append(DOUTES[m.regle])
         return " ; ".join([t, *ajouts])
 
-    def action(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, douteuse: bool, oppose: bool) -> str:
-        """Phrase de ``categories.ACTIONS`` remplie pour cette ligne ; jamais de numéro RPPS, même en version interne."""
-        if oppose:
-            return categories.ACTION_OPPOSITION
-        au = f"au {adresse}" if adresse[:1].isdigit() else f"à l'adresse {adresse}"
-        nom = noms.get(m.rpps or "")
-        rs = _propre(m.ici["raison_sociale"] or m.ici["enseigne"])
-        ancien = ancien_tel(m)[0] if m.sous_type == "demenage" else None
-        if tel:
-            joindre = f"appeler {f'le {nom}' if nom else rs or 'le cabinet'} au {tel}"
-        else:
-            joindre = (f"essayer l'ancien numéro ({ancien}) ou " if ancien else "") + (
-                f"passer {au}" + (f", demander le {nom}" if nom else f" ({rs})" if rs else ""))
-        destination = successeur = ""
+    def ancien_utile(m: _Mouvement) -> bool:
+        """Le numéro de l'ancien cabinet peut-il servir ? Pas celui d'un cabinet qui a lui-même quitté le registre."""
+        if not m.avant:
+            return False
+        if m.avant["id_structure"] == m.ici["id_structure"]:
+            return True
+        return (structures.get(m.avant["id_structure"] or "") or {}).get("statut") in ("présente", None)
+
+    def ville(s: dict) -> str:
+        return lieu(s)["commune"] or s["code_postal"] or "commune inconnue"
+
+    def destination_de(m: _Mouvement) -> dict | None:
         if m.categorie == "depart" and m.rpps and m.devenirs:
             dv = m.devenirs[0]
-            destination = next((cabinet(x) for x in (*dv.connues, *dv.salaries)), "")
+            return next(iter((*dv.connues, *dv.salaries)), None)
+        return None
+
+    def elements(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, douteuse: bool, oppose: bool) -> dict:
+        """Ce qu'il faut pour écrire l'action d'une ligne (``ecrire_action``)."""
+        nom = noms.get(m.rpps or "")
+        rs = _propre(m.ici["raison_sociale"] or m.ici["enseigne"])
+        ancien = None
+        tel_ancien = ancien_tel(m)[0]
+        if not tel and tel_ancien and ancien_utile(m) and m.categorie != "depart":
+            role = ("demenage" if m.sous_type == "demenage" else "principal" if m.sous_type == "deuxieme_site"
+                    else "ancien")
+            ancien = {"tel": tel_ancien, "role": role,
+                      "cabinet": _propre(m.avant["raison_sociale"] or m.avant["enseigne"]) or ville(m.avant)}
+        destination = successeur = hors = ""
+        dest = destination_de(m)
+        if dest:
+            destination = cabinet(dest)
         if m.sous_type == "avec_successeur":
             s = structures.get((m.disparu or m.e)["id_ancien_cabinet"] or "")
             successeur = " et le ".join(noms[x] for x in (s or {}).get("rpps_decideurs") or [] if x in noms and x != m.rpps)
             successeur = f"son successeur, le {successeur}" if successeur else "son successeur"
         cas = ("entrant" if entrant else "suivi" if destination and m.sous_type in ("autre_site", "sans_successeur")
                else "sans_successeur" if m.sous_type == "autre_site" else m.sous_type)
-        return (categories.ACTION_VOISINE if douteuse else "") + categories.ACTIONS[cas].format(
-            joindre=joindre, adresse=adresse, au_adresse=au, destination=destination, successeur=successeur)
+        if cas == "suivi" and zone and dest and (d := distance(dest)) and d[0] > zone.rayon_km:
+            cas, hors = "suivi_hors_zone", f"{ville(dest)}, {round(d[0])} km"
+        return {"oppose": oppose, "cas": cas, "douteuse": douteuse, "adresse": adresse, "noms": [nom] if nom else [],
+                "rs": rs, "tel": tel, "ancien": ancien, "destination": destination, "successeur": successeur,
+                "hors_zone": hors}
+
+    def court(m: _Mouvement, entrant: bool, douteuse: bool, sv) -> tuple[str, str]:
+        """(événement court, sa base) : une phrase sans nom de praticien, ≤ ``COURT_MAX`` caractères ; la liste complète
+        reste dans ``detail``. La base seule sert quand des lignes regroupées n'ont pas les mêmes compléments."""
+        st, av, ici_ = m.sous_type, m.avant, m.ici
+
+        def cab(s: dict) -> str:
+            return f"{_propre(s['raison_sociale'] or s['enseigne']) or 'un cabinet'} ({ville(s)})"
+        comp = []
+        if entrant and av:
+            base = f"Arrive dans votre zone, venant de {ville(av)}"
+        elif st == "nouvelle_adresse":
+            base = "S'installe à son compte à une nouvelle adresse"
+        elif st == "adresse_occupee":
+            base = "S'installe à son compte là où d'autres dentistes exercent déjà"
+        elif st == "reprise":
+            base = "Reprend le cabinet comme titulaire"
+        elif st == "passage_titulaire":
+            base = "Devient titulaire du cabinet où il exerçait ; le titulaire précédent reste"
+        elif st == "deuxieme_site":
+            base = "Ouvre un deuxième cabinet"
+            if av:
+                comp.append(f"garde {cab(av)}")
+        elif st == "demenage":
+            base = (f"Déménage : {_propre(av['adresse']) or '?'} → {_propre(ici_['adresse']) or '?'} ("
+                    + (ville(ici_) if ville(av) == ville(ici_) else f"{ville(av)} → {ville(ici_)}") + ")") if av \
+                else "Déménage"
+        elif st == "nouveau_praticien":
+            base = "Nouveau praticien dans le cabinet, jamais inscrit au registre auparavant"
+        elif st in ("arrivee", "arrivee_ameli"):
+            base = "Rejoint le cabinet (à confirmer)"
+        elif st == "avec_successeur":
+            base = "Le cabinet a quitté le registre ; un successeur s'est installé à la même adresse"
+        elif st == "hors_zone":
+            base = f"Quitte votre zone pour {ville(ici_)}{km(ici_)}"
+        elif m.categorie == "depart" and not m.rpps:
+            centre = (ici_["type_structure"] or "").startswith("centre")
+            base = f"{'Le centre de santé' if centre else 'Le cabinet'} a quitté le registre"
+            if n := len(m.devenirs):
+                ailleurs = sum(bool(dv.nouvelles or dv.connues or dv.salaries or dv.autre) for dv in m.devenirs)
+                comp.append(f"{n} praticien{'s' if n > 1 else ''} concerné{'s' if n > 1 else ''}, "
+                            + ("la plupart exercent ailleurs" if n > 1 and ailleurs > n / 2 else
+                               f"{ailleurs} exerce{'nt' if ailleurs > 1 else ''} ailleurs") + " (voir Détail)")
+        elif m.categorie == "depart":
+            base = "Ferme ce cabinet" if st == "autre_site" else "Le cabinet a quitté le registre"
+            if m.devenirs:
+                dv = m.devenirs[0]
+                comp.append(f"part s'installer à {ville(dv.nouvelles[0])}{km(dv.nouvelles[0])}" if dv.nouvelles else
+                            f"continue à {ville(dv.connues[0])}{km(dv.connues[0])}" if dv.connues else
+                            f"devient salarié à {ville(dv.salarie[0])}{km(dv.salarie[0])}" if dv.salarie else
+                            f"reste salarié à {ville(dv.salarie_deja[0])}{km(dv.salarie_deja[0])}" if dv.salarie_deja
+                            else "exerce autrement" if dv.autre else "lieu d'exercice non indiqué" if dv.inscrit
+                            else "n'exerce plus (raison non précisée)")
+        else:
+            base = categories.SOUS_TYPES[st][1].libelle
+        if av and st not in ("demenage", "deuxieme_site", "hors_zone", "reprise", "passage_titulaire") and not entrant and m.categorie != "depart" \
+                and av["id_structure"] != ici_["id_structure"]:
+            comp.append(f"venait de {cab(av)}")
+        if sv and sv.code == "cree" and "autre adresse" not in sv.texte and (d := re.search(r"\d\d/\d\d/\d{4}", sv.texte)):
+            comp.insert(0, f"société créée le {d[0]}")
+        if douteuse:
+            comp.insert(0, "peut-être une simple correction d'adresse")
+        return _raccourcir(base, comp), _raccourcir(base, [])
 
     out, retires = [], 0
     for m in mouvements:
@@ -819,7 +949,9 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "telephone_ancien_cabinet": tel_ancien, "telephone_ancien_cabinet_source": tel_ancien_source,
             "detail": detail(m, ici, entrant, douteuse) + (f" ; Sirene : {sv.texte}" if sv else "")
             + (f" ; Ameli : {av.texte}" if av else ""),
-            "action": action(m, ici["adresse"], tel, entrant, douteuse, oppose),
+            "action": ecrire_action(parts := elements(m, ici["adresse"], tel, entrant, douteuse, oppose)),
+            "_action": parts, "telephone_ancien_utile": ancien_utile(m),
+            **dict(zip(("evenement_court", "evenement_base"), court(m, entrant, douteuse, sv))),
             "opposition": oppose, "rpps": m.rpps, "regle_classement": m.regle,
             "distance_adresses_m": ban.distance_m(m.avant["adresse"], m.avant["code_postal"], m.ici["adresse"],
                                                   m.ici["code_postal"]) if m.avant else None,

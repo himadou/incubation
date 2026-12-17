@@ -1402,6 +1402,34 @@ livrée (<code>renvois.py</code> : marques <code>&lt;code&gt;</code> et
 (décision de l’auteur, pour tester le format avant l’avocat), toutes les
 colonnes peuvent être choisies dans les deux versions ; une colonne ou
 un profil inconnus sont refusés (422).</p>
+<p><strong>Lecture terrain de « À faire »</strong> (lot 2 du plan,
+17/12/2026). Dans tous les profils, le numéro de l’ancien cabinet
+n’apparaît dans « À faire » que si celui du cabinet manque et que
+l’ancien cabinet est toujours inscrit au registre (jamais le numéro d’un
+cabinet qui l’a quitté), et l’action dit alors à quoi il sert (« appeler
+son ancien cabinet (…) au … pour avoir ses nouvelles coordonnées », ou «
+son cabinet principal » pour un deuxième site) ; une action « le
+retrouver à … » n’est proposée que si la destination est dans le rayon,
+sinon « il part exercer hors de votre zone (Mallemort, 158 km) ».
+Colonne <code>evenement_court</code> : l’événement en une phrase sans
+nom, d’au plus 150 caractères (<code>mouvements.COURT_MAX</code> ; par
+exemple « Le centre de santé a quitté le registre ; 12 praticiens
+concernés, 6 exercent ailleurs (voir Détail) », « société créée le
+25/08/2026 » quand Sirene le confirme). Trois options de profil, toutes
+actives dans Terrain : <code>regrouper</code> (une ligne de « À faire »
+par visite : même événement, même précision, même adresse, même action ;
+praticiens listés, action écrite une fois au pluriel, tous les
+<code>id_mouvement</code> gardés dans la colonne masquée, séparés par «
+; » ; « Détail » garde une ligne par praticien),
+<code>tri_priorite</code> (priorité, puis distance, puis date la plus
+récente ; sinon les départs d’abord) et <code>vocabulaire_simple</code>
+(<code>vocabulaire.py</code> : ni RPPS, ni Sirene, ni CNAM, ni «
+extraction » dans les actions et les sources de numéro de « À faire » ni
+dans le Lisez-moi ; le Guide et Complet gardent les sigles). Les actions
+sont écrites à partir de leurs éléments (<code>_action</code> de chaque
+ligne, <code>mouvements.ecrire_action</code>), pour qu’une ligne
+regroupée ou un profil en vocabulaire simple les réécrive sans retoucher
+une phrase déjà faite.</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code
