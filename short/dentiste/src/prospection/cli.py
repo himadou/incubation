@@ -290,7 +290,13 @@ def cmd_a_completer(args: argparse.Namespace) -> int:
 def cmd_presentation(args: argparse.Namespace) -> int:
     from . import presentation
 
-    log.info("Dossier de présentation (rien n'est envoyé) : %s", presentation.preparer(args.commune, args.rayon))
+    try:
+        commune = args.commune or presentation.commune_du_code_postal(args.code_postal)
+        dossier = presentation.preparer(commune, args.rayon)
+    except ValueError as e:
+        log.error("%s", e)
+        return 2
+    log.info("Dossier de présentation (rien n'est envoyé) : %s", dossier)
     return 0
 
 
@@ -517,7 +523,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_historique_export)
 
     p = sub.add_parser("presentation", help="dossier de présentation de l'export de l'historique pour un labo")
-    p.add_argument("--commune", required=True, help="code INSEE de la commune du labo (ex. 92050)")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--commune", help="code INSEE de la commune du labo (ex. 92050)")
+    g.add_argument("--code-postal", help="code postal du labo (une seule commune ; sinon --commune)")
     p.add_argument("--rayon", type=float, default=40, help="rayon en km (défaut 40)")
     p.set_defaults(func=cmd_presentation)
 

@@ -2,12 +2,17 @@
 
 Dans ``data/out/presentation/<date>-<zone>/`` :
 
-- ``1-premier-message.txt`` : le portrait chiffré des mouvements de la zone, **sans aucune donnée personnelle** (des
-  comptes et des noms de communes), qui demande de répondre « exemple » — la valeur d'abord (dossier v4.3) ;
+- ``1-premier-message.txt`` : le premier courriel (objet + texte), le portrait chiffré des mouvements de la zone,
+  **sans aucune donnée personnelle** (des comptes et des noms de communes), qui demande de répondre « exemple » — la
+  valeur d'abord (dossier v4.3). Il dit franchement qu'il s'agit d'un service payant en préparation, que l'on cherche
+  quelques labos pour juger le format sur leur zone, d'où vient l'adresse, et comment refuser (« STOP ») ;
 - ``2-fiche-mouvements.pdf`` (+ ``.html``) : une page, ce que contient le fichier, d'où il vient, sa justesse mesurée
   et ses limites ;
 - ``3-exemple-<zone>.xlsx`` : l'export version client de la zone ;
-- ``4-message-envoi.txt`` : le message qui accompagne la fiche et l'exemple, avec trois questions ;
+- ``4-message-envoi.txt`` : le message qui accompagne la fiche et l'exemple : conditions d'usage de l'exemple, trois
+  questions ;
+- ``5-relance.txt`` : la relance une semaine après l'envoi, qui demande 20 minutes et pose la question du prix (sans
+  elle, l'envoi ne fait pas avancer le critère des préventes) ;
 - ``LISEZMOI.html`` : pour l'auteur seul, l'ordre d'emploi et les vérifications avant tout envoi.
 
 Rien n'est envoyé : tout est copié à la main. L'exemple contient des noms et des téléphones : **à faire valider par
@@ -16,17 +21,20 @@ un avocat avant le premier envoi** (dossier, section 3.14).
 
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter
 from datetime import date
 from html import escape
 from pathlib import Path
 
-from . import DATA_DIR, categories, export_mouvements, mouvements
+from . import DATA_DIR, categories, export_mouvements, geo, historique, mouvements
 from .documents import render_html, write_pdf
 from .export import date_courte
-from .linkedin import REFUS, _commune
+from .linkedin import _commune
 from .vente import vendeur
+
+log = logging.getLogger(__name__)
 
 ORDRE = ("installation", "reprise", "nouveau_lieu", "equipe", "depart")
 DIT = {"installation": ("nouveau cabinet ouvert", "nouveaux cabinets ouverts"),
@@ -35,6 +43,30 @@ DIT = {"installation": ("nouveau cabinet ouvert", "nouveaux cabinets ouverts"),
        "equipe": ("dentiste qui rejoint une équipe", "dentistes qui rejoignent une équipe"),
        "depart": ("départ (retraite, fermeture, changement de cabinet)", "départs (retraite, fermeture, changement de cabinet)")}
 NB_COMMUNES = 4                 # communes citées : celles d'au moins 2 changements
+MIN_LIGNES = 8                  # en dessous, l'accroche est faible : élargir le rayon (hypothèse)
+CONDITIONS = ("Ce fichier est un exemple, confié pour votre seul usage : votre propre prospection, sans le revendre "
+              "ni le transmettre. Je vous demande de l'effacer si vous n'y donnez pas suite, ou dès qu'une personne "
+              "citée le demande.")
+STOP = "Si vous ne souhaitez pas être recontacté(e), répondez simplement « STOP » : je ne vous écrirai plus."
+
+
+def commune_du_code_postal(code_postal: str) -> str:
+    """Code INSEE de la commune d'un code postal ; plusieurs communes : erreur qui les liste (choisir ``--commune``)."""
+    codes = sorted(c for c, x in geo.communes().items() if code_postal in (x.get("codes_postaux") or []))
+    if not codes:
+        raise ValueError(f"code postal inconnu : {code_postal}")
+    if len(codes) > 1:
+        ref = geo.communes()
+        raise ValueError(f"le code postal {code_postal} couvre plusieurs communes, choisir avec --commune : "
+                         + ", ".join(f"{ref[c]['nom']} ({c})" for c in codes))
+    return codes[0]
+
+
+def _signature() -> str:
+    v = vendeur()["vendeur"]
+    vide = lambda x: not x or str(x).startswith("[")          # noqa: E731 ; « [SIRET] » : modèle non rempli
+    return "\n".join(x for x in (v.get("nom"), v.get("email"), v.get("telephone"),
+                                 "" if vide(v.get("siret")) else f"SIRET {v['siret']}") if not vide(x))
 
 
 def _n(x: int) -> str:
@@ -47,13 +79,15 @@ def portrait(code_commune: str, rayon_km: float) -> dict:
     r = mouvements.lister(**config.arguments())
     lignes = [m for m in r["mouvements"] if m["categorie"] not in export_mouvements.HORS_A_FAIRE]
     jours = sorted(str(m["jour"]) for m in r["mouvements"])
+    couvert = historique.couverture()          # la période suivie, pas celle des lignes trouvées
     zone = "dans un rayon de " + re.sub(r"\s*\(.*\)$", "", r["zone"] or "")   # « … de 40 km autour de Nanterre »
     communes = Counter(_commune(m["commune"]) for m in lignes if m["commune"])
     return {"zone": zone, "lignes": len(lignes), "par_categorie": Counter(m["categorie"] for m in lignes),
             "communes": [(c, n) for c, n in communes.most_common(NB_COMMUNES) if n >= 2],
             "sur": sum(m["fiabilite"] == "sur" for m in lignes),
             "telephone": sum(bool(m["telephone"] or m["telephone_ancien_cabinet"]) for m in lignes),
-            "du": jours[0] if jours else None, "au": jours[-1] if jours else None, "config": config}
+            "du": couvert[0] if couvert else (jours[0] if jours else None),
+            "au": couvert[1] if couvert else (jours[-1] if jours else None), "config": config}
 
 
 def _liste(p: dict) -> list[str]:
@@ -67,32 +101,54 @@ def _liste(p: dict) -> list[str]:
 def premier_message(p: dict) -> str:
     communes = ", ".join(f"{nom} ({n})" for nom, n in p["communes"])
     return (
+        f"Objet : les changements des cabinets dentaires {p['zone']}\n\n"
         "Bonjour [Prénom],\n\n"
-        "Je suis chaque jour les changements des cabinets dentaires dans le registre public des professionnels de "
-        f"santé (RPPS). Avant toute question, voici ce qu'il montre {p['zone']}, du {date_courte(p['du'])} au "
-        f"{date_courte(p['au'])} :\n\n" + "\n".join(f"- {x} ;" for x in _liste(p)).rstrip(" ;") + ".\n\n"
+        "Je prépare un service pour les laboratoires de prothèse dentaire : suivre, dans le registre public des "
+        "professionnels de santé (RPPS), les cabinets qui s'ouvrent, sont repris, déménagent ou ferment autour d'eux. "
+        "Avant de le lancer, je cherche quelques labos qui acceptent de juger le format sur leur propre zone.\n\n"
+        f"Voici ce que le registre montre {p['zone']}, du {date_courte(p['du'])} au {date_courte(p['au'])} :\n\n"
+        + "\n".join(f"- {x} ;" for x in _liste(p)).rstrip(" ;") + ".\n\n"
         + (f"Les communes où il s'est passé le plus de choses : {communes}.\n\n" if len(p["communes"]) >= 2 else "")
-        + "Si cela vous intéresse, répondez simplement « exemple » : je vous envoie le fichier de votre zone (une ligne "
-          "par changement, avec ce qu'on peut en faire et le téléphone quand il existe) et une fiche d'une page qui "
-          "dit d'où il vient et ce qu'il vaut, sans engagement.\n\n"
-          "Et si, après l'avoir regardé, 20 minutes d'échange vous semblent utiles, j'aimerais comprendre comment vous "
-          f"repérez aujourd'hui les nouveaux cabinets et les changements autour de vous.\n\n{REFUS}\n")
+        + "Si vous voulez bien regarder votre zone, répondez simplement « exemple » : je vous envoie le fichier (une "
+          "ligne par changement, avec ce qu'on peut en faire et le téléphone quand il existe) et une fiche d'une page "
+          "qui dit d'où il vient et ce qu'il vaut. C'est gratuit et sans engagement ; en échange, j'aimerais votre avis "
+          "franc, y compris sur le prix.\n\n"
+          "J'ai trouvé votre adresse sur [votre site / l'annuaire où elle figure].\n"
+          f"{STOP}\n\n" + _signature() + "\n")
 
 
 def message_envoi(p: dict) -> str:
     return (
+        "Objet : votre zone – le fichier et sa fiche\n\n"
         "Bonjour [Prénom],\n\n"
-        f"Comme promis, voici le fichier des changements {p['zone']} ({_n(p['lignes'])} lignes à regarder) et sa fiche "
-        "d'une page.\n\n"
+        f"Merci de votre réponse. Voici le fichier des changements {p['zone']} ({_n(p['lignes'])} lignes à regarder) "
+        "et sa fiche d'une page.\n\n"
         "La feuille « À faire » donne une ligne par changement, avec ce que vous pouvez en faire et le téléphone quand "
         "il existe, avec sa source. Je vous le dis d'emblée : seules les lignes « sûr » confirmées par le répertoire "
         "Sirene sont presque toujours justes ; une ligne « probable » est une piste, juste environ une fois sur deux. "
         "La fiche et la feuille « Guide » détaillent.\n\n"
+        f"{CONDITIONS}\n\n"
         "Trois questions, si vous avez deux minutes :\n"
         "1. Combien de ces lignes vous auraient servi ce mois-ci ?\n"
         "2. La part de lignes « sûr » vous suffit-elle pour appeler, ou faut-il plus de vérifications ?\n"
         "3. Le préféreriez-vous une fois, chaque mois, ou en alerte dès qu'un changement arrive ?\n\n"
-        f"Merci d'avance pour votre retour. {REFUS}\n")
+        "Je me permettrai de revenir vers vous dans une semaine pour en parler 20 minutes, si vous le voulez bien.\n\n"
+        f"Merci d'avance. {STOP}\n\n" + _signature() + "\n")
+
+
+def relance(p: dict) -> str:
+    prix = vendeur()["prix"]
+    return (
+        "Objet : votre avis sur le fichier de votre zone\n\n"
+        "Bonjour [Prénom],\n\n"
+        f"Il y a une semaine, je vous ai envoyé le fichier des changements {p['zone']}. Avez-vous pu le regarder ?\n\n"
+        "Auriez-vous 20 minutes cette semaine ou la suivante, au téléphone ? J'aimerais comprendre :\n"
+        "- ce que vous avez fait des lignes (appelé, gardé pour plus tard, ignoré) et pourquoi ;\n"
+        "- comment vous repérez aujourd'hui les nouveaux cabinets et les changements autour de vous ;\n"
+        f"- si un suivi de votre zone à {prix['abonnement']} € HT par mois (ou {prix['alerte_rapide']} € HT chaque "
+        "semaine ou dès qu'un changement arrive), sans engagement, vous paraît juste, trop cher, ou sans intérêt.\n\n"
+        "Donnez-moi deux ou trois créneaux, je m'adapte. Une réponse courte par courriel me va aussi.\n\n"
+        f"{STOP}\n\n" + _signature() + "\n")
 
 
 def fiche_html(p: dict) -> str:
@@ -104,6 +160,8 @@ def fiche_html(p: dict) -> str:
 
 def _lisezmoi(p: dict, fichiers: dict[str, str]) -> str:
     lignes = "".join(f"<tr><td><code>{escape(f)}</code></td><td>{escape(t)}</td></tr>" for f, t in fichiers.items())
+    faible = ("" if p["lignes"] >= MIN_LIGNES else f'<div class="alerte"><p><strong>Accroche faible :</strong> '
+              f'{_n(p["lignes"])} lignes seulement. Élargissez le rayon ou choisissez un autre labo.</p></div>')
     return f"""<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dossier de présentation – {escape(p['zone'])}</title>
@@ -111,22 +169,34 @@ def _lisezmoi(p: dict, fichiers: dict[str, str]) -> str:
 table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #bbb;padding:.4em .6em;text-align:left;vertical-align:top}}
 code{{background:#f1f1f1;padding:0 .25em}}.alerte{{background:#fff6d6;padding:.6em 1em;border-left:4px solid #c9a227}}</style></head><body>
 <h1>Dossier de présentation – {escape(p['zone'])}</h1>
-<p>Pour vous seul. Rien n'a été envoyé : tout se copie à la main.</p>
+<p>Pour vous seul. Rien n'a été envoyé : tout se copie à la main, depuis votre messagerie, en texte simple, sans pièce
+jointe ni suivi d'ouverture au premier courriel, quelques envois par jour.</p>
+{faible}
 <div class="alerte"><p><strong>Avant le premier envoi de l'exemple :</strong> il contient des noms et des téléphones de
 praticiens. L'envoyer à un labo est une réutilisation à faire valider par un avocat (dossier, section 3.14 ; numéros
 Ameli et question 27 bis). Le premier message, lui, ne contient que des comptes et des noms de communes.</p></div>
 <h2>Contenu</h2><table><tr><th>Fichier</th><th>À quoi il sert</th></tr>{lignes}</table>
 <h2>Dans quel ordre</h2>
-<ol><li>Envoyez <code>1-premier-message.txt</code> (remplacez [Prénom]). Il ne contient aucune donnée personnelle.</li>
+<ol><li>Envoyez <code>1-premier-message.txt</code> : la première ligne est l'objet ; remplacez [Prénom] et dites d'où
+vient l'adresse (site du labo, annuaire). Il ne contient aucune donnée personnelle. Notez l'envoi dans le suivi des
+conversations (page Prospects).</li>
 <li>Seulement si le labo répond « exemple » : envoyez <code>4-message-envoi.txt</code> avec la fiche PDF et l'exemple
 XLSX. Régénérez le dossier le jour même pour que l'exemple soit à jour.</li>
-<li>Notez sa réponse et ses trois réponses dans le suivi des conversations.</li></ol>
+<li>Une semaine après, sans nouvelles ou après ses réponses : envoyez <code>5-relance.txt</code> (une seule relance).
+Notez ses réponses, surtout celle sur le prix : c'est elle qui compte pour la décision (3 préventes sur 30
+conversations).</li>
+<li>Une réponse « STOP » ou un refus : ajoutez le labo à la liste d'opposition et ne le relancez plus. Sans réponse au
+premier courriel : une relance au plus.</li></ol>
 <h2>À vérifier avant d'envoyer</h2>
 <ul><li>Le labo est bien dans la zone choisie (rayon autour de sa commune).</li>
 <li>La liste d'opposition est à jour : l'exemple en retire les personnes opposées.</li>
+<li>L'exemple est la version client, profil Terrain : pas de numéro RPPS (contradiction avec la décision D6 non
+résolue). Ne le remplacez pas par le profil Complet.</li>
+<li>Votre nom, votre courriel et votre SIRET figurent en signature (<code>data/vendeur.toml</code>).</li>
 <li>Ouvrez l'exemple : « À faire » a {_n(p['lignes'])} lignes, dont {_n(p['sur'])} « sûr », et {_n(p['telephone'])}
 avec un téléphone (cabinet actuel ou ancien).</li></ul>
-<p>Régénérer : <code>uv run prospection presentation --commune CODE_INSEE --rayon KM</code>.</p>
+<p>Régénérer : <code>uv run prospection presentation --code-postal CP --rayon KM</code> (ou
+<code>--commune CODE_INSEE</code> quand le code postal couvre plusieurs communes).</p>
 </body></html>
 """
 
@@ -135,6 +205,8 @@ def preparer(code_commune: str, rayon_km: float, *, out_dir: Path | None = None)
     p = portrait(code_commune, rayon_km)
     if not p["lignes"]:
         raise ValueError(f"aucune ligne « À faire » dans {p['zone']} : rien à présenter")
+    if p["lignes"] < MIN_LIGNES:
+        log.warning("Accroche faible : %d lignes %s ; élargir le rayon ou choisir un autre labo", p["lignes"], p["zone"])
     dossier = out_dir or DATA_DIR / "out" / "presentation" / f"{date.today().isoformat()}-{code_commune}-{rayon_km:g}km"
     dossier.mkdir(parents=True, exist_ok=True)
     exemple = f"3-exemple-{code_commune}-{rayon_km:g}km.xlsx"
@@ -144,9 +216,11 @@ def preparer(code_commune: str, rayon_km: float, *, out_dir: Path | None = None)
     write_pdf(html, dossier / "2-fiche-mouvements.pdf")
     export_mouvements.exporter(p["config"], path=dossier / exemple)
     (dossier / "4-message-envoi.txt").write_text(message_envoi(p), encoding="utf-8")
+    (dossier / "5-relance.txt").write_text(relance(p), encoding="utf-8")
     fichiers = {"1-premier-message.txt": "premier contact : comptes et communes, aucune donnée personnelle",
                 "2-fiche-mouvements.pdf": "la fiche d'une page (aussi en .html)",
                 exemple: "l'exemple, version client (personnes opposées retirées)",
-                "4-message-envoi.txt": "accompagne la fiche et l'exemple, avec trois questions"}
+                "4-message-envoi.txt": "accompagne la fiche et l'exemple : conditions d'usage, trois questions",
+                "5-relance.txt": "une semaine après : 20 minutes d'échange et la question du prix"}
     (dossier / "LISEZMOI.html").write_text(_lisezmoi(p, fichiers), encoding="utf-8")
     return dossier

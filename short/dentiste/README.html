@@ -448,14 +448,22 @@ reliability level, <code>categories.JUSTESSE_MESUREE</code>)</td>
 </tr>
 <tr class="even">
 <td>Presentation for a lab</td>
-<td><code>uv run prospection presentation --commune 92050 --rayon 40</code></td>
+<td><code>uv run prospection presentation --code-postal 92000 --rayon 40</code>
+(or <code>--commune 92050</code> when the postal code covers several
+communes)</td>
 <td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>:
-a first message with counts and commune names only (asks to reply «
-exemple »), a one-page PDF sheet (contents, sources, measured accuracy,
-limits, launch price), the client export of the zone, the message sent
-with them (three questions) and a <code>LISEZMOI.html</code> for the
-author. Nothing is sent; the example holds names and phones: lawyer
-first</td>
+the first e-mail (subject line, says plainly it is a paid service being
+prepared and asks a few labs to judge the format on their zone; counts
+and commune names only over the archive’s period; asks to reply «
+exemple »; where the address was found; « STOP » to refuse; signature
+from <code>data/vendeur.toml</code>), a one-page PDF sheet (contents,
+sources, measured accuracy, limits, launch price), the client export of
+the zone (Terrain profile, no RPPS number), the message sent with them
+(conditions of use of the example, three questions), the follow-up a
+week later (20-minute call, price question) and a
+<code>LISEZMOI.html</code> for the author. Fewer than 8 rows: « weak
+hook » warning (widen the radius). Nothing is sent; the example holds
+names and phones: lawyer first</td>
 </tr>
 <tr class="odd">
 <td>File for a zone</td>
@@ -1389,7 +1397,18 @@ separated by « ; »; « Détail » keeps one row per practitioner),
 date; otherwise departures first) and <code>vocabulaire_simple</code>
 (<code>vocabulaire.py</code>: no RPPS / Sirene / CNAM / « extraction »
 in « À faire » actions and phone sources nor in the Lisez-moi; the Guide
-and Complet keep the acronyms). Actions are written from their parts
+and Complet keep the acronyms). <strong>Departure of a practice with
+several practitioners</strong> (18/12/2026): <code>detail</code> groups
+their outcomes (<code>mouvements.GROUPES_DEPART</code>: sets up
+elsewhere, practises elsewhere, becomes / stays salaried, practises
+otherwise, place not given, no longer practises; nearest first; town and
+distance only), e.g. « Le cabinet a quitté le RPPS (12 praticiens).
+Exercent ailleurs (4) : Dr … à Nice (9 km), … » instead of 12 sentences
+in a row; « Détail » has one row per practitioner (name, outcome with
+the full address, same <code>id_mouvement</code>; row field
+<code>_praticiens</code>, not in the API), in the same order; « À faire
+» keeps one row for the practice; the Lisez-moi counts movements and «
+Détail » rows. Actions are written from their parts
 (<code>_action</code> of each row,
 <code>mouvements.ecrire_action</code>) so that a grouped row or a
 plain-vocabulary profile rewrites them without touching a finished

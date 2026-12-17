@@ -463,14 +463,23 @@ chaque fiabilité, <code>categories.JUSTESSE_MESUREE</code>)</td>
 </tr>
 <tr class="even">
 <td>Présentation pour un labo</td>
-<td><code>uv run prospection presentation --commune 92050 --rayon 40</code></td>
+<td><code>uv run prospection presentation --code-postal 92000 --rayon 40</code>
+(ou <code>--commune 92050</code> quand le code postal couvre plusieurs
+communes)</td>
 <td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>
-: un premier message avec des comptes et des noms de communes seulement
-(il demande de répondre « exemple »), une fiche PDF d’une page (contenu,
+: le premier courriel (ligne d’objet ; dit franchement qu’il s’agit d’un
+service payant en préparation et demande à quelques labos de juger le
+format sur leur zone ; des comptes et des noms de communes seulement,
+sur la période de l’archive ; demande de répondre « exemple » ; d’où
+vient l’adresse ; « STOP » pour refuser ; signature tirée de
+<code>data/vendeur.toml</code>), une fiche PDF d’une page (contenu,
 sources, justesse mesurée, limites, prix de lancement), l’export client
-de la zone, le message qui les accompagne (trois questions) et un
-<code>LISEZMOI.html</code> pour l’auteur. Rien n’est envoyé ; l’exemple
-contient des noms et des téléphones : avocat d’abord</td>
+de la zone (profil Terrain, sans numéro RPPS), le message qui les
+accompagne (conditions d’usage de l’exemple, trois questions), la
+relance une semaine après (20 minutes d’échange, question du prix) et un
+<code>LISEZMOI.html</code> pour l’auteur. Moins de 8 lignes :
+avertissement « accroche faible » (élargir le rayon). Rien n’est envoyé
+; l’exemple contient des noms et des téléphones : avocat d’abord</td>
 </tr>
 <tr class="odd">
 <td>Fichier d’une zone</td>
@@ -1459,8 +1468,20 @@ praticiens listés, action écrite une fois au pluriel, tous les
 récente ; sinon les départs d’abord) et <code>vocabulaire_simple</code>
 (<code>vocabulaire.py</code> : ni RPPS, ni Sirene, ni CNAM, ni «
 extraction » dans les actions et les sources de numéro de « À faire » ni
-dans le Lisez-moi ; le Guide et Complet gardent les sigles). Les actions
-sont écrites à partir de leurs éléments (<code>_action</code> de chaque
+dans le Lisez-moi ; le Guide et Complet gardent les sigles).
+<strong>Départ d’un cabinet de plusieurs praticiens</strong>
+(18/12/2026) : <code>detail</code> groupe leurs devenirs
+(<code>mouvements.GROUPES_DEPART</code> : s’installe ailleurs, exerce
+ailleurs, devient ou reste salarié, exerce autrement, lieu non indiqué,
+n’exerce plus ; les plus proches d’abord ; la ville et la distance
+seulement), par exemple « Le cabinet a quitté le RPPS (12 praticiens).
+Exercent ailleurs (4) : Dr … à Nice (9 km), … » au lieu de 12 phrases à
+la suite ; « Détail » donne une ligne par praticien (nom, devenir avec
+l’adresse complète, même <code>id_mouvement</code> ; champ
+<code>_praticiens</code> de la ligne, absent de l’API), dans le même
+ordre ; « À faire » garde une ligne pour le cabinet ; le Lisez-moi
+compte les mouvements et les lignes de « Détail ». Les actions sont
+écrites à partir de leurs éléments (<code>_action</code> de chaque
 ligne, <code>mouvements.ecrire_action</code>), pour qu’une ligne
 regroupée ou un profil en vocabulaire simple les réécrive sans retoucher
 une phrase déjà faite.</p>
