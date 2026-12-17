@@ -24,3 +24,10 @@ def sans_cache_sirene(monkeypatch):
     """Le cache Sirene réel ne doit pas changer un test ; ``tests/test_sirene.py`` pose le sien."""
     from prospection import sirene
     monkeypatch.setattr(sirene, "etablissement", lambda siret: None)
+
+
+@pytest.fixture(autouse=True)
+def sans_ameli_controle(monkeypatch):
+    """Le contrôle des numéros (``controle_tel``) ne lit jamais l'archive Ameli réelle ; un test pose ses fiches."""
+    from prospection import controle_tel
+    monkeypatch.setattr(controle_tel, "dernier_ameli", lambda: None)

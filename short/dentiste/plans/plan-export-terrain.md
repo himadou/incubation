@@ -114,6 +114,15 @@ d'une ligne regroupée ou d'un profil sans retoucher une phrase déjà écrite.
 
 ### Lot 3 — Contrôle des numéros (§ 3)
 
+**Fait le 17/12/2026.** Table des indicatifs mesurée sur nos propres numéros (registre + dernier fichier Ameli, un
+numéro compté une fois par département) ; seuils 30 numéros / 10 % / voisins à moins de 100 km (hypothèses). Mise en
+garde courte écrite dans l'action à côté du numéro. France, 241 lignes de « À faire » (112 avec numéro) : 6 portables,
+5 numéros partagés, 2 indicatifs d'une autre région (CDS Vauban 04 42 dans le 06, un cabinet 04 42 dans le 74) ;
+anciens cabinets : 7 partagés, 6 portables, 1 indicatif. Critère 6 tenu (Vauban : « indicatif d'une autre région : peut-
+être un standard de groupe, à vérifier »), critère 9 : le portable de l'ancien cabinet du Dr Gestin est signalé dans
+`telephone_ancien_cabinet_info` (« Détail ») et n'est de toute façon pas montré dans « À faire ». Désaccord registre /
+Ameli : 0 cas sur les lignes actuelles (règle testée sur cas fictifs).
+
 Nouveau module `controle_tel.py`, lu dans `mouvements.lister` pour `telephone` et `telephone_ancien_cabinet` ; résultat
 dans `telephone_info` et un nouveau champ `telephone_ancien_cabinet_info`. Signale seulement ; ne modifie ni le numéro
 ni la fiabilité.

@@ -1364,6 +1364,28 @@ and Complet keep the acronyms). Actions are written from their parts
 <code>mouvements.ecrire_action</code>) so that a grouped row or a
 plain-vocabulary profile rewrites them without touching a finished
 sentence.</p>
+<p><strong>Phone checks</strong> (plan lot 3, 17/12/2026,
+<code>controle_tel.py</code>, switch
+<code>mouvements.CONTROLE_TELEPHONES</code>). A doubtful number is
+flagged, never removed or corrected, and the movement’s reliability does
+not change. Messages in <code>telephone_info</code> (and
+<code>telephone_ancien_cabinet_info</code> for the old practice’s
+number), with a short warning next to the number in the action: invalid
+format (the registry value is quoted, the number is not delivered);
+landline prefix from another region (the first 4 digits compared with
+the départements where that prefix is <strong>measured</strong> among
+dental practices of the registry and of the latest Ameli file: at least
+30 numbers and less than 10 % in the practice’s département or a
+neighbour within 100 km, hypotheses; a dispersed prefix such as « 04 87
+» gives no opinion; the ARCEP table was not checked); number shared with
+practices at other addresses with no practitioner in common; mobile
+given as a practice number; for a registry number, Ameli gives the
+practitioner another number at the same address (homonyms excluded).
+Over France (17/12/2026, 241 « À faire » rows, 112 with a number): 6
+mobiles, 5 shared, 2 other-region prefixes (04 42 in 06 and in 74).
+Lisez-moi row « Contrôle des numéros ». Tests never read the real Ameli
+archive (<code>controle_tel.dernier_ameli</code> emptied in
+<code>tests/conftest.py</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),

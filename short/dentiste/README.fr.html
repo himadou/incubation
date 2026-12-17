@@ -1430,6 +1430,29 @@ sont écrites à partir de leurs éléments (<code>_action</code> de chaque
 ligne, <code>mouvements.ecrire_action</code>), pour qu’une ligne
 regroupée ou un profil en vocabulaire simple les réécrive sans retoucher
 une phrase déjà faite.</p>
+<p><strong>Contrôle des numéros</strong> (lot 3 du plan, 17/12/2026,
+<code>controle_tel.py</code>, interrupteur
+<code>mouvements.CONTROLE_TELEPHONES</code>). Un numéro douteux est
+signalé, jamais retiré ni corrigé, et la fiabilité du mouvement ne
+change pas. Messages dans <code>telephone_info</code> (et
+<code>telephone_ancien_cabinet_info</code> pour le numéro de l’ancien
+cabinet), avec une mise en garde courte à côté du numéro dans l’action :
+format invalide (la valeur du registre est citée, le numéro n’est pas
+livré) ; indicatif fixe d’une autre région (les 4 premiers chiffres
+comparés aux départements où ce préfixe est <strong>mesuré</strong>
+parmi les cabinets dentaires du registre et du dernier fichier Ameli :
+au moins 30 numéros et moins de 10 % dans le département du cabinet ou
+un voisin à moins de 100 km, hypothèses ; un préfixe dispersé comme « 04
+87 » ne donne aucun avis ; la table de l’ARCEP n’a pas été vérifiée) ;
+numéro partagé avec des cabinets d’autres adresses sans praticien commun
+; portable donné comme numéro de cabinet ; pour un numéro du registre,
+Ameli donne au praticien un autre numéro à la même adresse (homonymes
+exclus). Sur la France (17/12/2026, 241 lignes de « À faire », 112 avec
+un numéro) : 6 portables, 5 partagés, 2 indicatifs d’une autre région
+(04 42 dans le 06 et le 74). Ligne « Contrôle des numéros » du
+Lisez-moi. Les tests ne lisent jamais l’archive Ameli réelle
+(<code>controle_tel.dernier_ameli</code> vidé dans
+<code>tests/conftest.py</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 
 import duckdb
 import pytest
@@ -220,14 +221,14 @@ def test_feuille_a_faire(env):
     entetes, *lignes = list(ws.iter_rows(values_only=True))
     assert entetes == ("date", "evenement", "evenement_court", "praticien", "raison_sociale", "adresse", "commune", "distance_km",
                        "telephone", "telephone_source", "telephone_info", "telephone_ancien_cabinet",
-                       "telephone_ancien_cabinet_source", "action", "votre client ?", "fiabilite", "contacté le",
-                       "résultat", "id_mouvement")
+                       "telephone_ancien_cabinet_source", "telephone_ancien_cabinet_info", "action", "votre client ?",
+                       "fiabilite", "contacté le", "résultat", "id_mouvement")
     phrases = [l[1] for l in lignes]
     assert phrases[0].startswith("Départ, hors zone. Dr Bruno DE LA TOUR") and len(lignes) == 3
     assert all(p.startswith("Déménagement. ") for p in phrases[1:]) and not any("Contact" in p for p in phrases)
-    assert all(l[14] is l[16] is l[17] is None for l in lignes)
-    assert ws.column_dimensions["S"].hidden and not ws.column_dimensions["R"].hidden
-    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"O2", "R2"}
+    assert all(l[15] is l[17] is l[18] is None for l in lignes)
+    assert ws.column_dimensions["T"].hidden and not ws.column_dimensions["S"].hidden
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"P2", "S2"}
     ids = {l[-1] for l in wb["Détail"].iter_rows(min_row=2, values_only=True)}
     assert {l[-1] for l in lignes} < ids                                         # mêmes identifiants dans les deux feuilles
 
@@ -758,3 +759,65 @@ def test_vocabulaire_simple():
     assert v.source("Annuaire santé Ameli (CNAM) – extraction du 14/12/2026 – règle : seul fixe") == \
         "annuaire santé de l'Assurance maladie – liste du 14/12/2026"
     assert v.source("RPPS") == "registre public des professionnels de santé"
+
+
+# --- plan export terrain, lot 3 : contrôle des numéros -------------------------------------------------------------
+
+def _controle(**kw) -> "controle_tel.Controle":
+    from prospection import controle_tel
+    base = dict(prefixes={"0442": Counter({"13": 50, "06": 1}), "0487": Counter({"06": 20, "13": 15, "69": 10})},
+                voisins={"06": {"06", "83", "04"}, "13": {"13", "84", "83"}}, numeros={}, ameli={})
+    return controle_tel.Controle(**{**base, **kw})
+
+
+def test_controle_indicatif_mesure():
+    """§ 3 : un préfixe concentré ailleurs alerte ; un préfixe dispersé ou trop rare ne dit rien (D5)."""
+    from prospection import controle_tel
+    c = _controle()
+    cannes = {"code_postal": "06400", "adresse": "1 rue A"}
+    assert c.alertes("04 42 45 06 06", cannes) == [controle_tel.INDICATIF]
+    assert c.alertes("04 42 45 06 06", {"code_postal": "13100", "adresse": "1 rue A"}) == []
+    assert c.alertes("04 87 83 03 02", cannes) == []                              # dispersé : aucun avis
+    assert c.alertes("04 93 00 00 00", cannes) == []                              # préfixe non mesuré
+    assert controle_tel.Controle.court(c.alertes("04 42 45 06 06", cannes)) == "indicatif d'une autre région, à vérifier"
+
+
+def test_controle_partage_portable_format_ameli():
+    from prospection import controle_tel
+    c = _controle(numeros={"0493000000": [("1RUEA|06400", frozenset({"P1"})), ("2RUEB|06400", frozenset({"P2"})),
+                                          ("3RUEC|06400", frozenset({"P1"}))]},
+                  ameli={("ANNELISEDURAND", "06400"): [("1 RUE A", "0493111111")]})
+    ici = {"code_postal": "06400", "adresse": "1 rue A", "rpps_praticiens": ["P1"]}
+    # 3 rue C : même praticien, pas un autre cabinet ; 1 rue A : soi-même
+    assert c.alertes("04 93 00 00 00", ici) == ["numéro partagé avec 1 autre cabinet"]
+    assert c.alertes("06 12 34 56 78", ici) == [controle_tel.PORTABLE]
+    assert c.alertes(None, ici, brut="+33 12") == ["format invalide (+33 12)"]
+    assert c.alertes(None, ici) == []
+    assert c.alertes("04 93 22 22 22", ici, nom="Dr Anne-Lise DURAND", du_registre=True) == [
+        "l'annuaire santé Ameli donne le 04 93 11 11 11 ; numéro utilisé : registre"]
+    assert c.alertes("04 93 11 11 11", ici, nom="Dr Anne-Lise DURAND", du_registre=True) == []
+    assert c.alertes("04 93 22 22 22", ici, nom="Dr Anne-Lise DURAND") == []      # numéro complété : déjà Ameli
+    assert _controle(ameli=c.ameli, homonymes=frozenset({"ANNELISEDURAND"})).alertes(
+        "04 93 22 22 22", ici, nom="Dr Anne-Lise DURAND", du_registre=True) == []
+
+
+def test_numero_partage_signale_dans_l_export(tmp_path, monkeypatch):
+    """Le numéro signalé reste livré ; l'alerte est dans « Info numéro » et, courte, dans l'action ; la fiabilité du
+    mouvement ne change pas."""
+    def tel(c, n):
+        return (*c[:5], n, *c[6:])
+    avant = [C(10, "11 rue Stable", [10], {4: "L"}), *AVANT, tel(C(85, "8 rue Z", [11]), "0233000021")]
+    apres = [*APRES, tel(C(85, "8 rue Z", [11]), "0233000021")]
+    batir(tmp_path, monkeypatch, {j: avant if i == 0 else apres for i, j in enumerate(JOURS)})
+    monkeypatch.setattr(mouvements, "CONTROLE_TELEPHONES", False)
+    sans = par_nom(mouvements.lister())
+    assert not sans["Dr Denis ROUX"][0]["telephone_info"]
+    monkeypatch.setattr(mouvements, "CONTROLE_TELEPHONES", True)
+    denis = par_nom(mouvements.lister())["Dr Denis ROUX"][0]                       # cabinet 21 : 02 33 00 00 21
+    assert denis["telephone"] == "02 33 00 00 21" and "numéro partagé avec 1 autre cabinet" in denis["telephone_info"]
+    assert "au 02 33 00 00 21 (numéro partagé avec d'autres cabinets, à vérifier)" in denis["action"]
+    assert denis["fiabilite"] == sans["Dr Denis ROUX"][0]["fiabilite"]
+    a_faire, _, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40)))
+    ligne = next(x for x in a_faire if x["Praticien"] == "Dr Denis ROUX")
+    assert ligne["Téléphone"] == "02 33 00 00 21" and "partagé" in ligne["Info téléphone"]
+    assert "jamais retiré ni corrigé" in garde["Contrôle des numéros"]

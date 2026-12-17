@@ -57,6 +57,15 @@ _TEL_SOURCE = ("D'où vient le numéro : le registre public des professionnels d
 _ANCIEN_TEL = ("Numéro de l'ancien cabinet : le dernier inscrit au registre, sinon un numéro complété (annuaire santé "
                "Ameli, vérification manuelle)[ ; <telephone_ancien_cabinet_source> dit d'où il vient].")
 _ANCIEN_SOURCE = "D'où vient le numéro de l'ancien cabinet : « RPPS », sinon la source et sa date."
+# plan export terrain, lot 3 (controle_tel.py) : un signal, jamais une correction
+_TEL_INFO = ("Pourquoi le numéro manque, ou ce qui le rend douteux : format invalide, indicatif d'une autre région, numéro "
+             "partagé avec d'autres cabinets, portable, autre numéro dans l'annuaire santé Ameli. Un signal à vérifier, "
+             "jamais une correction.")
+_ANCIEN_INFO = "Ce qui rend douteux le numéro de l'ancien cabinet (mêmes contrôles que pour le numéro du cabinet)."
+CONTROLE_NUMEROS = ("Les numéros sont contrôlés (format, indicatif comparé aux départements où il est utilisé par les "
+                    "cabinets dentaires, numéro partagé avec d'autres cabinets, portable, désaccord avec l'annuaire santé "
+                    "Ameli) : un numéro douteux est signalé, jamais retiré ni corrigé. Aucun contrôle automatique ne "
+                    "garantit que le numéro répond ni que c'est le bon cabinet.")
 _DISTANCE = ("À vol d'oiseau, entre centres de communes, jusqu'à l'adresse actuelle. Commune inconnue : jusqu'au centre du "
              "code postal, donc approximative.")
 # dossier § 3.4, point 2 : 7 sociétés, de 2 semaines à 5 mois entre l'Insee et le registre (pas une mesure)
@@ -83,9 +92,10 @@ A_FAIRE = (
     Colonne("distance_km", "distance_km", _DISTANCE, largeur=12, zone=True),
     Colonne("telephone", "telephone", _TELEPHONE, largeur=16),
     Colonne("telephone_source", "telephone_source", _TEL_SOURCE, largeur=24),
-    Colonne("telephone_info", "telephone_info", "Pourquoi le numéro manque.", largeur=20),
+    Colonne("telephone_info", "telephone_info", _TEL_INFO, largeur=24),
     Colonne("telephone_ancien_cabinet", "telephone_ancien_cabinet", _ANCIEN_TEL, largeur=18),
     Colonne("telephone_ancien_cabinet_source", "telephone_ancien_cabinet_source", _ANCIEN_SOURCE, largeur=24),
+    Colonne("telephone_ancien_cabinet_info", "telephone_ancien_cabinet_info", _ANCIEN_INFO, largeur=24),
     Colonne("action", "action", "Ce que vous pouvez faire pour cette ligne, selon que le cabinet est votre client ou non.",
             largeur=58),
     Colonne("votre_client", None, "À remplir par vous : le fichier ne sait pas qui sont vos clients.", "votre client ?", 14,
@@ -122,11 +132,12 @@ DETAIL = (
                                       "adresse est dans la zone.", zone=True),
     Colonne("telephone", "telephone", _TELEPHONE, largeur=16),
     Colonne("telephone_source", "telephone_source", _TEL_SOURCE, largeur=30),
-    Colonne("telephone_info", "telephone_info", largeur=22),
+    Colonne("telephone_info", "telephone_info", _TEL_INFO, largeur=24),
     Colonne("ancien_cabinet", "ancien_cabinet", "Cabinet où le praticien exerçait avant ce changement, avec son adresse.",
             largeur=45),
     Colonne("telephone_ancien_cabinet", "telephone_ancien_cabinet", _ANCIEN_TEL, largeur=20),
     Colonne("telephone_ancien_cabinet_source", "telephone_ancien_cabinet_source", _ANCIEN_SOURCE, largeur=30),
+    Colonne("telephone_ancien_cabinet_info", "telephone_ancien_cabinet_info", _ANCIEN_INFO, largeur=24),
     Colonne("fiabilite", "fiabilite_libelle", _FIABILITE, obligatoire=True),
     Colonne("detail", "detail", "Ce que montre le registre, en clair.", largeur=60),
     Colonne("nb_evenements_lieu", "nb_evenements_lieu", "Mouvements de la même commune (sinon du même code postal) dans ce "
@@ -453,13 +464,20 @@ def _lignes_a_faire(lignes: list[dict], profil: Profil, cols: list[Livree]) -> l
         x = {**m, "phrase": _phrase(m), "qui": m["praticien"] or m["raison_sociale"] or m["enseigne"]}
         if m["telephone"] or not m["telephone_ancien_utile"]:
             x["telephone_ancien_cabinet"] = x["telephone_ancien_cabinet_source"] = None
-        elif m["telephone_ancien_cabinet"] and "telephone_ancien_cabinet_source" not in codes:
-            # la source affichée est celle du numéro montré : celui de l'ancien cabinet
-            x["telephone_source"] = f"ancien cabinet : {m['telephone_ancien_cabinet_source']}"
+            x["telephone_ancien_cabinet_info"] = None
+        elif m["telephone_ancien_cabinet"]:
+            # la source et les alertes affichées sont celles du numéro montré : celui de l'ancien cabinet
+            if "telephone_ancien_cabinet_source" not in codes:
+                x["telephone_source"] = f"ancien cabinet : {m['telephone_ancien_cabinet_source']}"
+            if "telephone_ancien_cabinet_info" not in codes and m["telephone_ancien_cabinet_info"]:
+                x["telephone_info"] = " ; ".join(v for v in (m["telephone_info"],
+                                                             f"ancien cabinet : {m['telephone_ancien_cabinet_info']}") if v)
         if profil.vocabulaire_simple:
             x["action"] = mouvements.ecrire_action(m["_action"], simple=True)
             x["telephone_source"] = vocabulaire.source(x["telephone_source"])
             x["telephone_ancien_cabinet_source"] = vocabulaire.source(x["telephone_ancien_cabinet_source"])
+            x["telephone_info"] = vocabulaire.simple(x["telephone_info"])
+            x["telephone_ancien_cabinet_info"] = vocabulaire.simple(x["telephone_ancien_cabinet_info"])
         out.append(x)
     if profil.regrouper:
         out = _regrouper(out, profil.vocabulaire_simple)
@@ -606,6 +624,7 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
                     "en santé" + (f" ; dernière extraction utilisée : {date_courte(p2)}." if p2 else "."))
                    + " Il ne donne jamais la raison d'un changement."),
         ("Justesse mesurée", texte(categories.justesse_mesuree(libelles))),
+        ("Contrôle des numéros", texte(CONTROLE_NUMEROS)),
         *([("Téléphones complétés", f"{len(completes)} numéro(s) absent(s) du registre, repris de : "
                                     + ", ".join(sorted({texte(s.split(' – ')[0]) for s in completes})) + ".")]
           if completes else []),

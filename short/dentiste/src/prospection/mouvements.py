@@ -43,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, ban, categories, geo, historique, opposition, recoupement, sirene, telephones, vocabulaire
+from . import adresses, ban, categories, controle_tel, geo, historique, opposition, recoupement, sirene, telephones, vocabulaire
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -52,6 +52,7 @@ log = logging.getLogger(__name__)
 
 SIRENE = True                  # confirmation par Sirene (``sirene.py``), cache seulement
 TELEPHONES_COMPLETES = True    # C4 : numéros de la correction gratuite quand le RPPS n'en a pas (``telephones.py``)
+CONTROLE_TELEPHONES = True     # plan export terrain, lot 3 : numéros douteux signalés (``controle_tel.py``)
 VERSIONS = ("client", "interne")
 TRIS = ("date", "lieu", "depart")
 # « départs d'abord » (décision D3) : ne pas perdre un client sans le voir venir
@@ -562,14 +563,18 @@ def ecrire_action(p: dict, *, noms: list[str] | None = None, simple: bool = Fals
     au = f"au {adresse}" if adresse[:1].isdigit() else f"à l'adresse {adresse}"
     passer = f"passer {au}" + (f", demander {_ou(les)}" if les else f" ({rs})" if rs else "")
     son, ses = ("leur", "leurs") if len(noms) > 1 else ("son", "ses")
+    def numero(tel: str, alerte: str | None) -> str:
+        return f"{tel} ({alerte})" if alerte else tel
     if p["tel"]:
-        joindre = (f"appeler {les[0]} au {p['tel']}" if len(les) == 1 else
-                   f"appeler {rs or 'le cabinet'} au {p['tel']}" + (f", demander {_ou(les)}" if les else ""))
+        tel = numero(p["tel"], p.get("tel_alerte"))
+        joindre = (f"appeler {les[0]} au {tel}" if len(les) == 1 else
+                   f"appeler {rs or 'le cabinet'} au {tel}" + (f", demander {_ou(les)}" if les else ""))
     elif a := p["ancien"]:
+        tel = numero(a["tel"], a.get("alerte"))
         joindre = {
-            "demenage": f"essayer l'ancien numéro ({a['tel']}) ou {passer}",
-            "principal": f"appeler {son} cabinet principal ({a['cabinet']}) au {a['tel']}, ou {passer}",
-        }.get(a["role"], f"appeler {son} ancien cabinet ({a['cabinet']}) au {a['tel']} pour avoir {ses} nouvelles "
+            "demenage": f"essayer l'ancien numéro ({tel}) ou {passer}",
+            "principal": f"appeler {son} cabinet principal ({a['cabinet']}) au {tel}, ou {passer}",
+        }.get(a["role"], f"appeler {son} ancien cabinet ({a['cabinet']}) au {tel} pour avoir {ses} nouvelles "
                          f"coordonnées (pas encore de numéro pour le nouveau cabinet), ou {passer}")
     else:
         joindre = passer
@@ -660,6 +665,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     homonymes = recoupement.homonymes() if am else frozenset()
     # téléphones de la correction gratuite (C4) : Ameli, même site, vérification manuelle ; les deux versions
     completes = telephones.livres() if TELEPHONES_COMPLETES else {}
+    ctl = controle_tel.construire(structures) if CONTROLE_TELEPHONES else None
     sirets_retrouves = telephones.sirets() if SIRENE else {}
 
     def ancien_tel(m: _Mouvement) -> tuple[str | None, str | None]:
@@ -775,8 +781,10 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             return next(iter((*dv.connues, *dv.salaries)), None)
         return None
 
-    def elements(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, douteuse: bool, oppose: bool) -> dict:
-        """Ce qu'il faut pour écrire l'action d'une ligne (``ecrire_action``)."""
+    def elements(m: _Mouvement, adresse: str, tel: str | None, entrant: bool, douteuse: bool, oppose: bool,
+                 alerte: str | None = None, alerte_ancien: str | None = None) -> dict:
+        """Ce qu'il faut pour écrire l'action d'une ligne (``ecrire_action``) ; ``alerte`` : mise en garde sur le numéro
+        (``controle_tel``), écrite à côté de lui."""
         nom = noms.get(m.rpps or "")
         rs = _propre(m.ici["raison_sociale"] or m.ici["enseigne"])
         ancien = None
@@ -784,7 +792,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         if not tel and tel_ancien and ancien_utile(m) and m.categorie != "depart":
             role = ("demenage" if m.sous_type == "demenage" else "principal" if m.sous_type == "deuxieme_site"
                     else "ancien")
-            ancien = {"tel": tel_ancien, "role": role,
+            ancien = {"tel": tel_ancien, "role": role, "alerte": alerte_ancien,
                       "cabinet": _propre(m.avant["raison_sociale"] or m.avant["enseigne"]) or ville(m.avant)}
         destination = successeur = hors = ""
         dest = destination_de(m)
@@ -799,7 +807,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
         if cas == "suivi" and zone and dest and (d := distance(dest)) and d[0] > zone.rayon_km:
             cas, hors = "suivi_hors_zone", f"{ville(dest)}, {round(d[0])} km"
         return {"oppose": oppose, "cas": cas, "douteuse": douteuse, "adresse": adresse, "noms": [nom] if nom else [],
-                "rs": rs, "tel": tel, "ancien": ancien, "destination": destination, "successeur": successeur,
+                "rs": rs, "tel": tel, "tel_alerte": alerte, "ancien": ancien, "destination": destination, "successeur": successeur,
                 "hors_zone": hors}
 
     def court(m: _Mouvement, entrant: bool, douteuse: bool, sv) -> tuple[str, str]:
@@ -920,6 +928,11 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             info = ("en déménagement" if m.sous_type in ("demenage", "hors_zone") or m.ici["id_structure"] in demenagent else
                     "nouveau cabinet, numéro pas encore connu" if m.categorie == "installation"
                     or m.sous_type == "deuxieme_site" else "non renseigné")
+        # lot 3 : numéros douteux signalés, jamais retirés ; la fiabilité du mouvement ne change pas
+        alertes = ctl.alertes(tel, m.ici, brut=None if tel else m.ici["telephone_rpps"], nom=noms.get(m.rpps or ""),
+                              du_registre=tel_source == telephones.SOURCE_RPPS) if ctl else []
+        alertes_ancien = ctl.alertes(tel_ancien, m.avant) if ctl and tel_ancien else []
+        info = " ; ".join(x for x in (info, *alertes) if x) or None
         # stable : le premier événement publié du mouvement ; ce qui le complète ensuite ne le change pas
         premier = min(m.evs, key=lambda x: (x["jour"], x["id_structure"]))
         cle = "|".join((m.rpps or premier["type"], premier["id_structure"], str(premier["jour"])))
@@ -949,7 +962,10 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "telephone_ancien_cabinet": tel_ancien, "telephone_ancien_cabinet_source": tel_ancien_source,
             "detail": detail(m, ici, entrant, douteuse) + (f" ; Sirene : {sv.texte}" if sv else "")
             + (f" ; Ameli : {av.texte}" if av else ""),
-            "action": ecrire_action(parts := elements(m, ici["adresse"], tel, entrant, douteuse, oppose)),
+            "action": ecrire_action(parts := elements(m, ici["adresse"], tel, entrant, douteuse, oppose,
+                                                      controle_tel.Controle.court(alertes),
+                                                      controle_tel.Controle.court(alertes_ancien))),
+            "telephone_ancien_cabinet_info": " ; ".join(alertes_ancien) or None,
             "_action": parts, "telephone_ancien_utile": ancien_utile(m),
             **dict(zip(("evenement_court", "evenement_base"), court(m, entrant, douteuse, sv))),
             "opposition": oppose, "rpps": m.rpps, "regle_classement": m.regle,
