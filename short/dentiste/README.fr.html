@@ -455,7 +455,8 @@ toutes les sorties.</p>
 <td>Mouvements autour d’un labo</td>
 <td><code>uv run prospection historique-export --commune 61006 --rayon 40</code>
 (aussi <code>--france</code>, <code>--du</code>,
-<code>--version interne</code>, <code>--colonnes-detail a,b</code>)</td>
+<code>--version interne</code>, <code>--profil NOM</code>,
+<code>--colonnes-detail a,b</code>)</td>
 <td><code>data/out/historique/</code> : XLSX (feuilles À faire, Détail,
 Guide, Lisez-moi ; Guide et Lisez-moi donnent la justesse mesurée de
 chaque fiabilité, <code>categories.JUSTESSE_MESUREE</code>)</td>
@@ -1365,29 +1366,56 @@ filtres, nombre de lignes, source, rappel sur la prospection, colonnes
 livrées.</li>
 </ul>
 <p>Réglages (<code>ConfigExport</code>, les mêmes partout) : période
-(tout par défaut), feuilles « À faire » et « Guide », colonnes de chaque
-feuille. La page garde les derniers réglages dans le navigateur. Deux
-versions : <strong>client</strong> (par défaut), sans les personnes
-opposées, colonnes habituelles par défaut ; <strong>interne</strong>,
-toutes les lignes et par défaut toutes les colonnes, à ne pas
-transmettre. Depuis le 15/12/2026 (décision de l’auteur, pour tester le
-format avant l’avocat), <strong>toutes les colonnes peuvent être
-choisies dans les deux versions</strong>, numéro RPPS et
-<code>opposition</code> compris (jamais par défaut en version client) ;
-une colonne inconnue est refusée (422). <code>fiabilite</code> est
-toujours livrée, comme <code>id_mouvement</code>, dans une colonne
-masquée : chaque export est un nouveau fichier, aux colonnes de suivi
-vides, et cet identifiant permet de retrouver une ligne d’un fichier à
-l’autre.</p>
+(tout par défaut), feuilles « À faire » et « Guide », <strong>profil
+d’export</strong>. La page garde les derniers réglages dans le
+navigateur. Deux versions : <strong>client</strong> (par défaut), sans
+les personnes opposées ; <strong>interne</strong>, toutes les lignes
+(une colonne <code>opposition</code> est toujours ajoutée à « Détail »),
+à ne pas transmettre.</p>
+<p><strong>Profils d’export</strong>
+(<code>plans/plan-export-terrain.md</code>, lot 1, 17/12/2026) : un
+profil donne, pour « À faire » et « Détail », les colonnes livrées, leur
+ordre et leur libellé affiché, et dit si le « Guide » est inclus (le «
+Lisez-moi » l’est toujours). Deux profils intégrés, en lecture seule :
+<strong>Terrain</strong> (défaut de la version client : une ligne se lit
+dans l’ordre des questions du prospecteur, commune et distance d’abord,
+puis événement, praticien, colonnes de suivi, téléphone… ; une commune
+inconnue s’affiche « 06800 (plusieurs communes) ») et
+<strong>Complet</strong> (défaut de la version interne : toutes les
+colonnes, dans l’ordre des tableaux, sous leur nom technique, stable
+pour un import dans un CRM ; en version client sans numéro RPPS ni
+<code>opposition</code> en attendant la décision D7). Les autres profils
+se créent en dupliquant (« Dupliquer et modifier » dans la fenêtre
+d’export : retirer, ajouter, réordonner, renommer des colonnes) et sont
+enregistrés dans la base (table <code>profil_export</code>,
+<code>profils.py</code>) ; une colonne ajoutée plus tard à l’outil
+n’entre jamais dans un profil enregistré, une colonne retirée de l’outil
+est ôtée à la lecture et signalée (<code>avertissements</code>).
+Obligatoires dans tout profil : <code>id_mouvement</code> (masquée :
+chaque export est un nouveau fichier, aux colonnes de suivi vides, et
+cet identifiant permet de retrouver une ligne d’un fichier à l’autre),
+<code>fiabilite</code> et, dans « À faire », les trois colonnes de
+suivi. Le « Lisez-moi » ne décrit que les colonnes livrées, sous leur
+libellé, et aucun texte (Lisez-moi, Guide) ne renvoie à une colonne non
+livrée (<code>renvois.py</code> : marques <code>&lt;code&gt;</code> et
+<code>[avec|sans]</code> dans les textes). Depuis le 15/12/2026
+(décision de l’auteur, pour tester le format avant l’avocat), toutes les
+colonnes peuvent être choisies dans les deux versions ; une colonne ou
+un profil inconnus sont refusés (422).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code
 INSEE), <code>rayon_km</code>, <code>administratif</code> ;
 <code>tri</code> accepte aussi <code>depart</code> (départs d’abord) ;
-l’export prend aussi <code>version</code>, <code>a_faire</code>,
-<code>guide</code>, <code>colonnes_a_faire</code>,
-<code>colonnes_detail</code> (liste dans
-<code>GET /v1/referentiels</code> → <code>export_mouvements</code>).</p>
+l’export prend aussi <code>version</code>, <code>profil</code>,
+<code>a_faire</code>, <code>guide</code>, et
+<code>colonnes_a_faire</code> / <code>colonnes_detail</code> (noms
+techniques, à la place des colonnes du profil ; liste dans
+<code>GET /v1/referentiels</code> → <code>export_mouvements</code>).
+Profils : <code>GET /v1/profils-export/mouvements</code>
+(<code>version</code>), <code>POST</code> (201 ; nom pris ou profil
+intégré : 409), <code>PUT /v1/profils-export/mouvements/{nom}</code>,
+<code>DELETE</code> (intégrés : 409).</p>
 <h2 id="ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire
 un événement de l’historique</h2>
 <p>Le RPPS ne dit jamais <em>pourquoi</em> quelque chose a changé : un

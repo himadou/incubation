@@ -329,7 +329,7 @@ def cmd_openapi(args: argparse.Namespace) -> int:
 def cmd_historique_export(args: argparse.Namespace) -> int:
     from pydantic import ValidationError
 
-    from . import DATA_DIR, export_mouvements, store
+    from . import DATA_DIR, export_mouvements, profils, store
 
     def liste(x: str | None) -> list[str] | None:
         return [v.strip() for v in x.split(",") if v.strip()] if x is not None else None
@@ -339,16 +339,19 @@ def cmd_historique_export(args: argparse.Namespace) -> int:
             version=args.version, code_commune=None if args.france else args.commune, rayon_km=args.rayon, du=args.du,
             au=args.au, departement=liste(args.depts), categorie=liste(args.evenements), sous_type=liste(args.sous_types),
             administratif=args.administratif, a_faire=not args.sans_a_faire, guide=not args.sans_guide,
-            colonnes_a_faire=liste(args.colonnes_a_faire), colonnes_detail=liste(args.colonnes_detail))
+            profil=args.profil, colonnes_a_faire=liste(args.colonnes_a_faire), colonnes_detail=liste(args.colonnes_detail))
     except ValidationError as exc:
         raise ValueError(" ; ".join(f"{'.'.join(map(str, e['loc']))} {e['msg']}".strip() for e in exc.errors())) from exc
     # les oppositions saisies dans l'interface sont dans la base : sans elles, une personne opposée serait livrée
     con = store.connect()
     try:
         base = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base-cli.csv")
+        profil = profils.trouver(con, config.nom_profil, version=config.version)
+    except profils.ProfilInconnu as exc:
+        raise ValueError(str(exc)) from exc
     finally:
         con.close()
-    log.info("Export de l'historique : %s", export_mouvements.exporter(config, oppositions=[base]))
+    log.info("Export de l'historique : %s", export_mouvements.exporter(config, profil=profil, oppositions=[base]))
     return 0
 
 
@@ -506,8 +509,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--administratif", action="store_true", help="garder les changements d'écriture du RPPS")
     p.add_argument("--sans-a-faire", action="store_true", help="sans la feuille « À faire »")
     p.add_argument("--sans-guide", action="store_true", help="sans la feuille « Guide »")
-    p.add_argument("--colonnes-a-faire", help="version client : colonnes de « À faire », séparées par des virgules")
-    p.add_argument("--colonnes-detail", help="version client : colonnes de « Détail », séparées par des virgules")
+    p.add_argument("--profil", help="profil d'export : Terrain, Complet ou un profil enregistré (défaut : Terrain en "
+                                    "version client, Complet en version interne)")
+    p.add_argument("--colonnes-a-faire", help="colonnes de « À faire » à la place de celles du profil, séparées par des "
+                                              "virgules (noms techniques)")
+    p.add_argument("--colonnes-detail", help="idem pour « Détail »")
     p.set_defaults(func=cmd_historique_export)
 
     p = sub.add_parser("presentation", help="dossier de présentation de l'export de l'historique pour un labo")

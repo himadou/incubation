@@ -440,7 +440,8 @@ every output.</p>
 <td>Moves around a lab</td>
 <td><code>uv run prospection historique-export --commune 61006 --rayon 40</code>
 (also <code>--france</code>, <code>--du</code>,
-<code>--version interne</code>, <code>--colonnes-detail a,b</code>)</td>
+<code>--version interne</code>, <code>--profil NOM</code>,
+<code>--colonnes-detail a,b</code>)</td>
 <td><code>data/out/historique/</code>: XLSX (sheets À faire, Détail,
 Guide, Lisez-moi; Guide and Lisez-moi give the measured accuracy of each
 reliability level, <code>categories.JUSTESSE_MESUREE</code>)</td>
@@ -1301,26 +1302,55 @@ values. <strong>Lisez-moi</strong>: zone, period, filters, number of
 rows, source, reminder about prospecting, delivered columns.</li>
 </ul>
 <p>Settings (<code>ConfigExport</code>, the same everywhere): period
-(everything by default), « À faire » and « Guide » sheets, columns of
-each sheet. The page keeps the last settings in the browser. Two
-versions: <strong>client</strong> (default), without opted-out people,
-usual columns by default; <strong>interne</strong>, every row, every
-column by default, not to be passed on. Since 15/12/2026 (author’s
-decision, to test the format before the lawyer) <strong>every column can
-be chosen in both versions</strong>, the RPPS number and
-<code>opposition</code> included (never by default in the client
-version); an unknown column is refused (422). <code>fiabilite</code> is
-always delivered, and so is <code>id_mouvement</code>, in a hidden
-column: each export is a new file with empty follow-up columns, and this
-identifier finds a row again from one file to the next.</p>
+(everything by default), « À faire » and « Guide » sheets,
+<strong>export profile</strong>. The page keeps the last settings in the
+browser. Two versions: <strong>client</strong> (default), without
+opted-out people; <strong>interne</strong>, every row (an
+<code>opposition</code> column is always added to « Détail »), not to be
+passed on.</p>
+<p><strong>Export profiles</strong>
+(<code>plans/plan-export-terrain.md</code>, lot 1, 17/12/2026): a
+profile gives, for « À faire » and « Détail », the delivered columns,
+their order and their displayed label, and whether the « Guide » is
+included (the « Lisez-moi » always is). Two built-in, read-only
+profiles: <strong>Terrain</strong> (default of the client version: a row
+reads in the order of the prospector’s questions, commune and distance
+first, then event, practitioner, follow-up columns, phone…; an unknown
+commune shows « 06800 (plusieurs communes) ») and
+<strong>Complet</strong> (default of the internal version: every column,
+in the tables’ order, under its technical name, stable for a CRM import;
+in the client version without the RPPS number and
+<code>opposition</code> until decision D7). Other profiles are made by
+duplicating one (« Dupliquer et modifier » in the export window: remove,
+add, reorder, rename columns) and are stored in the base (table
+<code>profil_export</code>, <code>profils.py</code>); a column added to
+the tool later never enters a saved profile, a column removed from the
+tool is dropped on read and reported (<code>avertissements</code>).
+Mandatory in every profile: <code>id_mouvement</code> (hidden: each
+export is a new file with empty follow-up columns, and this identifier
+finds a row again from one file to the next), <code>fiabilite</code>
+and, in « À faire », the three follow-up columns. The « Lisez-moi »
+describes only the delivered columns, under their label, and no text
+(Lisez-moi, Guide) refers to a column that is not delivered
+(<code>renvois.py</code>: <code>&lt;code&gt;</code> and
+<code>[with|without]</code> marks in the texts). Since 15/12/2026
+(author’s decision, to test the format before the lawyer) every column
+can be chosen in both versions; an unknown column or profile is refused
+(422).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),
 <code>rayon_km</code>, <code>administratif</code>; <code>tri</code> also
 accepts <code>depart</code> (departures first); the export also takes
-<code>version</code>, <code>a_faire</code>, <code>guide</code>,
-<code>colonnes_a_faire</code>, <code>colonnes_detail</code> (listed in
-<code>GET /v1/referentiels</code> → <code>export_mouvements</code>).</p>
+<code>version</code>, <code>profil</code>, <code>a_faire</code>,
+<code>guide</code>, and <code>colonnes_a_faire</code> /
+<code>colonnes_detail</code> (technical names, in place of the profile’s
+columns; listed in <code>GET /v1/referentiels</code> →
+<code>export_mouvements</code>). Profiles:
+<code>GET /v1/profils-export/mouvements</code> (<code>version</code>),
+<code>POST</code> (201; name taken or built-in: 409),
+<code>PUT /v1/profils-export/mouvements/{nom}</code>,
+<code>DELETE</code> (built-ins: 409).</p>
 <h2 id="what-a-history-event-means">What a history event means</h2>
 <p>The RPPS never says <em>why</em> something changed: an event records
 what changed between two extractions, and its real cause has to be

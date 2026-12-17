@@ -15,7 +15,9 @@ K1, décision D2), la priorité d'un événement est celle de son **sous-type** 
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
+
+from . import renvois
 
 
 # Durée pendant laquelle un événement justifie un appel (v4.13, K4) : au-delà, la structure redevient « Établi » dans
@@ -65,14 +67,17 @@ class Categorie:
         return {**asdict(self), "sous_types": [s.dict() for s in self.sous_types]}
 
 
-CATEGORIES: tuple[Categorie, ...] = (
+# Textes écrits avec les renvois de ``renvois.py`` (« <ancien_cabinet> », clauses [avec|sans]) : ``CATEGORIES`` et
+# ``ADMINISTRATIF``, plus bas, en sont le rendu avec les noms techniques ; les feuilles « Guide » les rendent pour les
+# colonnes livrées.
+_MODELES: tuple[Categorie, ...] = (
     Categorie(
         "installation", "Installation", 1,
         "Un dentiste ouvre son propre cabinet à une nouvelle adresse : première installation, ou collaborateur "
         "ou salarié (y compris d'un centre de santé) qui s'installe à son compte.",
         "Il choisit ses fournisseurs maintenant : c'est le meilleur moment pour se présenter.",
         "Se présenter vite, avant qu'il ait choisi son labo. Si le numéro manque, appeler le cabinet où il "
-        "exerçait (colonne « ancien_cabinet »).",
+        "exerçait[ (colonne <ancien_cabinet>)].",
         "La Dr A était collaboratrice au cabinet du Dr B à Nîmes ; elle ouvre son cabinet à Alès.",
         "Nouveau cabinet : première installation, collaborateur ou salarié devenu titulaire à une autre adresse",
         sous_types=(
@@ -87,8 +92,8 @@ CATEGORIES: tuple[Categorie, ...] = (
                      "La Dr A crée sa société dans le cabinet de groupe où exercent déjà deux confrères.")),
         ce_que_montre_le_rpps="Un cabinet jamais vu dans notre archive dont un praticien devient titulaire libéral "
             "à une adresse où il ne l'était pas, et n'était titulaire nulle part ailleurs : absent du RPPS ou seulement "
-            "salarié avant, ou collaborateur ou salarié d'un cabinet situé à une autre adresse (« detail » dit "
-            "lequel).",
+            "salarié avant, ou collaborateur ou salarié d'un cabinet situé à une autre adresse[ (<detail> dit "
+            "lequel)].",
         causes_possibles="Installation d'un jeune praticien ; collaborateur ou salarié (y compris d'un centre de "
             "santé) qui s'installe à son compte ; ouverture d'un centre de santé ; reprise d'un cabinet par un "
             "confrère qui n'y exerçait pas (l'ancienne structure part alors en « Départ d'un dentiste », souvent à la "
@@ -117,7 +122,7 @@ CATEGORIES: tuple[Categorie, ...] = (
                      "est toujours inscrite : le précédent titulaire reste, au moins pour l'instant.",
                      "Le Dr C, collaborateur du Dr D, s'associe avec lui ; le Dr D continue d'exercer.")),
         ce_que_montre_le_rpps="Un cabinet jamais vu dans notre archive dont un titulaire était collaborateur ou "
-            "salarié d'un cabinet au même code postal et au même numéro de rue (lus à la fin du « detail »).",
+            "salarié d'un cabinet au même code postal et au même numéro de rue[ (lus à la fin de <detail>)].",
         causes_possibles="Collaborateur qui succède au titulaire (retraite, vente) ; association ; nouvelle société "
             "créée par le collaborateur dans les murs du cabinet.",
         a_verifier="L'ancien titulaire reste-t-il ? Un « Départ d'un dentiste » à la même adresse au même moment "
@@ -128,7 +133,7 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Un dentiste déjà installé change d'adresse ou ouvre un second lieu d'exercice (second cabinet, "
         "vacations en clinique).",
         "Il s'équipe souvent à cette occasion (empreinte numérique, par exemple) ; il garde parfois son labo.",
-        "Appeler l'ancien cabinet (colonne « ancien_cabinet ») pour avoir le nouveau numéro ; proposer les services "
+        "Appeler l'ancien cabinet[ (colonne <ancien_cabinet>)] pour avoir le nouveau numéro ; proposer les services "
         "liés à l'installation.",
         "Le Dr E quitte le 10 rue des Lilas pour le 2 avenue de la Gare ; ou il ouvre un second cabinet à "
         "20 km du premier.",
@@ -142,12 +147,12 @@ CATEGORIES: tuple[Categorie, ...] = (
                      "L'adresse du cabinet change ; ou un titulaire ouvre un cabinet ailleurs et son premier cabinet "
                      "a quitté le RPPS (disparu, remplacé ou détaché).",
                      "Le Dr E quitte le 10 rue des Lilas pour le 2 avenue de la Gare.")),
-        ce_que_montre_le_rpps="Le numéro, la voie ou le code postal de la structure a changé (« detail » donne "
-            "l'adresse précédente) ; ou un cabinet jamais vu dont un titulaire l'est déjà d'un autre cabinet "
+        ce_que_montre_le_rpps="Le numéro, la voie ou le code postal de la structure a changé[ (<detail> donne "
+            "l'adresse précédente)] ; ou un cabinet jamais vu dont un titulaire l'est déjà d'un autre cabinet "
             "(nouveau site).",
         causes_possibles="Déménagement réel ; second cabinet ; vacations en clinique ou à l'hôpital ; déménagement "
             "dont l'ancien site reste ouvert ; correction ou complément d'adresse par le praticien ou l'Ordre.",
-        a_verifier="Comparer avec « detail » : une simple réécriture de la même adresse n'est pas un déménagement "
+        a_verifier="[Comparer avec <detail> : une|Une] simple réécriture de la même adresse n'est pas un déménagement "
             "(un ancien numéro vide est classé Administratif). Un site « en établissement » (clinique, hôpital) est "
             "souvent un lieu de vacations : appeler le cabinet principal."),
     Categorie(
@@ -183,7 +188,7 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Le Dr K, collaborateur dans un cabinet de Mâcon, rejoint la SELARL L à Chalon-sur-Saône.",
         "Arrivée (praticien qui rejoint une structure existante)", dans_fichier=False, par_defaut=False,
         ce_que_montre_le_rpps="Le numéro RPPS du praticien apparaît dans un cabinet déjà présent à la publication "
-            "précédente, où il n'était pas ; « detail » donne son rôle, son mode d'exercice et d'où il vient.",
+            "précédente, où il n'était pas[ ; <detail> donne son rôle, son mode d'exercice et d'où il vient].",
         causes_possibles="Nouveau collaborateur ou associé ; jeune diplômé ; changement de cabinet ; second lieu "
             "d'exercice ; mise à jour tardive du registre pour un praticien déjà là.",
         a_verifier="Signal faible, encore peu vérifié : masqué par défaut. L'annuaire santé Ameli le montre-t-il à cette adresse depuis peu ?",
@@ -193,7 +198,7 @@ CATEGORIES: tuple[Categorie, ...] = (
         "Un cabinet a quitté le RPPS depuis trois publications : fermeture, retraite, vente, passage au "
         "salariat ou exercice ailleurs.",
         "Un client perd un prescripteur ; s'il exerce ailleurs, le labo peut le suivre.",
-        "Si c'est un client : « detail » dit ce qu'il devient (installé ailleurs, salarié, plus "
+        "Si c'est un client : [<detail> dit|chercher] ce qu'il devient (installé ailleurs, salarié, plus "
         "d'activité). Le suivre à sa nouvelle adresse.",
         "Le Dr G ferme son cabinet de Lyon ; il exerce désormais dans un cabinet de Villeurbanne.",
         "Disparu", dans_fichier=False,
@@ -219,9 +224,9 @@ CATEGORIES: tuple[Categorie, ...] = (
         causes_possibles="Fermeture ; retraite ; décès ; cessation ou suspension d'activité ; départ à l'étranger ; "
             "passage au salariat (centre de santé, hôpital) ; cabinet vendu à un confrère qui n'y exerçait pas (le "
             "repreneur apparaît en « Installation », souvent à la même adresse) ; retard ou erreur du registre.",
-        a_verifier="Le RPPS ne dit pas laquelle, mais « detail » dit ce que devient chaque titulaire : "
+        a_verifier="Le RPPS ne dit pas laquelle[, mais <detail> dit ce que devient chaque titulaire : "
             "installé ou déjà présent ailleurs, devenu salarié, ou sans activité inscrite (retraite, décès, "
-            "radiation, départ). L'annuaire santé Ameli peut garder l'ancienne adresse quelque temps."),
+            "radiation, départ)]. L'annuaire santé Ameli peut garder l'ancienne adresse quelque temps."),
     Categorie(
         "contact", "Contact mis à jour", 3,
         "Le téléphone ou l'e-mail du cabinet a changé dans le RPPS.",
@@ -234,9 +239,9 @@ CATEGORIES: tuple[Categorie, ...] = (
             "suppression ou nouvelle valeur).",
         causes_possibles="Nouveau numéro ou nouvelle ligne ; secrétariat ou plateforme de rendez-vous ; correction "
             "d'une erreur ; numéro retiré par le praticien.",
-        a_verifier="Ne dit rien sur l'activité du cabinet. La valeur actuelle est dans « telephone »."),
+        a_verifier="Ne dit rien sur l'activité du cabinet.[ La valeur actuelle est dans <telephone>.]"),
 )
-ADMINISTRATIF = Categorie(
+_MODELE_ADMINISTRATIF = Categorie(
     "administratif", "Administratif", None,
     "Changement d'écriture dans le RPPS sans réalité sur le terrain : identifiant changé par le registre, société "
     "créée par le même dentiste à la même adresse, activité existante rattachée à une structure, adresse "
@@ -254,8 +259,8 @@ ADMINISTRATIF = Categorie(
     causes_possibles="Nouvel identifiant donné par le registre ; cabinet individuel transformé en société d'exercice "
         "(SELARL, SELAS) ; groupe scindé en une structure par praticien ; activité existante rattachée à une structure "
         "; retrait temporaire ou erreur de publication du registre. Rien ne change sur place.",
-    a_verifier="Rien à vérifier pour prospecter. Le type exact (Rattachée, Détachée, Succession, Changement "
-        "administratif, Réapparu) est dans la colonne « changement_rpps ».")
+    a_verifier="Rien à vérifier pour prospecter.[ Le type exact (Rattachée, Détachée, Succession, Changement "
+        "administratif, Réapparu) est dans la colonne <changement_rpps>.]")
 ETABLI = Categorie(
     "etabli", "Établi", None,
     "Aucun changement utile au labo dans la période : le cabinet existe et exerce comme avant.",
@@ -264,6 +269,16 @@ ETABLI = Categorie(
     "Le cabinet du Dr J, à la même adresse depuis des années.",
     "aucun événement (ou seulement administratif)")
 
+_TEXTES = ("definition", "pour_le_labo", "que_faire", "exemple", "ce_que_montre_le_rpps", "causes_possibles", "a_verifier")
+
+
+def _rendu(c: Categorie, libelles: dict[str, str] | None = None) -> Categorie:
+    """La catégorie avec ses renvois à une colonne rendus pour ``libelles`` (``renvois.resoudre``)."""
+    return replace(c, **{f: renvois.resoudre(getattr(c, f), libelles) for f in _TEXTES})
+
+
+CATEGORIES: tuple[Categorie, ...] = tuple(_rendu(c) for c in _MODELES)
+ADMINISTRATIF = _rendu(_MODELE_ADMINISTRATIF)
 PAR_CODE = {c.code: c for c in (*CATEGORIES, ADMINISTRATIF, ETABLI)}
 # sous-types de toutes les catégories d'événement : code -> (catégorie, sous-type) ; les codes sont uniques
 SOUS_TYPES: dict[str, tuple[Categorie, SousType]] = {s.code: (c, s) for c in (*CATEGORIES, ADMINISTRATIF)
@@ -284,11 +299,17 @@ FIABILITES = {
 }
 # Justesse mesurée des mouvements (export de l'historique), sur les cas neufs vérifiés par l'auteur le 16/12/2026
 # (``plans/mesure-mouvements.md``, dossier v4.15 point 9). À mettre à jour à chaque nouvelle mesure indépendante.
-JUSTESSE_MESUREE = (
+_JUSTESSE_MODELE = (
     "Vérification à la main, le 16/12/2026, de 21 mouvements que l'outil n'avait jamais vus (petit échantillon : ordres "
-    "de grandeur seulement). « sûr » confirmé par le répertoire Sirene (colonne « sirene » : établissement créé ou "
-    "fermé) : juste 6 fois sur 7. « sûr » lu dans le registre seul : 3 fois sur 5. « probable » : environ une fois sur "
+    "de grandeur seulement). « sûr » confirmé par le répertoire Sirene (établissement créé ou "
+    "fermé[, colonne <sirene>]) : juste 6 fois sur 7. « sûr » lu dans le registre seul : 3 fois sur 5. « probable » : environ une fois sur "
     "deux (4 sur 9). Une ligne « probable » ou « à vérifier » est une piste à vérifier avant d'en parler, pas un fait.")
+JUSTESSE_MESUREE = renvois.resoudre(_JUSTESSE_MODELE)
+
+
+def justesse_mesuree(libelles: dict[str, str] | None = None) -> str:
+    """``JUSTESSE_MESUREE`` pour les colonnes livrées (renvoi à « sirene »)."""
+    return renvois.resoudre(_JUSTESSE_MODELE, libelles)
 
 _FIABILITE_SOUS_TYPE = {
     "nouvelle_adresse": "sur", "deuxieme_site": "sur", "nouveau_praticien": "sur", "contact": "sur", "administratif": "sur",
@@ -342,11 +363,12 @@ CODES_EVENEMENT = tuple(c.code for c in (*CATEGORIES, ADMINISTRATIF))
 CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES if c.par_defaut)
 
 
-def guide() -> tuple[list[str], list[list]]:
-    """Feuille « Guide » du fichier client : en-têtes et une ligne par sous-type des catégories livrées."""
+def guide(libelles: dict[str, str] | None = None) -> tuple[list[str], list[list]]:
+    """Feuille « Guide » du fichier client : en-têtes et une ligne par sous-type des catégories livrées. ``libelles`` :
+    colonnes livrées (code -> en-tête), pour les renvois ; absent : toutes, sous leur nom technique."""
     entetes = ["evenement", "sous_type", "priorite", "definition", "pour_le_labo", "que_faire", "exemple_invente"]
     return entetes, [[*_tete(c, s), c.pour_le_labo, c.que_faire, s.exemple or c.exemple]
-                     for c in (*(c for c in CATEGORIES if c.dans_fichier), ETABLI)
+                     for c in (*(_rendu(m, libelles) for m in _MODELES if m.dans_fichier), ETABLI)
                      for s in c.sous_types or (SousType("", "", c.priorite),)]
 
 
@@ -356,16 +378,18 @@ def _tete(c: Categorie, s: SousType) -> list:
             s.definition or c.definition]
 
 
-def guide_mouvements(*, administratif: bool = False) -> tuple[list[str], list[list]]:
+def guide_mouvements(*, administratif: bool = False, libelles: dict[str, str] | None = None) -> tuple[list[str], list[list]]:
     """Feuille « Guide » de l'export de l'historique (ancien « Guide » et ancienne « Signification » réunis) : à gauche
-    ce que le labo peut en faire, à droite ce que montre le registre ; puis les trois fiabilités."""
+    ce que le labo peut en faire, à droite ce que montre le registre ; puis les trois fiabilités. ``libelles`` : colonnes
+    livrées (code -> en-tête), pour les renvois ; absent : toutes, sous leur nom technique."""
     entetes = ["evenement", "sous_type", "priorite", "ce_que_ca_veut_dire", "ce_que_vous_pouvez_en_faire",
                "exemple_invente", "ce_que_montre_le_registre", "causes_possibles", "a_verifier"]
     lignes = [[*_tete(c, s), f"{c.pour_le_labo} {c.que_faire}", s.exemple or c.exemple, c.ce_que_montre_le_rpps,
                c.causes_possibles, c.a_verifier]
-              for c in (*CATEGORIES, *((ADMINISTRATIF,) if administratif else ())) for s in c.sous_types]
+              for c in (_rendu(m, libelles) for m in (*_MODELES, *((_MODELE_ADMINISTRATIF,) if administratif else ())))
+              for s in c.sous_types]
     lignes += [[f"Fiabilité : {lib}", "", "", texte, "", "", "", "", ""] for lib, texte in FIABILITES.values()]
-    lignes.append(["Fiabilité : justesse mesurée", "", "", JUSTESSE_MESUREE, "", "", "", "", ""])
+    lignes.append(["Fiabilité : justesse mesurée", "", "", justesse_mesuree(libelles), "", "", "", "", ""])
     return entetes, lignes
 
 

@@ -250,12 +250,59 @@ export interface paths {
         /**
          * Export Evenements
          * @description Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,
-         *     « Détail », « Guide », « Lisez-moi ». Une colonne interne demandée en version client est refusée (422).
+         *     « Détail », « Guide », « Lisez-moi », présentés selon le profil choisi (``profil`` ; vide : Terrain en version
+         *     client, Complet en version interne). Profil ou colonne inconnus : 422.
          */
         get: operations["export_evenements_v1_evenements_export_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profils-export/{export}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste Profils
+         * @description Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. « Complet » dépend de la
+         *     version (sans numéro RPPS ni opposition en version client).
+         */
+        get: operations["liste_profils_v1_profils_export__export__get"];
+        put?: never;
+        /**
+         * Creer Profil
+         * @description Enregistre un profil (souvent la copie d'un profil intégré). Nom déjà pris ou profil intégré : 409.
+         */
+        post: operations["creer_profil_v1_profils_export__export__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profils-export/{export}/{nom}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Maj Profil
+         * @description Remplace le profil enregistré ``nom`` (renommage compris). Profil intégré ou nom pris : 409 ; inconnu : 404.
+         */
+        put: operations["maj_profil_v1_profils_export__export___nom__put"];
+        post?: never;
+        /** Supprimer Profil */
+        delete: operations["supprimer_profil_v1_profils_export__export___nom__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1039,11 +1086,9 @@ export interface components {
             libelle: string;
             /** Aide */
             aide: string;
-            /** Defaut */
-            defaut: boolean;
             /**
              * Obligatoire
-             * @description livrée même décochée
+             * @description dans tout profil, impossible à retirer
              */
             obligatoire: boolean;
             /**
@@ -1051,10 +1096,26 @@ export interface components {
              * @description seulement quand une zone est choisie
              */
             zone: boolean;
+            /**
+             * Masquee
+             * @description colonne masquée dans le classeur
+             */
+            masquee: boolean;
+        };
+        /**
+         * ColonneProfil
+         * @description Une colonne d'un profil : son code (tableaux ``A_FAIRE`` / ``DETAIL``) et son libellé affiché (vide : l'en-tête
+         *     technique).
+         */
+        ColonneProfil: {
+            /** Code */
+            code: string;
+            /** Libelle */
+            libelle?: string | null;
         };
         /**
          * ColonnesExport
-         * @description Colonnes que la version client de l'export de l'historique propose, par feuille.
+         * @description Colonnes de l'export de l'historique, par feuille, pour l'éditeur de profils.
          */
         ColonnesExport: {
             /** A Faire */
@@ -2233,6 +2294,40 @@ export interface components {
             mensuel_ht: number | null;
             /** Regle */
             regle: string;
+        };
+        /**
+         * Profil
+         * @description Profil d'export : colonnes de « À faire » et « Détail », dans l'ordre, avec leur libellé ; feuille « Guide ».
+         */
+        Profil: {
+            /** Nom */
+            nom: string;
+            /** A Faire */
+            a_faire: components["schemas"]["ColonneProfil"][];
+            /** Detail */
+            detail: components["schemas"]["ColonneProfil"][];
+            /**
+             * Guide
+             * @default true
+             */
+            guide: boolean;
+            /**
+             * Commune Repli
+             * @description commune vide : « code postal (plusieurs communes) »
+             * @default false
+             */
+            commune_repli: boolean;
+            /**
+             * Lecture Seule
+             * @description profil intégré (Terrain, Complet) : à dupliquer pour le modifier
+             * @default false
+             */
+            lecture_seule: boolean;
+            /**
+             * Avertissements
+             * @description colonnes retirées de l'outil depuis l'enregistrement : elles ne sont plus livrées
+             */
+            avertissements?: string[];
         };
         /** Prospect */
         Prospect: {
@@ -3415,13 +3510,15 @@ export interface operations {
                 administratif?: boolean;
                 /** @description date : plus récents d'abord ; lieu : communes qui ont le plus de mouvements d'abord ; depart : départs d'abord */
                 tri?: "date" | "lieu" | "depart";
-                /** @description client : lignes opposées retirées ; interne : toutes les lignes et, par défaut, toutes les colonnes */
+                /** @description client : lignes opposées retirées ; interne : toutes les lignes, signalées dans la colonne « opposition » */
                 version?: "client" | "interne";
+                /** @description nom d'un profil (GET /v1/profils-export/mouvements) ; vide : Terrain en version client, Complet en version interne */
+                profil?: string | null;
                 /** @description feuille « À faire » */
                 a_faire?: boolean;
-                /** @description feuille « Guide » */
+                /** @description feuille « Guide » (et inclus dans le profil) */
                 guide?: boolean;
-                /** @description colonnes à livrer, dans les deux versions (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut (toutes en version interne) */
+                /** @description colonnes de « À faire » à la place de celles du profil, sous leur nom technique, dans l'ordre du tableau (GET /v1/referentiels : export_mouvements) */
                 colonnes_a_faire?: string[] | null;
                 /** @description idem pour « Détail » */
                 colonnes_detail?: string[] | null;
@@ -3434,6 +3531,140 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    liste_profils_v1_profils_export__export__get: {
+        parameters: {
+            query?: {
+                version?: "client" | "interne";
+            };
+            header?: never;
+            path: {
+                export: "mouvements";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profil"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_profil_v1_profils_export__export__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export: "mouvements";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Profil"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profil"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    maj_profil_v1_profils_export__export___nom__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export: "mouvements";
+                nom: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Profil"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profil"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_profil_v1_profils_export__export___nom__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export: "mouvements";
+                nom: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

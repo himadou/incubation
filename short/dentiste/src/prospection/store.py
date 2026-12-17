@@ -252,6 +252,18 @@ MIGRATIONS: list[str] = [
     ALTER TABLE prospect ADD COLUMN recrute_le TEXT;
     CREATE UNIQUE INDEX prospect_siren ON prospect (siren) WHERE siren IS NOT NULL;
     """,
+    # 4 — profils d'export enregistrés (plans/plan-export-terrain.md, lot 1) ; les profils intégrés sont dans le code
+    """
+    CREATE TABLE profil_export (
+        id INTEGER PRIMARY KEY,
+        export TEXT NOT NULL,                   -- mouvements (fichier client : lot 1 bis)
+        nom TEXT NOT NULL,
+        definition TEXT NOT NULL,               -- JSON validé par le modèle du profil (export_mouvements.Profil)
+        cree_le TEXT NOT NULL,
+        maj_le TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX profil_export_nom ON profil_export (export, lower(nom));
+    """,
 ]
 
 

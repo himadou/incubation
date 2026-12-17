@@ -443,14 +443,14 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     ev = client.get("/v1/evenements", params={"type": "apparu"}).json()
     assert ev and all(e["type"] == "apparu" for e in ev)
     assert client.get("/v1/evenements", params={"type": "inconnu"}).status_code == 422
-    r = client.get("/v1/evenements/export", params={"type": "apparu", "departement": "21"})
+    r = client.get("/v1/evenements/export", params={"type": "apparu", "departement": "21", "profil": "Complet"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     from io import BytesIO
 
     from openpyxl import load_workbook
     wb = load_workbook(BytesIO(r.content), read_only=True)
     lignes = list(wb["Détail"].iter_rows(values_only=True))
-    assert lignes[0] == tuple(c.entete for c in export_mouvements.ConfigExport().feuille_detail())
+    assert lignes[0] == tuple(x.entete for x in export_mouvements.ConfigExport(profil="Complet").livrees()["detail"])
     attendus = [e for e in ev if e["departement"] == "21"]
     i_ev = lignes[0].index("changement_rpps")
     assert len(lignes) - 1 == len(attendus) > 0 and all("Nouveau cabinet" in l[i_ev] for l in lignes[1:])
@@ -471,7 +471,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     utiles = client.get("/v1/evenements", params={"limite": 5000, "categorie": list(categories.CODES_PAR_DEFAUT)}).json()
     assert len(utiles) == sum(e["categorie"] != "administratif" for e in cats) and len(utiles) < len(cats)
     assert client.get("/v1/evenements", params={"categorie": "inconnue"}).status_code == 422
-    r = client.get("/v1/evenements/export", params={"categorie": "installation"})
+    r = client.get("/v1/evenements/export", params={"categorie": "installation", "profil": "complet"})
     lignes_cat = list(load_workbook(BytesIO(r.content), read_only=True)["Détail"].iter_rows(values_only=True))
     assert {l[0] for l in lignes_cat[1:]} <= {"Installation"}
     ref = client.get("/v1/referentiels").json()["categories_evenement"]
@@ -483,7 +483,8 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     # colonnes au choix, toutes proposées dans les deux versions (numéro RPPS compris, jamais par défaut en client)
     choix = client.get("/v1/referentiels").json()["export_mouvements"]
     assert {"action", "fiabilite"} <= {c["code"] for c in choix["a_faire"]}
-    assert {c["code"]: c["defaut"] for c in choix["detail"]}["rpps"] is False
+    assert {c["code"]: c["obligatoire"] for c in choix["a_faire"]}["votre_client"] is True
+    assert client.get("/v1/evenements/export", params={"profil": "Inconnu"}).status_code == 422
     r = client.get("/v1/evenements/export", params={"colonnes_detail": ["commune", "detail"], "a_faire": False, "guide": False})
     wb = load_workbook(BytesIO(r.content), read_only=True)
     assert wb.sheetnames == ["Détail", "Lisez-moi"]
@@ -1237,3 +1238,29 @@ def test_spec_v2_filtres_evenement():
     for invalide in ({"evenements": ["depart"]}, {"sous_types": ["arrivee"]}):     # hors fichier client
         with pytest.raises(ValueError):
             segment.charger({"zone": {"type": "national"}, "filtres": invalide})
+
+
+def test_profils_export_api(client):
+    """Plan export terrain, lot 1 : lister, dupliquer Terrain, modifier, renommer, supprimer ; intégrés intouchables."""
+    profils = client.get("/v1/profils-export/mouvements").json()
+    assert [p["nom"] for p in profils] == ["Terrain", "Complet"] and all(p["lecture_seule"] for p in profils)
+    assert "rpps" not in {c["code"] for c in profils[1]["detail"]}
+    interne = client.get("/v1/profils-export/mouvements", params={"version": "interne"}).json()
+    assert "rpps" in {c["code"] for c in interne[1]["detail"]}
+    copie = {**profils[0], "nom": "Labo Dupont", "lecture_seule": False}
+    copie["a_faire"] = [c for c in copie["a_faire"] if c["code"] != "telephone_source"]
+    r = client.post("/v1/profils-export/mouvements", json=copie)
+    assert r.status_code == 201 and r.json()["nom"] == "Labo Dupont" and not r.json()["lecture_seule"]
+    assert client.post("/v1/profils-export/mouvements", json=copie).status_code == 409
+    assert client.post("/v1/profils-export/mouvements", json={**copie, "nom": "Terrain"}).status_code == 409
+    sans_suivi = {**copie, "nom": "X", "a_faire": [c for c in copie["a_faire"] if c["code"] != "resultat"]}
+    assert client.post("/v1/profils-export/mouvements", json=sans_suivi).status_code == 422
+    assert client.put("/v1/profils-export/mouvements/Terrain", json=copie).status_code == 409
+    assert client.put("/v1/profils-export/mouvements/Personne", json={**copie, "nom": "Y"}).status_code == 404
+    r = client.put("/v1/profils-export/mouvements/Labo Dupont", json={**copie, "nom": "Labo Durand"})
+    assert r.status_code == 200
+    assert [p["nom"] for p in client.get("/v1/profils-export/mouvements").json()] == ["Terrain", "Complet", "Labo Durand"]
+    assert client.get("/v1/profils-export/fichier").status_code == 422           # fichier client : lot 1 bis
+    assert client.delete("/v1/profils-export/mouvements/Complet").status_code == 409
+    assert client.delete("/v1/profils-export/mouvements/labo durand").status_code == 204
+    assert client.delete("/v1/profils-export/mouvements/labo durand").status_code == 404

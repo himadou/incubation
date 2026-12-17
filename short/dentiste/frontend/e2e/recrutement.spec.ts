@@ -141,24 +141,35 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   // une autre commune : un code postal qui n'en a qu'une la choisit ; vide, la France entière
   await page.getByLabel('Code postal du labo').fill('21000')
   await expect.poll(lienExport).toContain('code_commune=21231')
-  // réglages : colonnes au choix en version client, gardés dans le navigateur ; le fichier se télécharge
+  // profils (plan export terrain, lot 1) : Terrain par défaut ; dupliquer, retirer, déplacer, enregistrer, retrouver
   await ouvrir.click()
+  const dialogue = page.getByRole('dialog')
+  await expect(dialogue.getByText(/À faire : Commune, Distance \(km\), Événement, Praticien/)).toBeVisible()
+  await expect(telecharger).not.toHaveAttribute('href', /profil=/)
   await page.getByRole('checkbox', { name: 'Guide' }).click()
-  await page.getByRole('group', { name: 'Colonnes de « Détail »' }).getByRole('checkbox', { name: 'enseigne' }).click()
-  await expect(telecharger).toHaveAttribute('href', /guide=false.*colonnes_detail=evenement/)
-  await expect(telecharger).not.toHaveAttribute('href', /colonnes_detail=enseigne/)
+  await dialogue.getByRole('button', { name: 'Dupliquer et modifier' }).click()
+  await dialogue.getByLabel('Nom du profil').fill('Labo essai')
+  const lignes = dialogue.getByRole('group', { name: /Colonnes de « À faire »/ })
+  // colonnes obligatoires : impossibles à retirer
+  await expect(lignes.getByRole('button', { name: 'Retirer' }).nth(4)).toBeDisabled()                 // Votre client ?
+  await expect(lignes.getByRole('button', { name: 'Retirer' }).last()).toBeDisabled()                 // id_mouvement
+  await lignes.getByRole('button', { name: 'Retirer' }).nth(13).click()                               // Source du numéro
+  await lignes.getByRole('button', { name: 'Monter' }).nth(3).click()                                 // Praticien avant Événement
+  await dialogue.getByRole('button', { name: 'Enregistrer le profil' }).click()
+  await expect(dialogue.getByText(/À faire : Commune, Distance \(km\), Praticien, Événement/)).toBeVisible()
+  await expect(dialogue.getByText(/Source du numéro/)).toHaveCount(1)                                  // dans « Détail » seulement
+  await expect(telecharger).toHaveAttribute('href', /profil=Labo\+essai.*guide=false/)
   const fichier = await page.request.get(await telecharger.getAttribute('href') ?? '')
   expect(fichier.status()).toBe(200)
   expect(fichier.headers()['content-type']).toContain('spreadsheetml')
   await page.reload()
   await ouvrir.click()
-  await expect(telecharger).toHaveAttribute('href', /guide=false/)
+  await expect(telecharger).toHaveAttribute('href', /profil=Labo\+essai.*guide=false/)
   await page.getByRole('radio', { name: 'Interne' }).click()
   await expect(page.getByText('Ne pas transmettre', { exact: true })).toBeVisible()
-  await expect(telecharger).not.toHaveAttribute('href', /colonnes_/)
   await page.getByRole('button', { name: 'Rétablir les réglages par défaut' }).click()
   await expect(telecharger).toHaveAttribute('href', /version=client/)
-  await expect(telecharger).not.toHaveAttribute('href', /guide=false|colonnes_/)
+  await expect(telecharger).not.toHaveAttribute('href', /guide=false|profil=/)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'France entière' }).click()
   await expect.poll(lienExport).not.toContain('code_commune')

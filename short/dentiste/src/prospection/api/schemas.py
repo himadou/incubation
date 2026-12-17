@@ -538,13 +538,13 @@ class ColonneExport(BaseModel):
     code: str
     libelle: str
     aide: str
-    defaut: bool
-    obligatoire: bool = Field(description="livrée même décochée")
+    obligatoire: bool = Field(description="dans tout profil, impossible à retirer")
     zone: bool = Field(description="seulement quand une zone est choisie")
+    masquee: bool = Field(description="colonne masquée dans le classeur")
 
 
 class ColonnesExport(BaseModel):
-    """Colonnes que la version client de l'export de l'historique propose, par feuille."""
+    """Colonnes de l'export de l'historique, par feuille, pour l'éditeur de profils."""
     a_faire: list[ColonneExport]
     detail: list[ColonneExport]
 

@@ -191,7 +191,7 @@ ARGENTAN = {"code_commune": "61006", "rayon_km": 40}
 
 
 def test_export_client_et_interne(env):
-    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet")))
     assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
     assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
@@ -212,18 +212,21 @@ def test_export_client_et_interne(env):
 
 
 def test_feuille_a_faire(env):
-    """Départs d'abord, contacts mis à jour absents, colonnes à remplir vides avec leurs listes, identifiant masqué."""
-    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    """Départs d'abord, contacts mis à jour absents, colonnes à remplir vides avec leurs listes, identifiant masqué
+    (profil Complet : noms techniques, ordre du tableau)."""
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet")))
     ws = wb["À faire"]
     entetes, *lignes = list(ws.iter_rows(values_only=True))
-    assert entetes == ("date", "evenement", "praticien", "commune", "distance_km", "telephone", "telephone_source",
-                       "telephone_info", "action", "votre client ?", "fiabilite", "contacté le", "résultat", "id_mouvement")
+    assert entetes == ("date", "evenement", "praticien", "raison_sociale", "adresse", "commune", "distance_km",
+                       "telephone", "telephone_source", "telephone_info", "telephone_ancien_cabinet",
+                       "telephone_ancien_cabinet_source", "action", "votre client ?", "fiabilite", "contacté le",
+                       "résultat", "id_mouvement")
     phrases = [l[1] for l in lignes]
     assert phrases[0].startswith("Départ, hors zone. Dr Bruno DE LA TOUR") and len(lignes) == 3
     assert all(p.startswith("Déménagement. ") for p in phrases[1:]) and not any("Contact" in p for p in phrases)
-    assert all(l[9] is l[11] is l[12] is None for l in lignes)
-    assert ws.column_dimensions["N"].hidden and not ws.column_dimensions["M"].hidden
-    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"J2", "M2"}
+    assert all(l[13] is l[15] is l[16] is None for l in lignes)
+    assert ws.column_dimensions["R"].hidden and not ws.column_dimensions["Q"].hidden
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"N2", "Q2"}
     ids = {l[-1] for l in wb["Détail"].iter_rows(min_row=2, values_only=True)}
     assert {l[-1] for l in lignes} < ids                                         # mêmes identifiants dans les deux feuilles
 
@@ -234,17 +237,144 @@ def test_colonnes_choisies(env):
     assert wb.sheetnames == ["À faire", "Détail", "Lisez-moi"]
     # ordre du tableau, pas celui de la demande ; fiabilité et identifiant toujours livrés
     assert [x.value for x in wb["Détail"][1]] == ["praticien", "commune", "fiabilite", "id_mouvement"]
-    assert [x.value for x in wb["À faire"][1]] == ["action", "fiabilite", "id_mouvement"]
+    assert [x.value for x in wb["À faire"][1]] == ["action", "votre client ?", "fiabilite", "contacté le", "résultat",
+                                                   "id_mouvement"]                # suivi : obligatoire
     garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
     assert "action" in garde and "etablissement" not in garde                    # seules les colonnes livrées sont expliquées
     assert load_workbook(export_mouvements.exporter(ConfigExport(a_faire=False))).sheetnames == ["Détail", "Guide", "Lisez-moi"]
     # version interne : colonnes au choix aussi
     wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne", colonnes_detail=["rpps"], a_faire=False)))
-    assert [x.value for x in wb["Détail"][1]] == ["fiabilite", "id_mouvement", "rpps"]
+    assert [x.value for x in wb["Détail"][1]] == ["fiabilite", "opposition", "id_mouvement", "rpps"]   # opposition : interne
     for champs, message in (({"colonnes_a_faire": ["xyz"]}, "Colonne inconnue"),
                             ({"code_commune": "99999"}, "Commune inconnue"), ({"autre": 1}, "Extra")):
         with pytest.raises(ValidationError, match=message):
             ConfigExport(**champs)
+
+
+def test_profil_terrain_par_defaut(env):
+    """Plan export terrain, lot 1 : Terrain par défaut en version client, colonnes et libellés de la proposition, dans
+    cet ordre ; identifiant masqué ; Complet par défaut en version interne."""
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    wb = infos["wb"]
+    assert wb.sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"]
+    entetes = next(wb["À faire"].iter_rows(values_only=True))
+    assert entetes == ("Commune", "Distance (km)", "Événement", "Praticien", "Votre client ?", "Contacté le", "Résultat",
+                       "Téléphone", "Info téléphone", "Tél. ancien cabinet", "Que faire", "Fiabilité", "Vu le",
+                       "Source du numéro", "id_mouvement")
+    assert wb["À faire"].column_dimensions["O"].hidden and not wb["À faire"].column_dimensions["N"].hidden
+    assert infos["entetes"] == ("Commune", "Distance (km)", "Événement", "Précision", "Praticien", "Cabinet", "Téléphone",
+                                "Info téléphone", "Tél. ancien cabinet", "Que faire", "Venait de", "Type de cabinet",
+                                "Adresse", "Complément", "Fiabilité", "Vu le", "Source du numéro", "Détail complet",
+                                "id_mouvement")
+    # suivi : listes déroulantes sous leur libellé
+    assert {str(dv.sqref).split(":")[0] for dv in wb["À faire"].data_validations.dataValidation} == {"E2", "G2"}
+    garde = infos["garde"]
+    assert garde["Présentation"] == "profil « Terrain »"
+    assert garde["Vu le"].startswith("Date à laquelle le changement est apparu dans le registre public des professionnels")
+    assert "2 semaines à 5 mois" in garde["Vu le"] and "nos registres" not in garde["Vu le"]
+    assert "telephone_source" not in garde and "« Source du numéro »" in garde["Téléphone"]
+    assert "« Source du numéro »" in garde["Avant de contacter"]
+    assert set(entetes[:-1]) | set(infos["entetes"][:-1]) <= set(garde)         # chaque colonne visible est expliquée
+    # commune inconnue : le code postal à la place
+    assert [l["Commune"] for l in lignes if l["Cabinet"] == "CABINET BLANC"] == ["99999 (commune inconnue)"]
+    interne, _ = textes(export_mouvements.exporter(ConfigExport(version="interne")))
+    assert interne["entetes"][-1] == "rpps" and interne["garde"]["Présentation"] == "profil « Complet »"
+
+
+def _citees(wb) -> set[str]:
+    """Ce que les textes du Lisez-moi et du Guide citent entre guillemets."""
+    feuilles = [ws for ws in wb if ws.title in ("Lisez-moi", "Guide")]
+    return {m.strip() for ws in feuilles for l in ws.iter_rows(values_only=True) for v in l if isinstance(v, str)
+            for m in re.findall(r"«\s*([^«»]+?)\s*»", v)}
+
+
+MINIMAL = export_mouvements.Profil(
+    nom="Minimal", a_faire=[export_mouvements.ColonneProfil(code=c) for c in
+                            ("action", "votre_client", "contacte_le", "resultat", "fiabilite", "id_mouvement")],
+    detail=[export_mouvements.ColonneProfil(code=c) for c in ("fiabilite", "id_mouvement")])
+
+
+@pytest.mark.parametrize("config, profil", [
+    ({}, None), ({"profil": "Complet"}, None), ({"version": "interne"}, None), ({}, MINIMAL),
+    ({"guide": False}, MINIMAL), ({"a_faire": False}, None), ({"version": "interne", "administratif": True}, MINIMAL)])
+def test_aucun_renvoi_a_une_colonne_absente(env, config, profil):
+    """Lisez-moi et Guide ne citent que des colonnes livrées, sous leur libellé (renvois.py)."""
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, **config), profil=profil))
+    livrees = {v for f in ("À faire", "Détail") if f in wb.sheetnames for v in next(wb[f].iter_rows(values_only=True))}
+    noms = ({c.code for t in export_mouvements.FEUILLES.values() for c in t}
+            | {c.entete for t in export_mouvements.FEUILLES.values() for c in t}
+            | {c.libelle for f in ("a_faire", "detail") for c in getattr(export_mouvements.TERRAIN, f) if c.libelle})
+    assert not (_citees(wb) & noms) - livrees
+    garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
+    assert set(garde) >= {"Avant de contacter", "Source", "Justesse mesurée"}       # Lisez-moi toujours livré (D4)
+
+
+def test_renvois():
+    from prospection import renvois
+    t = "Appeler le cabinet[ (colonne <ancien_cabinet>)]. [Voir <detail>.|Rien.] Fiabilité : <fiabilite>."
+    assert renvois.resoudre(t) == "Appeler le cabinet (colonne « ancien_cabinet »). Voir « detail ». Fiabilité : « fiabilite »."
+    assert renvois.resoudre(t, {"fiabilite": "Fiabilité", "detail": "Détail complet"}) == \
+        "Appeler le cabinet. Voir « Détail complet ». Fiabilité : « Fiabilité »."
+    with pytest.raises(ValueError, match="fiabilite"):
+        renvois.resoudre(t, {})
+    assert renvois.codes(t) == {"ancien_cabinet", "detail", "fiabilite"}
+    # textes des catégories : rendus sans marque pour l'interface ; Guide du fichier client selon ses colonnes
+    assert not any(x in c.que_faire + c.a_verifier for c in categories.CATEGORIES for x in "<>[]")
+    assert "ancien_cabinet" not in str(categories.guide({"evenement": "evenement"}))
+
+
+def test_validation_des_profils():
+    P, C = export_mouvements.Profil, export_mouvements.ColonneProfil
+    base = export_mouvements.TERRAIN.definition()
+    sans = lambda f, code: {**base, f: [c for c in base[f] if c["code"] != code]}       # noqa: E731
+    for definition, message in (
+            (sans("a_faire", "id_mouvement"), "obligatoire absente de « À faire » : id_mouvement"),
+            (sans("a_faire", "resultat"), "obligatoire absente de « À faire » : resultat"),
+            (sans("detail", "fiabilite"), "obligatoire absente de « Détail » : fiabilite"),
+            ({**base, "detail": [*base["detail"], {"code": "votre_client"}]}, "inconnue dans « Détail » : votre_client"),
+            ({**base, "a_faire": [*base["a_faire"], {"code": "action"}]}, "en double"),
+            ({**base, "a_faire": [*base["a_faire"], {"code": "adresse", "libelle": "Commune"}]}, "Libellé en double"),
+            ({**base, "nom": "  "}, "nom vide")):
+        with pytest.raises(ValidationError, match=re.escape(message)):
+            P(**definition)
+    assert P(**sans("a_faire", "telephone_source")).a_faire[-1] == C(code="id_mouvement")
+    assert "rpps" not in {c.code for c in export_mouvements.complet("client").detail}
+    assert "rpps" in {c.code for c in export_mouvements.complet("interne").detail}
+
+
+def test_profils_enregistres(env, tmp_path):
+    """Dupliquer Terrain, retirer une colonne, en déplacer une, enregistrer, relire, exporter ; intégrés intouchables."""
+    from prospection import profils, store
+    con = store.connect(tmp_path / "app.sqlite")
+    assert [p.nom for p in profils.lister(con)] == ["Terrain", "Complet"]
+    d = export_mouvements.TERRAIN.definition()
+    a_faire = [c for c in d["a_faire"] if c["code"] != "telephone_source"]
+    a_faire.insert(0, a_faire.pop(next(i for i, c in enumerate(a_faire) if c["code"] == "praticien")))
+    mien = export_mouvements.Profil(**{**d, "nom": "Mon terrain", "a_faire": a_faire})
+    profils.enregistrer(con, mien)
+    relu = profils.trouver(con, "mon TERRAIN")
+    assert relu.nom == "Mon terrain" and not relu.lecture_seule and relu.a_faire == mien.a_faire
+    assert [p.nom for p in profils.lister(con)] == ["Terrain", "Complet", "Mon terrain"]
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Mon terrain"), profil=relu))
+    entetes = next(wb["À faire"].iter_rows(values_only=True))
+    assert entetes[0] == "Praticien" and "Source du numéro" not in entetes
+    assert dict(wb["Lisez-moi"].iter_rows(values_only=True))["Présentation"] == "profil « Mon terrain »"
+    for f, message in ((lambda: profils.enregistrer(con, mien), "déjà"),
+                       (lambda: profils.enregistrer(con, mien.model_copy(update={"nom": "terrain"})), "intégrés"),
+                       (lambda: profils.enregistrer(con, mien, remplace="Complet"), "intégrés"),
+                       (lambda: profils.supprimer(con, "Terrain"), "intégrés")):
+        with pytest.raises(profils.ProfilRefuse, match=message):
+            f()
+    with pytest.raises(profils.ProfilInconnu):
+        profils.trouver(con, "Personne")
+    profils.enregistrer(con, mien.model_copy(update={"nom": "Terrain court"}), remplace="Mon terrain")
+    assert [p.nom for p in profils.lister(con)][2:] == ["Terrain court"]
+    # une colonne retirée de l'outil : ôtée à la lecture et signalée, jamais remplacée
+    con.execute("UPDATE profil_export SET definition = json_insert(definition, '$.detail[#]', json('{\"code\": \"ancienne\"}'))")
+    relu = profils.trouver(con, "Terrain court")
+    assert "ancienne" in relu.avertissements[0] and "ancienne" not in {c.code for c in relu.detail}
+    profils.supprimer(con, "terrain court")
+    assert len(profils.lister(con)) == 2
 
 
 def test_toutes_les_colonnes_dans_les_deux_versions(env):

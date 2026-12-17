@@ -922,7 +922,7 @@
           "historique"
         ],
         "summary": "Export Evenements",
-        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,\n« Détail », « Guide », « Lisez-moi ». Une colonne interne demandée en version client est refusée (422).",
+        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,\n« Détail », « Guide », « Lisez-moi », présentés selon le profil choisi (``profil`` ; vide : Terrain en version\nclient, Complet en version interne). Profil ou colonne inconnus : 422.",
         "operationId": "export_evenements_v1_evenements_export_get",
         "parameters": [
           {
@@ -1136,11 +1136,30 @@
                 "interne"
               ],
               "type": "string",
-              "description": "client : lignes opposées retirées ; interne : toutes les lignes et, par défaut, toutes les colonnes",
+              "description": "client : lignes opposées retirées ; interne : toutes les lignes, signalées dans la colonne « opposition »",
               "default": "client",
               "title": "Version"
             },
-            "description": "client : lignes opposées retirées ; interne : toutes les lignes et, par défaut, toutes les colonnes"
+            "description": "client : lignes opposées retirées ; interne : toutes les lignes, signalées dans la colonne « opposition »"
+          },
+          {
+            "name": "profil",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "nom d'un profil (GET /v1/profils-export/mouvements) ; vide : Terrain en version client, Complet en version interne",
+              "title": "Profil"
+            },
+            "description": "nom d'un profil (GET /v1/profils-export/mouvements) ; vide : Terrain en version client, Complet en version interne"
           },
           {
             "name": "a_faire",
@@ -1160,11 +1179,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "feuille « Guide »",
+              "description": "feuille « Guide » (et inclus dans le profil)",
               "default": true,
               "title": "Guide"
             },
-            "description": "feuille « Guide »"
+            "description": "feuille « Guide » (et inclus dans le profil)"
           },
           {
             "name": "colonnes_a_faire",
@@ -1182,10 +1201,10 @@
                   "type": "null"
                 }
               ],
-              "description": "colonnes à livrer, dans les deux versions (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut (toutes en version interne)",
+              "description": "colonnes de « À faire » à la place de celles du profil, sous leur nom technique, dans l'ordre du tableau (GET /v1/referentiels : export_mouvements)",
               "title": "Colonnes A Faire"
             },
-            "description": "colonnes à livrer, dans les deux versions (GET /v1/referentiels : export_mouvements) ; vide : celles par défaut (toutes en version interne)"
+            "description": "colonnes de « À faire » à la place de celles du profil, sous leur nom technique, dans l'ordre du tableau (GET /v1/referentiels : export_mouvements)"
           },
           {
             "name": "colonnes_detail",
@@ -1211,6 +1230,226 @@
         ],
         "responses": {
           "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profils-export/{export}": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Liste Profils",
+        "description": "Profils proposés : intégrés (Terrain, Complet ; lecture seule), puis enregistrés. « Complet » dépend de la\nversion (sans numéro RPPS ni opposition en version client).",
+        "operationId": "liste_profils_v1_profils_export__export__get",
+        "parameters": [
+          {
+            "name": "export",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "const": "mouvements",
+              "type": "string",
+              "title": "Export"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "client",
+                "interne"
+              ],
+              "type": "string",
+              "default": "client",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Profil"
+                  },
+                  "title": "Response Liste Profils V1 Profils Export  Export  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Creer Profil",
+        "description": "Enregistre un profil (souvent la copie d'un profil intégré). Nom déjà pris ou profil intégré : 409.",
+        "operationId": "creer_profil_v1_profils_export__export__post",
+        "parameters": [
+          {
+            "name": "export",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "const": "mouvements",
+              "type": "string",
+              "title": "Export"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Profil"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profil"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profils-export/{export}/{nom}": {
+      "put": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Maj Profil",
+        "description": "Remplace le profil enregistré ``nom`` (renommage compris). Profil intégré ou nom pris : 409 ; inconnu : 404.",
+        "operationId": "maj_profil_v1_profils_export__export___nom__put",
+        "parameters": [
+          {
+            "name": "export",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "const": "mouvements",
+              "type": "string",
+              "title": "Export"
+            }
+          },
+          {
+            "name": "nom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nom"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Profil"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profil"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Supprimer Profil",
+        "operationId": "supprimer_profil_v1_profils_export__export___nom__delete",
+        "parameters": [
+          {
+            "name": "export",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "const": "mouvements",
+              "type": "string",
+              "title": "Export"
+            }
+          },
+          {
+            "name": "nom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nom"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
             "description": "Successful Response"
           },
           "422": {
@@ -4430,19 +4669,20 @@
             "type": "string",
             "title": "Aide"
           },
-          "defaut": {
-            "type": "boolean",
-            "title": "Defaut"
-          },
           "obligatoire": {
             "type": "boolean",
             "title": "Obligatoire",
-            "description": "livrée même décochée"
+            "description": "dans tout profil, impossible à retirer"
           },
           "zone": {
             "type": "boolean",
             "title": "Zone",
             "description": "seulement quand une zone est choisie"
+          },
+          "masquee": {
+            "type": "boolean",
+            "title": "Masquee",
+            "description": "colonne masquée dans le classeur"
           }
         },
         "type": "object",
@@ -4450,11 +4690,38 @@
           "code",
           "libelle",
           "aide",
-          "defaut",
           "obligatoire",
-          "zone"
+          "zone",
+          "masquee"
         ],
         "title": "ColonneExport"
+      },
+      "ColonneProfil": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "libelle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Libelle"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ColonneProfil",
+        "description": "Une colonne d'un profil : son code (tableaux ``A_FAIRE`` / ``DETAIL``) et son libellé affiché (vide : l'en-tête\ntechnique)."
       },
       "ColonnesExport": {
         "properties": {
@@ -4479,7 +4746,7 @@
           "detail"
         ],
         "title": "ColonnesExport",
-        "description": "Colonnes que la version client de l'export de l'historique propose, par feuille."
+        "description": "Colonnes de l'export de l'historique, par feuille, pour l'éditeur de profils."
       },
       "Commande": {
         "properties": {
@@ -7947,6 +8214,64 @@
           "regle"
         ],
         "title": "Prix"
+      },
+      "Profil": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nom"
+          },
+          "a_faire": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneProfil"
+            },
+            "type": "array",
+            "title": "A Faire"
+          },
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneProfil"
+            },
+            "type": "array",
+            "title": "Detail"
+          },
+          "guide": {
+            "type": "boolean",
+            "title": "Guide",
+            "default": true
+          },
+          "commune_repli": {
+            "type": "boolean",
+            "title": "Commune Repli",
+            "description": "commune vide : « code postal (plusieurs communes) »",
+            "default": false
+          },
+          "lecture_seule": {
+            "type": "boolean",
+            "title": "Lecture Seule",
+            "description": "profil intégré (Terrain, Complet) : à dupliquer pour le modifier",
+            "default": false
+          },
+          "avertissements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avertissements",
+            "description": "colonnes retirées de l'outil depuis l'enregistrement : elles ne sont plus livrées"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nom",
+          "a_faire",
+          "detail"
+        ],
+        "title": "Profil",
+        "description": "Profil d'export : colonnes de « À faire » et « Détail », dans l'ordre, avec leur libellé ; feuille « Guide »."
       },
       "Prospect": {
         "properties": {
