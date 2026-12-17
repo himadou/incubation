@@ -230,9 +230,9 @@
 </head>
 <body>
 <h1
-id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.15-15122026">Fichier
+id="fichier-de-prospection-configurable-contenus-pour-laboratoires-de-prothèse-dentaire-version-v4.16-17122026">Fichier
 de prospection configurable + contenus pour laboratoires de prothèse
-dentaire — Version v4.15 (15/12/2026)</h1>
+dentaire — Version v4.16 (17/12/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (test de la demande d’abord ; GO commercial seulement après ≥ 3
@@ -241,17 +241,27 @@ l’interface sont construits <strong>en local</strong> avant le GO ; mise
 en ligne, paiement réel et accès clients restent après le GO).
 <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires · RNCP42629 –
 Prothésiste dentaire numérique (niveau 6). <strong>Cette version
-v4.15</strong> remplace la v4.14 (14/12/2026) : le classement des
-mouvements est <strong>mesuré et corrigé</strong> (comparaison des
-adresses, annuaire Ameli comme second avis, Base adresse nationale), et
-l’export reçoit les <strong>téléphones complétés</strong> : lignes de «
-À faire » joignables <strong>14 % → 45 %</strong>, aucune erreur
-affirmée sur les premiers verdicts de l’auteur, mais <strong>62 % de
-justes et 8 erreurs affirmées sur 21 cas neufs</strong> (point 9) ;
-<strong>Sirene</strong>, première source indépendante du RPPS, confirme
-29 mouvements (« sûr » 44 → 72). Pour tester le format, l’auteur a levé
-deux réserves en attendant l’avocat (section 0, « Ce qui change par
-rapport à la v4.14 » ;
+v4.16</strong> remplace la v4.15 (15/12/2026) : l’export de l’historique
+devient <strong>lisible sur le terrain</strong> pour un prospecteur de
+labo, à partir d’un test utilisateur <strong>simulé</strong> (pas d’un
+labo réel) : <strong>profils d’export</strong> (« Terrain » par défaut
+en version client, « Complet », profils enregistrés), feuille « À faire
+» <strong>regroupée par visite et triée par priorité</strong>
+(Cagnes-sur-Mer, 40 km : 17 → 13 lignes), vocabulaire sans sigles, et
+<strong>numéros douteux signalés</strong> sans être retirés. La
+détection et le classement des mouvements ne changent pas (section 0, «
+Ce qui change par rapport à la v4.15 » ;
+<code>plans/plan-export-terrain.md</code>). La v4.15 remplaçait la v4.14
+(14/12/2026) : le classement des mouvements est <strong>mesuré et
+corrigé</strong> (comparaison des adresses, annuaire Ameli comme second
+avis, Base adresse nationale), et l’export reçoit les <strong>téléphones
+complétés</strong> : lignes de « À faire » joignables <strong>14 % → 45
+%</strong>, aucune erreur affirmée sur les premiers verdicts de
+l’auteur, mais <strong>62 % de justes et 8 erreurs affirmées sur 21 cas
+neufs</strong> (point 9) ; <strong>Sirene</strong>, première source
+indépendante du RPPS, confirme 29 mouvements (« sûr » 44 → 72). Pour
+tester le format, l’auteur a levé deux réserves en attendant l’avocat
+(section 0, « Ce qui change par rapport à la v4.14 » ;
 <code>plans/plan-amelioration-classement-v2.md</code>,
 <code>plans/bilan-classement-v2.md</code>). La v4.14 rendait
 l’historique lisible par un labo (une ligne par praticien et par
@@ -452,6 +462,64 @@ Maintien ou levée du recadrage : <strong>non tranché</strong>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v4.15">Ce qui change par rapport
+à la v4.15</h3>
+<p>Source : une proposition d’amélioration issue d’un <strong>test
+utilisateur simulé</strong> (personas de prospecteurs de labo,
+<code>docs/simulation-labo/personas/amelioration-v3.md</code>), pas d’un
+retour de labo réel ; son utilité reste à confirmer avec de vrais labos
+(section 7). Aucun changement de la détection ni du classement des
+mouvements.</p>
+<ol type="1">
+<li><strong>Profils d’export</strong> (décisions D1 à D6 de l’auteur,
+17/12/2026) : un profil choisit les colonnes, leur ordre et leur libellé
+dans « À faire » et « Détail ». « <strong>Terrain</strong> » (version
+client par défaut) garde 14 colonnes visibles dans « À faire » (commune,
+distance, événement court, praticien, colonnes de suivi, téléphones et
+source du numéro, que faire, fiabilité, date), plus l’identifiant du
+mouvement masqué ; « <strong>Complet</strong> » (version interne par
+défaut) garde toutes les colonnes, sous leur nom technique. Les profils
+de l’auteur sont enregistrés dans la base locale. Les colonnes de suivi,
+la fiabilité et l’identifiant du mouvement ne peuvent pas être retirés ;
+le Lisez-moi reste toujours livré. Les textes du Guide et du Lisez-moi
+ne citent que les colonnes livrées, sous leur libellé affiché. Profils
+dans le Configurateur (fichier client) : proposés, <strong>non
+faits</strong> (décision D8 ouverte) ; numéro RPPS et opposition dans «
+Complet » en version client : <strong>non tranché</strong> (D7).</li>
+<li><strong>« À faire » lisible sur le terrain</strong> (profil Terrain)
+: une ligne par visite quand plusieurs praticiens d’un même événement
+vont à la même adresse (praticiens listés, action au pluriel,
+identifiants gardés ; « Détail » garde une ligne par praticien) ; tri
+par <strong>priorité, puis distance, puis date</strong> ; événement
+résumé en une phrase sans nom de 150 caractères au plus ; vocabulaire
+sans sigles (registre public des professionnels de santé, répertoire
+officiel des entreprises, annuaire santé de l’Assurance maladie). Export
+réel Cagnes-sur-Mer, 40 km (17/12/2026) : <strong>17 → 13
+lignes</strong>, la priorité 1 en tête.</li>
+<li><strong>Numéro de l’ancien cabinet utile seulement</strong> (tous
+profils) : dans « À faire », il n’apparaît que si le cabinet n’a pas de
+numéro et que l’ancien cabinet est toujours inscrit au registre, et
+l’action dit à quoi il sert (« appeler son ancien cabinet … pour avoir
+ses nouvelles coordonnées », ou « son cabinet principal » pour un
+deuxième site). Le numéro d’un centre sorti du registre n’est plus
+proposé. Hors du rayon, l’action ne propose plus de « suivre » le
+praticien : « il part exercer hors de votre zone ».</li>
+<li><strong>Contrôle des numéros</strong> : un numéro douteux est
+<strong>signalé, jamais retiré ni corrigé</strong>, et la fiabilité du
+mouvement ne change pas : format invalide ; indicatif fixe d’une autre
+région (comparé aux départements où ce préfixe est utilisé par les
+cabinets dentaires du registre et de l’annuaire Ameli ; seuils de 30
+numéros, 10 % et départements voisins à 100 km :
+<strong>hypothèses</strong> ; la table officielle de l’ARCEP n’a pas été
+vérifiée) ; numéro partagé avec des cabinets d’autres adresses ;
+portable ; autre numéro donné par Ameli. France, 241 lignes de « À faire
+» dont 112 avec un numéro (17/12/2026) : <strong>6 portables, 5 numéros
+partagés, 2 indicatifs d’une autre région</strong> (dont le centre de
+santé Vauban, à Nice, joint par un 04 42 des Bouches-du-Rhône) ; aucun
+désaccord avec Ameli. Aucun contrôle automatique ne dit si le numéro
+répond.</li>
+</ol>
+<p>Le reste de la v4.15 est conservé.</p>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.14">Ce qui change par rapport
 à la v4.14</h3>
 <ol type="1">
@@ -3835,6 +3903,12 @@ classement (21 cas neufs seulement : 62 %, « probable » juste 4 fois sur
 Ameli sur les mouvements (aucun appel de vérification) ; 8 arrivées
 seulement tranchées à la main, réticence des praticiens au
 téléphone.</li>
+<li><strong>Export terrain (v4.16) :</strong> utilité réelle des
+profils, du regroupement par visite et du vocabulaire simple pour un
+prospecteur (proposition issue d’un test <strong>simulé</strong>, à
+montrer à de vrais labos) ; seuils du contrôle des indicatifs (30
+numéros, 10 %, 100 km) ; part des numéros signalés qui sont réellement
+faux (aucun appel de vérification fait).</li>
 <li><strong>Prix et construction :</strong> consentement à payer par
 segment, prix des agences dentaires, durée réelle de la phase B, coûts
 d’hébergement.</li>
