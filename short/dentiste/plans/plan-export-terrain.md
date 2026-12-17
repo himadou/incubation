@@ -31,7 +31,7 @@ champs en plus), l'**export** (`export_mouvements.py`), les **contrôles de num�
 
 **Fait le 17/12/2026.** Écarts avec le texte ci-dessous : pas de champs `regrouper` / `vocabulaire` / `tri` encore (lot
 2) ; la version interne ajoute toujours `opposition` à « Détail » (une personne opposée ne doit jamais y être livrée sans
-son signal) ; « Complet » en version client sans `rpps` ni `opposition` en attendant D7 ; commune inconnue : « 06800
+son signal) ; « Complet » en version client sans `rpps` ni `opposition` en attendant D7 (D7 tranchée le 17/12/2026 : ajoutées) ; commune inconnue : « 06800
 (plusieurs communes) » quand le code postal couvre plusieurs communes, « (commune inconnue) » sinon ; le Lisez-moi
 décrit les colonnes en deux parties (« À faire », puis ce que « Détail » ajoute) et chaque colonne visible de Terrain a
 une aide ; le Guide du fichier client rend aussi ses renvois pour ses colonnes livrées (il citait « detail », absente
@@ -69,7 +69,7 @@ réel Cagnes-sur-Mer du 17/12/2026 (critères 2 et 10 ; les autres dépendent de
 
 ### Lot 1 bis — Profils du Configurateur (D1)
 
-Même mécanisme que le lot 1 pour le fichier client, voir § 2 bis (à valider : colonnes de Terrain, D8).
+Même mécanisme que le lot 1 pour le fichier client, voir § 2 bis (D8 tranchée le 17/12/2026 : colonnes de suivi ajoutées à Terrain).
 
 ### Lot 2 — Lisibilité de « À faire » (§ 5, § 6, § 7, § 8, § 2 texte)
 
@@ -177,8 +177,10 @@ ni la fiabilité.
 
 - D7 : la version client de « Complet » doit-elle vraiment contenir le numéro RPPS ? La décision de la v4.13 l'interdisait ; tu l'as levée le 15/12 pour tester le format. Et la colonne opposition, qui vaut toujours « non » dans cette version ?
 Reponse: oui
+  → **D7 : oui** (17/12/2026). « Complet » a les mêmes colonnes dans les deux versions, `rpps` et `opposition` compris ; la version client retire toujours les lignes opposées. Fait le 17/12/2026 (`export_mouvements.complet`). Comme la levée du 15/12/2026, cela contredit la D6 de la v4.13 : **non résolu**, à trancher avec l'avocat avant tout envoi à un labo.
 - D8 : le fichier client n'a pas de colonnes de suivi (« votre client ? », « contacté le », « résultat »). Faut-il les ajouter dans Terrain ? La liste des colonnes de Terrain pour le fichier client est dans la section 2 bis, à valider.
 Reponse: oui
+  → **D8 : oui** (17/12/2026). Terrain du fichier client reçoit « Votre client ? », « Contacté le » et « Résultat » (listes déroulantes, comme « À faire »), à faire au lot 1 bis.
 
 ## 2 bis. Configurateur (fichier client) : proposition à valider
 
@@ -218,7 +220,7 @@ Proposition :
 | — | `id_structure` | (masquée) |
 
   Feuilles : Lisez-moi, Cabinets, Changements, Remplissage, Guide. Le fichier client n'a **pas** de colonnes de suivi
-  (« votre client ? »…) aujourd'hui : faut-il les ajouter dans Terrain (D8) ? Les contrôles de numéros du lot 3
+  (« votre client ? »…) aujourd'hui : D8 (oui) les ajoute dans Terrain, juste après « Praticien concerné ». Les contrôles de numéros du lot 3
   s'appliquent aussi à `telephone` du fichier client (`telephone_info` à ajouter à `fichier.COLUMNS`).
 
 ## 3. Critères d'acceptation : faisabilité

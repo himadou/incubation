@@ -1383,21 +1383,24 @@ puis événement, praticien, colonnes de suivi, téléphone… ; une commune
 inconnue s’affiche « 06800 (plusieurs communes) ») et
 <strong>Complet</strong> (défaut de la version interne : toutes les
 colonnes, dans l’ordre des tableaux, sous leur nom technique, stable
-pour un import dans un CRM ; en version client sans numéro RPPS ni
-<code>opposition</code> en attendant la décision D7). Les autres profils
-se créent en dupliquant (« Dupliquer et modifier » dans la fenêtre
-d’export : retirer, ajouter, réordonner, renommer des colonnes) et sont
-enregistrés dans la base (table <code>profil_export</code>,
-<code>profils.py</code>) ; une colonne ajoutée plus tard à l’outil
-n’entre jamais dans un profil enregistré, une colonne retirée de l’outil
-est ôtée à la lecture et signalée (<code>avertissements</code>).
-Obligatoires dans tout profil : <code>id_mouvement</code> (masquée :
-chaque export est un nouveau fichier, aux colonnes de suivi vides, et
-cet identifiant permet de retrouver une ligne d’un fichier à l’autre),
-<code>fiabilite</code> et, dans « À faire », les trois colonnes de
-suivi. Le « Lisez-moi » ne décrit que les colonnes livrées, sous leur
-libellé, et aucun texte (Lisez-moi, Guide) ne renvoie à une colonne non
-livrée (<code>renvois.py</code> : marques <code>&lt;code&gt;</code> et
+pour un import dans un CRM ; les mêmes colonnes dans les deux versions,
+numéro RPPS et <code>opposition</code> compris, décision D7 de l’auteur
+du 17/12/2026 pour tester le format, qui contredit la D6 de la v4.13
+jusqu’à l’avocat ; la version client retire toujours les lignes
+opposées). Les autres profils se créent en dupliquant (« Dupliquer et
+modifier » dans la fenêtre d’export : retirer, ajouter, réordonner,
+renommer des colonnes) et sont enregistrés dans la base (table
+<code>profil_export</code>, <code>profils.py</code>) ; une colonne
+ajoutée plus tard à l’outil n’entre jamais dans un profil enregistré,
+une colonne retirée de l’outil est ôtée à la lecture et signalée
+(<code>avertissements</code>). Obligatoires dans tout profil :
+<code>id_mouvement</code> (masquée : chaque export est un nouveau
+fichier, aux colonnes de suivi vides, et cet identifiant permet de
+retrouver une ligne d’un fichier à l’autre), <code>fiabilite</code> et,
+dans « À faire », les trois colonnes de suivi. Le « Lisez-moi » ne
+décrit que les colonnes livrées, sous leur libellé, et aucun texte
+(Lisez-moi, Guide) ne renvoie à une colonne non livrée
+(<code>renvois.py</code> : marques <code>&lt;code&gt;</code> et
 <code>[avec|sans]</code> dans les textes). Depuis le 15/12/2026
 (décision de l’auteur, pour tester le format avant l’avocat), toutes les
 colonnes peuvent être choisies dans les deux versions ; une colonne ou

@@ -1244,7 +1244,7 @@ def test_profils_export_api(client):
     """Plan export terrain, lot 1 : lister, dupliquer Terrain, modifier, renommer, supprimer ; intégrés intouchables."""
     profils = client.get("/v1/profils-export/mouvements").json()
     assert [p["nom"] for p in profils] == ["Terrain", "Complet"] and all(p["lecture_seule"] for p in profils)
-    assert "rpps" not in {c["code"] for c in profils[1]["detail"]}
+    assert "rpps" in {c["code"] for c in profils[1]["detail"]}                     # D7 : Complet client compris
     interne = client.get("/v1/profils-export/mouvements", params={"version": "interne"}).json()
     assert "rpps" in {c["code"] for c in interne[1]["detail"]}
     copie = {**profils[0], "nom": "Labo Dupont", "lecture_seule": False}

@@ -166,9 +166,6 @@ DETAIL = (
     Colonne("rpps", "rpps", "Numéro RPPS du praticien concerné."),
 )
 FEUILLES = {"a_faire": A_FAIRE, "detail": DETAIL}
-# pas dans « Complet » en version client tant que l'auteur n'a pas tranché (plan export terrain, D7) : numéro RPPS (D6
-# de la v4.13, levée le 15/12/2026 pour tester le format) ; opposition, toujours « non » dans cette version
-HORS_COMPLET_CLIENT = ("rpps", "opposition")
 # catégories absentes de « À faire » : rien à y faire dans l'immédiat, elles restent dans « Détail »
 HORS_A_FAIRE = ("contact", "administratif")
 
@@ -308,10 +305,11 @@ TERRAIN = Profil(
 
 def complet(version: str = "interne") -> Profil:
     """Profil « Complet » : toutes les colonnes des tableaux, dans leur ordre, sous leur nom technique (stable pour un
-    import dans un CRM). Version client : sans ``HORS_COMPLET_CLIENT``."""
-    garder = (lambda c: True) if version == "interne" else (lambda c: c.code not in HORS_COMPLET_CLIENT)
+    import dans un CRM). Les deux versions ont les mêmes colonnes, numéro RPPS et ``opposition`` compris (décision D7 de
+    l'auteur, 17/12/2026, pour tester le format avant l'avocat) ; la version client retire toujours les lignes opposées.
+    ``version`` est gardé pour les appelants."""
     return Profil(nom="Complet", lecture_seule=True,
-                  **{f: [ColonneProfil(code=c.code) for c in tableau if garder(c)] for f, tableau in FEUILLES.items()})
+                  **{f: [ColonneProfil(code=c.code) for c in tableau] for f, tableau in FEUILLES.items()})
 
 
 def integres(version: str = "client") -> list[Profil]:

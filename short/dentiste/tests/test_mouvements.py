@@ -193,11 +193,12 @@ ARGENTAN = {"code_commune": "61006", "rayon_km": 40}
 
 
 def test_export_client_et_interne(env):
+    terrain, _ = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    assert not any(re.search(r"\b1\d{10}\b", t) for t in terrain["tout"])          # Terrain : aucun numéro RPPS, nulle part
     infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet")))
     assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
-    assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # aucun numéro RPPS, nulle part
-    assert "rpps" not in infos["entetes"] and "opposition" not in infos["entetes"]
-    assert infos["entetes"][-4:] == ("ameli", "regle_classement", "distance_adresses_m", "id_mouvement")
+    # D7 (17/12/2026) : Complet client garde le numéro RPPS et l'opposition (toujours « non » : lignes opposées retirées)
+    assert infos["entetes"][-2:] == ("id_mouvement", "rpps") and "opposition" in infos["entetes"]
     garde = infos["garde"]
     assert "Argentan" in garde["Zone"] and garde["Période"] == "du 01/11/2026 au 02/11/2026"
     assert garde["Justesse mesurée"] == categories.JUSTESSE_MESUREE                 # aussi dans le Guide
@@ -229,7 +230,8 @@ def test_feuille_a_faire(env):
     assert all(l[15] is l[17] is l[18] is None for l in lignes)
     assert ws.column_dimensions["T"].hidden and not ws.column_dimensions["S"].hidden
     assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"P2", "S2"}
-    ids = {l[-1] for l in wb["Détail"].iter_rows(min_row=2, values_only=True)}
+    h, *d = list(wb["Détail"].iter_rows(values_only=True))
+    ids = {l[h.index("id_mouvement")] for l in d}
     assert {l[-1] for l in lignes} < ids                                         # mêmes identifiants dans les deux feuilles
 
 
@@ -340,8 +342,9 @@ def test_validation_des_profils():
         with pytest.raises(ValidationError, match=re.escape(message)):
             P(**definition)
     assert P(**sans("a_faire", "telephone_source")).a_faire[-1] == C(code="id_mouvement")
-    assert "rpps" not in {c.code for c in export_mouvements.complet("client").detail}
-    assert "rpps" in {c.code for c in export_mouvements.complet("interne").detail}
+    # D7 (17/12/2026) : mêmes colonnes dans les deux versions, numéro RPPS et opposition compris
+    assert {"rpps", "opposition"} <= {c.code for c in export_mouvements.complet("client").detail}
+    assert export_mouvements.complet("client") == export_mouvements.complet("interne")
 
 
 def test_profils_enregistres(env, tmp_path):
