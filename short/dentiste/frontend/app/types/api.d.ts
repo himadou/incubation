@@ -2377,6 +2377,18 @@ export interface components {
              */
             id_masque: boolean;
             /**
+             * Telephone Lisible
+             * @description téléphones écrits « 03 80 12 34 56 » (sinon « +33380123456 »)
+             * @default false
+             */
+            telephone_lisible: boolean;
+            /**
+             * Tri Priorite
+             * @description lignes par priorité, puis distance, puis apparition la plus récente ; sinon par département, code postal et commune
+             * @default false
+             */
+            tri_priorite: boolean;
+            /**
              * Lecture Seule
              * @description profil intégré (Terrain, Complet) : à dupliquer pour le modifier
              * @default false
@@ -2815,18 +2827,16 @@ export interface components {
             validite_jours?: number | null;
         };
         /**
-         * SpecV3
-         * @description v3 (plan export terrain, lot 1 bis) : profil du fichier client. ``profil`` garde le nom pour mémoire, la liste
-         *     ``colonnes`` (dans l'ordre du profil, colonnes de suivi comprises), ``libelles`` et les options sont la version
-         *     **résolue** : la commande reste reproductible si le profil change ensuite.
+         * SpecV4
+         * @description v4 (plan export terrain, suite du lot 1 bis) : options ``telephone_lisible`` et ``tri_priorite`` du profil.
          */
-        SpecV3: {
+        SpecV4: {
             /**
              * Version
-             * @default 3
+             * @default 4
              * @constant
              */
-            version: 3;
+            version: 4;
             /** Zone */
             zone: components["schemas"]["ZoneDepartements"] | components["schemas"]["ZoneRegion"] | components["schemas"]["ZoneRayon"] | components["schemas"]["ZoneNationale"];
             periode?: components["schemas"]["Periode"] | null;
@@ -2859,6 +2869,16 @@ export interface components {
              * @default false
              */
             id_masque: boolean;
+            /**
+             * Telephone Lisible
+             * @default false
+             */
+            telephone_lisible: boolean;
+            /**
+             * Tri Priorite
+             * @default false
+             */
+            tri_priorite: boolean;
         };
         /** StatsLabos */
         StatsLabos: {
@@ -3783,7 +3803,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpecV3"];
+                    "application/json": components["schemas"]["SpecV4"];
                 };
             };
             /** @description Validation Error */

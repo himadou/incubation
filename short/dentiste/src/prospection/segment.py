@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from . import categories, fichier, profil_fichier
 from .geo import DEPARTEMENTS_LOCATIF, REGIONS
 
-VERSION = 3
+VERSION = 4
 TYPES_STRUCTURE = {
     "individuel": "cabinet individuel",
     "groupe": "cabinet de groupe",
@@ -250,10 +250,18 @@ class SpecV3(SpecV2):
         return super().colonnes_livrees()
 
 
-Spec = SpecV3
+class SpecV4(SpecV3):
+    """v4 (plan export terrain, suite du lot 1 bis) : options ``telephone_lisible`` et ``tri_priorite`` du profil."""
+    version: Literal[4] = 4
+    telephone_lisible: bool = False
+    tri_priorite: bool = False
+
+
+Spec = SpecV4
 # version n -> fonction qui rend la version n+1 ; v1 -> v2 : mêmes champs, nouveaux filtres absents (tout garder) ;
-# v2 -> v3 : pas de profil (colonnes et libellés d'avant)
-MONTEES: dict[int, Callable[[dict], dict]] = {1: lambda d: {**d, "version": 2}, 2: lambda d: {**d, "version": 3}}
+# v2 -> v3 : pas de profil (colonnes et libellés d'avant) ; v3 -> v4 : téléphones E.164, ordre du fichier standard
+MONTEES: dict[int, Callable[[dict], dict]] = {1: lambda d: {**d, "version": 2}, 2: lambda d: {**d, "version": 3},
+                                              3: lambda d: {**d, "version": 4}}
 
 
 def charger(data: dict[str, Any] | Spec) -> Spec:
@@ -367,7 +375,8 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
                          siret=siret, colonnes=spec.colonnes_livrees(), spec_version=spec.libelle_version,
                          zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None,
                          libelles=spec.libelles, commune_repli=spec.commune_repli, id_masque=spec.id_masque,
-                         profil=spec.profil)
+                         profil=spec.profil, telephone_lisible=spec.telephone_lisible,
+                         tri_priorite=spec.tri_priorite)
     principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
     ids = [r[fichier.COLUMNS.index("id_structure")] for r in rows]
     return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out), "ids": ids}

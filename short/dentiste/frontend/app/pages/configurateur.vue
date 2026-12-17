@@ -47,7 +47,7 @@ const spec = computed(() => {
   if (avecSiret.value) filtres.avec_siret = true
   if (seulementChangements.value) filtres.seulement_changements = true
   return {
-    version: 3,
+    version: 4,
     zone,
     ...(avecPeriode.value && du.value && au.value ? { periode: { type: 'apparus_entre', du: du.value, au: au.value } } : {}),
     filtres,
@@ -57,7 +57,9 @@ const spec = computed(() => {
           colonnes: profil.value.cabinets.map(c => c.code),
           libelles: Object.fromEntries(profil.value.cabinets.filter(c => c.libelle).map(c => [c.code, c.libelle])),
           commune_repli: profil.value.commune_repli,
-          id_masque: profil.value.id_masque
+          id_masque: profil.value.id_masque,
+          telephone_lisible: profil.value.telephone_lisible,
+          tri_priorite: profil.value.tri_priorite
         }
       : { colonnes: 'standard' }),
     format: format.value,

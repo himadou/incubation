@@ -32,7 +32,9 @@ const OPTIONS: Record<Export, { code: string, label: string }[]> = {
   ],
   fichier: [
     { code: 'commune_repli', label: 'Commune inconnue : afficher le code postal' },
-    { code: 'id_masque', label: 'Masquer la colonne id_structure' }
+    { code: 'id_masque', label: 'Masquer la colonne id_structure' },
+    { code: 'telephone_lisible', label: 'Téléphones au format 03 80 12 34 56' },
+    { code: 'tri_priorite', label: 'Lignes par priorité, puis distance' }
   ]
 }
 

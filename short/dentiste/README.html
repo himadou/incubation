@@ -766,8 +766,16 @@ and saved profiles (« Dupliquer et modifier »). The spec stores the
 stays reproducible if the profile changes; a v2 spec is read as before
 (<code>essentielles</code> still accepted). Labels are used in the
 headers of « Cabinets » and « Changements », the Lisez-moi definitions
-and the Guide; <code>id_structure</code> is mandatory in every
-profile.</li>
+and the Guide; <code>id_structure</code> is mandatory in every profile.
+<strong>v4</strong> (same day): two profile options, both on in Terrain:
+<code>telephone_lisible</code> (phones written « 03 80 53 19 49 »
+instead of E.164 in « Cabinets » and « Changements ») and
+<code>tri_priorite</code> (rows by priority, then distance, then most
+recent appearance; « Établi » last; otherwise by département, postal
+code and commune); a v3 spec is read without them. The client file also
+carries the phone checks of the history export (columns
+<code>telephone_info</code>, <code>telephone_ancien_cabinet_info</code>;
+« Info téléphone » in Terrain).</li>
 <li><strong>Preview:</strong> <code>POST /v1/apercu</code> returns
 distinct sites, fill rate by source, price (one tier on the total of
 sites; national = licence on quote) and rows removed by opt-out or
@@ -1405,8 +1413,12 @@ given as a practice number; for a registry number, Ameli gives the
 practitioner another number at the same address (homonyms excluded).
 Over France (17/12/2026, 241 « À faire » rows, 112 with a number): 6
 mobiles, 5 shared, 2 other-region prefixes (04 42 in 06 and in 74).
-Lisez-moi row « Contrôle des numéros ». Tests never read the real Ameli
-archive (<code>controle_tel.dernier_ameli</code> emptied in
+Lisez-moi row « Contrôle des numéros ». The same check fills
+<code>telephone_info</code> / <code>telephone_ancien_cabinet_info</code>
+of the client file (<code>fichier.CONTROLE_TELEPHONES</code>; built once
+per perimeter, ≈ 2 s; Dijon 30 km: 169 rows, 98 with a number, 2 mobiles
+and 1 shared number flagged). Tests never read the real Ameli archive
+(<code>controle_tel.dernier_ameli</code> emptied in
 <code>tests/conftest.py</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of

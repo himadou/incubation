@@ -10,7 +10,7 @@ du fichier livré par le Configurateur : colonnes, ordre, libellés affichés. D
   « standard » d'avant, inchangé (import dans un CRM).
 
 La spécification de segment garde la liste **résolue** (colonnes, libellés, options), pas seulement le nom du profil :
-une commande livrée reste reproductible si le profil change ensuite (``segment.SpecV3``).
+une commande livrée reste reproductible si le profil change ensuite (``segment.SpecV4``).
 """
 
 from __future__ import annotations
@@ -43,6 +43,9 @@ class ProfilFichier(BaseModel):
     cabinets: list[ColonneProfil]
     commune_repli: bool = Field(False, description="commune vide : « code postal (plusieurs communes) »")
     id_masque: bool = Field(False, description="colonne id_structure masquée dans le classeur")
+    telephone_lisible: bool = Field(False, description="téléphones écrits « 03 80 12 34 56 » (sinon « +33380123456 »)")
+    tri_priorite: bool = Field(False, description="lignes par priorité, puis distance, puis apparition la plus récente ; "
+                               "sinon par département, code postal et commune")
     lecture_seule: bool = Field(False, description="profil intégré (Terrain, Complet) : à dupliquer pour le modifier")
     avertissements: list[str] = Field(default_factory=list, description="colonnes retirées de l'outil depuis "
                                       "l'enregistrement : elles ne sont plus livrées")
@@ -73,10 +76,11 @@ class ProfilFichier(BaseModel):
         return self.model_dump(exclude={"lecture_seule", "avertissements"})
 
     def spec(self) -> dict:
-        """Champs de la spécification de segment (``segment.SpecV3``) : la liste résolue."""
+        """Champs de la spécification de segment (``segment.SpecV4``) : la liste résolue."""
         return {"profil": self.nom, "colonnes": [c.code for c in self.cabinets],
                 "libelles": {c.code: c.libelle for c in self.cabinets if c.libelle},
-                "commune_repli": self.commune_repli, "id_masque": self.id_masque}
+                "commune_repli": self.commune_repli, "id_masque": self.id_masque,
+                "telephone_lisible": self.telephone_lisible, "tri_priorite": self.tri_priorite}
 
 
 def _colonnes(*paires: tuple[str, str | None]) -> list[ColonneProfil]:
@@ -85,12 +89,13 @@ def _colonnes(*paires: tuple[str, str | None]) -> list[ColonneProfil]:
 
 # § 2 bis du plan ; colonnes de suivi après « Praticien concerné » (D8)
 TERRAIN = ProfilFichier(
-    nom="Terrain", lecture_seule=True, commune_repli=True, id_masque=True,
+    nom="Terrain", lecture_seule=True, commune_repli=True, id_masque=True, telephone_lisible=True, tri_priorite=True,
     cabinets=_colonnes(
         ("commune", "Commune"), ("distance_km", "Distance (km)"), ("evenement", "Événement"),
         ("praticiens", "Praticiens"), ("praticien_concerne", "Praticien concerné"),
         ("votre_client", "Votre client ?"), ("contacte_le", "Contacté le"), ("resultat", "Résultat"),
-        ("telephone", "Téléphone"), ("telephone_ancien_cabinet", "Tél. ancien cabinet"), ("que_faire", "Que faire"),
+        ("telephone", "Téléphone"), ("telephone_info", "Info téléphone"),
+        ("telephone_ancien_cabinet", "Tél. ancien cabinet"), ("que_faire", "Que faire"),
         ("fiabilite", "Fiabilité"), ("raison_sociale", "Cabinet"), ("adresse", "Adresse"),
         ("type_structure", "Type de cabinet"), ("apparu_le", "Vu le"), ("source_telephone", "Source du numéro"),
         ("id_structure", None)))

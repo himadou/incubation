@@ -216,8 +216,8 @@ from prospection import export_mouvements, historique, segment  # noqa: E402
 
 def test_spec_validation_et_derives():
     s = segment.charger({"zone": {"type": "region", "code": "27"}, "mode": {"type": "alerte"}})
-    assert s.version == 3 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
-    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 3      # montée v1 -> v2 -> v3
+    assert s.version == 4 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
+    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 4      # montée v1 -> v2 -> v3 -> v4
     assert s.libelle_zone() == "région Bourgogne-Franche-Comté" and not s.licence_requise
     assert segment.charger({"zone": {"type": "national"}}).licence_requise
     assert segment.charger({"zone": {"type": "departements", "codes": ["2a", "21", "21"]}}).zone.codes == ["2A", "21"]
@@ -272,7 +272,7 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
     entete = next(wb["Cabinets"].iter_rows(values_only=True))
     assert list(entete) == segment.COLONNES_ESSENTIELLES
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert garde["Spécification"] == "segment v3" and garde["Commande"] == "C-TEST"
+    assert garde["Spécification"] == "segment v4" and garde["Commande"] == "C-TEST"
     assert "centre de santé" in garde["Filtres"]
 
 
@@ -296,10 +296,10 @@ def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
     assert entete[5:8] == ["Votre client ?", "Contacté le", "Résultat"]
     lignes = list(ws.iter_rows(min_row=2, values_only=True))
     assert lignes and all(l[5] is l[6] is l[7] is None for l in lignes)
-    assert ws.column_dimensions["R"].hidden and entete[17] == "id_structure"
+    assert ws.column_dimensions["S"].hidden and entete[18] == "id_structure"
     assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"F2", "H2"}
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert garde["Spécification"] == "segment v3, profil « Terrain »"
+    assert garde["Spécification"] == "segment v4, profil « Terrain »"
     assert "« Votre client ? », « Contacté le », « Résultat »" in garde["Colonnes de suivi"]
     assert "« Vu le »" in garde                                                                   # définition renommée
     guide = " ".join(str(c) for r in wb["Guide"].iter_rows(values_only=True) for c in r if c)
@@ -308,6 +308,36 @@ def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
     # « Complet » : le fichier standard d'avant, inchangé
     complet = segment.charger({"zone": zone, **profil_fichier.COMPLET.spec()})
     assert complet.colonnes_livrees() == segment.charger({"zone": zone}).colonnes_livrees()
+
+
+def test_fichier_terrain_telephones_lisibles_tri_et_controle(v4env, monkeypatch):  # noqa: F811
+    """Suite du lot 1 bis : téléphones « 03 80 12 34 56 », lignes par priorité, numéros douteux signalés dans
+    « telephone_info » (contrôle du lot 3), jamais retirés."""
+    from openpyxl import load_workbook
+
+    from prospection import controle_tel, profil_fichier
+
+    monkeypatch.setattr(controle_tel.Controle, "alertes",
+                        lambda self, tel, s, **k: [controle_tel.PORTABLE] if tel else [])
+    monkeypatch.setattr(segment.fichier, "DATA_DIR", v4env)
+    zone = {"type": "departements", "codes": ["21"]}
+    terrain = segment.charger({"zone": zone, **profil_fichier.TERRAIN.spec()})
+    assert terrain.telephone_lisible and terrain.tri_priorite
+    ws = load_workbook(segment.produire(terrain, out_dir=v4env / "out" / "t", network=False, siret=False)[0])["Cabinets"]
+    entete = [c.value for c in ws[1]]
+    lignes = [dict(zip(entete, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
+    tels = [l["Téléphone"] for l in lignes if l["Téléphone"]]
+    assert tels and all(re.fullmatch(r"0\d( \d\d){4}", t) for t in tels)
+    assert all((l["Info téléphone"] == controle_tel.PORTABLE) == bool(l["Téléphone"]) for l in lignes)
+    # Complet avec tri : priorités croissantes, cases vides (Établi) à la fin ; téléphones E.164 sans l'option
+    complet = segment.charger({"zone": zone, **profil_fichier.COMPLET.spec(), "tri_priorite": True})
+    ws = load_workbook(segment.produire(complet, out_dir=v4env / "out" / "c", network=False, siret=False)[0])["Cabinets"]
+    entete = [c.value for c in ws[1]]
+    lignes = [dict(zip(entete, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
+    prios = [l["priorite"] if isinstance(l["priorite"], int) else 99 for l in lignes]
+    assert prios == sorted(prios) and len(set(prios)) > 1
+    assert all(t.startswith("+33") for t in (l["telephone"] for l in lignes) if t)
+    assert "telephone_info" in entete and segment.charger({"version": 3, "zone": zone}).tri_priorite is False
 
 
 def test_spec_v3_refuse_les_libelles_incoherents():
@@ -672,7 +702,7 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True
     r = client.post("/v1/segments/valider", json={"zone": {"type": "region", "code": "00"}})
     assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
-    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 3
+    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 4
 
 
 def test_apercu_reutilise_la_correction(v4env, tmp_path, monkeypatch):  # noqa: F811

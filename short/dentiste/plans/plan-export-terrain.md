@@ -73,9 +73,15 @@ réel Cagnes-sur-Mer du 17/12/2026 (critères 2 et 10 ; les autres dépendent de
 D8 ; Complet = l'ancien fichier standard), profils enregistrés par export (`fichier` / `mouvements`), `SpecV3` qui garde
 la liste résolue. Écarts : « Essentielles » disparaît de l'interface mais reste acceptée par la spécification ; « Choisir »
 devient « Dupliquer et modifier » ; les libellés renomment aussi les en-têtes de « Changements », les définitions du
-Lisez-moi et les renvois du Guide ; `id_structure` est obligatoire dans tout profil (masquée dans Terrain). **Non fait** :
-contrôle des numéros (`telephone_info`) dans le fichier client, qui demande de brancher `controle_tel` sur les lignes du
-périmètre corrigé.
+Lisez-moi et les renvois du Guide ; `id_structure` est obligatoire dans tout profil (masquée dans Terrain).
+
+**Suite faite le 17/12/2026** (demande de l'auteur) : contrôle des numéros dans le fichier client (colonnes
+`telephone_info` et `telephone_ancien_cabinet_info` de `fichier.COLUMNS`, même `controle_tel` que le lot 3, construit une
+fois par périmètre, ≈ 2 s ; nom du praticien comparé à Ameli seulement pour un cabinet à un praticien) ; deux options du
+profil, actives dans Terrain : `telephone_lisible` (« 03 80 53 19 49 » au lieu de « +33380531949 » dans « Cabinets » et
+« Changements ») et `tri_priorite` (priorité, puis distance, puis apparition la plus récente ; Établi à la fin) ;
+`SpecV4` les garde (une spécification v3 se lit sans elles : E.164, ordre du fichier standard). Dijon, 30 km (données
+réelles) : 169 lignes, 98 avec un numéro, 2 portables et 1 numéro partagé signalés.
 
 Même mécanisme que le lot 1 pour le fichier client, voir § 2 bis (D8 tranchée le 17/12/2026 : colonnes de suivi ajoutées à Terrain).
 

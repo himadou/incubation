@@ -50,6 +50,7 @@ class Perimetre:
     archive_start: str            # première extraction archivée
     sources: dict[str, str] = field(default_factory=dict)  # source -> date des données
     correction: tuple | None = None   # empreinte des entrées de la dernière correction hors réseau (aperçu)
+    controle_tel: tuple | None = None  # (jour Ameli, contrôle des numéros, structures) : ``fichier._controle``
 
 
 def _ids_path(day: str) -> Path:

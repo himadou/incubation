@@ -295,7 +295,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return _charger_spec(spec)
 
     @app.post("/v1/apercu", response_model=s.Apercu, tags=["segments"])
-    def apercu(spec: dict[str, Any] = Body(..., description="spécification de segment (SpecV3 ; une version "
+    def apercu(spec: dict[str, Any] = Body(..., description="spécification de segment (SpecV4 ; une version "
                                                                "antérieure est montée, voir /v1/segments/valider)")):
         """Sites distincts, remplissage par source, prix et lignes retirées, sur l'extraction courante,
         sans appel réseau (quelques secondes)."""

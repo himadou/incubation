@@ -36,7 +36,7 @@ COLUMNS = [
     # pour le labo : pourquoi appeler maintenant (feuille « Guide ») ; détail de l'événement (v4.13, K4)
     "evenement", "priorite", "que_faire",
     "sous_type", "id_evenement", "praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet",
-    "contexte_exercice", "fiabilite", "valide_jusqu_au",
+    "telephone_ancien_cabinet_info", "contexte_exercice", "fiabilite", "valide_jusqu_au",
     # identité et lieu
     "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
     "code_postal", "commune", "code_commune", "departement",
@@ -44,8 +44,8 @@ COLUMNS = [
     # personnes
     "praticiens", "nb_praticiens", "nb_decideurs", "nb_salaries", "specialites",
     # contacts
-    "telephone", "source_telephone", "telephone_rpps", "email", "source_email", "email_rpps", "email_mx_ok",
-    "date_verification_contact", "confiance_contact",
+    "telephone", "source_telephone", "telephone_info", "telephone_rpps", "email", "source_email", "email_rpps",
+    "email_mx_ok", "date_verification_contact", "confiance_contact",
     "gestionnaire", "telephone_gestionnaire",
     # statut et dates
     "statut", "apparu_le", "derniere_presence_rpps", "derniere_verification", "source_et_date",
@@ -65,10 +65,14 @@ METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "
 RECENT_JOURS = max(v for v in categories.VALIDITE_JOURS.values())
 COLONNES_CHANGEMENTS = [
     "evenement", "sous_type", "priorite", "que_faire", "jour", "valide_jusqu_au", "fiabilite", "id_evenement",
-    "praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet",
+    "praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet", "telephone_ancien_cabinet_info",
     "id_structure", "raison_sociale", "adresse", "code_postal", "commune", "praticiens", "nb_praticiens",
-    "telephone", "source_telephone", "email", "source_email",
+    "telephone", "source_telephone", "telephone_info", "email", "source_email",
 ]
+# plan export terrain : contrôle des numéros (``controle_tel``, lot 3) aussi dans le fichier client ; colonnes de
+# téléphone écrites « 03 80 12 34 56 » avec l'option ``telephone_lisible`` du profil
+CONTROLE_TELEPHONES = True
+TELEPHONES = ("telephone", "telephone_ancien_cabinet", "telephone_gestionnaire")
 
 DEFINITIONS = [
     ("evenement, priorite, que_faire", "Pourquoi appeler ce cabinet maintenant, d'après les changements vus dans "
@@ -88,6 +92,10 @@ DEFINITIONS = [
                                                 "repris) et son téléphone : celui livré pour ce cabinet s'il est encore "
                                                 "inscrit, sinon celui du RPPS à sa dernière présence. Utile quand le "
                                                 "nouveau cabinet n'a pas encore de numéro."),
+    ("telephone_info, telephone_ancien_cabinet_info", "Numéro à vérifier, sans qu'il soit retiré ni corrigé : "
+                                                      "indicatif d'une autre région, numéro partagé avec d'autres "
+                                                      "cabinets, portable, autre numéro dans l'annuaire santé Ameli, "
+                                                      "ou numéro du registre au format invalide (alors non livré)."),
     ("contexte_exercice", "Seul ou nombre de praticiens de la structure ; pour un nouveau cabinet, s'il s'installe à "
                           "une adresse où d'autres structures étaient déjà inscrites."),
     ("fiabilite", "sûr : lu tel quel dans le registre, pas vérifié sur place ; probable : déduit d'un rapprochement par "
@@ -273,8 +281,8 @@ def categories_structures(pr: Perimetre, periode: tuple[date, date] | None = Non
 
 
 def _anciens_cabinets(pr: Perimetre, ids: set[str]) -> dict[str, tuple[str, str | None]]:
-    """(libellé, téléphone) de chaque ancien cabinet : téléphone livré s'il est encore au périmètre, sinon celui du
-    RPPS à sa dernière présence (normalisé)."""
+    """(libellé, téléphone, structure) de chaque ancien cabinet : téléphone livré s'il est encore au périmètre, sinon
+    celui du RPPS à sa dernière présence (normalisé)."""
     from . import historique
     from .enrich.phones import normalise
 
@@ -287,8 +295,43 @@ def _anciens_cabinets(pr: Perimetre, ids: set[str]) -> dict[str, tuple[str, str 
     for i, s in historique.structures(list(ids)).items():
         libelle = ", ".join(x for x in (s.get("raison_sociale"), s.get("adresse"), s.get("code_postal")) if x)
         tel = livres.get(i) or normalise(s.get("telephone_rpps"))[0]
-        out[i] = (libelle, tel)
+        out[i] = (libelle, tel, s)
     return out
+
+
+def _controle(pr: Perimetre):
+    """(contrôle des numéros, structures du périmètre) : construit une fois par périmètre et par fichier Ameli (l'aperçu
+    de l'API le relit à chaque changement)."""
+    from . import controle_tel
+
+    jour = controle_tel.dernier_ameli()
+    if pr.controle_tel is None or pr.controle_tel[0] != jour:
+        cur = pr.con.execute("SELECT id_structure, adresse, code_postal, code_commune, departement, telephone_rpps, "
+                             "rpps_praticiens FROM structures")
+        noms = [c[0] for c in cur.description]
+        structures = {r[0]: dict(zip(noms, r)) for r in cur.fetchall()}
+        pr.controle_tel = (jour, controle_tel.construire(structures), structures)
+    return pr.controle_tel[1], pr.controle_tel[2]
+
+
+def _alertes(ctl, structures: dict, r: list, idx: dict, praticiens: list | None, ancien) -> tuple[str | None, str | None]:
+    """(telephone_info, telephone_ancien_cabinet_info) d'une ligne : signalés, jamais retirés (lot 3)."""
+    from .enrich.phones import national
+
+    tel, s = r[idx["telephone"]], structures.get(r[idx["id_structure"]])
+    seul = praticiens[0] if praticiens and len(praticiens) == 1 else None
+    info = ctl.alertes(national(tel), s, brut=None if tel else r[idx["telephone_rpps"]],
+                       nom=_nom(seul) if seul else None,
+                       du_registre=(r[idx["source_telephone"]] or "").startswith("RPPS"))
+    return " ; ".join(info) or None, _info_ancien(ctl, ancien)
+
+
+def _info_ancien(ctl, ancien) -> str | None:
+    from .enrich.phones import national
+
+    if not ctl or not ancien or not ancien[1]:
+        return None
+    return " ; ".join(ctl.alertes(national(ancien[1]), ancien[2])) or None
 
 
 def _fiabilite(e: dict | None) -> str | None:
@@ -322,12 +365,12 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         SELECT NULL::VARCHAR AS evenement, NULL::VARCHAR AS priorite, NULL::VARCHAR AS que_faire,
                NULL::VARCHAR AS sous_type, NULL::VARCHAR AS id_evenement, NULL::VARCHAR AS praticien_concerne,
                NULL::VARCHAR AS ancien_cabinet, NULL::VARCHAR AS telephone_ancien_cabinet,
-               NULL::VARCHAR AS contexte_exercice, NULL::VARCHAR AS fiabilite, NULL::VARCHAR AS valide_jusqu_au,
+               NULL::VARCHAR AS telephone_ancien_cabinet_info, NULL::VARCHAR AS contexte_exercice, NULL::VARCHAR AS fiabilite, NULL::VARCHAR AS valide_jusqu_au,
                s.id_structure, g.groupe_id, s.type_structure, s.raison_sociale, s.enseigne, s.adresse,
                s.complement_adresse, s.code_postal, s.commune, s.code_commune, s.departement,
                c.siret, c.source_siret, s.siret_rpps, s.finess_site,
                s.praticiens_liste AS praticiens, s.nb_praticiens, s.nb_decideurs, s.nb_salaries, s.specialites,
-               c.telephone, c.source_telephone, s.telephone_rpps, c.email, c.source_email, s.email_rpps,
+               c.telephone, c.source_telephone, NULL::VARCHAR AS telephone_info, s.telephone_rpps, c.email, c.source_email, s.email_rpps,
                c.email_mx_ok, c.date_verification_contact, c.confiance_contact,
                cg.gestionnaire, coalesce(tg.e164, cg.telephone_gestionnaire) AS telephone_gestionnaire,
                {statut} AS statut,
@@ -356,10 +399,12 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
     anciens = _anciens_cabinets(pr, {e.get("id_ancien_cabinet") for e in tous})
     idx = {c: i for i, c in enumerate(COLUMNS)}
     i_cat = idx["evenement"]
+    ctl, structures = _controle(pr) if CONTROLE_TELEPHONES else (None, {})
     rows = []
     for r in rel.fetchall():
         r = list(r)
-        r[idx["praticiens"]] = ", ".join(sorted(_nom(p) for p in r[idx["praticiens"]] or []))
+        praticiens = r[idx["praticiens"]] or []
+        r[idx["praticiens"]] = ", ".join(sorted(_nom(p) for p in praticiens))
         e = par_structure.get(r[idx["id_structure"]])
         s = e["sous_type"] if e else _SOUS_TYPE_STATUT.get(r[idx["statut"]])
         if s:
@@ -369,10 +414,12 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
             c, st = categories.ETABLI, None
             prio = c.priorite
         ancien = anciens.get(e.get("id_ancien_cabinet")) if e else None
-        r[i_cat:i_cat + 11] = [
+        info, info_ancien = _alertes(ctl, structures, r, idx, praticiens, ancien) if ctl else (None, None)
+        r[idx["telephone_info"]] = info
+        r[i_cat:i_cat + 12] = [
             c.libelle, prio if prio is not None else "", c.que_faire,
             st.libelle if st else "", (e or {}).get("id_evenement"), (e or {}).get("praticien_concerne"),
-            ancien[0] if ancien else None, ancien[1] if ancien else None,
+            ancien[0] if ancien else None, ancien[1] if ancien else None, info_ancien,
             _contexte(r[idx["nb_praticiens"]], e), _fiabilite(e), (e or {}).get("valide_jusqu_au")]
         rows.append([_cell(v) for v in r])
     par_id = {r[idx["id_structure"]]: r for r in rows}
@@ -387,7 +434,8 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                    "jour": e["jour"], "valide_jusqu_au": e["valide_jusqu_au"], "fiabilite": _fiabilite(e),
                    "id_evenement": e.get("id_evenement"), "praticien_concerne": e.get("praticien_concerne"),
                    "ancien_cabinet": ancien[0] if ancien else None,
-                   "telephone_ancien_cabinet": ancien[1] if ancien else None}
+                   "telephone_ancien_cabinet": ancien[1] if ancien else None,
+                   "telephone_ancien_cabinet_info": _info_ancien(ctl, ancien)}
         changements.append([_cell(valeurs[k]) if k in valeurs else r[idx[k]] for k in COLONNES_CHANGEMENTS])
     stats = {
         "changements": changements,
@@ -535,6 +583,15 @@ def _repli_commune(code_postal: str | None) -> str | None:
     return f"{code_postal} ({'plusieurs communes' if n > 1 else 'commune inconnue'})"
 
 
+def _cle_priorite(r: list) -> tuple:
+    prio, km = r[COLUMNS.index("priorite")], r[COLUMNS.index("distance_km")]
+    try:
+        recent = -date.fromisoformat(r[COLUMNS.index("apparu_le")]).toordinal()
+    except (TypeError, ValueError):                 # « stock »
+        recent = 0
+    return (prio if isinstance(prio, int) else 99, km if isinstance(km, (int, float)) else float("inf"), recent)
+
+
 def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, stats: dict,
           periode: tuple[date, date] | None = None, commande: str | None = None, siret: bool = True,
           titre: str | None = None, colonnes: list[str] | None = None, spec_version: str | None = None,
@@ -542,7 +599,7 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
           remplissage_de: list[list] | None = None, note_remplissage: str | None = None,
           lisez_moi: list[tuple[str, str]] | None = None, avertissement: str | None = None,
           libelles: dict[str, str] | None = None, commune_repli: bool = False, id_masque: bool = False,
-          profil: str | None = None) -> Path:
+          profil: str | None = None, telephone_lisible: bool = False, tri_priorite: bool = False) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
     les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
     ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
@@ -550,7 +607,10 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     absentes du fichier livré sont omises ; ``lisez_moi`` ajoute des lignes à la page de garde ;
     ``avertissement`` est écrit en première ligne de la page de garde et du CSV. Profil du fichier client
     (``profil_fichier``, lot 1 bis) : ``colonnes`` dans l'ordre du profil, colonnes de suivi comprises (vides, listes
-    déroulantes), ``libelles`` affichés dans les en-têtes, le Lisez-moi et le Guide, ``commune_repli``, ``id_masque``."""
+    déroulantes), ``libelles`` affichés dans les en-têtes, le Lisez-moi et le Guide, ``commune_repli``, ``id_masque``,
+    ``telephone_lisible`` (« 03 80 12 34 56 » au lieu de « +33380123456 »), ``tri_priorite`` (priorité, puis distance,
+    puis apparition la plus récente ; sinon par département, code postal et commune)."""
+    from .enrich.phones import national
     from .profil_fichier import CHOIX, SUIVI
     libelles = libelles or {}
     sources = sources_lines(pr, siret=siret)
@@ -558,7 +618,13 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     zone_txt = zone_libelle or zone.libelle
     cols = colonnes or COLUMNS
     pos = [COLUMNS.index(c) if c in COLUMNS else None for c in cols]        # suivi : vide
+    if tri_priorite:
+        rows = sorted(rows, key=_cle_priorite)
     livrees = [[None if i is None else r[i] for i in pos] for r in rows]
+    if telephone_lisible:
+        for i in [cols.index(c) for c in TELEPHONES if c in cols]:
+            for l in livrees:
+                l[i] = national(l[i]) or l[i]
     if commune_repli and "commune" in cols:
         ic, icp = cols.index("commune"), COLUMNS.index("code_postal")
         for r, l in zip(rows, livrees):
@@ -589,11 +655,14 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         ("Spécification", spec_version + (f", profil « {profil} »" if profil else "")),
         ("Remplissage", note_remplissage or "voir l'onglet « Remplissage » (par champ et par source)"),
         *(lisez_moi or []),
+        *([("Ordre des lignes", "par priorité (1 = à appeler d'abord), puis distance, puis apparition la plus "
+             "récente")] if tri_priorite else []),
         *([("Colonnes de suivi", "« " + " », « ".join(libelles.get(c, c) for c in cols if c in SUIVI) + " » : à "
              "remplir par vous ; elles sont vides à chaque livraison. Gardez vos notes et retrouvez une ligne d'une "
              "livraison à l'autre par la colonne id_structure" + (" (masquée : clic droit sur les en-têtes, « "
              "Afficher »)" if id_masque else "") + ".")] if any(c in SUIVI for c in cols) else []),
-        *definitions(cols, libelles),
+        *[(k, v.replace("au format international (E.164)", "au format national (« 03 80 12 34 56 »)")
+           if telephone_lisible else v) for k, v in definitions(cols, libelles)],
         *CONFORMITE,
     ])
     ws = add_table_sheet(wb, "Cabinets", entetes, livrees,
@@ -603,8 +672,10 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         ws.column_dimensions[get_column_letter(cols.index("id_structure") + 1)].hidden = True
     if "evenement" in cols and stats.get("changements") is not None:      # D1 (v4.13) : une ligne par événement
         garder = {r[COLUMNS.index("id_structure")] for r in rows}
-        add_table_sheet(wb, "Changements", [libelles.get(c, c) for c in COLONNES_CHANGEMENTS],
-                        [c for c in stats["changements"] if c[COLONNES_CHANGEMENTS.index("id_structure")] in garder],
+        tels = [i for i, c in enumerate(COLONNES_CHANGEMENTS) if c in TELEPHONES] if telephone_lisible else []
+        changements = [[national(v) or v if i in tels else v for i, v in enumerate(c)] for c in stats["changements"]
+                       if c[COLONNES_CHANGEMENTS.index("id_structure")] in garder]
+        add_table_sheet(wb, "Changements", [libelles.get(c, c) for c in COLONNES_CHANGEMENTS], changements,
                         widths={libelles.get(c, c): w for c, w in WIDTHS.items()})
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     if "evenement" in cols:

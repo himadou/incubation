@@ -801,7 +801,16 @@ livrée reste reproductible si le profil change ; une spécification v2 se
 lit comme avant (<code>essentielles</code> toujours accepté). Les
 libellés servent aux en-têtes de « Cabinets » et « Changements », aux
 définitions du Lisez-moi et au Guide ; <code>id_structure</code> est
-obligatoire dans tout profil.</li>
+obligatoire dans tout profil. <strong>v4</strong> (même jour) : deux
+options de profil, actives dans Terrain : <code>telephone_lisible</code>
+(téléphones écrits « 03 80 53 19 49 » au lieu du format E.164 dans «
+Cabinets » et « Changements ») et <code>tri_priorite</code> (lignes par
+priorité, puis distance, puis apparition la plus récente ; « Établi » à
+la fin ; sinon par département, code postal et commune) ; une
+spécification v3 se lit sans elles. Le fichier client porte aussi le
+contrôle des numéros de l’export de l’historique (colonnes
+<code>telephone_info</code>, <code>telephone_ancien_cabinet_info</code>
+; « Info téléphone » dans Terrain).</li>
 <li><strong>Aperçu :</strong> <code>POST /v1/apercu</code> renvoie les
 sites distincts, le remplissage par source, le prix (un palier sur le
 total des sites ; national = licence sur devis) et les lignes retirées
@@ -1475,9 +1484,13 @@ Ameli donne au praticien un autre numéro à la même adresse (homonymes
 exclus). Sur la France (17/12/2026, 241 lignes de « À faire », 112 avec
 un numéro) : 6 portables, 5 partagés, 2 indicatifs d’une autre région
 (04 42 dans le 06 et le 74). Ligne « Contrôle des numéros » du
-Lisez-moi. Les tests ne lisent jamais l’archive Ameli réelle
-(<code>controle_tel.dernier_ameli</code> vidé dans
-<code>tests/conftest.py</code>).</p>
+Lisez-moi. Le même contrôle remplit <code>telephone_info</code> /
+<code>telephone_ancien_cabinet_info</code> du fichier client
+(<code>fichier.CONTROLE_TELEPHONES</code> ; construit une fois par
+périmètre, ≈ 2 s ; Dijon, 30 km : 169 lignes, 98 avec un numéro, 2
+portables et 1 numéro partagé signalés). Les tests ne lisent jamais
+l’archive Ameli réelle (<code>controle_tel.dernier_ameli</code> vidé
+dans <code>tests/conftest.py</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code

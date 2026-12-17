@@ -1542,7 +1542,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpecV3"
+                  "$ref": "#/components/schemas/SpecV4"
                 }
               }
             }
@@ -1575,7 +1575,7 @@
                 "additionalProperties": true,
                 "type": "object",
                 "title": "Spec",
-                "description": "spécification de segment (SpecV3 ; une version antérieure est montée, voir /v1/segments/valider)"
+                "description": "spécification de segment (SpecV4 ; une version antérieure est montée, voir /v1/segments/valider)"
               }
             }
           },
@@ -8386,6 +8386,18 @@
             "description": "colonne id_structure masquée dans le classeur",
             "default": false
           },
+          "telephone_lisible": {
+            "type": "boolean",
+            "title": "Telephone Lisible",
+            "description": "téléphones écrits « 03 80 12 34 56 » (sinon « +33380123456 »)",
+            "default": false
+          },
+          "tri_priorite": {
+            "type": "boolean",
+            "title": "Tri Priorite",
+            "description": "lignes par priorité, puis distance, puis apparition la plus récente ; sinon par département, code postal et commune",
+            "default": false
+          },
           "lecture_seule": {
             "type": "boolean",
             "title": "Lecture Seule",
@@ -9520,13 +9532,13 @@
         "title": "SousTypeLabo",
         "description": "Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe."
       },
-      "SpecV3": {
+      "SpecV4": {
         "properties": {
           "version": {
             "type": "integer",
-            "const": 3,
+            "const": 4,
             "title": "Version",
-            "default": 3
+            "default": 4
           },
           "zone": {
             "oneOf": [
@@ -9626,6 +9638,16 @@
             "type": "boolean",
             "title": "Id Masque",
             "default": false
+          },
+          "telephone_lisible": {
+            "type": "boolean",
+            "title": "Telephone Lisible",
+            "default": false
+          },
+          "tri_priorite": {
+            "type": "boolean",
+            "title": "Tri Priorite",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -9633,8 +9655,8 @@
         "required": [
           "zone"
         ],
-        "title": "SpecV3",
-        "description": "v3 (plan export terrain, lot 1 bis) : profil du fichier client. ``profil`` garde le nom pour mémoire, la liste\n``colonnes`` (dans l'ordre du profil, colonnes de suivi comprises), ``libelles`` et les options sont la version\n**résolue** : la commande reste reproductible si le profil change ensuite."
+        "title": "SpecV4",
+        "description": "v4 (plan export terrain, suite du lot 1 bis) : options ``telephone_lisible`` et ``tri_priorite`` du profil."
       },
       "StatsLabos": {
         "properties": {
