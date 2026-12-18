@@ -34,7 +34,7 @@ import hashlib
 import logging
 import re
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
@@ -220,6 +220,29 @@ _PHRASES = tuple((re.compile(a), b) for a, b in (
     (r"avait une autre activité RPPS hors périmètre \(salarié, hôpital…\)",
      "exerçait jusque-là dans un autre cadre (hôpital, salariat…)")))
 _STRUCTURE = re.compile(r"\b(?:R\d{14}|F[0-9A-Z]{9})\b")
+# départ d'un cabinet de plusieurs praticiens : leur devenir groupé, du plus utile au labo au moins utile (singulier,
+# pluriel) ; le détail de chacun, adresse comprise, est une ligne de « Détail » (``_praticiens``)
+GROUPES_DEPART = {
+    "installe": ("S'installe ailleurs", "S'installent ailleurs"),
+    "ailleurs": ("Exerce ailleurs", "Exercent ailleurs"),
+    "salarie": ("Devient salarié", "Deviennent salariés"),
+    "salarie_deja": ("Reste salarié", "Restent salariés"),
+    "autre": ("Exerce autrement", "Exercent autrement"),
+    "non_indique": ("Lieu d'exercice non indiqué", "Lieu d'exercice non indiqué"),
+    "plus": ("N'exerce plus, raison non précisée", "N'exercent plus, raison non précisée"),
+}
+
+
+def groupe_depart(dv: Devenir) -> tuple[str, dict | None]:
+    """(groupe de ``GROUPES_DEPART``, lieu cité) : même ordre de lecture que la phrase de ``lister.depart``."""
+    if dv.decideur and dv.nouvelles:
+        return "installe", dv.nouvelles[0]
+    if dv.nouvelles or dv.connues:
+        return "ailleurs", (dv.nouvelles or dv.connues)[0]
+    for groupe, lieux in (("salarie", dv.salarie), ("salarie_deja", dv.salarie_deja), ("autre", dv.autre)):
+        if lieux:
+            return groupe, lieux[0]
+    return ("non_indique" if dv.inscrit else "plus"), None
 _FIN_ADRESSE = re.compile(r"([^,|;:]+), (\d{5})(?=\s*(?:$|[|;]))")
 _CHAMPS = ("id_structure", "raison_sociale", "enseigne", "adresse", "code_postal", "code_commune", "commune",
            "telephone_rpps", "siret_rpps", "rpps_decideurs", "rpps_praticiens", "type_structure", "complement_adresse",
@@ -731,6 +754,25 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             return f"{nom} exerce autrement ({cabinet(dv.autre[0])}{km(dv.autre[0])})"
         return f"{nom} : lieu d'exercice non indiqué" if dv.inscrit else f"{nom} n'exerce plus (raison non précisée)"
 
+    def ordre_depart(dv: Devenir) -> tuple[int, float]:
+        """Rang d'un praticien d'un cabinet de groupe qui part : son groupe, puis la distance de son lieu."""
+        g, l = groupe_depart(dv)
+        d = distance(l) if l and zone else None
+        return list(GROUPES_DEPART).index(g), d[0] if d else float("inf")
+
+    def depart_groupe(devenirs: list[Devenir]) -> str:
+        """« Le cabinet a quitté le RPPS (13 praticiens). Exercent ailleurs (4) : Dr A à Nice (9 km), … » : un groupe
+        par devenir, les plus proches d'abord dans chaque groupe ; la ville seulement (l'adresse est dans « Détail »)."""
+        groupes: dict[str, list[str]] = defaultdict(list)
+        for dv in sorted(devenirs, key=ordre_depart):
+            g, l = groupe_depart(dv)
+            groupes[g].append(praticien(dv.rpps) + (f" à {ville(l)}{km(l)}" if l else ""))
+        parts = []
+        for g, (un, plusieurs) in GROUPES_DEPART.items():
+            if qui := groupes.get(g):
+                parts.append(f"{un if len(qui) == 1 else plusieurs} ({len(qui)}) : {', '.join(qui)}")
+        return f"Le cabinet a quitté le RPPS ({len(devenirs)} praticiens). " + ". ".join(parts) + ". D'après le RPPS"
+
     def detail(m: _Mouvement, ici: dict, entrant: bool, douteuse: bool) -> str:
         nom = praticien(m.rpps) if m.rpps else "Le cabinet"
         ajouts = []
@@ -739,6 +781,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
                  + (f" ; ancienne adresse : {lieu(m.avant)['adresse']}" if m.avant else ""))
         elif m.sous_type == "demenage" and m.avant:
             t = f"{nom}{' arrive dans la zone' if entrant else ''} : {lieu(m.avant)['adresse']} → {ici['adresse']}"
+        elif m.categorie == "depart" and m.devenirs and not m.rpps and len(m.devenirs) > 1:
+            t = depart_groupe(m.devenirs)
         elif m.categorie == "depart" and m.devenirs:
             t = (("" if m.rpps else "Le cabinet a quitté le RPPS. ")
                  + " ; ".join(depart(dv) for dv in m.devenirs) + ". D'après le RPPS")
@@ -876,7 +920,7 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
     out, retires = [], 0
     for m in mouvements:
         ici, e, entrant = lieu(m.ici), m.e, False
-        situe = {"distance_km": None, "dans_zone": None, "distance_source": None}
+        situe = {"distance_km": None, "dans_zone": None, "distance_source": None, "_distance_km": None}
         if zone:
             dist, d_avant = distance(m.ici), distance(m.avant) if m.avant else None
             dedans = dist is not None and dist[0] <= zone.rayon_km
@@ -889,7 +933,8 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
                     m.categorie, m.sous_type = "depart", "hors_zone"
                 entrant = dedans and not avant_dedans
             situe = {"distance_km": round(dist[0]) if dist else None, "dans_zone": dedans if dist else None,
-                     "distance_source": dist[1] if dist else "inconnue"}
+                     "distance_source": dist[1] if dist else "inconnue",
+                     "_distance_km": dist[0] if dist else None}      # non arrondie : « à moins de 5 km » (presentation)
         av = None
         if am and m.rpps and (nom := noms.get(m.rpps)) and recoupement.cle_nom(nom) not in homonymes:
             av = recoupement.avis(am, nom, m.sous_type, str(e["jour"]), m.ici, m.avant)
@@ -960,8 +1005,13 @@ def lister(*, zone: Zone | None = None, du: date | None = None, au: date | None 
             "ancienne_adresse": _propre(m.avant["adresse"]) or None if m.avant else None,
             "ancien_code_postal": m.avant["code_postal"] if m.avant else None,
             "telephone_ancien_cabinet": tel_ancien, "telephone_ancien_cabinet_source": tel_ancien_source,
-            "detail": detail(m, ici, entrant, douteuse) + (f" ; Sirene : {sv.texte}" if sv else "")
-            + (f" ; Ameli : {av.texte}" if av else ""),
+            "detail": detail(m, ici, entrant, douteuse) + (suffixe := (f" ; Sirene : {sv.texte}" if sv else "")
+                                                           + (f" ; Ameli : {av.texte}" if av else "")),
+            # départ d'un cabinet de plusieurs praticiens : une ligne de « Détail » par praticien, même id_mouvement
+            "_praticiens": [{"praticien": praticien(dv.rpps), "rpps": dv.rpps,
+                             "detail": f"Le cabinet a quitté le RPPS ({len(m.devenirs)} praticiens) ; {depart(dv)}. "
+                                       f"D'après le RPPS{suffixe}"} for dv in sorted(m.devenirs, key=ordre_depart)]
+            if m.categorie == "depart" and not m.rpps and len(m.devenirs) > 1 else [],
             "action": ecrire_action(parts := elements(m, ici["adresse"], tel, entrant, douteuse, oppose,
                                                       controle_tel.Controle.court(alertes),
                                                       controle_tel.Controle.court(alertes_ancien))),

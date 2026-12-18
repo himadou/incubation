@@ -499,7 +499,14 @@ def test_un_praticien_un_mouvement_une_ligne(tmp_path, monkeypatch):
                                "exerce aussi à CABINET 10, 11 rue Stable, 14700 Falaise")
     assert denis["telephone_ancien_cabinet"] == "02 33 00 00 50" and str(denis["complete_le"]) > str(denis["jour"])
     assert "même rue, autre numéro : peut-être" in m["Dr Farid NOIR"][0]["detail"]
-    assert m[None][0]["id_structure"] == S(80) and m[None][0]["detail"].count("n'exerce plus") == 2
+    # départ d'un cabinet de plusieurs praticiens : devenirs groupés ; une ligne de « Détail » par praticien
+    cab = m[None][0]
+    assert cab["id_structure"] == S(80) and cab["detail"] == (
+        "Le cabinet a quitté le RPPS (2 praticiens). N'exercent plus, raison non précisée (2) : Dr Hugo GRIS, "
+        "Dr Ines ROSE. D'après le RPPS")
+    assert [(x["praticien"], x["detail"]) for x in cab["_praticiens"]] == [
+        (n, f"Le cabinet a quitté le RPPS (2 praticiens) ; {n} n'exerce plus (raison non précisée). D'après le RPPS")
+        for n in ("Dr Hugo GRIS", "Dr Ines ROSE")]
     assert r["total"] == 7 and {x["nb_evenements_lieu"] for x in r["mouvements"]} == {7}
     assert len({x["id_mouvement"] for x in r["mouvements"]}) == 7
 
@@ -700,6 +707,33 @@ def _feuilles(path) -> tuple[list[dict], list[dict], dict]:
         h, *rs = list(ws.iter_rows(values_only=True))
         return [dict(zip(h, r)) for r in rs]
     return lignes(wb["À faire"]), lignes(wb["Détail"]), dict(wb["Lisez-moi"].iter_rows(values_only=True))
+
+
+def test_depart_d_un_cabinet_de_groupe_lisible(tmp_path, monkeypatch):
+    """Départ d'un cabinet de plusieurs praticiens : « À faire » garde une ligne pour le cabinet, « Détail » en donne une
+    par praticien, sous le même identifiant, et le texte du cabinet groupe les praticiens par devenir."""
+    from prospection.export_mouvements import ConfigExport
+
+    batir(tmp_path, monkeypatch, suite(6))
+    a_faire, detail, infos = _feuilles(export_mouvements.exporter(ConfigExport(profil="Complet")))
+    cab = [x for x in a_faire if (x["evenement"] or "").startswith("Départ, sans successeur. Le cabinet a quitté")]
+    assert len(cab) == 1 and "N'exercent plus, raison non précisée (2) : Dr Hugo GRIS, Dr Ines ROSE" in cab[0]["evenement"]
+    lignes = [x for x in detail if x["id_mouvement"] == cab[0]["id_mouvement"]]
+    assert [x["praticien"] for x in lignes] == ["Dr Hugo GRIS", "Dr Ines ROSE"]
+    assert all(x["detail"].startswith("Le cabinet a quitté le RPPS (2 praticiens) ; Dr ") for x in lignes)
+    assert infos["Lignes"].startswith("7 mouvements ; 8 lignes dans « Détail »")
+
+
+def test_groupes_de_depart_dans_l_ordre_utile():
+    dv = lambda **k: mouvements.Devenir(**{"rpps": "1", "decideur": True, "nouvelles": [], "connues": [], "salarie": [],
+                                          "autre": [], "inscrit": True, **k})
+    lieu = {"id_structure": "R1"}
+    assert [mouvements.groupe_depart(x)[0] for x in (
+        dv(nouvelles=[lieu]), dv(decideur=False, nouvelles=[lieu]), dv(connues=[lieu]), dv(salarie=[lieu]),
+        dv(salarie_deja=[lieu]), dv(autre=[lieu]), dv(), dv(inscrit=False))] == [
+        "installe", "ailleurs", "ailleurs", "salarie", "salarie_deja", "autre", "non_indique", "plus"]
+    assert list(mouvements.GROUPES_DEPART) == ["installe", "ailleurs", "salarie", "salarie_deja", "autre", "non_indique",
+                                               "plus"]
 
 
 def test_terrain_regroupe_par_visite_et_trie_par_priorite(terrain):

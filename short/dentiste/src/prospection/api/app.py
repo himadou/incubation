@@ -243,7 +243,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         from .. import presentation
 
         try:
-            return presentation.resume(r.code_commune, r.rayon_km)
+            return presentation.resume(r.code_commune, r.rayon_km, r.code_postal)
         except ValueError as e:          # commune inconnue
             raise HTTPException(422, str(e)) from e
 

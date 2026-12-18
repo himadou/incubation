@@ -26,3 +26,7 @@ alerte_rapide = 29               # alerte quotidienne ou hebdomadaire
 pack = 300
 suivi = 99
 ouverture = 250
+
+[prospection]
+# signature du premier courriel aux labos ; vide : nom, courriel, téléphone et SIRET de [vendeur]
+signature = ""

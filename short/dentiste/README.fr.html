@@ -467,11 +467,15 @@ chaque fiabilité, <code>categories.JUSTESSE_MESUREE</code>)</td>
 (ou <code>--commune 92050</code> quand le code postal couvre plusieurs
 communes)</td>
 <td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>
-: le premier courriel (ligne d’objet ; dit franchement qu’il s’agit d’un
-service payant en préparation et demande à quelques labos de juger le
-format sur leur zone ; des comptes et des noms de communes seulement,
-sur la période de l’archive ; demande de répondre « exemple » ; d’où
-vient l’adresse ; « STOP » pour refuser ; signature tirée de
+: <code>1-linkedin.txt</code> (note d’invitation LinkedIn de 200
+caractères au plus, message après acceptation, relance unique, mêmes
+comptes), le premier courriel (modèle de l’auteur,
+<code>courriel.py</code> : nombre de changements dans la zone et près du
+labo, des comptes seulement, sur la période de l’archive ; cherche 3
+labos testeurs ; demande de répondre « exemple » ; « STOP » pour refuser
+; une valeur inconnue garde un repère du type <code>{prenom}</code>, à
+remplir à la main ; signature tirée de
+<code>[prospection] signature</code> dans
 <code>data/vendeur.toml</code>), une fiche PDF d’une page (contenu,
 sources, justesse mesurée, limites, prix de lancement), l’export client
 de la zone (profil Terrain, sans numéro RPPS), le message qui les
@@ -1518,10 +1522,16 @@ Mouvements » affiche au-dessus du tableau une carte « Résumé de la zone
 et les communes où il se passe le plus de choses (événements par défaut,
 indépendamment des autres filtres de la page). Elle sert à éveiller la
 curiosité : ni fiabilité, ni téléphone, ni nom. Ses chiffres sont ceux
-du premier courriel de <code>prospection presentation</code>, dont le
-texte s’affiche et se copie depuis la carte (« Copier le courriel ») ;
-sous 8 changements, elle avertit « Accroche faible ». API :
-<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…</code>
+du premier courriel de <code>prospection presentation</code>, dont
+l’objet et le texte s’affichent et se copient depuis la carte (« Copier
+l’objet », « Copier le courriel » ; remplacer <code>{prenom}</code> et
+<code>{source_adresse}</code> avant l’envoi ; « à moins de 5 / 10 / 15
+km de votre labo » est mesuré entre centres de communes, pas depuis
+l’adresse du labo), avec la version LinkedIn (note d’invitation de 200
+caractères au plus, message après acceptation qui demande « exemple » et
+une adresse courriel, relance unique ; « Voir les messages ») ; sous 8
+changements, elle avertit « Accroche faible ». API :
+<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux

@@ -120,11 +120,12 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   await page.goto('/historique')
   // résumé de la zone : ce qui bouge et où, sans fiabilité ; le courriel se copie depuis la carte
   await expect(page.getByText(/Résumé de la zone, du/)).toBeVisible({ timeout: 90_000 })   // premier calcul sur l'archive réelle
-  const voir = page.getByRole('button', { name: 'Voir le courriel' })
+  const voir = page.getByRole('button', { name: 'Voir les messages' })
   if (await voir.isVisible()) {
     await voir.click()
-    await expect(page.getByText(/^Objet : les changements des cabinets dentaires/)).toBeVisible()
-    await page.getByRole('button', { name: 'Masquer le courriel' }).click()
+    await expect(page.getByText(/^Bonjour \{prenom\},/)).toBeVisible()
+    await expect(page.getByText(/^LinkedIn : note d'invitation \(\d+ caractères\)/)).toBeVisible()
+    await page.getByRole('button', { name: 'Masquer les messages' }).click()
   }
   const ouvrir = page.getByRole('button', { name: 'Export XLSX' })
   const telecharger = page.getByRole('link', { name: /^Télécharger/ })

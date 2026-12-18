@@ -488,6 +488,12 @@ def _lignes_a_faire(lignes: list[dict], profil: Profil, cols: list[Livree]) -> l
     return out
 
 
+def _lignes_detail(lignes: list[dict]) -> list[dict]:
+    """Lignes de « Détail » : le départ d'un cabinet de plusieurs praticiens donne une ligne par praticien (son nom, son
+    devenir avec l'adresse), sous le même ``id_mouvement`` ; « À faire » garde une ligne pour le cabinet."""
+    return [{**m, **p} for m in lignes for p in (m.get("_praticiens") or [{}])]
+
+
 def _feuille(wb, titre: str, cols: list[Livree], lignes: list[dict], vide: str, repli: bool = False):
     from openpyxl.styles import Alignment
 
@@ -564,7 +570,8 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
     wb.remove(wb.active)
     if config.a_faire:
         _feuille(wb, "À faire", cols_a_faire, courtes, "Rien à faire dans cette zone et cette période.", profil.commune_repli)
-    _feuille(wb, "Détail", cols_detail, lignes, "Aucun mouvement dans cette zone et cette période.", profil.commune_repli)
+    detail = _lignes_detail(lignes)
+    _feuille(wb, "Détail", cols_detail, detail, "Aucun mouvement dans cette zone et cette période.", profil.commune_repli)
     if guide:
         categories.ajouter_guide(wb, categories.guide_mouvements(administratif=admin, libelles=libelles),
                                  index=len(wb.sheetnames))
@@ -607,7 +614,9 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
         ("Lignes « Administratif »", "affichées dans « Détail »" if admin
          else "masquées (changements d'écriture sans réalité sur le terrain)"),
         ("Opposition", opp),
-        ("Lignes", str(len(lignes))),
+        ("Lignes", str(len(lignes)) + (f" mouvements ; {len(detail)} lignes dans « Détail » (départ d'un cabinet de "
+                                        "plusieurs praticiens : une ligne par praticien, même identifiant)"
+                                        if len(detail) > len(lignes) else "")),
         *([("Lignes dans « À faire »", f"{len(courtes)} (sans les contacts mis à jour"
             + (f" ; {regroupees} mouvements à la même adresse regroupés : une ligne par visite, « Détail » garde une ligne "
                "par praticien" if regroupees else "")

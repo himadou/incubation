@@ -319,6 +319,8 @@ class RequeteResumeZone(BaseModel):
 
     code_commune: str = Field(pattern=r"^[0-9][0-9AB][0-9]{3}$", description="commune du labo (code INSEE)")
     rayon_km: float = Field(40, gt=0, le=300, description="rayon à vol d'oiseau")
+    code_postal: str | None = Field(None, pattern=r"^\d{5}$", description="code postal du labo, cité dans le courriel ; "
+                                    "vide : celui de la commune si elle n'en a qu'un")
 
 
 class NombreCategorie(BaseModel):
@@ -330,6 +332,17 @@ class NombreCategorie(BaseModel):
 class NombreCommune(BaseModel):
     nom: str
     nombre: int
+
+
+class Courriel(BaseModel):
+    objet: str
+    corps: str = Field(description="texte brut ; une valeur inconnue garde son repère, par exemple « {prenom} »")
+
+
+class TextesLinkedin(BaseModel):
+    invitation: str = Field(description="note d'invitation, 200 caractères au plus avec « [Prénom] »")
+    message: str = Field(description="message après acceptation")
+    relance: str = Field(description="relance unique")
 
 
 class ResumeZone(BaseModel):
@@ -344,7 +357,8 @@ class ResumeZone(BaseModel):
     communes: list[NombreCommune] = Field(description="communes d'au moins 2 changements, les plus actives d'abord")
     faible: bool = Field(description="moins de seuil_faible lignes : accroche faible, élargir le rayon")
     seuil_faible: int
-    texte: str | None = Field(description="texte du premier courriel (objet compris), à copier ; None sans ligne")
+    courriel: Courriel | None = Field(description="premier courriel, à copier ; None sans ligne")
+    linkedin: TextesLinkedin | None = Field(description="la même chose pour LinkedIn ; None sans ligne")
 
 
 class SourceContact(BaseModel):

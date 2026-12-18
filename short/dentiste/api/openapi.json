@@ -950,6 +950,25 @@
               "title": "Rayon Km"
             },
             "description": "rayon à vol d'oiseau"
+          },
+          {
+            "name": "code_postal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{5}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un",
+              "title": "Code Postal"
+            },
+            "description": "code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un"
           }
         ],
         "responses": {
@@ -5228,6 +5247,25 @@
         ],
         "title": "ConversationMaj"
       },
+      "Courriel": {
+        "properties": {
+          "objet": {
+            "type": "string",
+            "title": "Objet"
+          },
+          "corps": {
+            "type": "string",
+            "title": "Corps",
+            "description": "texte brut ; une valeur inconnue garde son repère, par exemple « {prenom} »"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objet",
+          "corps"
+        ],
+        "title": "Courriel"
+      },
       "Couverture": {
         "properties": {
           "depuis": {
@@ -9434,17 +9472,27 @@
             "type": "integer",
             "title": "Seuil Faible"
           },
-          "texte": {
+          "courriel": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Courriel"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Texte",
-            "description": "texte du premier courriel (objet compris), à copier ; None sans ligne"
+            "description": "premier courriel, à copier ; None sans ligne"
+          },
+          "linkedin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextesLinkedin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "la même chose pour LinkedIn ; None sans ligne"
           }
         },
         "type": "object",
@@ -9457,7 +9505,8 @@
           "communes",
           "faible",
           "seuil_faible",
-          "texte"
+          "courriel",
+          "linkedin"
         ],
         "title": "ResumeZone",
         "description": "Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans\nfiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection\npresentation``."
@@ -10110,6 +10159,32 @@
           "tranches"
         ],
         "title": "Taille"
+      },
+      "TextesLinkedin": {
+        "properties": {
+          "invitation": {
+            "type": "string",
+            "title": "Invitation",
+            "description": "note d'invitation, 200 caractères au plus avec « [Prénom] »"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "message après acceptation"
+          },
+          "relance": {
+            "type": "string",
+            "title": "Relance",
+            "description": "relance unique"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invitation",
+          "message",
+          "relance"
+        ],
+        "title": "TextesLinkedin"
       },
       "ValidationError": {
         "properties": {

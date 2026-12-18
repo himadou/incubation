@@ -1274,6 +1274,16 @@ export interface components {
                 [key: string]: string | null;
             };
         };
+        /** Courriel */
+        Courriel: {
+            /** Objet */
+            objet: string;
+            /**
+             * Corps
+             * @description texte brut ; une valeur inconnue garde son repère, par exemple « {prenom} »
+             */
+            corps: string;
+        };
         /**
          * Couverture
          * @description Publications RPPS archivées sur publications réelles (historique d'activité data.gouv.fr).
@@ -2791,11 +2801,10 @@ export interface components {
             faible: boolean;
             /** Seuil Faible */
             seuil_faible: number;
-            /**
-             * Texte
-             * @description texte du premier courriel (objet compris), à copier ; None sans ligne
-             */
-            texte: string | null;
+            /** @description premier courriel, à copier ; None sans ligne */
+            courriel: components["schemas"]["Courriel"] | null;
+            /** @description la même chose pour LinkedIn ; None sans ligne */
+            linkedin: components["schemas"]["TextesLinkedin"] | null;
         };
         /** SegmentSynthese */
         SegmentSynthese: {
@@ -3065,6 +3074,24 @@ export interface components {
             libelle: string;
             /** Tranches */
             tranches: string[];
+        };
+        /** TextesLinkedin */
+        TextesLinkedin: {
+            /**
+             * Invitation
+             * @description note d'invitation, 200 caractères au plus avec « [Prénom] »
+             */
+            invitation: string;
+            /**
+             * Message
+             * @description message après acceptation
+             */
+            message: string;
+            /**
+             * Relance
+             * @description relance unique
+             */
+            relance: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3686,6 +3713,8 @@ export interface operations {
                 code_commune: string;
                 /** @description rayon à vol d'oiseau */
                 rayon_km?: number;
+                /** @description code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un */
+                code_postal?: string | null;
             };
             header?: never;
             path?: never;

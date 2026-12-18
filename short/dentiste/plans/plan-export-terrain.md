@@ -97,6 +97,15 @@ Vocabulaire simple : remplacements sur les modèles d'action, les aides et les s
 remplie (noms de cabinets). Export réel Cagnes-sur-Mer du 17/12/2026 : 17 → 13 lignes ; critères 3, 4, 5, 7, 8, 9 tenus
 (Vauban : 12 praticiens dans les données, pas 13) ; critère 6 : événement court oui, indicatif au lot 3.
 
+**Suite faite le 18/12/2026** (demande de l'auteur, après lecture du départ du centre Vauban dans Complet : 12 devenirs
+écrits à la suite, illisibles) : le départ d'un cabinet de plusieurs praticiens groupe les devenirs (`mouvements.
+GROUPES_DEPART` : s'installe ailleurs, exerce ailleurs, devient salarié, reste salarié, exerce autrement, lieu non
+indiqué, n'exerce plus ; les plus proches d'abord ; la ville et la distance seulement), par exemple « Le cabinet a quitté
+le RPPS (12 praticiens). Exercent ailleurs (4) : Dr … à Nice (9 km), … Restent salariés (2) : … Lieu d'exercice non
+indiqué (6) : … » ; « Détail » donne une ligne par praticien (nom, devenir avec l'adresse complète, même
+`id_mouvement`, champ `_praticiens` de la ligne), dans le même ordre ; « À faire » garde une ligne pour le cabinet ; le
+Lisez-moi compte les mouvements et les lignes de « Détail ». Un départ d'un seul praticien garde sa phrase.
+
 Clé de la réalisation : **refactoriser `mouvements.action`** en une fonction de module qui prend des champs structurés
 (cas, nom(s), cabinet, téléphone, adresse, ancien numéro et son contrôle, destination et sa distance, successeur), et
 faire porter par chaque ligne de `lister` ces champs (clé masquée `_action`). L'export peut alors réécrire l'action

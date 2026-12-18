@@ -452,11 +452,14 @@ reliability level, <code>categories.JUSTESSE_MESUREE</code>)</td>
 (or <code>--commune 92050</code> when the postal code covers several
 communes)</td>
 <td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>:
-the first e-mail (subject line, says plainly it is a paid service being
-prepared and asks a few labs to judge the format on their zone; counts
-and commune names only over the archive’s period; asks to reply «
-exemple »; where the address was found; « STOP » to refuse; signature
-from <code>data/vendeur.toml</code>), a one-page PDF sheet (contents,
+<code>1-linkedin.txt</code> (LinkedIn invitation note ≤ 200 characters,
+message after acceptance, single follow-up, same counts), the first
+e-mail (author’s template, <code>courriel.py</code>: number of changes
+in the zone and close to the lab, counts only over the archive’s period;
+looks for 3 test labs; asks to reply « exemple »; « STOP » to refuse;
+unknown values keep a <code>{prenom}</code>-style placeholder to fill in
+by hand; signature from <code>[prospection] signature</code> in
+<code>data/vendeur.toml</code>), a one-page PDF sheet (contents,
 sources, measured accuracy, limits, launch price), the client export of
 the zone (Terrain profile, no RPPS number), the message sent with them
 (conditions of use of the example, three questions), the follow-up a
@@ -1445,10 +1448,15 @@ the number of changes over the whole tracked period, per event, and the
 communes where most happens (default events, independent of the page’s
 other filters). It is meant to spark curiosity: no reliability, no
 phone, no name. It gives the same figures as the first e-mail of
-<code>prospection presentation</code>, whose text can be shown and
-copied from the card (« Copier le courriel »); under 8 changes it warns
-« Accroche faible ». API:
-<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…</code>
+<code>prospection presentation</code>, whose subject and body can be
+shown and copied from the card (« Copier l’objet », « Copier le courriel
+»; replace <code>{prenom}</code> and <code>{source_adresse}</code>
+before sending; « à moins de 5 / 10 / 15 km de votre labo » is measured
+between commune centres, not from the lab’s address), with the LinkedIn
+version (invitation note of at most 200 characters, message after
+acceptance asking « exemple » and an e-mail address, single follow-up; «
+Voir les messages »); under 8 changes it warns « Accroche faible ». API:
+<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of

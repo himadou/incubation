@@ -292,7 +292,7 @@ def cmd_presentation(args: argparse.Namespace) -> int:
 
     try:
         commune = args.commune or presentation.commune_du_code_postal(args.code_postal)
-        dossier = presentation.preparer(commune, args.rayon)
+        dossier = presentation.preparer(commune, args.rayon, code_postal=args.code_postal)
     except ValueError as e:
         log.error("%s", e)
         return 2
