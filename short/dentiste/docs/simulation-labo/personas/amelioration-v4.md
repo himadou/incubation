@@ -32,6 +32,8 @@ Je prépare un service qui repère ces changements chaque mois pour les labos de
 
 Si ça vous intéresse, répondez simplement « exemple » : je vous envoie le détail de ces {total_zone} changements (cabinet, type de changement, téléphone quand il existe). C'est gratuit. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
 
+Cordialement,
+
 [Prénom Nom]
 [Fonction]
 [Courriel] · [Téléphone]
@@ -97,6 +99,8 @@ C'est souvent à ces moments-là qu'un dentiste choisit ou change de labo.
 Je prépare un service qui repère ces changements chaque mois pour les labos de prothèse. Avant de le lancer, je cherche 3 labos dans votre zone pour le tester.
 
 Si ça vous intéresse, répondez simplement « exemple » : je vous envoie le détail de ces 11 changements (cabinet, type de changement, téléphone quand il existe). C'est gratuit. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
+
+Cordialement,
 
 [Prénom Nom]
 [Fonction]

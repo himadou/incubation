@@ -89,6 +89,8 @@ Je prépare un service qui repère ces changements chaque mois pour les labos de
 
 Si ça vous intéresse, répondez simplement « exemple » : je vous envoie le détail de {"ce changement" if total == 1 else f"ces {total_zone} changements"} (cabinet, type de changement, téléphone quand il existe). C'est gratuit. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
 
+Cordialement,
+
 {signature.strip()}
 
 J'ai trouvé votre adresse sur {_ou_repere("source_adresse", d("source_adresse"))}. Pour ne plus recevoir de message, répondez « STOP »."""

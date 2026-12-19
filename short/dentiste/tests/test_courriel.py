@@ -25,6 +25,8 @@ Je prépare un service qui repère ces changements chaque mois pour les labos de
 
 Si ça vous intéresse, répondez simplement « exemple » : je vous envoie le détail de ces 11 changements (cabinet, type de changement, téléphone quand il existe). C'est gratuit. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
 
+Cordialement,
+
 """ + SIGNATURE + """
 
 J'ai trouvé votre adresse sur {source_adresse}. Pour ne plus recevoir de message, répondez « STOP »."""

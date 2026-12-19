@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>evaluation-labos</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<h1
+id="évaluation-du-fichier-des-changements-par-un-labo-pas-à-pas">Évaluation
+du fichier des changements par un labo, pas à pas</h1>
+<p>Rédigé le 18/12/2026, simplifié le 19/12/2026 (dossier v4.16,
+<code>plans/plan-evaluation-labos.md</code>). Pour l’auteur seul : rien
+n’est envoyé par l’outil, tout se copie à la main.</p>
+<p><strong>But.</strong> Savoir, pour chaque labo, s’il <strong>se
+sert</strong> du fichier et s’il <strong>paierait</strong>, pas s’il le
+trouve « intéressant ». Un avis poli ne fait pas avancer la décision :
+le GO dépend de <strong>3 préventes sur 30 conversations</strong>
+(dossier, section 0 ; <code>docs/script-conversations.md</code>).</p>
+<p><strong>Une prévente</strong> = un devis signé, ou un accord écrit et
+daté de démarrer l’abonnement. Avant le GO et l’avis de l’avocat, aucun
+paiement réel n’est encaissé (Stripe en mode test seulement). «
+Intéressant », « rappelez-moi », « envoyez-moi une doc » ne comptent
+pas.</p>
+<hr />
+<h2 id="ce-qui-compte-du-plus-fort-au-plus-faible">Ce qui compte, du
+plus fort au plus faible</h2>
+<p>Notez pour chaque labo <strong>le niveau le plus haut
+atteint</strong> (page Prospects, ou la fiche de notes en bas de ce
+document).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Niveau</th>
+<th>Signal</th>
+<th>Compte pour le GO ?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>5</td>
+<td>S’engage à payer (devis signé, accord écrit de démarrage)</td>
+<td><strong>Oui : prévente</strong></td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Veut recevoir les changements chaque mois (« oui » ou « oui si… »),
+ou accepte l’appel</td>
+<td>Non, mais signal fort</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Répond avec des numéros sur les 5 lignes</td>
+<td>Non : c’est l’évaluation elle-même</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Pose une question ou commente le fichier, sans juger les lignes</td>
+<td>Non</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>Répond « exemple » et reçoit le fichier</td>
+<td>Non</td>
+</tr>
+<tr class="even">
+<td>0</td>
+<td>Pas de réponse, ou « STOP »</td>
+<td>Non</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="étape-0-choisir-le-labo-et-vérifier-sa-zone-10-minutes">Étape 0
+— Choisir le labo et vérifier sa zone (10 minutes)</h2>
+<ol type="1">
+<li>Page <strong>Recrutement</strong> : de préférence un labo certain
+(convention collective des prothésistes), avec une <strong>zone
+active</strong> élevée. L’ajouter aux prospects (bouton « Recruter
+»).</li>
+<li>Page <strong>Historique</strong>, vue « Mouvements » : saisir le
+code postal du labo, choisir sa commune, rayon 40 km. Lire la carte
+<strong>« Résumé de la zone »</strong>.</li>
+<li><strong>Accroche faible</strong> (moins de 8 changements) : élargir
+le rayon, ou passer à un autre labo. Un message qui annonce « 1
+déménagement » fait fuir. Le seuil de 8 est une
+<strong>hypothèse</strong>.</li>
+<li>Trouver une adresse courriel ou un profil LinkedIn du gérant (site
+du labo, LinkedIn). Noter d’où vient l’adresse : le premier courriel le
+dit.</li>
+</ol>
+<h2 id="étape-1-premier-contact-la-valeur-dabord-j0">Étape 1 — Premier
+contact : la valeur d’abord (J0)</h2>
+<p>Un seul canal par labo.</p>
+<ul>
+<li><strong>LinkedIn</strong> : carte « Résumé de la zone » → « Copier
+l’invitation LinkedIn ». Une fois l’invitation acceptée, « Voir les
+messages » → « LinkedIn : message après acceptation ».</li>
+<li><strong>Courriel</strong> : « Copier le courriel ». Remplacer
+<code>{prenom}</code> et <code>{source_adresse}</code>. Texte simple,
+sans pièce jointe, sans suivi d’ouverture, quelques envois par
+jour.</li>
+</ul>
+<p>Les deux textes ne contiennent que des comptes et des noms de
+communes, aucune donnée personnelle. Ils demandent de répondre « exemple
+» (sur LinkedIn : avec une adresse courriel).</p>
+<p>Noter l’envoi dans la page Prospects (date, canal).</p>
+<h2
+id="étape-2-le-labo-répond-exemple-5-lignes-à-juger-le-jour-même">Étape
+2 — Le labo répond « exemple » : 5 lignes à juger (le jour même)</h2>
+<ol type="1">
+<li><p>Régénérer le dossier <strong>le jour même</strong> :</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run prospection presentation <span class="at">--code-postal</span> <span class="op">&lt;</span>CP<span class="op">&gt;</span> --rayon 40</span></code></pre></div>
+<p>(ou <code>--commune &lt;code INSEE&gt;</code> si le code postal
+couvre plusieurs communes). Dossier :
+<code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-40km/</code>.
+Le garder : les numéros des réponses en dépendent.</p></li>
+<li><p>Si <code>LISEZMOI.html</code> dit « Évaluation impossible »
+(moins de 5 changements à juger) : élargir le rayon ou choisir un autre
+labo.</p></li>
+<li><p>Envoyer <code>4-message-envoi.txt</code> en remplaçant [Prénom],
+avec <code>3-exemple-….xlsx</code> joint. Le labo répond avec des
+numéros, sur trois lignes : « À contacter », « Déjà connu », « Faux »,
+et une remarque libre et facultative sur le fichier. Ne pas joindre la
+fiche PDF : elle porte les prix.</p></li>
+</ol>
+<p><strong>Avant le premier envoi d’un fichier</strong> : le courriel et
+le fichier contiennent des noms de praticiens. Réutilisation <strong>à
+faire valider par un avocat</strong> (dossier, section 3.14 ; question
+27 bis). Vérifier aussi que la liste d’opposition est à jour.</p>
+<h2 id="étape-3-relance-j7">Étape 3 — Relance (J+7)</h2>
+<p>Sans réponse : envoyer <code>5-relance.txt</code> du même dossier,
+une seule fois. Ensuite, on s’arrête là (niveau 1). « STOP » ou refus :
+ajouter le labo à la liste d’opposition, ne plus le relancer.</p>
+<h2 id="étape-4-lire-la-réponse-et-remercier-sous-2-jours">Étape 4 —
+Lire la réponse et remercier (sous 2 jours)</h2>
+<ol type="1">
+<li>Retrouver les 5 lignes dans <code>LISEZMOI.html</code> (numéro,
+changement, fiabilité, <code>id_mouvement</code>).</li>
+<li>Vérifier les lignes « Faux » : un signalement n’est pas une
+preuve.</li>
+<li>Un numéro non cité se note « sans avis », jamais « inutile » ni «
+juste ».</li>
+<li>Envoyer <code>6-merci.txt</code> en remplaçant [Prénom] et le
+passage sur la ligne vérifiée. Il demande si le labo veut un envoi
+chaque mois. Noter aussi sa remarque sur le fichier, s’il en a fait
+une.</li>
+</ol>
+<h2 id="étape-5-lappel-de-10-minutes-sil-répond-oui-ou-oui-si">Étape 5 —
+L’appel de 10 minutes, s’il répond « oui » ou « oui si… »</h2>
+<ol type="1">
+<li>« Avez-vous appelé un de ces cabinets ? Que s’est-il passé ? »</li>
+<li>« Sans ce fichier, comment l’auriez-vous appris ? »</li>
+<li>« On démarre à [prix testeur] par mois ? » (prix à décider :
+<code>plans/plan-evaluation-labos.md</code>, section 9)</li>
+</ol>
+<ul>
+<li><strong>Oui</strong> : devis à signer ou confirmation écrite datée,
+avec la fiche PDF. C’est une prévente : niveau 5.</li>
+<li><strong>« Oui, mais… »</strong> : noter la condition exacte, mot
+pour mot.</li>
+<li><strong>Non</strong> : « Qu’est-ce qui ferait que ça vaille le coup
+pour vous ? »</li>
+</ul>
+<h2 id="étape-6-noter-puis-faire-le-bilan">Étape 6 — Noter, puis faire
+le bilan</h2>
+<p>Remplir la page Conversations le jour même. Bilan après 10 labos avec
+le tableau du plan (<code>plans/plan-evaluation-labos.md</code>, section
+7). Chiffre principal : les lignes « À contacter » que le labo ne
+connaissait pas.</p>
+<p><strong>Décision à 30 conversations</strong> (dossier) : ≥ 3
+préventes : <strong>GO</strong> (Phase B) ; 1 ou 2 :
+<strong>AJUSTER</strong> ; 0 : <strong>STOP</strong>.</p>
+<hr />
+<h2 id="fiche-de-notes-une-par-labo">Fiche de notes (une par labo)</h2>
+<pre class="text"><code>Labo :                          SIREN :
+Gérant :                        Canal : LinkedIn / courriel
+Zone : CP          commune             rayon     km     Dossier :
+Premier contact le :            Réponse « exemple » le :         Courriel 2 envoyé le :
+Relance le :                    Merci le :                       Appel le :
+
+À contacter :          Déjà connu :          Faux :          Sans avis :
+Lignes « Faux » vérifiées (id_mouvement, résultat) :
+
+Ce qui a manqué ou gêné :
+Envoi chaque mois : oui / non / oui si…
+A-t-il appelé un cabinet ?
+Réponse au prix (mot pour mot) :
+
+Niveau atteint (0 à 5) :
+Prochaine action et date :</code></pre>
+</body>
+</html>
