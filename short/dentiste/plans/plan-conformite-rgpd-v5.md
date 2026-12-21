@@ -544,6 +544,15 @@ l'état civil des entrepreneurs individuels : il n'est jamais archivé (`CHAMPS_
 (20/11 au 20/12/2026) : 1 742 établissements, dont 1 430 d'entrepreneurs individuels, 218 SELARL et 38 SELAS ;
 12 sur 82 en diffusion partielle un jour type (gardés pour être exclus à la lecture). Rien ne les lit encore (R6.3).
 
+**R6.2 fait le 22/12/2026** (`sirene_stock.archive_liens`, `sirene_stock.liens`). Le fichier mensuel public
+`StockEtablissementLiensSuccession` (≈ 120 Mo) est archivé avec le stock, filtré aux liens dont le prédécesseur ou le
+successeur est un établissement archivé (86.23Z / 86.23Y ou SCM) : `liens.parquet.gz`, 1,2 Mo pour décembre 2026,
+85 498 liens. Sur 12 mois (décembre 2025 à novembre 2026) : 3 330 liens, dont 97 % entre deux établissements du même
+SIREN (déménagements d'un établissement), 200 transferts de siège. Rapprochement avec l'historique courant : 28 des
+56 déménagements RPPS qui ont un SIRET en sont le successeur, environ 17 avec un lien daté de moins d'un an avant le
+mouvement (l'Insee précède souvent le registre). Confirmation indépendante d'un déménagement : branchée dans la
+fiabilité avec R6.3. Le flux quotidien des liens existe dans l'API Sirene ; le fichier mensuel suffit pour l'instant.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

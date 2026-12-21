@@ -5,7 +5,10 @@ puis réduits avant archivage, dans le dossier de leur date amont ``data/raw/sir
 
 - ``etablissements.parquet.gz`` : établissements (actifs ou fermés) d'activité 86.23Z / 86.23Y (NAF rév. 2 ou
   NAF 2025), plus tous ceux d'une SCM (catégorie juridique 6589), quelle que soit leur activité ;
-- ``unites.parquet.gz`` : les unités légales de ces établissements.
+- ``unites.parquet.gz`` : les unités légales de ces établissements ;
+- ``liens.parquet.gz`` (R6.2) : les liens de succession (fichier ``StockEtablissementLiensSuccession``) dont le
+  prédécesseur ou le successeur est un établissement archivé ci-dessus : transfert de siège, reprise d'un
+  établissement par un autre (même SIREN ou non), avec la date du lien et la continuité économique.
 
 Toutes les colonnes sont gardées. Le stock ne porte pas l'opposition à la diffusion commerciale ; il porte la
 **diffusion partielle** (``statutDiffusion… = 'P'``), utilisée par ``diffusion.py`` (R1.3) et ``rattachement.py``.
@@ -36,6 +39,8 @@ SCM = "6589"
 SUBSET = {"etablissements": "activité 86.23Z / 86.23Y (NAF ou NAF 2025), ou établissement d'une SCM (6589)",
           "unites": "unités légales des établissements archivés"}
 MOTIF_PARTIELLE = "diffusion partielle (Sirene)"
+LIENS = "Sirene : Fichier StockEtablissementLiensSuccession"
+SUBSET_LIENS = "liens dont le prédécesseur ou le successeur est un établissement archivé (86.23Z / 86.23Y ou SCM)"
 
 
 def _parquet(resources, prefix: str):
@@ -49,7 +54,12 @@ def _sql(p: Path) -> str:
 
 
 def archive(*, force: bool = False) -> list[ArchivedFile]:
-    """Archive la dernière publication si elle ne l'est pas déjà (les deux fichiers ou aucun)."""
+    """Archive la dernière publication si elle ne l'est pas déjà (les deux fichiers ou aucun), puis ses liens de
+    succession (R6.2)."""
+    return _archive_stock(force=force) + archive_liens(force=force)
+
+
+def _archive_stock(*, force: bool = False) -> list[ArchivedFile]:
     resources = list_resources(DATASET)
     res = {nom: _parquet(resources, prefix) for nom, prefix in FICHIERS.items()}
     folder = RAW_DIR / "sirene-stock" / res["etablissements"].date
@@ -102,6 +112,67 @@ def archive(*, force: bool = False) -> list[ArchivedFile]:
         bruts[nom][0].unlink(missing_ok=True)
         bruts[nom][1].unlink(missing_ok=True)
     return done
+
+
+def archive_liens(*, force: bool = False) -> list[ArchivedFile]:
+    """Archive les liens de succession du mois (≈ 120 Mo à télécharger) filtrés aux établissements du stock archivé
+    de la même date ; rien sans ce stock."""
+    res = _parquet(list_resources(DATASET), LIENS)
+    folder = RAW_DIR / "sirene-stock" / res.date
+    if not (folder / "etablissements.parquet.gz").exists():
+        log.warning("Sirene : pas de stock d'établissements du %s, liens de succession non archivés", res.date)
+        return []
+    if not force and already_archived(folder, "liens.parquet", res.id, res.last_modified):
+        return []
+    raw, lien = folder / "liens.parquet.download", folder / "liens.parquet.download.json"
+    etat = _lire_lien(lien)
+    source = {"url": res.url, "upstream_modified": res.last_modified}
+    if etat.get("source") != source:
+        raw.unlink(missing_ok=True)
+        etat = {"source": source}
+        _ecrire_lien(lien, etat)
+    download_resumable(res.url, raw)
+    controle, somme = _controler(raw, lien, etat, res.filesize, res.checksum)
+    etabs = fichiers(folder)["etablissements"]
+    tmp = folder / ".liens.filtre.parquet"
+    con = duckdb.connect()
+    con.execute(f"""COPY (SELECT l.* FROM read_parquet({_sql(raw)}) l
+        WHERE l.siretEtablissementPredecesseur IN (SELECT siret FROM read_parquet({_sql(etabs)}))
+           OR l.siretEtablissementSuccesseur IN (SELECT siret FROM read_parquet({_sql(etabs)})))
+        TO {_sql(tmp)} (FORMAT parquet, COMPRESSION zstd)""")
+    con.close()
+    rec = archive_stream(folder, "liens.parquet", _file_chunks(tmp), source_url=res.url, upstream_id=res.id,
+                         upstream_modified=res.last_modified, subset=SUBSET_LIENS, upstream_checksum=somme,
+                         controle_amont=controle)
+    for x in (tmp, raw, lien):
+        x.unlink(missing_ok=True)
+    return [rec]
+
+
+def liens(sirets=None, snapshot: Path | None = None) -> list[dict]:
+    """Liens de succession du dernier stock archivé qui en a (tous, ou ceux qui touchent ``sirets``) :
+    {predecesseur, successeur, date, transfert_siege, continuite_economique}."""
+    snaps = [p for p in snapshots() if (p / "liens.parquet.gz").exists()] if snapshot is None else [snapshot]
+    if not snaps:
+        return []
+    snap = snaps[-1]
+    dest = DATA_DIR / "cache" / "sirene-stock" / snap.name / "liens.parquet"
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(snap / "liens.parquet.gz", "rb") as src, open(dest.with_suffix(".tmp"), "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        dest.with_suffix(".tmp").replace(dest)
+    con = duckdb.connect()
+    try:
+        rows = con.execute(f"""SELECT siretEtablissementPredecesseur, siretEtablissementSuccesseur,
+                                      dateLienSuccession, transfertSiege, continuiteEconomique
+                               FROM read_parquet({_sql(dest)})""").fetchall()
+    finally:
+        con.close()
+    voulus = set(sirets) if sirets is not None else None
+    return [{"predecesseur": a, "successeur": b, "date": str(d) if d else None, "transfert_siege": bool(t),
+             "continuite_economique": bool(c)} for a, b, d, t, c in rows
+            if voulus is None or a in voulus or b in voulus]
 
 
 def snapshots(root: Path | None = None) -> list[Path]:

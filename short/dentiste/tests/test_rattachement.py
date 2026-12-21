@@ -134,3 +134,35 @@ def test_diffusion_lit_le_stock(monde, monkeypatch):
     sirene_stock._diffusion.cache_clear()
     assert diffusion.verifier(["55555555500015", "11111111100011", "99999999900099"]) == {
         "55555555500015": diffusion.MOTIF_PARTIELLE, "11111111100011": None}
+
+
+LIENS = ["siretEtablissementPredecesseur", "siretEtablissementSuccesseur", "dateLienSuccession", "transfertSiege",
+         "continuiteEconomique", "dateDernierTraitementLienSuccession"]
+
+
+def test_liens_de_succession_filtres_au_dentaire(monde, tmp_path, monkeypatch):
+    """R6.2 : seuls les liens qui touchent un établissement archivé sont gardés ; archivés une seule fois."""
+    from prospection.datagouv import Resource
+
+    snap = tmp_path / "raw" / "sirene-stock" / "2026-12-01"
+    brut = tmp_path / "liens-brut.parquet"
+    con = duckdb.connect()
+    vals = [("11111111100011", "11111111100099", "2026-06-01", "true", "true", "2026-06-02"),   # déménagement
+            ("99999999900001", "44444444400014", "2026-03-01", "false", "true", "2026-03-02"),  # reprise d'un tiers
+            ("88888888800001", "88888888800002", "2026-03-01", "false", "true", "2026-03-02")]  # hors dentaire
+    rows = ", ".join("(" + ", ".join(f"'{v}'" for v in r[:3]) + f", {r[3]}, {r[4]}, '{r[5]}')" for r in vals)
+    con.execute(f"COPY (SELECT * FROM (VALUES {rows}) t({', '.join(LIENS)})) TO '{brut}' (FORMAT parquet)")
+    res = Resource("l1", "Sirene : Fichier StockEtablissementLiensSuccession - 01 décembre 2026 (format parquet)",
+                   "https://static/liens.parquet", "2026-12-01T08:01:27", brut.stat().st_size)
+    monkeypatch.setattr(sirene_stock, "list_resources", lambda ds: [res])
+    monkeypatch.setattr(sirene_stock, "download_resumable", lambda url, dest: dest.write_bytes(brut.read_bytes()))
+    rec = sirene_stock.archive_liens()
+    assert [r.name for r in rec] == ["liens.parquet"] and (snap / "liens.parquet.gz").exists()
+    assert not list(snap.glob("*.download*")) and not list(snap.glob(".liens*"))
+    assert sirene_stock.archive_liens() == []                    # déjà archivé
+    tous = sirene_stock.liens()
+    assert {(x["predecesseur"], x["successeur"]) for x in tous} == {("11111111100011", "11111111100099"),
+                                                                   ("99999999900001", "44444444400014")}
+    dem = sirene_stock.liens({"11111111100099"})
+    assert dem == [{"predecesseur": "11111111100011", "successeur": "11111111100099", "date": "2026-06-01",
+                    "transfert_siege": True, "continuite_economique": True}]
