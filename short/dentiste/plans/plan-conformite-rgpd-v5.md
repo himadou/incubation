@@ -1,0 +1,449 @@
+# Plan : passage à la v5.3 (« Pilotage commercial de zone », conformité RGPD sans courrier)
+
+Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
+document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
+**Statut : à relire, rien n'est commencé.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+terminé).
+
+## 1. En bref
+
+Le moteur ne change pas : archivage, différentiel, rapprochements, calcul de la fiabilité. Ce qui change :
+
+1. **Aucun nom de praticien ne sort de l'outil**, ni gérant ni associé, et aucun numéro RPPS. Sont livrés les signaux
+   des **personnes morales** (sociétés d'exercice, SCM, centres), avec dénomination, adresse et téléphone du cabinet.
+   Les installations individuelles sont livrées en **indice par commune**.
+2. **Conservation limitée** : une base de production sans nom, avec un RPPS pseudonymisé, où une donnée qui a dépassé sa
+   durée est réellement supprimée. L'archive locale reste entière pour l'instant (décision de l'auteur, risque noté).
+3. **Ce qui est vendu** : un abonnement d'usage mensuel (Essentiel 29 €, Pro 49 €) et non plus un fichier. Il comprend
+   le rapport de zone, la veille clients, les alertes concurrents, la veille réglementaire, les tournées et les marchés
+   publics.
+
+Le plan suit l'ordre d'implémentation du document (points 1 à 16). Les lots sont regroupés en trois phases, séparées
+par deux portes.
+
+| Phase | Lot | Contenu (n° du document) | Taille (hypothèse) |
+|---|---|---|---|
+| **A. Avant les préventes** | R0 | Décisions, arrêt des sorties nominatives, dossier `projet.md` v5.3 | S |
+| | R1 | Mise en conformité du pipeline (1) | L |
+| | R2 | Portrait chiffré de zone (2) | S |
+| | R3 | Audit du fichier clients et moteur de veille clients (3) | M |
+| | R4 | Signaux de structures, indices communaux, exports Terrain / Complet / Interne (4) | L |
+| | R5 | Rapport de zone mensuel (5) | M |
+| | RJ | Dossier juridique, hors code (en parallèle) | — |
+| **Porte 1** | | **Réponse écrite de l'ANS + avis de l'avocat (ou de la CNIL) : aucune vente, aucun signal livré avant** | |
+| **B. Pendant les conversations** | R6 | Flux Sirene, RNE, BODACC ; fin de l'ancien FINESS (6) | L |
+| | R7 | Alertes labos concurrents (7) | M |
+| | R8 | Newsletter mensuelle et flashs (8) | M |
+| | R9 | Veille réglementaire et modèles de courriers (9) | S |
+| | R10 | Simulateur 100 % Santé (10) | S |
+| | R11 | Planificateur de visites (11) | M |
+| | R12 | Tournées de livraison (12) | L |
+| | R13 | Marchés publics (13) | M |
+| | R14 | Fiches de préparation de visite (14) | S |
+| | R15a | Jeu de production en Parquet : construction locale et contrôles (peut commencer après R4) | M |
+| | R15b | Envoi du dossier vers la production, cibles configurables : dossier, Cloud Storage, BigQuery, serveur SSH (écrit et testé en local ; premier envoi réel après le GO) | M |
+| **Porte 2** | | **GO commercial : au moins 3 préventes sur 30 conversations** | |
+| **C. Après le GO** | | Premier envoi réel en production | |
+| | R16 | Intégrations entreprise (15) | M |
+| | R17 | Facturation annuelle, garantie de volume, licence mandataire (16) | M |
+
+Les conversations peuvent commencer dès la fin de R2, avec le portrait chiffré et l'audit du fichier clients, qui ne
+livrent aucun signal nominatif. La porte 1 bloque la vente et la livraison de signaux, pas les échanges. Les lots de la
+phase B peuvent avancer avant la porte 1, en local, parce qu'ils ne livrent rien.
+
+Le schéma de la feuille de route n'est pas dans le fichier Markdown : il n'en reste que la légende (« 4 phases,
+2 portes »). Les phases ci-dessus sont reconstituées à partir du texte ; à comparer avec votre schéma.
+
+## 2. Ce que j'ai vérifié dans le code (20/12/2026)
+
+| Point | Constat | Conséquence |
+|---|---|---|
+| Noms dans le fichier client | `fichier.COLUMNS` contient `praticien_concerne`, `praticiens` (noms mis en forme par `fichier._nom`), `specialites`, `email`, `email_rpps`, `ancien_cabinet`, `contexte_exercice` | R1 / R4 : colonnes à retirer des profils client |
+| Noms dans l'export des mouvements | `export_mouvements` : colonnes `praticien`, `rpps`, `ancien_cabinet`, `statut_structure` (« détachée »), `detail`. Le texte de `detail` est construit dans `historique.py` sous la forme « Nom (RPPS n) : … » | `detail` ne peut pas être nettoyé après coup : il faut un libellé neutre construit à part (R4) |
+| Noms dans l'historique | Chaque jour de `data/historique/` (214 Mo) garde `nom` et `rpps` des activités ; la table `act` sert aux textes et à `praticien_concerne` | Rien de tout cela n'entre dans la future base de production (R15) |
+| E-mails du RPPS | Lus par `ingest/rpps.py` (« Adresse e-mail (coord. structure) »), vérifiés par `enrich/email.py` (MX), livrés dans `fichier`, utilisés dans `cle_contact` de `historique.py` | R1.5 : ne plus les lire en dehors de l'archive brute |
+| Diffusion partielle Sirene | Seule `opposition_diffusion_commerciale` est contrôlée, et seulement quand on cherche un SIRET manquant (`enrich/siret.py`). Le statut de diffusion « P » n'est jamais contrôlé pour une structure livrée | R1.3 : exclure la structure, pas seulement masquer son SIRET |
+| Rattachement des cabinets de groupe | L'analyse du 20/12/2026 existe seulement sous forme de rapport (`data/out/analyse-groupes/rapport.md` et un classeur). Aucun code dans le dépôt, et elle s'appuie sur un stock Sirene du 01/12/2026 qui n'est pas archivé par `archive.py` | R1.2 : en faire un module reproductible, avec le stock Sirene archivé |
+| Oppositions | Deux listes : `data/opposition.csv` (rpps, id_structure, siret) et la table SQLite `opposition` (type rpps / id_structure / telephone / email / siret) | R1.8 : liste minimale unique, identifiant pseudonymisé |
+| Journal de livraison | Table `livraison_ligne` (livraison, id_structure) remplie par le fichier client. L'export des mouvements n'y écrit rien | R4.7 : journaliser chaque ligne livrée, quel que soit l'export |
+| FINESS | Le flux « FINESS – Structures » est déjà prioritaire. L'ancien flux reste en secours quand le nouveau manque (`enrich/finess.py`, `except FileNotFoundError`) | R6.4 : retirer le secours, surveiller la fraîcheur |
+| Découpage administratif | `data/ref/` ne contient que `communes.json.gz` : ni EPCI ni canton | R1.7 : ajouter le COG (commune → EPCI, canton) pour regrouper les indices |
+| Profils d'export | `Complet` livre le numéro RPPS et `opposition` dans les deux versions (décision D7 du 17/12/2026) | Le document inverse cette décision : à noter dans `projet.md` (R0) |
+| Sorties nominatives de l'auteur | Extrait gratuit de 20 lignes (`vente.py`), « extrait » sur demande (`linkedin.py`), dossier labo avec export Terrain et 5 lignes nommées à juger (`presentation.py`, `plan-evaluation-labos.md`, envois prévus à partir du 05/01/2027) | R0.2 : à arrêter avant le 05/01/2027 |
+| Fichiers nominatifs déjà produits | `data/out/` (exports, dossiers labo, échantillons de mesure), `data/eval/` (jeux de vérification), sauvegardes Google Drive non chiffrées | R0.4 et R1.9 |
+
+## 3. Décisions à prendre
+
+Le document se contredit sur plusieurs points ; d'autres ne sont pas tranchés. La colonne « Proposition » s'applique si
+vous répondez « d'accord ». Les décisions marquées (A) sont aussi à soumettre à l'avocat.
+
+| | Question | Proposition |
+|---|---|---|
+| **D1** | Le document porte à la fois les numéros v5.0, v5.1, v5.2 et v5.3 | `projet.md` passe en **v5.3**. Une seule liste « Ce qui change par rapport à la v4.16 » |
+| **D2** | Correspondance entre l'ancienne et la nouvelle fiabilité | « sûr » confirmé par Sirene → **confirmé par Sirene** ; « sûr » lu tel quel → **lu au registre** ; « probable » → **à confirmer** ; « à vérifier » → **jamais livré**. Calcul inchangé (`categories.fiabilite`) ; `JUSTESSE_MESUREE` est réécrit avec ces libellés |
+| **D3** | Trois durées coexistent : la fenêtre d'opportunité (30 / 60 / 90 jours), la conservation par type (180 / 120 / 90 jours, plafond de 12 mois) et l'actuelle `VALIDITE_JOURS` | **« à contacter avant le »** = date + fenêtre ; **« valable jusqu'au »** = date + durée de conservation du type ; `VALIDITE_JOURS` disparaît. Une seule table paramétrable (R1.6) |
+| **D4** | Seuils d'anonymat différents : « aucune case de moins de 3 » (portrait), « moins de 5 praticiens » (agrégats CNAM), « sous le seuil » sans valeur (indices communaux) | **Un seul seuil, 3**, pour tout compte de personnes physiques : en dessous, la commune est regroupée à l'EPCI, puis au département, sinon on écrit « moins de 3 ». Les agrégats publiés par la CNAM gardent son propre seuil de 5. (A) |
+| **D5** | Numéros douteux : la v4.16 (lot 3 de `plan-export-terrain.md`) les signale sans jamais les retirer ; le document veut les retirer s'ils sont « faux, personnels ou sous opposition » | Retrait automatique : mobile (traité comme personnel), opposition, numéro déclaré faux par un retour vérifié. Les autres doutes restent signalés |
+| **D6** | La veille clients est à la fois « la seule brique où les noms sont permis » (Monétisation) et soumise à la ligne rouge 1 (« aucun nom dans les livrables ») | Le labo **récupère les noms qu'il a lui-même fournis**, rien de plus : ni nom ni RPPS tiré du registre, ni nouveau praticien. Cadre : contrat art. 28. (A) |
+| **D7** | Alertes concurrents « en procédure », mais aussi « procédures jamais qualifiées dans les livrables » | Libellé neutre : « annonce BODACC publiée le … » avec un lien vers l'annonce ; jamais « redressement » ou « liquidation » dans nos propres mots |
+| **D8** | Cabinets de groupe : la méthode stricte rattache 291 cabinets (3,6 %) ; la variante SCM en rattacherait 38 % | Méthode stricte seulement, après la vérification à la main des 40 rapprochements douteux. Dénomination livrée : celle de Sirene pour un cabinet rattaché, jamais la raison sociale RPPS d'un cabinet de groupe ou individuel (elle contient souvent des noms). Variante SCM : question à l'avocat. (A) |
+| **D9** | « Salarié, n'exerce plus, lieu inconnu : supprimé partout » — y compris dans la vue interne de l'auteur ? | Retiré de tous les livrables et de la vue par défaut de la page Historique. Le calcul reste, parce qu'il évite de fausses installations, et la vue Interne le montre pour vérifier |
+| **D10** | Outils nominatifs de l'auteur : extrait de 20 lignes, « extrait » LinkedIn, dossier labo, courriels d'évaluation 2 à 6 | Les arrêter tout de suite (R0.2). L'évaluation par les labos devient l'**audit du fichier clients** (R3) ; le premier contact devient le portrait chiffré (R2) |
+| **D11** | Le document veut une page publique, un formulaire d'opposition, un essai accepté en ligne et une inscription à la newsletter, alors que `CLAUDE.md` interdit toute mise en ligne avant le GO | Exception pour **une seule page statique** (bon usage des données et formulaire d'opposition), publiée après relecture de l'avocat et avant le premier signal livré. Essai de 30 jours : licence signée en PDF. Newsletter : outil d'envoi hébergé dans l'UE (formulaire et double confirmation chez l'outil) |
+| **D12** | Archive locale conservée sans limite (votre décision) ; le document recommande une copie pseudonymisée et une date | Construire une **archive dérivée pseudonymisée** (`data/raw-pseudo/`) et faire lire l'historique dessus ; l'archive brute n'est plus lue par aucun traitement. Date de suppression de l'archive nominative : **à fixer par vous** avant R15. Conséquence : la vue Interne n'affiche plus de noms, et les jeux de vérification nominatifs ne peuvent plus être régénérés. (A) |
+| **D13** | Sauvegardes non chiffrées sur Google Drive | Chiffrer l'archive de sauvegarde (age ou gpg) avant l'envoi ; clé hors de `data/` et hors de la sauvegarde. Google est cité dans le registre des traitements |
+| **D14** | Le fichier de zone ne contient plus de cabinets individuels : ils passent en indice par commune. Le labo perd leurs téléphones | Confirmer : c'est le principal changement de valeur pour un prospecteur terrain. Question à poser pendant les 30 conversations |
+| **D15** | Accès aux sources : le flux quotidien Sirene demande une clé de l'API Sirene (portail Insee) ; le RNE demande un compte INPI | Commencer par le **stock Sirene mensuel** (fichier public, sans compte) pour R1.2 ; flux quotidien et RNE en R6, après création des comptes par vous |
+| **D16** | Jeux de vérification nominatifs (`data/eval/`) et sorties dans `data/out/` | Garder `data/eval/` 12 mois en interne pour les 100 vérifications par type, puis ne garder que les résultats chiffrés. Supprimer les exports et dossiers nominatifs de `data/out/` après le passage à la v5.3 (liste soumise avant suppression) |
+
+## 4. Phase A — avant les préventes
+
+### R0 — Décisions, arrêt des sorties nominatives, dossier
+
+- **R0.1** Recueillir vos réponses aux décisions D1–D16 et les reporter dans ce plan.
+- **R0.2** Arrêter les sorties nominatives de l'auteur, sans supprimer le code (D10) : `presentation.py` ne joint plus
+  l'export Terrain et n'écrit plus les courriels 2 à 6 ; `vente.py gratuit` et la réponse « extrait » de `linkedin.py`
+  sont désactivés avec un message qui renvoie au portrait (R2). Marquer `plan-evaluation-labos.md` « suspendu (v5.3) ».
+  **Avant le 05/01/2027.** Test : aucun fichier produit par `presentation` ne contient de nom tiré de `act.nom`.
+- **R0.3** `projet.md` passe en v5.3, selon les conventions de `CLAUDE.md` : section 0 « Ce qui change par rapport à la
+  v4.16 », avec les contradictions explicites (D7 de la v4.16 inversée, v4.13 D6 désormais résolue dans le sens du
+  document, D5) ; sections 3.1 à 3.15 réécrites ; nouveaux points en section 7 (seuils, 86.23Y, chiffres secondaires) ;
+  sources en section 8. Puis `pandoc` et mise à jour de `CLAUDE.md` et des deux README.
+- **R0.4** Inventaire des fichiers nominatifs existants (`data/out/`, `data/eval/`, `data/clients/`, sauvegardes) en
+  XLSX, avec une proposition de sort pour chacun. Rien n'est supprimé sans votre accord.
+
+### R1 — Mise en conformité du pipeline (point 1)
+
+Objectif : toute sortie destinée à un client passe par **une seule règle** de livraison, testée.
+
+- **R1.1 Module `conformite.py`** : colonnes interdites dans un livrable (noms, prénoms, RPPS, e-mails, spécialités
+  individuelles, ancien cabinet hors veille clients, dernière présence, statut « détachée », contexte d'exercice), types
+  de structures livrables, mobiles, vocabulaire banni (« n'exerce plus », « reste salarié », « le retrouver à »,
+  « détachée », « dernière présence RPPS », « sûr », « certifié CNIL »). Un test parcourt **toutes** les sorties client
+  (fichier, export des mouvements en version client, portrait, rapport, newsletter, signaux), à la manière de
+  `test_guide_sans_vocabulaire_interne`, et échoue sur une colonne ou un mot interdit, ou sur un nom de praticien du jeu
+  de test.
+- **R1.2 Nature de chaque structure** (`rattachement.py`) : `livrable` = société d'exercice (SEL, SCP), SCM, centre de
+  santé, ou cabinet de groupe rattaché à une société Sirene par la méthode stricte (D8) ; sinon `indice` (cabinet
+  individuel, cabinet de groupe non rattaché). Archivage du stock Sirene mensuel (`archive --source sirene-stock`,
+  limité aux NAF 86.23Z / 86.23Y et aux formes juridiques utiles) ; reproduction de l'analyse du 20/12/2026 (mêmes
+  chiffres à ±1 % sur la même extraction) ; XLSX pré-rempli et guide HTML pour les 40 rapprochements à vérifier à la
+  main.
+- **R1.3 Diffusion partielle Sirene** : pour chaque structure livrable, contrôler `statut_diffusion` et
+  `opposition_diffusion_commerciale` à chaque mise à jour (cache existant de `sirene.py` / `telephones.py`, puis stock
+  mensuel). Statut « P » ou opposition : la structure est **exclue** de tous les livrables, pas seulement son SIRET.
+  Compteur dans le tableau de remplissage.
+- **R1.4 Téléphones** : mobile jamais livré, quelle que soit la source (RPPS, Ameli, correction manuelle) ; texte
+  « numéro mobile non transmis » ; retraits selon D5 ; numéro Ameli seulement si le praticien figure encore dans le
+  dernier fichier Ameli (à vérifier dans `enrich/ameli.py`). `contacts-manuels.csv` n'est pas modifié : le filtre
+  s'applique à la livraison.
+- **R1.5 E-mails du RPPS** : ne plus les lire en dehors de l'archive brute (`ingest/rpps.py` ne sélectionne plus la
+  colonne, `cle_contact` sans e-mail, colonnes `email*` retirées de `fichier.COLUMNS`, `enrich/email.py` n'est plus
+  appelé). Le cache `data/cache/mx.json` est supprimé.
+- **R1.6 Durées paramétrables** : `src/prospection/conservation.toml` = durée par type d'événement (180 / 120 / 90 jours),
+  plafond de 365 jours imposé par le code, fenêtre d'opportunité (30 / 60 / 90 jours) ; utilisé par les signaux (R4),
+  la période « apparu dans nos données » (au plus 12 mois) et le contenu du jeu de production (R15). Remplace `VALIDITE_JOURS`
+  (D3).
+- **R1.7 Seuils d'anonymat** (`agregats.py`) : une fonction unique « compte publiable » (D4) et le regroupement commune
+  → EPCI → département. Ajout du COG de l'Insee (commune → EPCI, canton) dans `data/ref/`, résolu par l'API
+  data.gouv.fr comme les autres sources. Servira à R2, R4, R5 et R8.
+- **R1.8 Pseudonymisation et opposition** : `pseudonyme.py` = HMAC-SHA256 du numéro RPPS avec une clé secrète rangée
+  hors de `data/` (par exemple `~/.config/prospection/cle-pseudonyme`, absente des sauvegardes de `data/`). En local,
+  le numéro reste en clair ; il est pseudonymisé dans tout ce qui sort de la machine. Liste d'opposition unique et
+  minimale (identifiant pseudonymisé, id_structure, SIRET, téléphone ; date ; source) : migration SQLite qui reprend
+  `data/opposition.csv`, laquelle devient un export.
+- **R1.9 Sauvegardes chiffrées** (D13) : `deploy/sauvegarde-simple.sh` chiffre l'archive avant l'envoi. **Le test réel
+  de l'envoi vers Google Drive sera lancé par vous** (la règle locale protège `rclone sync` dans ce script).
+- **R1.10 Archive pseudonymisée** (D12, si acceptée) : `archive_pseudo.py` produit `data/raw-pseudo/<source>/<date>/`
+  (noms et prénoms retirés, RPPS remplacé par son pseudonyme, e-mails retirés) à partir de l'archive brute, sans jamais
+  la réécrire ; `historique.construire` lit cette archive dérivée ; test : même nombre d'événements par type avant et
+  après sur la même période. La suppression de l'archive nominative attend la date que vous fixerez.
+
+Fin de R1 : le test de R1.1 passe sur toutes les sorties existantes, ou bien la sortie concernée est désactivée.
+
+### R2 — Portrait chiffré de zone (point 2)
+
+- Fonction `portrait.py` (zone = commune + rayon ou départements) : cabinets, centres, sociétés d'exercice, ODF,
+  signaux positifs de l'année par type et par mois, couverture téléphonique en sites distincts ; aucun compte de
+  personnes physiques sous le seuil (R1.7). Signale les zones à couverture dégradée (régions citées par le document,
+  mesurées et non codées en dur).
+- Sorties : une page PDF (même chaîne Jinja2 → WeasyPrint que la fiche d'offre) et un bloc sur la page Historique, qui
+  remplace le résumé de zone actuel (commit 8ca1ddb). CLI `prospection portrait --code-postal … --rayon …`.
+- `presentation.py` joint le portrait à la place de l'export Terrain. Le premier courriel (`courriel.premier_courriel`)
+  garde vos modèles, sans les courriels d'évaluation.
+- Test : aucun compte inférieur au seuil dans le PDF ni dans la réponse de l'API.
+
+### R3 — Audit du fichier clients et moteur de veille clients (point 3)
+
+Cadre : le labo est responsable de traitement, l'auteur est son sous-traitant (art. 28), même pour l'audit gratuit.
+
+- **R3.1 Espace étanche** : `data/clients/<id>/sous-traitance/`, avec une date de suppression enregistrée. Aucun code
+  de ce module n'écrit dans la base maître, dans `contacts-manuels.csv` ni dans les oppositions ; un test le vérifie
+  (aucune écriture hors de l'espace du client).
+- **R3.2 Import de la liste** (XLSX / CSV : nom du cabinet ou du praticien, adresse, téléphone) et rapprochement local
+  avec le registre (nom + code postal, puis adresse, mêmes règles que `enrich/ameli.py`). Le résultat garde les
+  identifiants pseudonymisés, jamais les noms tirés du registre (D6).
+- **R3.3 Audit** (XLSX pré-rempli + guide HTML, comme les vérifications à la main) : coordonnées corrigées et leur
+  source, cabinets non retrouvés au registre, structures qui ont changé (nouvelle adresse, structure non retrouvée,
+  coordonnées modifiées). Ligne par ligne, vérifiable par le labo. Suppression de la liste après livraison, sauf
+  abonnement.
+- **R3.4 Veille** : à chaque mise à jour, alertes neutres sur les seuls clients du labo : « coordonnées du cabinet mises
+  à jour », « votre client a changé d'adresse d'exercice » (cabinet libéral seulement), « structure non retrouvée à la
+  dernière mise à jour, à vérifier ». Le suivi passe par les identifiants pseudonymisés, ce qui le rend possible plus
+  tard dans la base de production sans nom.
+- **R3.5** Modèle de contrat art. 28 (gratuit et payant) dans `templates/` : projet, relu par l'avocat en RJ.
+- Mesure : part des lignes retrouvées sur un jeu fictif, puis sur la première vraie liste.
+
+### R4 — Signaux de structures, indices communaux, exports (point 4)
+
+- **R4.1 Signaux** (`signaux.py`, au-dessus de `mouvements.lister`, détection inchangée) : seuls les événements
+  positifs des structures `livrable` (R1.2) deviennent des signaux, avec les libellés du document : « Nouvelle structure
+  inscrite », « Nouveau titulaire dans la structure », « Structure inscrite à une nouvelle adresse », « Nouveau site de
+  la structure », « La structure compte désormais N praticiens » (nouveau, déduit de `nb_praticiens`), « Centre de santé
+  dentaire ouvert ». « Société d'exercice dentaire créée » arrivera avec R6. Départs, « détachée », salariés et lieux
+  inconnus : aucun signal (D9). Arrivées à confirmer : masquées.
+- **R4.2 Libellé neutre** : un texte construit à partir de la structure seule (type, dénomination, adresse, date),
+  jamais à partir de `detail`. `evenement_court` sert de base.
+- **R4.3 Indices par commune** : installations, reprises et nouveaux lieux des structures `indice`, comptés par commune
+  et par mois, regroupés selon R1.7. Feuille séparée « Indices par commune ».
+- **R4.4 Fiabilité et priorité** : libellés D2 ; « à vérifier » jamais livré ; formulation neutre ; fenêtre
+  d'opportunité et dates selon D3 ; sortie du flux à la fin de la durée de conservation.
+- **R4.5 Profils** : `TERRAIN` et `COMPLET` réécrits selon le tableau du document (ordre de grandeur du nombre de
+  praticiens : 1, 2–3, 4–9, 10 et plus ; colonnes de suivi à listes fermées : à contacter, intéressé, pas intéressé,
+  rappeler le, opposition ; aucun texte libre). « Site web » n'a pas de source aujourd'hui : colonne absente tant
+  qu'aucune source publique n'est retenue. Nouveau profil **`INTERNE`** : toutes les colonnes, RPPS compris ; refusé par
+  `exporter` dès qu'un client ou une commande est fourni, ou quand le mode production est actif. Les profils enregistrés
+  en base qui citent une colonne interdite perdent cette colonne à la lecture (mécanisme `avertissements` existant).
+- **R4.6 Fichier de zone** : `fichier.py` ne livre plus que les structures `livrable` (D14), plus la feuille d'indices ;
+  `segment.SpecV5` (+ `MONTEES`) pour le nouveau périmètre ; le Configurateur suit.
+- **R4.7 Traçabilité** : mention des sources et dates sur chaque export, identifiant de commande, filigrane par client
+  (feuille de garde + propriétés du classeur), et une ligne `livraison_ligne` pour **chaque** ligne livrée, quel que soit
+  l'export (fichier, signaux, essai). Propagation art. 19 : une opposition enregistrée produit la liste des clients qui
+  ont reçu la ligne, et un brouillon de courriel par client (jamais envoyé automatiquement).
+- **R4.8 Lisez-moi et Guide** : obligations du client (information au premier contact selon le modèle, remontée des
+  oppositions sous 72 h, durée de la licence, appels humains seulement, plages d'appel), lien vers la page de bon usage.
+- Fin de R4 : export Terrain réel sur une zone test (par exemple Cagnes-sur-Mer, comme le 17/12/2026), relu par vous ;
+  test R1.1 vert ; Playwright Historique et Configurateur mis à jour.
+
+### R5 — Rapport de zone mensuel (point 5)
+
+- `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS
+  (data.gouv.fr), activité des chirurgiens-dentistes par département (CNAM open data), démographie agrégée (DREES).
+  Chaque source est archivée par `archive.py`, avec un manifeste.
+- PDF + XLSX ; tâche du worker après chaque `historique` du début du mois.
+- Sert de base à la newsletter (R8), aux rapports ponctuels et au calibrage du rayon proposé (2 à 3 signaux par mois
+  selon l'historique de la zone ; volume attendu affiché avant l'achat).
+
+### RJ — Dossier juridique (hors code, en parallèle)
+
+Le code produit les pièces ; vous les faites relire. Rien ici n'est un conseil juridique.
+
+| Pièce | Contenu | Produit par |
+|---|---|---|
+| Courrier à l'ANS | Section 5 de la Charte RPPS et données en accès libre ; information publique suffisante sans donnée nominative livrée | Projet à rédiger |
+| Questions à l'avocat ou à la CNIL | SCM à l'adresse d'un cabinet de groupe (D8) ; dénomination « SELARL du Docteur X » ; seuil des indices (D4) ; exception de l'art. 14.5.b ; D6, D11, D12 | Mise à jour de `data/out/avocat/` |
+| Registre des traitements, test de mise en balance par brique, note art. 14.5.b, AIPD (logiciel PIA de la CNIL) | Avec la méthode de fiabilité et les mesures de R1 | Projets à rédiger |
+| CGV et licence, contrat art. 28, contrat d'hôte, limitation de responsabilité | Clauses listées dans la section Conformité du document | Modèles dans `templates/` |
+| Page « Réglementation et bon usage des données » | Contenu listé dans le document ; formulaire d'opposition | Page statique (D11) |
+| DPO | Désignation d'un DPO externe, ou note expliquant pourquoi l'art. 37 ne s'applique pas | À décider |
+| Réutilisation déclarée sur data.gouv.fr (RPPS, Ameli, Sirene) | — | Par vous, après la porte 1 |
+
+## 5. Phase B — pendant les conversations (local, rien n'est livré avant la porte 1)
+
+- **R6 Sources** : flux quotidien Sirene 86.23Z (86.23Y à partir du 01/01/2027, à vérifier sur la source primaire),
+  liens de succession, RNE / INPI (créations de SELARL et SELAS, transferts de siège ; ni dirigeant, ni associé, ni
+  domicile), BODACC étendu aux labos (rapprochement par SIREN avec la table `labo`). Retrait du secours de l'ancien
+  FINESS. Surveillance de fraîcheur par source (alerte de silence dans `GET /v1/historique` ou une route dédiée).
+  Mesure de l'objectif annoncé : de 164 à environ 280 signaux fiables par mois en France, une **estimation** à
+  confirmer.
+- **R7 Alertes concurrents** : labos en société fermés, radiés, cédés, ou avec une annonce BODACC (D7), dans la zone ;
+  labos en nom propre en indice par commune ; carte sur la page Recrutement (données existantes de `labos.py`).
+- **R8 Newsletter** : générée depuis R5 et R7 (baromètre régional, marchés publics avec un décalage, créations et
+  fermetures de labos en chiffres, veille réglementaire, conseil pratique, aperçu chiffré de la zone sans nom ni
+  commune) ; 2 à 3 flashs par trimestre. Inscription volontaire avec double confirmation, chez un outil hébergé dans
+  l'UE, sans pixel ; les labos de la page Recrutement sont invités, jamais inscrits d'office ; un labo en entreprise
+  individuelle n'est jamais nommé. Brouillon relu par vous avant chaque envoi.
+- **R9 Veille réglementaire et modèles** : digest mensuel daté et sourcé (100 % Santé, MDR, cobalt CMR, démarchage) ;
+  modèles de courriers et d'e-mails du labo avec mentions d'information et d'opposition ; le test anti-cadeaux
+  (`test_courriers_modeles_sans_avantage`) est étendu à « offert », « gratuit », « cadeau ».
+- **R10 Simulateur 100 % Santé** : honoraires limites publics et bases de remboursement (source à archiver), coût de
+  revient saisi par le labo ; jamais de grille recommandée ni d'agrégation des prix des abonnés.
+- **R11 Planificateur de visites** : itinéraire d'une journée sur les signaux et le fichier de zone (BAN déjà en place ;
+  OSRM sur OpenStreetMap, attribution ODbL).
+- **R12 Tournées de livraison** : collectes et livraisons quotidiennes sur les clients du labo (espace de sous-traitance
+  R3), zone desservie J/J+1. Choix du solveur à faire (par exemple OR-Tools) : **à décider** en début de lot.
+- **R13 Marchés publics** : alertes DECP / BOAMP sur les prothèses à façon, historique des attributaires, kit de pièces
+  types ; aucune extraction d'agrégateurs privés.
+- **R14 Fiches de préparation de visite** : par structure, type, taille en ordre de grandeur, ancienneté de
+  l'établissement, zonage ; aucun nom.
+
+Chaque lot de la phase B commence par une mesure (volume, couverture) consignée dans `plans/`, comme pour les lots
+précédents.
+
+## 6. Phase C — après le GO
+
+### R15 — Jeu de production en Parquet et publication
+
+**Principe (décidé le 20/12/2026).** La production ne reçoit qu'un **dossier de fichiers Parquet**, le résultat final
+de chaque traitement. Elle n'a ni l'application Python, ni l'archive brute, ni l'historique jour par jour. Tout est
+calculé en local ; à chaque calcul, le dossier entier remplace le précédent en production. Toutes les données sont en
+Parquet (ni CSV ni JSON), à l'exception d'un petit manifeste.
+
+**Hors de ce plan : l'application de production.** Ce sera une autre application (Nuxt, sur Firebase App Hosting),
+développée plus tard ; elle se contentera de lire le dossier publié. Ce plan ne livre que le dossier, son schéma
+documenté et les moyens de l'envoyer. Le **contrat** entre les deux est le schéma de R15.2 et le manifeste.
+
+Conséquence utile pour le RGPD : le dossier est **recalculé en entier** à chaque traitement. Une donnée qui a dépassé
+sa durée n'est donc pas masquée, elle n'est plus dans le jeu publié. La suppression réelle se fait d'elle-même, sans
+purge à écrire. Il reste à limiter les anciennes versions gardées en production et les copies propres à chaque service
+de stockage (R15.5).
+
+Deux parties. **R15a** (construction locale et contrôles) peut se faire dès la fin de R4, parce qu'elle ne publie
+rien. **R15b** (cibles d'envoi configurables) peut être écrite et testée en local à tout moment ; le premier envoi réel
+en production attend le GO.
+
+**R15.1 Contenu du dossier** (`data/production/<version>/`, version = date et heure du calcul) :
+
+| Fichier | Une ligne par | Contenu | Arrive avec |
+|---|---|---|---|
+| `structures.parquet` | structure livrable | État actuel : dénomination publiée, type, adresse, commune (INSEE), EPCI, coordonnées, téléphone du cabinet et sa source, ordre de grandeur du nombre de praticiens, SIRET, FINESS, gestionnaire et son standard, première apparition dans nos données | R4 |
+| `signaux.parquet` | signal | Structure, type, libellé neutre, date, fiabilité livrée, « à contacter avant le », « valable jusqu'au » ; seulement les signaux encore dans leur durée (`conservation.toml`) | R4 |
+| `indices_communes.parquet` | commune (ou EPCI) × mois × type | Comptes publiables seulement (seuil R1.7) | R4 |
+| `agregats.parquet` | commune × mois × type | Créations, reprises, départs depuis le début de l'archive, pour le rapport de zone et les tendances | R5 |
+| `communes.parquet` | commune | Référentiel : code INSEE, nom, codes postaux, centroïde, EPCI, département, zonage ARS ; sert aux filtres de zone et au calcul du rayon | R4 |
+| `suivi.parquet` | identifiant pseudonymisé × structure | Pour la veille clients (R3) : relie les identifiants pseudonymisés des clients d'un labo à leur structure actuelle. Aucun nom. **À décider avec l'application de production** : sinon les alertes sont calculées en local et seules les alertes sont publiées | R3 |
+| `concurrents.parquet`, `marches.parquet`, … | selon le lot | Ajoutés par R7, R13, etc., chacun avec son schéma déclaré | Phase B |
+| `manifest.json` | — | Version du schéma, date des sources (RPPS, Ameli, Sirene…), sha256 et nombre de lignes de chaque fichier, mention des sources à afficher | R15a |
+
+Aucun nom, prénom, numéro RPPS en clair, e-mail ni mobile, dans aucun fichier. La clé de pseudonymisation reste en
+local : la production n'en a jamais besoin, puisque tout rapprochement avec des noms (audit d'une liste de clients) se
+fait en local. Les colonnes de texte destinées au labo (libellé, action) sont **déjà rédigées** dans les fichiers, pour
+que l'application de production n'ait aucune règle métier à réécrire.
+
+**R15.2 Construction** (`production.py`, R15a) : nouvelle tâche du worker `production`, ajoutée à la fin de la chaîne
+existante (`historique` → `ban` → `sirene` → `production`, dans `taches.SUITES`), et commande
+`prospection production [--cible NOM …] [--sans-publier]`. Elle relit ce que le code produit déjà en version client
+(`signaux`, `fichier`, `agregats`, avec les règles de `conformite.py`) et l'écrit avec DuckDB
+(`COPY … TO … (FORMAT parquet)`), trié pour que les filtres les plus fréquents (département, commune, date) lisent peu
+de données. Le schéma de chaque fichier (colonnes, types, colonnes obligatoires, description) est déclaré dans
+`production_schema.py` avec un `SCHEMA_VERSION` (majeure : changement incompatible ; mineure : colonne ajoutée). Un
+document `data/production/SCHEMA.md` en est généré : c'est ce que lira le développeur de l'application de production.
+
+**R15.3 Contrôles avant publication** : si l'un échoue, rien n'est envoyé et l'ancienne version reste en place (même
+logique que `historique.controler`) :
+
+- schéma conforme à `production_schema.py` ; aucune colonne interdite (liste de `conformite.py`) ;
+- aucun signal au-delà de sa durée, aucun au-delà de 365 jours ;
+- aucun compte sous le seuil d'anonymat dans `indices_communes` ni dans `agregats` (pour les comptes de personnes) ;
+- aucune structure en opposition, en diffusion partielle Sirene ou avec un mobile livré ;
+- nombre de lignes par fichier comparé à la version précédente : une baisse de plus de X % bloque (seuil à fixer,
+  **hypothèse** 20 %) ;
+- les noms du jeu de test n'apparaissent nulle part (test).
+
+Un journal des versions construites, acceptées ou bloquées, et de chaque envoi par cible.
+
+**R15.4 Envoi : des cibles configurables** (`publication.py`, R15b). Une interface commune `Cible` avec trois
+opérations : `envoyer(dossier, version)`, `basculer(version)` (rend la version courante, **en dernier**, après un
+envoi complet et vérifié), `nettoyer(garder=N)` (supprime les versions au-delà des N dernières ; N = 2 ou 3 pour
+pouvoir revenir en arrière). Plus `revenir(version)` pour un retour arrière à la main. Une même exécution peut envoyer
+vers plusieurs cibles (par exemple Cloud Storage puis BigQuery) ; une cible en échec n'empêche pas les autres, et
+l'échec est journalisé et visible dans `GET /v1/historique` (ou une route dédiée).
+
+La configuration vit **hors du dépôt et hors de `data/`** : `~/.config/prospection/production.toml` (chemin modifiable
+par `PROSPECTION_PRODUCTION_CONFIG`). Elle contient des noms de bucket, de projet, de serveur, jamais de clé : les
+identifiants viennent de l'authentification propre à chaque service. Exemple :
+
+```toml
+[envoi]
+cibles = ["gcs"]          # cibles utilisées par défaut, dans l'ordre
+garder = 3                # versions gardées en production
+
+[cible.local]             # tests, et en attendant l'adresse du serveur
+type = "dossier"
+chemin = "/chemin/vers/production"
+
+[cible.gcs]
+type = "gcs"
+bucket = "nom-du-bucket"
+prefixe = "dentiste/"
+projet = "projet-gcp"
+compte_service = "envoi@projet-gcp.iam.gserviceaccount.com"   # usurpé avec gcloud, sans fichier de clé
+
+[cible.bigquery]
+type = "bigquery"
+projet = "projet-gcp"
+jeu = "dentiste"          # jeu de données stable (vues)
+region = "europe-west9"
+source = "gcs"            # charge depuis les fichiers déjà envoyés par la cible gcs
+
+[cible.serveur]
+type = "ssh"
+hote = "serveur.exemple"
+chemin = "/srv/dentiste/production"
+```
+
+Les bibliothèques Google sont des dépendances **optionnelles** (`uv sync --extra gcp`) : l'installation locale et les
+tests n'en ont pas besoin.
+
+**R15.5 Cibles proposées** (toutes en région de l'UE ; à mettre en place selon le choix de l'application de
+production, plusieurs possibles en même temps) :
+
+| Cible | Envoi et bascule | Pour | À régler |
+|---|---|---|---|
+| **Dossier local** (`dossier`) | Copie dans `versions/<version>/`, puis remplacement atomique d'un lien `COURANT` | Tests ; production montée sur un disque partagé | — |
+| **Google Cloud Storage** (`gcs`) — recommandée en premier | Envoi des objets sous `versions/<version>/`, vérification des sha256, puis écriture de l'objet `COURANT` (nom de la version) en dernier | Simple, peu coûteuse à ce volume (quelques dizaines de Mo) ; lisible par App Hosting, par BigQuery et par DuckDB | **Suppression douce** activée par défaut (7 jours) et versionnage d'objets : des copies survivent au remplacement. Les désactiver ou assumer une durée courte, et l'écrire dans le registre et l'AIPD |
+| **BigQuery** (`bigquery`) | Chargement des Parquet (depuis Cloud Storage) dans un jeu de données propre à la version, puis remplacement des vues du jeu stable pour qu'elles pointent vers lui ; anciens jeux supprimés selon `garder` | Interrogeable en SQL sans copier de fichier ; droits par table ; montée en charge sans effort | Facturation à la requête (faible à ce volume, à mesurer) ; BigQuery garde les données supprimées pendant sa fenêtre de voyage dans le temps (2 à 7 jours) puis sa sécurité intégrée : à écrire dans le registre |
+| **Serveur SSH** (`ssh`) | `rsync` vers `versions/<version>/`, puis remplacement atomique d'un lien `COURANT` sur le serveur | Pour un serveur classique, si l'hébergement change | Clé SSH dédiée, limitée à ce dossier |
+| **Stockage compatible S3** (`s3`, plus tard si besoin) | Même logique que Cloud Storage | Hébergeurs européens (OVHcloud, Scaleway…) | À ajouter seulement si un hébergement de ce type est retenu |
+
+Règles de sécurité communes :
+
+- stockage privé, aucun accès public ; accès uniforme au niveau du bucket pour Cloud Storage ;
+- l'envoi depuis la machine locale passe par un **compte dédié, limité à l'écriture** dans cet emplacement ; l'application
+  de production aura plus tard son propre compte, en lecture seule ;
+- le chiffrement au repos du service suffit au départ ; une clé gérée par vous (CMEK) reste possible ;
+- règle de cycle de vie qui supprime les versions au-delà de `garder`, en filet de sécurité de `nettoyer`.
+
+À vérifier au moment de la mise en place : prix réels, réglage effectif de la suppression douce, durée de conservation
+de BigQuery, nom exact de la région.
+
+**R15.6 Ce qui n'est pas dans le dossier** : ce que l'application de production **écrira** elle-même (journal de
+livraison, oppositions reçues par le formulaire, comptes clients) serait effacé au remplacement suivant ; il vivra dans
+un stockage séparé, à concevoir avec cette application. Prévu dès maintenant, pour ne pas bloquer la suite : la liste
+d'opposition unique (R1.8) accepte l'import d'un fichier Parquet d'oppositions venu de la production, lu au début de
+chaque `prospection production`, si bien que le dossier suivant les exclut déjà.
+
+**Tests de R15** : construction sur le jeu fictif de `tests/` ; contrôles de R15.3 (un cas bloquant par règle) ;
+envoi vers la cible `dossier`, puis lecture de `COURANT` (jamais de version partielle, y compris quand l'envoi échoue
+au milieu) ; `nettoyer` et `revenir` ; aucune ligne de plus de 365 jours. Les cibles `gcs` et `bigquery` sont testées
+avec des faux clients (aucun appel réseau dans `uv run pytest`) ; un essai réel sur un bucket de test se fera avec vous,
+une fois le projet Google Cloud créé.
+
+- **R16 Intégrations entreprise** : échange de fichiers, API et rapport de qualité pour la veille clients ; après les
+  premiers pilotes entreprise.
+- **R17** Facturation annuelle (deux mois offerts), garantie de volume automatisée (moins de 3 signaux dans le trimestre
+  donne le trimestre suivant offert ou un rayon élargi), licence mandataire (labo final nommé et signataire, extraction
+  cloisonnée par labo) ; Stripe en mode test jusqu'à la mise en ligne.
+
+## 7. Ce qui ne change pas
+
+- Détection et classement : `historique.py`, `mouvements._rassembler`, `categories.fiabilite`, `sirene.effet`,
+  `recoupement.effet`. Seules la présentation et la livraison changent.
+- L'archive brute reste immuable (`CLAUDE.md`) : R1.10 en dérive une copie, sans la réécrire.
+- La page Recrutement et la base SQLite des prospects (outils internes de l'auteur ; la newsletter n'y inscrit
+  personne).
+- L'application de production (Nuxt, Firebase App Hosting) : hors de ce plan, développée plus tard ; elle lira
+  seulement le dossier Parquet de R15.
+- Les commandes et modules v2 hérités (`pack`, `phase1`, `devis`) : pas d'extension, retrait prévu en L5.
+
+## 8. Risques propres au plan
+
+| Risque | Mesure |
+|---|---|
+| La ligne rouge 1 laisse passer un nom par un texte libre (raison sociale de cabinet, `detail`, action) | R1.1 teste chaque sortie avec les noms du jeu de test ; R4.2 construit le libellé sans `detail` ; D8 écarte la raison sociale RPPS des cabinets non rattachés |
+| Le passage à l'archive pseudonymisée change les résultats de l'historique | Comparaison des nombres d'événements par type avant et après (R1.10) ; passage seulement après votre accord |
+| Le fichier de zone sans cabinets individuels n'intéresse plus les labos | Question D14 pendant les conversations ; mesure de la part de lignes perdues par zone en R4.6 |
+| Charge : le document estime environ 12 semaines pour les nouvelles briques ; les lots R0 à R5 suffisent pour les préventes | Ne rien commencer de la phase B avant la fin de R4, sauf R6 (qui améliore R4) |
+| L'application de production (développée plus tard) attend des colonnes absentes du dossier | Schéma versionné et documenté (`SCHEMA.md`, R15.2) ; textes déjà rédigés dans les fichiers |
+| Des copies survivent au remplacement du dossier (suppression douce, versionnage, conservation BigQuery) | R15.5 : réglage explicite, écrit dans le registre et l'AIPD |
+| Comptes et clés (Insee, INPI, outil de newsletter, clé de pseudonymisation, comptes de service Google Cloud) | Créés par vous ; la clé de pseudonymisation n'est jamais dans le dépôt ni dans `data/` |
