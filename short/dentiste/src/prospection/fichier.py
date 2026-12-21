@@ -868,10 +868,10 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
 
 
 def _obligations() -> list[tuple[str, str]]:
-    from .export_signaux import OBLIGATIONS
+    from . import obligations
 
     return [("Finalité", "Prospection professionnelle des structures dentaires pour une offre en rapport avec leur "
-                         "activité (prothèse dentaire). Toute autre finalité est exclue."), *OBLIGATIONS,
+                         "activité (prothèse dentaire). Toute autre finalité est exclue."), *obligations.lignes(),
             ("Anti-cadeaux", "Aucun avantage ni cadeau ne doit être proposé au praticien (art. L1453-3 et suivants du "
                              "code de la santé publique).")]
 

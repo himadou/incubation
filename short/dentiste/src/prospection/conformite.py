@@ -16,9 +16,9 @@ R1.1 : **une seule règle** pour tout ce qui part chez un client.
   vérifie chacune : une sortie « contrôlée » passe les règles, une sortie « suspendue » refuse de produire autre chose
   qu'un aperçu. Une nouvelle sortie client s'inscrit ici, sinon le test échoue.
 
-Le fichier client et la version client de l'export des mouvements livrent encore des cabinets individuels (raison
-sociale souvent nominative) et des colonnes interdites : ils sont **suspendus jusqu'à R4** (signaux de structures,
-indices par commune, profils réécrits). Seul leur aperçu, marqué « NE PAS ENVOYER », reste possible.
+Depuis R4 : le fichier de zone ne livre que les structures livrables (R4.6), par une commande inscrite au journal
+(R4.7) ; la version client de l'export des mouvements est remplacée par les signaux de structures. Toute livraison
+exige la page de bon usage publiée (``obligations.exiger_page``, D11).
 """
 
 from __future__ import annotations

@@ -1672,8 +1672,12 @@ mois, regroupés à l’EPCI puis au département sous 3. Départs,
 changements de coordonnées, changements administratifs et arrivées non
 confirmées ne donnent rien. Classeur (<code>export_signaux.py</code>) :
 feuilles Lisez-moi (sources et dates, client et commande s’ils sont
-donnés, obligations du client : information au premier contact,
-oppositions sous 72 h, appels humains seulement, licence), Signaux,
+donnés, obligations du client tirées de <code>obligations.py</code> :
+information au premier contact avec le modèle de mention à lire ou
+écrire tel quel, oppositions sous 72 h, appels humains seulement dans
+les plages d’appel (8 h–20 h du lundi au vendredi, 9 h–20 h le samedi,
+jamais le dimanche ni les jours fériés), limites de la licence, lien
+vers la page « Réglementation et bon usage des données »), Signaux,
 Indices par commune, Guide ; profils intégrés <strong>Terrain</strong>
 (défaut) et <strong>Complet</strong> (+ SIRET, FINESS, sources et dates,
 première apparition ; jamais de numéro RPPS), colonnes de suivi à listes
@@ -2094,6 +2098,16 @@ chaque export. Deux listes sont combinées : les oppositions de la base
 colonnes <code>rpps</code>, <code>id_structure</code> et
 <code>siret</code> (une colonne remplie par ligne suffit). Un praticien
 opposé retire toutes les structures où il exerce.</p>
+<p><strong>Page de bon usage</strong> (R4.8, décision D11). Chaque
+classeur livré (fichier de zone, signaux) renvoie à la page «
+Réglementation et bon usage des données », réglée dans
+<code>data/vendeur.toml</code> sous <code>[bon_usage] url</code> (voir
+<code>templates/vendeur.example.toml</code>). C’est la seule page
+permise en ligne avant le GO, publiée après relecture de l’avocat et
+avant le premier signal livré : tant que <code>url</code> est vide,
+toute livraison à un client est refusée
+(<code>obligations.exiger_page</code>) et les aperçus disent que la page
+n’est pas publiée.</p>
 <p><strong>Journal des livraisons et propagation art. 19</strong> (R4.7,
 <code>tracabilite.py</code>). Chaque ligne livrée à un client, quel que
 soit l’export (fichier de zone d’une commande, signaux avec un client),

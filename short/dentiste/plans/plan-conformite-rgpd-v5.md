@@ -405,6 +405,15 @@ signaux devient une livraison dès qu'un client est donné. Le fichier de contr�
 n'est jamais envoyé. Rappel : la porte 1 (réponse de l'ANS et avis d'avocat) reste la condition de toute vente ou
 livraison réelle, l'outil ne la vérifie pas.
 
+**R4.8 fait le 21/12/2026** (`obligations.py`). Le Lisez-moi du fichier de zone et celui des signaux portent les mêmes
+lignes : information au premier contact avec un modèle de mention à lire ou écrire tel quel (sources publiques, refus
+possible, lien vers la page), opposition à transmettre sous 72 heures, appels humains seulement dans les plages du
+dossier (8 h–20 h en semaine, 9 h–20 h le samedi, jamais le dimanche ni les jours fériés ; le texte de R4.5 disait
+« du lundi au vendredi », corrigé), limites de la licence, lien vers la page de bon usage. L'adresse de la page se
+règle dans `data/vendeur.toml` (`[bon_usage] url`) ; vide, toute livraison à un client est refusée
+(`obligations.exiger_page`), ce qui applique D11 (page publiée avant le premier signal livré). Le modèle de mention
+est une proposition : à faire relire par l'avocat avec la page.
+
 ### R5 — Rapport de zone mensuel (point 5)
 
 - `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS

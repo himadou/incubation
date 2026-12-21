@@ -30,3 +30,8 @@ ouverture = 250
 [prospection]
 # signature du premier courriel aux labos ; vide : nom, courriel, téléphone et SIRET de [vendeur]
 signature = ""
+
+[bon_usage]
+# v5.3 (D11) : adresse de la page « Réglementation et bon usage des données », publiée après relecture de l'avocat.
+# Vide : aucune livraison à un client (fichier de zone, signaux) ; les aperçus le disent dans le Lisez-moi.
+url = ""

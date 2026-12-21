@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import DATA_DIR, RAW_DIR, conformite, conservation, signaux
+from . import DATA_DIR, RAW_DIR, conformite, conservation, obligations, signaux
 
 RESULTATS = ("à contacter", "intéressé", "pas intéressé", "rappeler le", "opposition")
 NIVEAUX = {"commune": "commune", "epci": "intercommunalité", "departement": "département"}
@@ -171,18 +171,6 @@ def guide() -> list[tuple[str, str]]:
     ]
 
 
-OBLIGATIONS = [
-    ("Au premier contact", "Dites d'où viennent les coordonnées (registre public RPPS, annuaire santé Ameli) et que la "
-                           "personne peut refuser d'être recontactée (modèle de mention fourni)."),
-    ("Opposition", "Si une structure refuse d'être recontactée, choisissez « opposition » dans « Résultat » et "
-                   "transmettez-nous la ligne sous 72 heures : elle sera retirée de tous les fichiers suivants."),
-    ("Appels", "Appels passés par une personne seulement (pas d'automate), aux heures d'ouverture du cabinet, du lundi au "
-               "vendredi."),
-    ("Licence", "Fichier réservé à votre usage interne pendant la durée de votre abonnement ; ni revente, ni cession, ni "
-                "publication. Ne plus utiliser un signal après sa date « Valable jusqu'au »."),
-]
-
-
 def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, le: date | None = None,
              resultat: signaux.Resultat | None = None, oppositions=()) -> Path:
     """Classeur des signaux et des indices ; refusé (``conformite.LivraisonRefusee``) si le contrôle trouve un
@@ -272,7 +260,7 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
         ("Export du", date_courte(le.isoformat())),
         ("Présentation", f"profil « {config.profil} »" if config.colonnes is None else "colonnes choisies"),
         ("Sources", sources),
-        *OBLIGATIONS,
+        *obligations.lignes(),
         *((c.libelle, c.aide) for c in cols if not c.masquee),
     ])
     wb.properties.title = "Signaux de structures dentaires"
@@ -299,6 +287,7 @@ def livrer(config: ConfigSignaux, con, *, oppositions=(), le: date | None = None
 
     if not (config.client or "").strip():
         raise ValueError("une livraison a un destinataire : indiquer le client")
+    obligations.exiger_page()                 # D11 : page de bon usage publiée avant le premier signal livré
     le = le or date.today()
     r = signaux.lister(zone=config.zone, du=config.du, au=config.au, departements=config.departement, le=le,
                        oppositions=oppositions)

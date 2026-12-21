@@ -1588,10 +1588,14 @@ month, grouped to the EPCI then the département under 3. Departures,
 contact changes, administrative changes and unconfirmed arrivals give
 nothing. Workbook (<code>export_signaux.py</code>): sheets Lisez-moi
 (sources and dates, client and order when given, the client’s
-obligations: information at first contact, opt-outs within 72 h, human
-calls only, licence), Signaux, Indices par commune, Guide; built-in
-profiles <strong>Terrain</strong> (default) and <strong>Complet</strong>
-(+ SIRET, FINESS, sources and dates, first appearance; never an RPPS
+obligations from <code>obligations.py</code>: information at first
+contact with the mention model to read or write as is, opt-outs within
+72 h, human calls only within the calling hours (8 am–8 pm Monday to
+Friday, 9 am–8 pm Saturday, never Sunday or public holidays), licence
+limits, link to the « Réglementation et bon usage des données » page),
+Signaux, Indices par commune, Guide; built-in profiles
+<strong>Terrain</strong> (default) and <strong>Complet</strong> (+
+SIRET, FINESS, sources and dates, first appearance; never an RPPS
 number), closed-list follow-up columns (« Résultat »: à contacter,
 intéressé, pas intéressé, rappeler le, opposition; « Rappeler le »: a
 date), hidden <code>id_signal</code>; every workbook goes through
@@ -1987,6 +1991,16 @@ Oppositions, <code>/v1/oppositions</code>) and
 <code>rpps</code>, <code>id_structure</code> and <code>siret</code> (one
 filled column per line is enough). An opposing practitioner removes
 every structure where they practise.</p>
+<p><strong>Good-use page</strong> (R4.8, decision D11). Every delivered
+workbook (zone file, signals) links to the « Réglementation et bon usage
+des données » page, set in <code>data/vendeur.toml</code> under
+<code>[bon_usage] url</code> (see
+<code>templates/vendeur.example.toml</code>). It is the only page
+allowed online before the GO, published after the lawyer’s review and
+before the first delivered signal: while <code>url</code> is empty,
+every delivery to a client is refused
+(<code>obligations.exiger_page</code>) and previews say the page is not
+published.</p>
 <p><strong>Delivery log and art. 19 propagation</strong> (R4.7,
 <code>tracabilite.py</code>). Every line delivered to a client, whatever
 the export (zone file of an order, signals with a client), is logged in

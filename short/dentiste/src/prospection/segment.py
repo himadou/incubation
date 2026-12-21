@@ -417,6 +417,10 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
 
     if not apercu and not (destinataire or "").strip():
         raise ValueError("un fichier livré a un destinataire (filigrane et journal des livraisons, R4.7)")
+    if not apercu:
+        from . import obligations
+
+        obligations.exiger_page()             # D11 : page de bon usage publiée avant la première livraison
     zone = spec.zone_fichier()
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
     rows, indices, ecartes = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode

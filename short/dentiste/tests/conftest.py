@@ -2,6 +2,8 @@
 
 import pytest
 
+URL_BON_USAGE = "https://exemple.invalid/bon-usage"
+
 
 @pytest.fixture(autouse=True)
 def sans_telephones_completes(monkeypatch):
@@ -54,6 +56,8 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(sous_traitance, "RACINE", vide / "clients")
     from prospection import tracabilite
     monkeypatch.setattr(tracabilite, "DATA_DIR", vide)               # brouillons de propagation
+    from prospection import obligations
+    monkeypatch.setattr(obligations, "url_page", lambda: URL_BON_USAGE)   # page de bon usage (D11) : publiée en test
 
 
 @pytest.fixture(autouse=True)

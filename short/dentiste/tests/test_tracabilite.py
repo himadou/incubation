@@ -87,3 +87,50 @@ def test_signaux_livres_au_journal(con, tmp_path, monkeypatch):
     assert (e["export"], e["destinataire"], e["commande"], e["nb_lignes"]) == ("signaux", "Labo C", "C-9", 1)
     ligne = con.execute("SELECT * FROM envoi_ligne").fetchone()
     assert ligne["id_ligne"] == r.signaux[0]["id_signal"] and ligne["siret"] == "11122233300011"
+
+
+def test_obligations_du_lisez_moi(monkeypatch):
+    """R4.8 : obligations du client, modèle de mention et lien vers la page de bon usage ; sans page, aucune
+    livraison (D11)."""
+    from prospection import conformite, obligations
+
+    from conftest import URL_BON_USAGE
+
+    lignes = dict(obligations.lignes())
+    assert {"Au premier contact", "Modèle de mention", "Opposition", "Appels", "Licence",
+            "Bon usage des données"} <= set(lignes)
+    assert lignes["Bon usage des données"] == URL_BON_USAGE and URL_BON_USAGE in lignes["Modèle de mention"]
+    assert "72 heures" in lignes["Opposition"] and "jamais le dimanche" in lignes["Appels"]
+    assert not conformite.problemes(lignes.values())
+    assert obligations.exiger_page() == URL_BON_USAGE
+
+    monkeypatch.setattr(obligations, "url_page", lambda: "")
+    assert dict(obligations.lignes())["Bon usage des données"] == obligations.SANS_PAGE
+    with pytest.raises(conformite.LivraisonRefusee, match="bon usage"):
+        obligations.exiger_page()
+
+
+def test_page_lue_dans_la_configuration(tmp_path, monkeypatch):
+    import importlib
+
+    from prospection import obligations, vente
+
+    reel = importlib.reload(obligations)          # sans le remplacement de conftest
+    monkeypatch.setattr(vente, "DATA_DIR", tmp_path)
+    (tmp_path / "vendeur.toml").write_text('[vendeur]\nnom = "X"\n', encoding="utf-8")
+    assert reel.url_page() == ""
+    (tmp_path / "vendeur.toml").write_text('[vendeur]\nnom = "X"\n[bon_usage]\nurl = " https://a.invalid/p "\n',
+                                           encoding="utf-8")
+    assert reel.url_page() == "https://a.invalid/p"
+
+
+def test_livraisons_refusees_sans_page(con, tmp_path, monkeypatch):
+    from prospection import conformite, export_signaux, obligations, segment
+
+    monkeypatch.setattr(obligations, "url_page", lambda: "")
+    with pytest.raises(conformite.LivraisonRefusee):
+        export_signaux.livrer(export_signaux.ConfigSignaux(client="Labo C"), con)
+    with pytest.raises(conformite.LivraisonRefusee):
+        segment.produire(segment.charger({"zone": {"type": "departements", "codes": ["21"]}}), destinataire="Labo C",
+                         out_dir=tmp_path, network=False)
+    assert not con.execute("SELECT count(*) FROM envoi").fetchone()[0]
