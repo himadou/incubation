@@ -780,6 +780,20 @@ livrer ces chiffres),
 <code>ingest/contexte.py</code> pour le rapport de zone mensuel</td>
 </tr>
 <tr class="odd">
+<td>Flux quotidien Sirene (v5.3, R6.1)</td>
+<td><code>uv run prospection archive --source sirene-flux</code>
+(compris aussi dans <code>--source all</code> ; facultatif dans la tâche
+d’archivage du worker)</td>
+<td><code>data/raw/sirene-flux/&lt;jour&gt;/etablissements.jsonl.gz</code>
+: API Sirene de l’Insee (clé dans
+<code>~/.config/prospection/cle-api-sirene</code> ou le fichier nommé
+par <code>PROSPECTION_CLE_API_SIRENE</code>, jamais dans
+<code>data/</code>), établissements en 86.23Z / 86.23Y créés ou modifiés
+ce jour de traitement, une ligne JSON chacun ; un jour est archivé une
+fois terminé, jamais réécrit ; l’état civil des entrepreneurs
+individuels (nom, prénoms, sexe) n’est jamais gardé</td>
+</tr>
+<tr class="even">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -791,7 +805,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -800,7 +814,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -809,7 +823,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

@@ -60,6 +60,10 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(obligations, "url_page", lambda: URL_BON_USAGE)   # page de bon usage (D11) : publiée en test
     from prospection.ingest import contexte
     monkeypatch.setattr(contexte, "RAW_DIR", vide / "raw")           # zonage ARS, CNAM, DREES réels (R5)
+    from prospection.ingest import sirene_flux
+    monkeypatch.setattr(sirene_flux, "RAW_DIR", vide / "raw")        # flux Sirene réel (R6.1)
+    monkeypatch.setattr(sirene_flux, "CLE", vide / "sans-cle")       # jamais la vraie clé de l'API Sirene
+    monkeypatch.delenv("PROSPECTION_CLE_API_SIRENE", raising=False)
 
 
 @pytest.fixture(autouse=True)

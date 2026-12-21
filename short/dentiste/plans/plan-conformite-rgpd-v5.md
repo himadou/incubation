@@ -526,6 +526,24 @@ Le code produit les pièces ; vous les faites relire. Rien ici n'est un conseil 
 Chaque lot de la phase B commence par une mesure (volume, couverture) consignée dans `plans/`, comme pour les lots
 précédents.
 
+**R6, découpage (22/12/2026).** Clé de l'API Sirene fournie par l'auteur (rangée dans
+`~/.config/prospection/cle-api-sirene`, mode 600) ; pas de compte INPI : le RNE reste à faire. Lots : R6.1 flux
+quotidien Sirene archivé ; R6.2 liens de succession (fichier mensuel public `StockEtablissementLiensSuccession`) ;
+R6.3 signal « Société d'exercice dentaire créée » et rapprochement avec les signaux du RPPS ; R6.4 BODACC étendu aux
+labos ; R6.5 fin du secours de l'ancien FINESS et fraîcheur par source ; R6.6 mesure du nombre de signaux par mois.
+
+**Mesure de départ (22/12/2026, API Sirene).** Établissements d'activité 86.23Z créés par mois en France, de
+décembre 2025 à novembre 2026 : 383 à 1 071 (médiane ≈ 500 ; pic de janvier), dont 63 à 137 par une personne morale
+(catégories juridiques 5000 à 6999, médiane ≈ 90). Pour comparer : 29 signaux de structures sur le premier mois
+d'historique RPPS (R4.1). Le flux quotidien compte environ 80 établissements traités par jour ouvré.
+
+**R6.1 fait le 22/12/2026** (`ingest/sirene_flux.py`, `prospection archive --source sirene-flux`, aussi dans
+`--source all` et, en facultatif, dans la tâche d'archivage du worker). Un dossier par jour de traitement Insee,
+archivé une fois terminé et jamais réécrit (jour vide compris) ; premier passage : 31 jours en arrière. L'API renvoie
+l'état civil des entrepreneurs individuels : il n'est jamais archivé (`CHAMPS_PERSONNE`). Premier archivage
+(20/11 au 20/12/2026) : 1 742 établissements, dont 1 430 d'entrepreneurs individuels, 218 SELARL et 38 SELAS ;
+12 sur 82 en diffusion partielle un jour type (gardés pour être exclus à la lecture). Rien ne les lit encore (R6.3).
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

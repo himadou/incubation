@@ -748,6 +748,20 @@ lawyer question before delivering these figures),
 <code>ingest/contexte.py</code> for the monthly zone report</td>
 </tr>
 <tr class="odd">
+<td>Sirene daily flow (v5.3, R6.1)</td>
+<td><code>uv run prospection archive --source sirene-flux</code> (also
+part of <code>--source all</code>; optional in the worker’s archive
+task)</td>
+<td><code>data/raw/sirene-flux/&lt;day&gt;/etablissements.jsonl.gz</code>:
+Insee Sirene API (key in
+<code>~/.config/prospection/cle-api-sirene</code> or the file named by
+<code>PROSPECTION_CLE_API_SIRENE</code>, never in <code>data/</code>),
+establishments in 86.23Z / 86.23Y created or modified that processing
+day, one JSON line each; a day is archived once finished and never
+rewritten; sole traders’ civil status (name, first names, sex) is never
+stored</td>
+</tr>
+<tr class="even">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -759,7 +773,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -768,7 +782,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -777,7 +791,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>
