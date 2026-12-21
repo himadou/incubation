@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Export XLSX des mouvements filtrés (backend : export_mouvements.py, seule source des colonnes et des profils).
-// Le profil (plans/plan-export-terrain.md, lot 1) dit les colonnes, leur ordre et leur libellé : Terrain par défaut en
-// version client, Complet en version interne ; les autres se créent en dupliquant. Les derniers réglages restent dans ce
-// navigateur ; la période est celle de la page.
+// Export XLSX. Version client (v5.3, R4.5) : les signaux de structures et les indices par commune
+// (backend : export_signaux.py ; profils intégrés Terrain et Complet, aucun nom de praticien). Version interne :
+// l'historique lisible (export_mouvements.py ; profils Complet, Interne et ceux qu'on enregistre), jamais pour un client.
+// Les derniers réglages restent dans ce navigateur ; la période et la zone sont celles de la page.
 import type { ProfilExport } from '~/types'
 
 const props = defineProps<{ filtres: Record<string, unknown>, total: number }>()
@@ -13,9 +13,10 @@ const api = useApi()
 
 type Version = 'client' | 'interne'
 // profil vide : celui par défaut de la version
-type Reglages = { version: Version, profil: string, a_faire: boolean, guide: boolean }
+type ProfilSignaux = 'Terrain' | 'Complet'
+type Reglages = { version: Version, profil: string, a_faire: boolean, guide: boolean, signaux: ProfilSignaux }
 const CLE = 'historique-export-v2'
-const DEFAUT = (): Reglages => ({ version: 'client', profil: '', a_faire: true, guide: true })
+const DEFAUT = (): Reglages => ({ version: 'client', profil: '', a_faire: true, guide: true, signaux: 'Terrain' })
 const reglages = ref<Reglages>(DEFAUT())
 try {
   reglages.value = { ...DEFAUT(), ...JSON.parse(localStorage.getItem(CLE) ?? '{}') }
@@ -25,7 +26,7 @@ watch(reglages, (r) => {
 }, { deep: true })
 
 const VERSIONS = [
-  { value: 'client', label: 'Client', description: 'Lignes des personnes opposées retirées.' },
+  { value: 'client', label: 'Client', description: 'Signaux de structures et indices par commune : aucun praticien nommé.' },
   { value: 'interne', label: 'Interne', description: 'Toutes les lignes, oppositions signalées : ne pas transmettre.' }
 ]
 
@@ -37,7 +38,17 @@ async function chargerProfils() {
   // profil enregistré supprimé depuis : retour au défaut
   if (reglages.value.profil && !r.some(p => p.nom === reglages.value.profil)) reglages.value.profil = ''
 }
-watch(() => reglages.value.version, chargerProfils, { immediate: true })
+watch(() => reglages.value.version, v => v === 'interne' && chargerProfils(), { immediate: true })
+
+const PROFILS_SIGNAUX = [
+  { value: 'Terrain', label: 'Terrain (par défaut)', description: 'Structure, téléphone, événement, que faire, suivi.' },
+  { value: 'Complet', label: 'Complet', description: 'Terrain + SIRET, FINESS, sources et dates.' }
+]
+const colonnesSignaux = computed(() => {
+  const cols = referentiels.value?.export_signaux ?? []
+  return cols.filter(c => !c.masquee && (avecZone.value || !c.zone) && (reglages.value.signaux === 'Complet' || c.terrain))
+    .map(c => c.libelle).join(', ')
+})
 
 const parDefaut = computed(() => reglages.value.version === 'interne' ? 'Complet' : 'Terrain')
 const nomProfil = computed({
@@ -80,11 +91,23 @@ async function supprimer() {
   await chargerProfils()     // le profil disparu de la liste ramène au défaut
 }
 
+const lienSignaux = computed(() => {
+  const f = props.filtres
+  const q = new URLSearchParams({ profil: reglages.value.signaux })
+  if (f.code_commune) {
+    q.append('commune', String(f.code_commune))
+    q.append('rayon_km', String(f.rayon_km))
+  } else {
+    for (const d of (f.departement as string[] | undefined) ?? []) q.append('departement', d)
+  }
+  if (f.du) q.append('du', String(f.du))
+  if (f.au) q.append('au', String(f.au))
+  return `${useApiBase()}/v1/signaux/export?${q}`
+})
 const lien = computed(() => {
   const r = reglages.value
+  if (r.version === 'client') return lienSignaux.value
   const q = new URLSearchParams({ version: r.version })
-  // v5.3 (R1.1) : la version client est suspendue jusqu'aux signaux de structures (R4) ; seul son aperçu reste
-  if (r.version === 'client') q.append('apercu', 'true')
   if (r.profil) q.append('profil', r.profil)
   if (!r.a_faire) q.append('a_faire', 'false')
   if (!r.guide) q.append('guide', 'false')
@@ -111,9 +134,9 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
           title="Ne pas transmettre" description="Ce fichier contient les personnes qui ont refusé d'être contactées."
         />
         <UAlert
-          v-else color="warning" variant="subtle" icon="i-lucide-eye"
-          title="Aperçu seulement : ne pas envoyer"
-          description="Depuis la v5.3, la version client nomme encore des praticiens : elle est suspendue jusqu'aux signaux de structures. Le fichier est produit pour vérification, préfixé APERCU-."
+          v-else color="info" variant="subtle" icon="i-lucide-building-2"
+          title="Signaux de structures"
+          description="Seuls les sociétés d'exercice, les centres de santé et les cabinets de groupe rattachés à leur société sont livrés un par un ; les autres installations sont comptées par commune. Lignes « à vérifier », en opposition ou en diffusion Sirene partielle jamais livrées. Les filtres d'événement de la page ne s'appliquent pas."
         />
         <div class="flex flex-wrap items-end gap-3">
           <UFormField label="Depuis le" size="sm"><UInput v-model="du" type="date" /></UFormField>
@@ -121,7 +144,14 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
           <UButton v-if="du || au" size="sm" variant="ghost" color="neutral" label="Toute la période" @click="toutePeriode" />
           <span v-else class="text-sm text-muted pb-1.5">Toute la période</span>
         </div>
-        <div class="space-y-3">
+        <div v-if="reglages.version === 'client'" class="space-y-3">
+          <UFormField label="Profil" description="Colonnes livrées.">
+            <URadioGroup v-model="reglages.signaux" :items="PROFILS_SIGNAUX" orientation="horizontal" variant="card" :ui="{ item: 'flex-1' }" />
+          </UFormField>
+          <p class="text-sm"><span class="font-medium">Signaux :</span> <span class="text-muted">{{ colonnesSignaux }}</span></p>
+          <p class="text-sm"><span class="font-medium">Feuilles :</span> <span class="text-muted">Lisez-moi, Signaux, Indices par commune, Guide</span></p>
+        </div>
+        <div v-else class="space-y-3">
           <div class="flex flex-wrap items-end gap-2">
             <UFormField label="Profil" description="Colonnes, ordre et libellés." class="min-w-64">
               <USelect v-model="nomProfil" :items="itemsProfils" class="w-full" />
@@ -141,19 +171,19 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
             </p>
           </div>
         </div>
-        <fieldset class="flex flex-wrap gap-x-6 gap-y-2">
+        <fieldset v-if="reglages.version === 'interne'" class="flex flex-wrap gap-x-6 gap-y-2">
           <legend class="text-sm font-medium mb-2">Feuilles</legend>
           <UCheckbox v-model="reglages.a_faire" label="À faire" />
           <UCheckbox :model-value="true" disabled label="Détail" />
           <UCheckbox v-model="reglages.guide" label="Guide" :disabled="profil && !profil.guide" />
           <UCheckbox :model-value="true" disabled label="Lisez-moi" />
         </fieldset>
-        <p class="text-xs text-muted">La fiabilité est toujours livrée. « id_mouvement » aussi, dans une colonne masquée : il permet de retrouver une ligne d'un fichier à l'autre.</p>
+        <p v-if="reglages.version === 'interne'" class="text-xs text-muted">La fiabilité est toujours livrée. « id_mouvement » aussi, dans une colonne masquée : il permet de retrouver une ligne d'un fichier à l'autre.</p>
       </div>
     </template>
     <template #footer>
       <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" label="Rétablir les réglages par défaut" :disabled="!!edition" @click="reglages = DEFAUT()" />
-      <UButton :href="lien" icon="i-lucide-download" :disabled="!!edition" :label="`Télécharger (${total} ligne${total > 1 ? 's' : ''})`" />
+      <UButton :href="lien" icon="i-lucide-download" :disabled="!!edition" :label="reglages.version === 'client' ? 'Télécharger les signaux' : `Télécharger (${total} ligne${total > 1 ? 's' : ''})`" />
     </template>
   </UModal>
 </template>

@@ -316,6 +316,75 @@ class Mouvements(BaseModel):
     mouvements: list[Mouvement]
 
 
+class Signal(BaseModel):
+    """Un signal de structure (v5.3, R4.1) : aucun nom de praticien, aucun numéro RPPS."""
+    id_signal: str
+    jour: str
+    signal: str = Field(description="libellé du signal")
+    evenement: str = Field(description="libellé neutre : signal, dénomination, adresse, date du registre")
+    type_structure: str | None = None
+    structure: str | None = Field(None, description="dénomination publiée")
+    enseigne: str | None = None
+    adresse: str | None = None
+    complement_adresse: str | None = None
+    code_postal: str | None = None
+    commune: str | None = None
+    code_commune: str | None = None
+    departement: str | None = None
+    distance_km: float | None = None
+    telephone: str | None = Field(None, description="numéro fixe ; un mobile n'est jamais livré")
+    telephone_source: str | None = None
+    telephone_info: str | None = None
+    nb_praticiens: str | None = Field(None, description="ordre de grandeur : 1, 2 à 3, 4 à 9, 10 et plus")
+    fiabilite: str = Field(description="confirmé par Sirene, lu au registre ou à confirmer")
+    a_contacter_avant: str | None = None
+    valable_jusqu_au: str | None = None
+    que_faire: str
+    siret: str | None = None
+    finess: str | None = None
+    premiere_apparition: str | None = None
+    sous_type: str
+    id_structure: str
+
+
+class CaseIndice(BaseModel):
+    niveau: str = Field(description="commune, epci ou departement")
+    code: str
+    nom: str
+    nombre: int | None = Field(None, description="None : moins de 3")
+    libelle: str
+
+
+class MoisIndices(BaseModel):
+    mois: str
+    cases: list[CaseIndice]
+
+
+class RequeteSignaux(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    commune: str | None = Field(None, pattern=r"^[0-9][0-9AB][0-9]{3}$", description="code INSEE du centre de la zone")
+    rayon_km: float = Field(40, gt=0, le=300)
+    departement: list[str] | None = None
+    du: date | None = None
+    au: date | None = None
+
+
+class Signaux(BaseModel):
+    signaux: list[Signal]
+    indices: list[MoisIndices]
+    ecartes: dict[str, int] = Field(description="lignes écartées par motif (comptes seulement)")
+
+
+class ColonneSignaux(BaseModel):
+    code: str
+    libelle: str
+    aide: str
+    terrain: bool
+    obligatoire: bool
+    zone: bool
+    masquee: bool
+
+
 class RequetePortrait(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -667,6 +736,7 @@ class Referentiels(BaseModel):
     labos: ReferentielsLabos
     export_mouvements: ColonnesExport
     export_fichier: ColonnesFichier
+    export_signaux: list[ColonneSignaux]
 
 
 # --- labos (page « Recrutement ») ----------------------------------------------------------------------

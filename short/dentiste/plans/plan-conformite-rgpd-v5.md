@@ -372,6 +372,17 @@ d'indices sur deux mois. L'opposition commerciale Sirene écarte 53 lignes, soit
 positifs des structures livrables : à mesurer de nouveau quand l'historique sera plus long. Zone de Cagnes-sur-Mer
 (40 km) : 1 signal, 4 cases d'indices.
 
+**R4.5 fait le 21/12/2026** (`export_signaux.py`, `GET /v1/signaux`, `GET /v1/signaux/export`, CLI `signaux`, bouton
+« Export XLSX » en version client). Choix : un export séparé pour les signaux plutôt qu'une réécriture de
+`export_mouvements`, construit praticien par praticien ; ce dernier ne sert plus qu'à l'auteur (profil `Interne`,
+refusé avec un client, une commande ou en mode production `PROSPECTION_MODE=production`). Profils intégrés Terrain et
+Complet seulement, pas encore de profil enregistré pour les signaux. Colonnes absentes faute de source pour les
+signaux : site web, groupe, gestionnaire et son standard. Le Lisez-moi porte déjà les obligations du client (R4.8 en
+partie) et les propriétés du classeur le nom du client (R4.7 en partie). **Question ouverte** : une société
+d'exercice unipersonnelle porte souvent le nom de son praticien (« SELARL DU DOCTEUR … », 1 praticien) ; la
+dénomination est livrée telle que publiée, comme le prévoit le document, mais elle désigne alors une personne : à
+poser à l'avocat avec le lot RJ.
+
 ### R5 — Rapport de zone mensuel (point 5)
 
 - `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS

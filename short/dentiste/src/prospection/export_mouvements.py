@@ -312,8 +312,14 @@ def complet(version: str = "interne") -> Profil:
                   **{f: [ColonneProfil(code=c.code) for c in tableau] for f, tableau in FEUILLES.items()})
 
 
+def interne() -> Profil:
+    """Profil « Interne » (v5.3, R4.5) : toutes les colonnes, numéro RPPS compris ; auteur seulement. ``exporter`` le
+    refuse dès qu'un client ou une commande est fourni, et en mode production."""
+    return complet().model_copy(update={"nom": "Interne"})
+
+
 def integres(version: str = "client") -> list[Profil]:
-    return [TERRAIN, complet(version)]
+    return [TERRAIN, complet(version), *([interne()] if version == "interne" else [])]
 
 
 def integre(nom: str, version: str = "client") -> Profil | None:
@@ -534,7 +540,8 @@ def _aide(x: Livree, libelles: dict[str, str], profil: Profil, guide: bool) -> s
 
 
 def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None,
-             oppositions: Iterable[Path | None] = (), path: Path | None = None, apercu: bool | None = None) -> Path:
+             oppositions: Iterable[Path | None] = (), path: Path | None = None, apercu: bool | None = None,
+             client: str | None = None, commande: str | None = None) -> Path:
     """Classeur XLSX des mouvements filtrés, sans limite. ``profil`` : le profil enregistré nommé par ``config.profil``,
     déjà lu (``profils.trouver``) ; absent : un profil intégré. ``oppositions`` : listes en plus de la liste commune.
 
@@ -547,6 +554,12 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
     from .export import add_cover_sheet, date_courte
 
     config = config or ConfigExport()
+    # v5.3 (R4.5) : cet export nomme des praticiens ; il ne sort jamais vers un client (export_signaux le remplace)
+    if client or commande:
+        raise conformite.LivraisonRefusee("l'export de l'historique nomme des praticiens : jamais pour un client ni une "
+                                          "commande ; utiliser l'export des signaux (export_signaux)")
+    if conformite.production():
+        raise conformite.LivraisonRefusee("l'export de l'historique est interdit en mode production")
     apercu = config.apercu if apercu is None else apercu
     if config.version == "client" and not apercu:
         conformite.suspendre("la version client de l'export des mouvements", conformite.SUSPENDU_R4)

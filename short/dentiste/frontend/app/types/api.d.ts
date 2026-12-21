@@ -262,6 +262,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/signaux": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste Signaux
+         * @description Signaux de structures et indices par commune (v5.3, R4) : aucun nom de praticien ; lignes « à vérifier »,
+         *     en opposition ou en diffusion Sirene partielle jamais livrées.
+         */
+        get: operations["liste_signaux_v1_signaux_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/signaux/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Signaux
+         * @description Classeur des signaux (profils Terrain ou Complet) : « Lisez-moi », « Signaux », « Indices par commune »,
+         *     « Guide ». Contrôlé avant d'être rendu (409 si le contrôle de conformité le refuse).
+         */
+        get: operations["export_signaux__v1_signaux_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evenements/export": {
         parameters: {
             query?: never;
@@ -930,6 +972,25 @@ export interface components {
             /** Libelle */
             libelle: string;
         };
+        /** CaseIndice */
+        CaseIndice: {
+            /**
+             * Niveau
+             * @description commune, epci ou departement
+             */
+            niveau: string;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Nombre
+             * @description None : moins de 3
+             */
+            nombre?: number | null;
+            /** Libelle */
+            libelle: string;
+        };
         /** CaseNommee */
         CaseNommee: {
             /** Nombre */
@@ -1161,6 +1222,23 @@ export interface components {
             code: string;
             /** Libelle */
             libelle?: string | null;
+        };
+        /** ColonneSignaux */
+        ColonneSignaux: {
+            /** Code */
+            code: string;
+            /** Libelle */
+            libelle: string;
+            /** Aide */
+            aide: string;
+            /** Terrain */
+            terrain: boolean;
+            /** Obligatoire */
+            obligatoire: boolean;
+            /** Zone */
+            zone: boolean;
+            /** Masquee */
+            masquee: boolean;
         };
         /**
          * ColonnesExport
@@ -2041,6 +2119,13 @@ export interface components {
             /** Frequence */
             frequence?: ("quotidienne" | "hebdomadaire" | "mensuelle") | null;
         };
+        /** MoisIndices */
+        MoisIndices: {
+            /** Mois */
+            mois: string;
+            /** Cases */
+            cases: components["schemas"]["CaseIndice"][];
+        };
         /** MoisSignaux */
         MoisSignaux: {
             /**
@@ -2816,6 +2901,8 @@ export interface components {
             labos: components["schemas"]["ReferentielsLabos"];
             export_mouvements: components["schemas"]["ColonnesExport"];
             export_fichier: components["schemas"]["ColonnesFichier"];
+            /** Export Signaux */
+            export_signaux: components["schemas"]["ColonneSignaux"][];
         };
         /** ReferentielsLabos */
         ReferentielsLabos: {
@@ -2891,6 +2978,84 @@ export interface components {
             /** Preventes */
             preventes: number;
         };
+        /**
+         * Signal
+         * @description Un signal de structure (v5.3, R4.1) : aucun nom de praticien, aucun numéro RPPS.
+         */
+        Signal: {
+            /** Id Signal */
+            id_signal: string;
+            /** Jour */
+            jour: string;
+            /**
+             * Signal
+             * @description libellé du signal
+             */
+            signal: string;
+            /**
+             * Evenement
+             * @description libellé neutre : signal, dénomination, adresse, date du registre
+             */
+            evenement: string;
+            /** Type Structure */
+            type_structure?: string | null;
+            /**
+             * Structure
+             * @description dénomination publiée
+             */
+            structure?: string | null;
+            /** Enseigne */
+            enseigne?: string | null;
+            /** Adresse */
+            adresse?: string | null;
+            /** Complement Adresse */
+            complement_adresse?: string | null;
+            /** Code Postal */
+            code_postal?: string | null;
+            /** Commune */
+            commune?: string | null;
+            /** Code Commune */
+            code_commune?: string | null;
+            /** Departement */
+            departement?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /**
+             * Telephone
+             * @description numéro fixe ; un mobile n'est jamais livré
+             */
+            telephone?: string | null;
+            /** Telephone Source */
+            telephone_source?: string | null;
+            /** Telephone Info */
+            telephone_info?: string | null;
+            /**
+             * Nb Praticiens
+             * @description ordre de grandeur : 1, 2 à 3, 4 à 9, 10 et plus
+             */
+            nb_praticiens?: string | null;
+            /**
+             * Fiabilite
+             * @description confirmé par Sirene, lu au registre ou à confirmer
+             */
+            fiabilite: string;
+            /** A Contacter Avant */
+            a_contacter_avant?: string | null;
+            /** Valable Jusqu Au */
+            valable_jusqu_au?: string | null;
+            /** Que Faire */
+            que_faire: string;
+            /** Siret */
+            siret?: string | null;
+            /** Finess */
+            finess?: string | null;
+            /** Premiere Apparition */
+            premiere_apparition?: string | null;
+            /** Sous Type */
+            sous_type: string;
+            /** Id Structure */
+            id_structure: string;
+        };
         /** SignalEntree */
         SignalEntree: {
             /** Type */
@@ -2932,6 +3097,20 @@ export interface components {
             note: string;
             /** Cree Le */
             cree_le: string;
+        };
+        /** Signaux */
+        Signaux: {
+            /** Signaux */
+            signaux: components["schemas"]["Signal"][];
+            /** Indices */
+            indices: components["schemas"]["MoisIndices"][];
+            /**
+             * Ecartes
+             * @description lignes écartées par motif (comptes seulement)
+             */
+            ecartes: {
+                [key: string]: number;
+            };
         };
         /** SignauxPortrait */
         SignauxPortrait: {
@@ -3827,6 +4006,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PortraitLabo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    liste_signaux_v1_signaux_get: {
+        parameters: {
+            query?: {
+                /** @description code INSEE du centre de la zone */
+                commune?: string | null;
+                rayon_km?: number;
+                departement?: string[] | null;
+                du?: string | null;
+                au?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signaux"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_signaux__v1_signaux_export_get: {
+        parameters: {
+            query?: {
+                /** @description code INSEE du centre de la zone */
+                commune?: string | null;
+                rayon_km?: number;
+                /** @description départements (sans commune) */
+                departement?: string[] | null;
+                /** @description événements à partir de cette date */
+                du?: string | null;
+                au?: string | null;
+                profil?: "Terrain" | "Complet";
+                /** @description colonnes à la place de celles du profil (codes de GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées */
+                colonnes?: string[] | null;
+                /** @description client destinataire (filigrane, journal de livraison) */
+                client?: string | null;
+                /** @description identifiant de la commande */
+                commande?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

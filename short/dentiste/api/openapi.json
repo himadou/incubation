@@ -995,6 +995,312 @@
         }
       }
     },
+    "/v1/signaux": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Liste Signaux",
+        "description": "Signaux de structures et indices par commune (v5.3, R4) : aucun nom de praticien ; lignes « à vérifier »,\nen opposition ou en diffusion Sirene partielle jamais livrées.",
+        "operationId": "liste_signaux_v1_signaux_get",
+        "parameters": [
+          {
+            "name": "commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9][0-9AB][0-9]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code INSEE du centre de la zone",
+              "title": "Commune"
+            },
+            "description": "code INSEE du centre de la zone"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "default": 40,
+              "title": "Rayon Km"
+            }
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Departement"
+            }
+          },
+          {
+            "name": "du",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Du"
+            }
+          },
+          {
+            "name": "au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Au"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signaux"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/signaux/export": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Export Signaux ",
+        "description": "Classeur des signaux (profils Terrain ou Complet) : « Lisez-moi », « Signaux », « Indices par commune »,\n« Guide ». Contrôlé avant d'être rendu (409 si le contrôle de conformité le refuse).",
+        "operationId": "export_signaux__v1_signaux_export_get",
+        "parameters": [
+          {
+            "name": "commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9][0-9AB][0-9]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code INSEE du centre de la zone",
+              "title": "Commune"
+            },
+            "description": "code INSEE du centre de la zone"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "default": 40,
+              "title": "Rayon Km"
+            }
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "départements (sans commune)",
+              "title": "Departement"
+            },
+            "description": "départements (sans commune)"
+          },
+          {
+            "name": "du",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "événements à partir de cette date",
+              "title": "Du"
+            },
+            "description": "événements à partir de cette date"
+          },
+          {
+            "name": "au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Au"
+            }
+          },
+          {
+            "name": "profil",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "Terrain",
+                "Complet"
+              ],
+              "type": "string",
+              "default": "Terrain",
+              "title": "Profil"
+            }
+          },
+          {
+            "name": "colonnes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "colonnes à la place de celles du profil (codes de GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées",
+              "title": "Colonnes"
+            },
+            "description": "colonnes à la place de celles du profil (codes de GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées"
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "client destinataire (filigrane, journal de livraison)",
+              "title": "Client"
+            },
+            "description": "client destinataire (filigrane, journal de livraison)"
+          },
+          {
+            "name": "commande",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "identifiant de la commande",
+              "title": "Commande"
+            },
+            "description": "identifiant de la commande"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/evenements/export": {
       "get": {
         "tags": [
@@ -4397,6 +4703,47 @@
         "title": "Case",
         "description": "Un compte publié : ``nombre`` vaut None sous le seuil (« moins de 3 ») ou pour un total qui permettrait de\nretrouver une petite case par soustraction (« non publié »)."
       },
+      "CaseIndice": {
+        "properties": {
+          "niveau": {
+            "type": "string",
+            "title": "Niveau",
+            "description": "commune, epci ou departement"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre",
+            "description": "None : moins de 3"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "niveau",
+          "code",
+          "nom",
+          "libelle"
+        ],
+        "title": "CaseIndice"
+      },
       "CaseNommee": {
         "properties": {
           "nombre": {
@@ -4925,6 +5272,49 @@
         ],
         "title": "ColonneProfil",
         "description": "Une colonne d'un profil : son code (tableaux ``A_FAIRE`` / ``DETAIL``) et son libellé affiché (vide : l'en-tête\ntechnique)."
+      },
+      "ColonneSignaux": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "aide": {
+            "type": "string",
+            "title": "Aide"
+          },
+          "terrain": {
+            "type": "boolean",
+            "title": "Terrain"
+          },
+          "obligatoire": {
+            "type": "boolean",
+            "title": "Obligatoire"
+          },
+          "zone": {
+            "type": "boolean",
+            "title": "Zone"
+          },
+          "masquee": {
+            "type": "boolean",
+            "title": "Masquee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "libelle",
+          "aide",
+          "terrain",
+          "obligatoire",
+          "zone",
+          "masquee"
+        ],
+        "title": "ColonneSignaux"
       },
       "ColonnesExport": {
         "properties": {
@@ -7654,6 +8044,27 @@
         "type": "object",
         "title": "Mode"
       },
+      "MoisIndices": {
+        "properties": {
+          "mois": {
+            "type": "string",
+            "title": "Mois"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CaseIndice"
+            },
+            "type": "array",
+            "title": "Cases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mois",
+          "cases"
+        ],
+        "title": "MoisIndices"
+      },
       "MoisSignaux": {
         "properties": {
           "mois": {
@@ -9487,6 +9898,13 @@
           },
           "export_fichier": {
             "$ref": "#/components/schemas/ColonnesFichier"
+          },
+          "export_signaux": {
+            "items": {
+              "$ref": "#/components/schemas/ColonneSignaux"
+            },
+            "type": "array",
+            "title": "Export Signaux"
           }
         },
         "type": "object",
@@ -9504,7 +9922,8 @@
           "prix",
           "labos",
           "export_mouvements",
-          "export_fichier"
+          "export_fichier",
+          "export_signaux"
         ],
         "title": "Referentiels",
         "description": "Listes de valeurs pour l'interface : une seule source, le backend."
@@ -9714,6 +10133,270 @@
         ],
         "title": "SegmentSynthese"
       },
+      "Signal": {
+        "properties": {
+          "id_signal": {
+            "type": "string",
+            "title": "Id Signal"
+          },
+          "jour": {
+            "type": "string",
+            "title": "Jour"
+          },
+          "signal": {
+            "type": "string",
+            "title": "Signal",
+            "description": "libellé du signal"
+          },
+          "evenement": {
+            "type": "string",
+            "title": "Evenement",
+            "description": "libellé neutre : signal, dénomination, adresse, date du registre"
+          },
+          "type_structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Structure"
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure",
+            "description": "dénomination publiée"
+          },
+          "enseigne": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enseigne"
+          },
+          "adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adresse"
+          },
+          "complement_adresse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complement Adresse"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "code_commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Commune"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone",
+            "description": "numéro fixe ; un mobile n'est jamais livré"
+          },
+          "telephone_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Source"
+          },
+          "telephone_info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Info"
+          },
+          "nb_praticiens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Praticiens",
+            "description": "ordre de grandeur : 1, 2 à 3, 4 à 9, 10 et plus"
+          },
+          "fiabilite": {
+            "type": "string",
+            "title": "Fiabilite",
+            "description": "confirmé par Sirene, lu au registre ou à confirmer"
+          },
+          "a_contacter_avant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Contacter Avant"
+          },
+          "valable_jusqu_au": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valable Jusqu Au"
+          },
+          "que_faire": {
+            "type": "string",
+            "title": "Que Faire"
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret"
+          },
+          "finess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finess"
+          },
+          "premiere_apparition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premiere Apparition"
+          },
+          "sous_type": {
+            "type": "string",
+            "title": "Sous Type"
+          },
+          "id_structure": {
+            "type": "string",
+            "title": "Id Structure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_signal",
+          "jour",
+          "signal",
+          "evenement",
+          "fiabilite",
+          "que_faire",
+          "sous_type",
+          "id_structure"
+        ],
+        "title": "Signal",
+        "description": "Un signal de structure (v5.3, R4.1) : aucun nom de praticien, aucun numéro RPPS."
+      },
       "SignalEntree": {
         "properties": {
           "type": {
@@ -9802,6 +10485,39 @@
           "cree_le"
         ],
         "title": "SignalLabo"
+      },
+      "Signaux": {
+        "properties": {
+          "signaux": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "type": "array",
+            "title": "Signaux"
+          },
+          "indices": {
+            "items": {
+              "$ref": "#/components/schemas/MoisIndices"
+            },
+            "type": "array",
+            "title": "Indices"
+          },
+          "ecartes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Ecartes",
+            "description": "lignes écartées par motif (comptes seulement)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "signaux",
+          "indices",
+          "ecartes"
+        ],
+        "title": "Signaux"
       },
       "SignauxPortrait": {
         "properties": {

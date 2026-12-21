@@ -1621,6 +1621,51 @@ premier appel corrige les contacts de tout le périmètre, ≈ 30 s, puis ≈
 → <code>data/out/portrait/</code> ;
 <code>prospection presentation</code> le joint au dossier sous
 <code>2-portrait-de-zone.pdf</code>.</p>
+<p><strong>Signaux de structures</strong> (dossier v5.3, plan R4,
+21/12/2026 ; ils remplacent la version client du classeur de
+l’historique). <code>signaux.py</code> lit les lignes client de
+<code>mouvements.lister</code> et ne garde que les événements positifs
+des structures <strong>livrables</strong> (sociétés d’exercice, centres
+de santé, cabinets de groupe rattachés à leur société par la méthode
+stricte de <code>rattachement.py</code>) : « Nouvelle structure inscrite
+», « Nouveau titulaire dans la structure », « Structure inscrite à une
+nouvelle adresse », « Nouveau site de la structure », « La structure
+compte désormais N praticiens » (N en ordre de grandeur : 1, 2 à 3, 4 à
+9, 10 et plus), « Centre de santé dentaire ouvert ». Un signal par
+structure, libellé et jour ; le texte vient de la structure seule
+(dénomination, adresse, date), jamais de <code>detail</code> ni d’un nom
+de praticien. Fiabilité livrée : « confirmé par Sirene », « lu au
+registre », « à confirmer » ; les lignes « à vérifier », les lignes en
+opposition, les structures en diffusion Sirene partielle ou en
+opposition commerciale et les numéros mobiles ne sont jamais livrés ; «
+à contacter avant le » / « valable jusqu’au » viennent de
+<code>conservation.toml</code>, et un signal sort du flux à la fin de sa
+durée de conservation. Les installations, reprises et nouveaux lieux des
+cabinets individuels et des cabinets de groupe sans société ne sortent
+qu’en <strong>indices par commune</strong> : comptes par commune et par
+mois, regroupés à l’EPCI puis au département sous 3. Départs,
+changements de coordonnées, changements administratifs et arrivées non
+confirmées ne donnent rien. Classeur (<code>export_signaux.py</code>) :
+feuilles Lisez-moi (sources et dates, client et commande s’ils sont
+donnés, obligations du client : information au premier contact,
+oppositions sous 72 h, appels humains seulement, licence), Signaux,
+Indices par commune, Guide ; profils intégrés <strong>Terrain</strong>
+(défaut) et <strong>Complet</strong> (+ SIRET, FINESS, sources et dates,
+première apparition ; jamais de numéro RPPS), colonnes de suivi à listes
+fermées (« Résultat » : à contacter, intéressé, pas intéressé, rappeler
+le, opposition ; « Rappeler le » : une date), <code>id_signal</code>
+masqué ; chaque classeur passe par <code>conformite.controler</code> et
+est supprimé s’il est refusé. Bouton « Export XLSX », version client ;
+<code>GET /v1/signaux</code> (JSON : signaux, indices, comptes des
+lignes écartées),
+<code>GET /v1/signaux/export?commune=…&amp;rayon_km=…|departement=…&amp;du=…&amp;au=…&amp;profil=Terrain|Complet&amp;client=…&amp;commande=…</code>
+; CLI
+<code>uv run prospection signaux --commune INSEE [--rayon 40] | --depts 21 [--du D] [--profil Complet] [--client X --commande Y]</code>
+→ <code>data/out/signaux/</code>. Le classeur de l’historique est
+réservé à l’interne : son profil <strong>Interne</strong> (toutes les
+colonnes, numéro RPPS compris) et le classeur lui-même sont refusés dès
+qu’un client ou une commande est fourni, et en mode production
+(<code>PROSPECTION_MODE=production</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code

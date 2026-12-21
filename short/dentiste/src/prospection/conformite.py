@@ -38,6 +38,13 @@ class SortieSuspendue(RuntimeError):
     """Une sortie nominative arrêtée par la v5.3."""
 
 
+def production() -> bool:
+    """Mode production (``PROSPECTION_MODE=production``, plan R15) : aucune sortie interne n'y est permise."""
+    import os
+
+    return os.environ.get("PROSPECTION_MODE", "").strip().lower() == "production"
+
+
 class LivraisonRefusee(ValueError):
     """Une sortie client qui enfreint les règles de livraison (colonne, mot ou nom interdits)."""
 
@@ -146,10 +153,13 @@ SORTIES: dict[str, tuple[str, str]] = {
     "presentation": (CONTROLEE, "presentation.preparer : dossier labo (1-linkedin, 1-premier-message)"),
     "resume_zone": (CONTROLEE, "presentation.resume : portrait et textes de la page Historique (GET /v1/portrait)"),
     "portrait": (CONTROLEE, "portrait.calculer / ecrire_pdf : portrait chiffré de zone (PDF, CLI, dossier de présentation)"),
+    "signaux": (CONTROLEE, "export_signaux.exporter : signaux de structures et indices par commune (profils Terrain, "
+                           "Complet ; GET /v1/signaux/export, CLI signaux)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
     "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
                                  "seuls les noms fournis par le labo y figurent (D6)"),
     "extrait_gratuit": (SUSPENDUE, "vente.gratuit : extrait de 20 lignes (aperçu seulement, R0.2)"),
     "fichier_client": (SUSPENDUE, "segment.produire / fichier.build : fichier d'une commande (aperçu seulement, R4)"),
-    "export_mouvements_client": (SUSPENDUE, "export_mouvements.exporter, version client (aperçu seulement, R4)"),
+    "export_mouvements_client": (SUSPENDUE, "export_mouvements.exporter, version client (aperçu seulement) : remplacée "
+                                            "par l'export des signaux ; profil Interne refusé pour un client (R4.5)"),
 }

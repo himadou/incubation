@@ -88,3 +88,87 @@ def test_fiabilite_livree():
     assert signaux.fiabilite("sur", None) == signaux.LU_AU_REGISTRE
     assert signaux.fiabilite("probable", None) == signaux.A_CONFIRMER
     assert not any(conformite.mots_bannis(f) for f in signaux.FIABILITES)
+
+
+# --- R4.5 : export client des signaux ---------------------------------------------------------------------------------
+
+def _resultat(ref):
+    rows = [M(1, "reprise", sirene_avis="cree"), M(2, "nouvelle_adresse", "centre de santé", "probable"),
+            *[M(k, "nouvelle_adresse", "cabinet individuel", "probable") for k in range(10, 13)]]
+    return signaux.construire(rows, natures={}, structures={"R00000000000001": {"nb_praticiens": 3, "siret": "1" * 14}},
+                              le=LE)
+
+
+def test_export_terrain_et_complet(tmp_path, ref_geo):  # noqa: F811
+    from openpyxl import load_workbook
+
+    from prospection import export_signaux as es
+
+    r = _resultat(ref_geo)
+    p = es.exporter(es.ConfigSignaux(), path=tmp_path / "t.xlsx", le=LE, resultat=r)
+    wb = load_workbook(p)
+    assert wb.sheetnames == ["Lisez-moi", "Signaux", "Indices par commune", "Guide"]
+    ws = wb["Signaux"]
+    entetes = [c.value for c in ws[1]]
+    assert entetes == [es.PAR_CODE[c].libelle for c in es.PROFILS["Terrain"] if not es.PAR_CODE[c].zone]
+    assert "SIRET" not in entetes and ws.max_row == 3
+    i = entetes.index("Résultat")
+    assert ws.data_validations.dataValidation and ws.cell(2, i + 1).value is None
+    assert ws.column_dimensions[ws.cell(1, len(entetes)).column_letter].hidden      # id_signal masqué
+    indices = list(wb["Indices par commune"].iter_rows(values_only=True))
+    assert ("2026-12", "commune", "Falaise", 3) in indices
+    lisez = dict(wb["Lisez-moi"].iter_rows(values_only=True))
+    assert "Opposition" in lisez and "72 heures" in lisez["Opposition"] and "Licence Ouverte" in lisez["Sources"]
+
+    c = es.exporter(es.ConfigSignaux(profil="Complet", client="Labo X", commande="C-1"), path=tmp_path / "c.xlsx",
+                    le=LE, resultat=r)
+    wb = load_workbook(c)
+    entetes = [x.value for x in wb["Signaux"][1]]
+    assert "SIRET" in entetes and "Événement détaillé" in entetes and entetes[-1] == "id_signal"
+    assert wb.properties.description == "Licence : Labo X, commande C-1"
+    textes = conformite.textes_xlsx(c)
+    assert conformite.problemes(textes, colonnes=es.PROFILS["Complet"], noms=["FICTIF", "10000000001"]) == []
+
+
+def test_colonnes_choisies_gardent_les_obligatoires():
+    from prospection import export_signaux as es
+
+    cfg = es.ConfigSignaux(colonnes=["telephone"])
+    assert set(cfg.codes()) == {"telephone", *es.OBLIGATOIRES}
+    with pytest.raises(ValueError, match="inconnue"):
+        es.ConfigSignaux(colonnes=["rpps"])
+    assert not conformite.colonnes_interdites(es.PAR_CODE)                          # aucune colonne interdite au tableau
+
+
+def test_export_refuse_si_le_controle_echoue(tmp_path, ref_geo):  # noqa: F811
+    from prospection import export_signaux as es
+
+    r = _resultat(ref_geo)
+    r.signaux[0]["que_faire"] = "Le titulaire n'exerce plus"                        # vocabulaire banni
+    with pytest.raises(conformite.LivraisonRefusee):
+        es.exporter(es.ConfigSignaux(), path=tmp_path / "x.xlsx", le=LE, resultat=r)
+    assert not (tmp_path / "x.xlsx").exists()
+
+
+def test_historique_interne_jamais_pour_un_client(monkeypatch):
+    from prospection import export_mouvements as em
+
+    assert em.integre("Interne", "interne").nom == "Interne" and em.integre("Interne", "client") is None
+    assert "rpps" in {c.code for c in em.interne().detail}
+    with pytest.raises(conformite.LivraisonRefusee, match="client"):
+        em.exporter(em.ConfigExport(version="interne", profil="Interne"), client="Labo X")
+    monkeypatch.setenv("PROSPECTION_MODE", "production")
+    with pytest.raises(conformite.LivraisonRefusee, match="production"):
+        em.exporter(em.ConfigExport(version="interne"))
+
+
+def test_profil_enregistre_perd_ses_colonnes_interdites(tmp_path):
+    from prospection import profil_fichier, profils, store
+
+    con = store.connect(tmp_path / "app.sqlite")
+    p = profil_fichier.ProfilFichier(nom="Ancien", cabinets=[profil_fichier.ColonneProfil(code=c) for c in
+                                                             ("id_structure", "praticien_concerne", "telephone")])
+    profils.enregistrer(con, p, export="fichier")
+    relu = profils.trouver(con, "Ancien", export="fichier")
+    assert [c.code for c in relu.cabinets] == ["id_structure", "telephone"]
+    assert "praticien_concerne" in relu.avertissements[0]

@@ -322,6 +322,24 @@ def cmd_presentation(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_signaux(args: argparse.Namespace) -> int:
+    from datetime import date as _date
+
+    from . import conformite, export_signaux
+
+    try:
+        cfg = export_signaux.ConfigSignaux(
+            commune=args.commune, rayon_km=args.rayon, departement=args.depts.split(",") if args.depts else None,
+            du=_date.fromisoformat(args.du) if args.du else None, au=_date.fromisoformat(args.au) if args.au else None,
+            profil=args.profil, client=args.client, commande=args.commande)
+        p = export_signaux.exporter(cfg)
+    except (ValueError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    log.info("Signaux (profil %s) : %s", cfg.profil, p)
+    return 0
+
+
 def cmd_portrait(args: argparse.Namespace) -> int:
     from . import fichier, portrait, presentation
 
@@ -625,6 +643,17 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--depts", help="départements, ex. 21,71")
     p.add_argument("--rayon", type=float, default=40, help="rayon en km autour de la commune (défaut 40)")
     p.set_defaults(func=cmd_portrait)
+
+    p = sub.add_parser("signaux", help="export client des signaux de structures et des indices par commune (v5.3, R4)")
+    p.add_argument("--commune", help="code INSEE du centre de la zone")
+    p.add_argument("--rayon", type=float, default=40, help="rayon en km (avec --commune)")
+    p.add_argument("--depts", help="départements, séparés par des virgules (sans --commune)")
+    p.add_argument("--du", help="AAAA-MM-JJ")
+    p.add_argument("--au", help="AAAA-MM-JJ")
+    p.add_argument("--profil", choices=["Terrain", "Complet"], default="Terrain")
+    p.add_argument("--client", help="destinataire (filigrane)")
+    p.add_argument("--commande", help="identifiant de commande")
+    p.set_defaults(func=cmd_signaux)
 
     p = sub.add_parser("sous-traitance", help="audit du fichier clients d'un labo et veille (art. 28, v5.3 R3) ; "
                        "tout reste dans data/clients/<client>/sous-traitance/")

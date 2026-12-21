@@ -1541,6 +1541,48 @@ first call corrects the contacts of the whole perimeter, ≈ 30 s, then ≈
 <code>uv run prospection portrait --code-postal CP | --commune INSEE [--rayon KM] | --depts 21,71</code>
 → <code>data/out/portrait/</code>; <code>prospection presentation</code>
 adds it to the dossier as <code>2-portrait-de-zone.pdf</code>.</p>
+<p><strong>Structure signals</strong> (dossier v5.3, plan R4,
+21/12/2026; they replace the client version of the history workbook).
+<code>signaux.py</code> reads the client rows of
+<code>mouvements.lister</code> and keeps only the positive events of
+<strong>deliverable</strong> structures (practice companies, health
+centres, group practices attached to their company by the strict method
+of <code>rattachement.py</code>): « Nouvelle structure inscrite », «
+Nouveau titulaire dans la structure », « Structure inscrite à une
+nouvelle adresse », « Nouveau site de la structure », « La structure
+compte désormais N praticiens » (N as an order of magnitude: 1, 2 à 3, 4
+à 9, 10 et plus), « Centre de santé dentaire ouvert ». One signal per
+structure, label and day; the text comes from the structure only (name,
+address, date), never from <code>detail</code> nor a practitioner’s
+name. Delivered reliability: « confirmé par Sirene », « lu au registre
+», « à confirmer »; « à vérifier » rows, opted-out rows, structures
+under Sirene partial diffusion or commercial opposition and mobile
+numbers are never delivered; « à contacter avant le » / « valable
+jusqu’au » come from <code>conservation.toml</code>, and a signal leaves
+the flow at the end of its retention. Installations, reprises and new
+places of individual practices and of group practices without a company
+go out only as <strong>commune indices</strong>: counts per commune and
+month, grouped to the EPCI then the département under 3. Departures,
+contact changes, administrative changes and unconfirmed arrivals give
+nothing. Workbook (<code>export_signaux.py</code>): sheets Lisez-moi
+(sources and dates, client and order when given, the client’s
+obligations: information at first contact, opt-outs within 72 h, human
+calls only, licence), Signaux, Indices par commune, Guide; built-in
+profiles <strong>Terrain</strong> (default) and <strong>Complet</strong>
+(+ SIRET, FINESS, sources and dates, first appearance; never an RPPS
+number), closed-list follow-up columns (« Résultat »: à contacter,
+intéressé, pas intéressé, rappeler le, opposition; « Rappeler le »: a
+date), hidden <code>id_signal</code>; every workbook goes through
+<code>conformite.controler</code> and is deleted if refused. « Export
+XLSX » button, client version; <code>GET /v1/signaux</code> (JSON:
+signals, indices, counts of rows set aside),
+<code>GET /v1/signaux/export?commune=…&amp;rayon_km=…|departement=…&amp;du=…&amp;au=…&amp;profil=Terrain|Complet&amp;client=…&amp;commande=…</code>;
+CLI
+<code>uv run prospection signaux --commune INSEE [--rayon 40] | --depts 21 [--du D] [--profil Complet] [--client X --commande Y]</code>
+→ <code>data/out/signaux/</code>. The history workbook is internal only:
+its <strong>Interne</strong> profile (all columns, RPPS number included)
+and the workbook itself are refused when a client or an order is given
+and in production mode (<code>PROSPECTION_MODE=production</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),

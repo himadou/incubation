@@ -128,6 +128,23 @@ def _sortie_audit_clients(tmp_path, monkeypatch):
     return textes
 
 
+def _sortie_signaux(tmp_path, monkeypatch):
+    """Historique fictif (praticiens nommés dans ``detail``) ; toutes les structures livrables pour qu'il y ait des
+    signaux : ni nom ni numéro RPPS ne doit en sortir, dans les deux profils."""
+    from prospection import export_signaux, signaux
+
+    batir(tmp_path, monkeypatch, suite(6))
+    monkeypatch.setattr(signaux, "natures", lambda: {f"R{n:014d}": "livrable" for n in range(100)})
+    r = signaux.lister()
+    assert r.signaux, "aucun signal dans le jeu de test"
+    textes = []
+    for profil in export_signaux.PROFILS:
+        p = export_signaux.exporter(export_signaux.ConfigSignaux(profil=profil, client="Labo X"),
+                                    path=tmp_path / f"{profil}.xlsx", resultat=r)
+        textes += conformite.textes_xlsx(p)
+    return textes + [str(v) for s in r.signaux for v in s.values() if v]
+
+
 def _sortie_portrait(tmp_path, monkeypatch):
     from prospection import portrait
     batir(tmp_path, monkeypatch, suite(6))
@@ -190,6 +207,7 @@ VERIFICATIONS = {
     "resume_zone": _sortie_resume_zone,
     "portrait": _sortie_portrait,
     "relances": _sortie_relances,
+    "signaux": _sortie_signaux,
     "audit_clients": _sortie_audit_clients,
     "extrait_gratuit": _suspendu_extrait_gratuit,
     "fichier_client": _suspendu_fichier_client,

@@ -226,11 +226,13 @@ def natures() -> dict[str, str]:
 
 
 def lister(*, zone=None, du: date | None = None, au: date | None = None, departements: list[str] | None = None,
-           le: date | None = None) -> Resultat:
-    """Signaux et indices d'une zone et d'une période, depuis l'historique courant."""
+           le: date | None = None, oppositions=()) -> Resultat:
+    """Signaux et indices d'une zone et d'une période, depuis l'historique courant. ``oppositions`` : listes en plus de
+    la liste commune (base de l'interface)."""
     from . import diffusion, mouvements
 
-    rows = mouvements.lister(zone=zone, du=du, au=au, departements=departements, version="client")["mouvements"]
+    rows = mouvements.lister(zone=zone, du=du, au=au, departements=departements, version="client",
+                             oppositions=oppositions)["mouvements"]
     infos = infos_structures()
     sirets = [m.get("siret") or (infos.get(m["id_structure"]) or {}).get("siret") for m in rows]
     return construire(rows, natures=natures(), structures=infos, diffusion=diffusion.verifier(sirets), le=le)

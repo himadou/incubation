@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import DATA_DIR, RAW_DIR, export_mouvements, profil_fichier, profils, segment, store, taches
+from .. import DATA_DIR, RAW_DIR, export_mouvements, export_signaux, profil_fichier, profils, segment, store, taches
 from .. import mouvements as mouvements_
 from ..worker import alertes as alertes_donnees
 from ..worker import couverture as couverture_rpps
@@ -251,6 +251,37 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         except ValueError as e:          # commune inconnue
             raise HTTPException(422, str(e)) from e
 
+    @app.get("/v1/signaux", response_model=s.Signaux, tags=["historique"])
+    def liste_signaux(r: Annotated[s.RequeteSignaux, Query()]):
+        """Signaux de structures et indices par commune (v5.3, R4) : aucun nom de praticien ; lignes « à vérifier »,
+        en opposition ou en diffusion Sirene partielle jamais livrées."""
+        from .. import mouvements, signaux
+
+        zone = mouvements.Zone(code_commune=r.commune, rayon_km=r.rayon_km) if r.commune else None
+        try:
+            res = signaux.lister(zone=zone, du=r.du, au=r.au, departements=r.departement,
+                                 oppositions=[cache.oppositions(app.state.db_path)])
+        except ValueError as e:          # commune inconnue
+            raise HTTPException(422, str(e)) from e
+        return {"signaux": res.signaux, "indices": [{"mois": m, "cases": [c.dict() for c in cs]}
+                                                    for m, cs in res.indices.items()],
+                "ecartes": dict(res.ecartes)}
+
+    @app.get("/v1/signaux/export", tags=["historique"], response_class=FileResponse)
+    def export_signaux_(f: Annotated[export_signaux.ConfigSignaux, Query()]):
+        """Classeur des signaux (profils Terrain ou Complet) : « Lisez-moi », « Signaux », « Indices par commune »,
+        « Guide ». Contrôlé avant d'être rendu (409 si le contrôle de conformité le refuse)."""
+        from .. import conformite
+
+        try:
+            path = export_signaux.exporter(f, oppositions=[cache.oppositions(app.state.db_path)])
+        except conformite.LivraisonRefusee as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return FileResponse(path, filename=path.name,
+                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
     @app.get("/v1/evenements/export", tags=["historique"], response_class=FileResponse)
     def export_evenements(f: Annotated[export_mouvements.ConfigExport, Query()], c: sqlite3.Connection = Depends(con)):
         """Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,
@@ -260,7 +291,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         from .. import conformite
 
         if f.version == "client" and not f.apercu:
-            raise HTTPException(409, f"Version client de l'export {conformite.SUSPENDU_R4}")
+            raise HTTPException(409, "La version client de l'export de l'historique nomme des praticiens : remplacée "
+                                     "par l'export des signaux (GET /v1/signaux/export)")
+        if conformite.production():
+            raise HTTPException(409, "Export de l'historique interdit en mode production")
         try:
             profil = profils.trouver(c, f.nom_profil, version=f.version)
         except profils.ProfilInconnu as exc:

@@ -14,7 +14,7 @@ import json
 import sqlite3
 from typing import Literal
 
-from . import export_mouvements, profil_fichier, store
+from . import conformite, export_mouvements, profil_fichier, store
 from .export_mouvements import Profil
 from .profil_fichier import ProfilFichier
 
@@ -52,7 +52,9 @@ class ProfilRefuse(ValueError):
 def _lire(ligne: sqlite3.Row, export: str = "mouvements") -> UnProfil:
     d = json.loads(ligne["definition"])
     avertissements = []
+    interdites = set(conformite.COLONNES_INTERDITES) if export == "fichier" else set()
     for feuille, connues in _feuilles(export).items():
+        connues = connues - interdites           # v5.3 (R4.5) : une colonne interdite ne revient jamais par un profil
         if retirees := [c["code"] for c in d.get(feuille, []) if c["code"] not in connues]:
             avertissements.append(f"« {feuille} » : colonne(s) retirée(s) de l'outil : {', '.join(retirees)}")
             d[feuille] = [c for c in d[feuille] if c["code"] in connues]
