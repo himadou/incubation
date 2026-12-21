@@ -353,14 +353,13 @@ href="#the-recrutement-page-dental-labs">The Recrutement page</a></td>
 <tr class="odd">
 <td><strong>Prospects</strong></td>
 <td>The prospect list. For each one: the LinkedIn messages with copy
-buttons; an <strong>extract preview</strong> to check its content at any
-time (before any message or reply; separate
-<code>data/out/apercu-extrait/</code> folder, files prefixed
-<code>APERCU-</code>, marked « NE PAS ENVOYER »); the 20-line extract to
-send, only after ticking that the prospect replied « extrait »; a new
-conversation; refusal of contact; deletion (the prospect’s conversations
-stay, detached; refused for a prospect who refused contact, so the
-refusal stays known)</td>
+buttons; an <strong>extract preview</strong> to check its content
+(separate <code>data/out/apercu-extrait/</code> folder, files prefixed
+<code>APERCU-</code>, marked « NE PAS ENVOYER »); since dossier v5.3
+(21/12/2026) the 20-line extract is never sent, because it names
+practitioners; a new conversation; refusal of contact; deletion (the
+prospect’s conversations stay, detached; refused for a prospect who
+refused contact, so the refusal stays known)</td>
 </tr>
 <tr class="even">
 <td><strong>Conversations</strong></td>
@@ -415,10 +414,10 @@ back.</p>
 <p><strong>Nothing is sent from the interface.</strong> Messages are
 copied by hand into LinkedIn or a mail client; files are downloaded and
 sent by the operator. No tracking pixels or tracked links.</p>
-<p>A typical sale: Prospects → messages → (reply « extrait ») → extract
-→ conversation, entered in Conversations → Clients → Configurateur →
-order → quote → payment by Stripe link → mark paid → produce and
-deliver.</p>
+<p>A typical sale (dossier v5.3): Prospects → messages → (reply « oui »)
+→ 20-minute call → conversation, entered in Conversations → Clients →
+Configurateur → order → quote → payment by Stripe link → mark paid →
+produce and deliver.</p>
 <h2 id="command-line">Command line</h2>
 <p>The CLI calls the same functions as the API and remains available for
 every output.</p>
@@ -453,26 +452,20 @@ reliability level, <code>categories.JUSTESSE_MESUREE</code>)</td>
 communes)</td>
 <td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>:
 <code>1-linkedin.txt</code> (LinkedIn invitation note ≤ 200 characters,
-message after acceptance, single follow-up, same counts), the first
-e-mail (author’s template, <code>courriel.py</code>: number of changes
-in the zone and close to the lab, counts only over the archive’s period;
-looks for 3 test labs; asks to reply « exemple »; « STOP » to refuse;
-unknown values keep a <code>{prenom}</code>-style placeholder to fill in
-by hand; signature from <code>[prospection] signature</code> in
-<code>data/vendeur.toml</code>), a one-page PDF sheet (contents,
-sources, measured accuracy, limits, launch price: to send with the
-offer, not before), the client export of the zone (Terrain profile, no
-RPPS number), the evaluation e-mails (<code>4-message-envoi.txt</code>:
-5 changes written in the e-mail, to judge by number under « À contacter
-», « Déjà connu », « Faux », with the example attached and an optional
-remark on the file; <code>5-relance.txt</code>: the same lines a week
-later; <code>6-merci.txt</code>: monthly delivery; no price, no
-reliability shown) and a <code>LISEZMOI.html</code> for the author (the
-5 lines with their reliability and <code>id_mouvement</code>). The 5
-lines: 3 « sûr » and 2 « probable », at most 2 per event, nearest first;
-with fewer than 5 the evaluation e-mails are not written. Fewer than 8
-rows: « weak hook » warning (widen the radius). Nothing is sent; the
-example holds names and phones: lawyer first</td>
+message after acceptance, single follow-up, same counts),
+<code>1-premier-message.txt</code>, the first e-mail (author’s template,
+<code>courriel.py</code>: number of changes in the zone and close to the
+lab, counts only over the archive’s period; looks for 3 test labs; asks
+to reply « oui » for a 20-minute call; « STOP » to refuse; unknown
+values keep a <code>{prenom}</code>-style placeholder to fill in by
+hand; signature from <code>[prospection] signature</code> in
+<code>data/vendeur.toml</code>) and a <code>LISEZMOI.html</code> for the
+author. Since dossier v5.3 (21/12/2026) there is no example file,
+one-page sheet or evaluation e-mail any more: no practitioner name
+leaves the tool (<code>plans/plan-conformite-rgpd-v5.md</code>, R0.2);
+files of an older dossier generated the same day are removed. Fewer than
+8 changes: « weak hook » warning (widen the radius). Nothing is
+sent</td>
 </tr>
 <tr class="odd">
 <td>File for a zone</td>
@@ -491,12 +484,13 @@ contact are skipped</td>
 </tr>
 <tr class="odd">
 <td>Free 20-line extract</td>
-<td><code>uv run prospection gratuit --dept 21</code> (or
+<td><code>uv run prospection gratuit --dept 21 --apercu</code> (or
 <code>--rayon</code>)</td>
-<td><code>data/out/gratuit/&lt;zone&gt;/&lt;date&gt;/</code>: extract
-(18 columns, <code>vente.EXTRAIT_COLONNES</code>; rows picked to show
-the product, fill-rate table computed on the <strong>whole
-zone</strong>), letter C1 “nouvel installé”, empty follow-up sheet</td>
+<td>Suspended since dossier v5.3 (exit code 2 without
+<code>--apercu</code>): the extract names practitioners.
+<code>--apercu</code> writes the checking version only, in
+<code>data/out/apercu-extrait/&lt;zone&gt;/&lt;date&gt;/</code> (prefix
+<code>APERCU-</code>, « NE PAS ENVOYER »)</td>
 </tr>
 <tr class="even">
 <td>Content C1–C3</td>
@@ -522,8 +516,8 @@ DOCX), follow-up sheet, kit</td>
 <code>zone</code> = départements or <code>CP:km</code>)</td>
 <td><code>data/out/linkedin/&lt;date&gt;/</code>: CSV + Markdown
 (invitation ≤ 300 characters; message after acceptance = figures of the
-prospect’s zone, no personal data, then “répondez « extrait »”; one
-follow-up)</td>
+prospect’s zone, no personal data, then the request for a 20-minute
+call, reply « oui » (no extract since dossier v5.3); one follow-up)</td>
 </tr>
 <tr class="even">
 <td>E-mail follow-ups</td>
@@ -710,7 +704,7 @@ compares it with the code).</p>
 CORS allows <code>CORS_ORIGINS</code> only (default
 <code>http://localhost:3000,http://127.0.0.1:3000</code>). Local use
 only before the GO.</li>
-<li><strong>Long jobs</strong> (the 20-line extract: up to 5 minutes the
+<li><strong>Long jobs</strong> (the extract preview: up to 5 minutes the
 first time because of SIRET lookups; file production) are worker tasks:
 <code>POST /v1/taches</code>, then <code>GET /v1/taches/{id}</code> for
 the status; produced files are downloaded from
@@ -726,14 +720,15 @@ values, targets, columns, prices) used by the interface.</li>
 <code>GET/PATCH/DELETE /v1/prospects/{id}</code>;
 <code>POST /v1/prospects/{id}/messages</code> returns the LinkedIn
 invitation, the message after acceptance (zone summary) and the
-follow-up, to copy by hand; <code>POST /v1/prospects/{id}/extrait</code>
-queues the 20-line extract of the prospect’s zone, <strong>only when the
-prospect replied « extrait »</strong>; with <code>?apercu=true</code>,
-the same content as a preview for checking (separate folder,
-<code>APERCU-</code> prefix, « NE PAS ENVOYER » warning). A prospect
-marked <code>opposition</code> gets neither, and the refusal is copied
-to their conversations; <code>DELETE</code> answers 409 for them, so a
-re-import cannot make them contactable again.</li>
+follow-up, to copy by hand;
+<code>POST /v1/prospects/{id}/extrait?apercu=true</code> queues a
+checking preview of the 20-line extract of the prospect’s zone (separate
+folder, <code>APERCU-</code> prefix, « NE PAS ENVOYER » warning);
+without <code>apercu</code> it answers 409 since dossier v5.3 (the
+extract names practitioners and is never sent). A prospect marked
+<code>opposition</code> gets nothing, and the refusal is copied to their
+conversations; <code>DELETE</code> answers 409 for them, so a re-import
+cannot make them contactable again.</li>
 <li><strong>Conversations:</strong>
 <code>GET/POST /v1/conversations</code>,
 <code>PATCH /v1/conversations/{id}</code> (fields of the notes sheet,
@@ -1460,8 +1455,9 @@ shown and copied from the card (« Copier l’objet », « Copier le courriel
 before sending; « à moins de 5 / 10 / 15 km de votre labo » is measured
 between commune centres, not from the lab’s address), with the LinkedIn
 version (invitation note of at most 200 characters, message after
-acceptance asking « exemple » and an e-mail address, single follow-up; «
-Voir les messages »); under 8 changes it warns « Accroche faible ». API:
+acceptance asking for a 20-minute call (reply « oui »), single
+follow-up; « Voir les messages »); under 8 changes it warns « Accroche
+faible ». API:
 <code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and

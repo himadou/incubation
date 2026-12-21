@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 en cours.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; prochain lot : R1.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -121,6 +121,12 @@ l'avocat.
   v4.16 », avec les contradictions explicites (D7 de la v4.16 inversée, v4.13 D6 désormais résolue dans le sens du
   document, D5) ; sections 3.1 à 3.15 réécrites ; nouveaux points en section 7 (seuils, 86.23Y, chiffres secondaires) ;
   sources en section 8. Puis `pandoc` et mise à jour de `CLAUDE.md` et des deux README.
+  **Fait le 21/12/2026.** Titre « Pilotage commercial de zone pour laboratoires de prothèse dentaire », tableau de
+  décision v5.3 et 14 points « Ce qui change par rapport à la v4.16 » ; sections 3.1–3.3, 3.7–3.15, 5 et 6 réécrites ;
+  3.4 complétée (sources retenues et écartées, signaux et vocabulaire, cabinets de groupe, colonnes livrées), mesures
+  de la v4 gardées comme telles ; 3.6 « Production (v5.3) » ; statut des points 6, 7 et 12 ; section 7 (questions ANS
+  et avocat, mesures à faire, chiffres secondaires) ; section 8. `projet.html`, `CLAUDE.md`, README et leurs rendus
+  HTML mis à jour (extrait suspendu, réponse « oui »).
 - **R0.4** Inventaire des fichiers nominatifs existants (`data/out/`, `data/eval/`, `data/clients/`, sauvegardes) en
   XLSX, avec une proposition de sort pour chacun. Rien n'est supprimé sans votre accord. **Fait le 21/12/2026** :
   `data/out/conformite/inventaire-nominatif.xlsx` (237 lignes, colonne « votre décision » à listes fermées ; une case

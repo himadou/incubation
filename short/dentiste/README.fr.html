@@ -362,14 +362,14 @@ href="#la-page-recrutement-labos-dentaires">La page Recrutement</a></td>
 <td><strong>Prospects</strong></td>
 <td>La liste des prospects. Pour chacun : les messages LinkedIn avec
 boutons de copie ; un <strong>aperçu de l’extrait</strong> pour en
-vérifier le contenu à tout moment (avant tout message ou réponse ;
-dossier à part <code>data/out/apercu-extrait/</code>, fichiers préfixés
-<code>APERCU-</code>, marqués « NE PAS ENVOYER ») ; l’extrait de 20
-lignes à envoyer, seulement après avoir coché que le prospect a répondu
-« extrait » ; une nouvelle conversation ; le refus d’être recontacté ;
-la suppression (ses conversations restent, détachées ; refusée pour un
-prospect qui a refusé d’être recontacté, pour que le refus reste
-connu)</td>
+vérifier le contenu (dossier à part
+<code>data/out/apercu-extrait/</code>, fichiers préfixés
+<code>APERCU-</code>, marqués « NE PAS ENVOYER ») ; depuis le dossier
+v5.3 (21/12/2026), l’extrait de 20 lignes n’est jamais envoyé, car il
+nomme des praticiens ; une nouvelle conversation ; le refus d’être
+recontacté ; la suppression (ses conversations restent, détachées ;
+refusée pour un prospect qui a refusé d’être recontacté, pour que le
+refus reste connu)</td>
 </tr>
 <tr class="even">
 <td><strong>Conversations</strong></td>
@@ -430,10 +430,10 @@ sont pas relues.</p>
 sont copiés à la main dans LinkedIn ou la messagerie ; les fichiers sont
 téléchargés puis envoyés par l’opérateur. Ni pixel de suivi ni lien
 traqué.</p>
-<p>Une vente type : Prospects → messages → (réponse « extrait ») →
-extrait → conversation, saisie dans Conversations → Clients →
-Configurateur → commande → devis → paiement par lien Stripe → marquer
-payée → produire et livrer.</p>
+<p>Une vente type (dossier v5.3) : Prospects → messages → (réponse « oui
+») → échange de 20 minutes → conversation, saisie dans Conversations →
+Clients → Configurateur → commande → devis → paiement par lien Stripe →
+marquer payée → produire et livrer.</p>
 <h2 id="ligne-de-commande">Ligne de commande</h2>
 <p>La CLI appelle les mêmes fonctions que l’API et reste disponible pour
 toutes les sorties.</p>
@@ -469,29 +469,21 @@ communes)</td>
 <td><code>data/out/presentation/&lt;date&gt;-&lt;commune&gt;-&lt;km&gt;km/</code>
 : <code>1-linkedin.txt</code> (note d’invitation LinkedIn de 200
 caractères au plus, message après acceptation, relance unique, mêmes
-comptes), le premier courriel (modèle de l’auteur,
-<code>courriel.py</code> : nombre de changements dans la zone et près du
-labo, des comptes seulement, sur la période de l’archive ; cherche 3
-labos testeurs ; demande de répondre « exemple » ; « STOP » pour refuser
-; une valeur inconnue garde un repère du type <code>{prenom}</code>, à
-remplir à la main ; signature tirée de
-<code>[prospection] signature</code> dans
-<code>data/vendeur.toml</code>), une fiche PDF d’une page (contenu,
-sources, justesse mesurée, limites, prix de lancement : à envoyer avec
-l’offre, pas avant), l’export client de la zone (profil Terrain, sans
-numéro RPPS), les courriels d’évaluation
-(<code>4-message-envoi.txt</code> : 5 changements écrits dans le
-courriel, à juger par numéros sous « À contacter », « Déjà connu », «
-Faux », exemple joint et remarque facultative sur le fichier ;
-<code>5-relance.txt</code> : les mêmes lignes une semaine après ;
-<code>6-merci.txt</code> : l’envoi chaque mois ; ni prix, ni fiabilité)
-et un <code>LISEZMOI.html</code> pour l’auteur (les 5 lignes avec leur
-fiabilité et leur <code>id_mouvement</code>). Les 5 lignes : 3 « sûr »
-et 2 « probable », 2 au plus par événement, les plus proches d’abord ; à
-moins de 5, les courriels d’évaluation ne sont pas écrits. Moins de 8
-lignes : avertissement « accroche faible » (élargir le rayon). Rien
-n’est envoyé ; l’exemple contient des noms et des téléphones : avocat
-d’abord</td>
+comptes), <code>1-premier-message.txt</code>, le premier courriel
+(modèle de l’auteur, <code>courriel.py</code> : nombre de changements
+dans la zone et près du labo, des comptes seulement, sur la période de
+l’archive ; cherche 3 labos testeurs ; demande de répondre « oui » pour
+un échange de 20 minutes ; « STOP » pour refuser ; une valeur inconnue
+garde un repère du type <code>{prenom}</code>, à remplir à la main ;
+signature : <code>[prospection] signature</code> de
+<code>data/vendeur.toml</code>) et un <code>LISEZMOI.html</code> pour
+l’auteur. Depuis le dossier v5.3 (21/12/2026), plus d’exemple de
+fichier, de fiche d’une page ni de courriel d’évaluation : aucun nom de
+praticien ne sort de l’outil
+(<code>plans/plan-conformite-rgpd-v5.md</code>, R0.2) ; les fichiers
+d’un dossier plus ancien du même jour sont retirés. Moins de 8
+changements : alerte « accroche faible » (élargir le rayon). Rien n’est
+envoyé</td>
 </tr>
 <tr class="odd">
 <td>Fichier d’une zone</td>
@@ -510,13 +502,13 @@ refusé d’être recontactés sont ignorés</td>
 </tr>
 <tr class="odd">
 <td>Extrait gratuit de 20 lignes</td>
-<td><code>uv run prospection gratuit --dept 21</code> (ou
+<td><code>uv run prospection gratuit --dept 21 --apercu</code> (ou
 <code>--rayon</code>)</td>
-<td><code>data/out/gratuit/&lt;zone&gt;/&lt;date&gt;/</code> : extrait
-(18 colonnes, <code>vente.EXTRAIT_COLONNES</code> ; lignes choisies pour
-montrer le produit, tableau de remplissage calculé sur <strong>toute la
-zone</strong>), courrier C1 « nouvel installé », tableau de suivi
-vide</td>
+<td>Suspendu depuis le dossier v5.3 (code de sortie 2 sans
+<code>--apercu</code>) : l’extrait nomme des praticiens.
+<code>--apercu</code> écrit seulement la version de vérification, dans
+<code>data/out/apercu-extrait/&lt;zone&gt;/&lt;date&gt;/</code> (préfixe
+<code>APERCU-</code>, « NE PAS ENVOYER »)</td>
 </tr>
 <tr class="even">
 <td>Contenus C1–C3</td>
@@ -542,8 +534,9 @@ DOCX), tableau de suivi, kit</td>
 <code>zone</code> = départements ou <code>CP:km</code>)</td>
 <td><code>data/out/linkedin/&lt;date&gt;/</code> : CSV + Markdown
 (invitation ≤ 300 caractères ; message après acceptation = chiffres de
-la zone du prospect, sans donnée personnelle, puis « répondez « extrait
-» » ; une relance)</td>
+la zone du prospect, sans donnée personnelle, puis la demande d’un
+échange de 20 minutes, réponse « oui » (plus d’extrait depuis le dossier
+v5.3) ; une relance)</td>
 </tr>
 <tr class="even">
 <td>Relances par courriel</td>
@@ -741,7 +734,7 @@ un test le compare au code).</p>
 <code>CORS_ORIGINS</code> (par défaut
 <code>http://localhost:3000,http://127.0.0.1:3000</code>). Usage local
 seulement avant le GO.</li>
-<li><strong>Travaux longs</strong> (l’extrait de 20 lignes : jusqu’à 5
+<li><strong>Travaux longs</strong> (l’aperçu de l’extrait : jusqu’à 5
 minutes la première fois à cause des recherches de SIRET ; la production
 d’un fichier) : ce sont des tâches du worker.
 <code>POST /v1/taches</code>, puis <code>GET /v1/taches/{id}</code> pour
@@ -759,14 +752,15 @@ autorisées, objectifs, colonnes, prix), utilisé par l’interface.</li>
 <code>POST /v1/prospects/{id}/messages</code> renvoie l’invitation
 LinkedIn, le message après acceptation (résumé de la zone) et la
 relance, à copier à la main ;
-<code>POST /v1/prospects/{id}/extrait</code> met en file l’extrait de 20
-lignes de la zone du prospect, <strong>seulement quand il a répondu «
-extrait »</strong> ; avec <code>?apercu=true</code>, le même contenu en
-aperçu de vérification (dossier à part, préfixe <code>APERCU-</code>,
-mention « NE PAS ENVOYER »). Un prospect marqué <code>opposition</code>
-n’a droit ni à l’un ni à l’autre, et le refus est recopié dans ses
-conversations ; <code>DELETE</code> répond 409 pour lui, pour qu’une
-réimportation ne le rende pas de nouveau contactable.</li>
+<code>POST /v1/prospects/{id}/extrait?apercu=true</code> met en file un
+aperçu de vérification de l’extrait de 20 lignes de la zone du prospect
+(dossier à part, préfixe <code>APERCU-</code>, mention « NE PAS ENVOYER
+») ; sans <code>apercu</code>, la route répond 409 depuis le dossier
+v5.3 (l’extrait nomme des praticiens et n’est jamais envoyé). Un
+prospect marqué <code>opposition</code> n’a droit à rien, et le refus
+est recopié dans ses conversations ; <code>DELETE</code> répond 409 pour
+lui, pour qu’une réimportation ne le rende pas de nouveau
+contactable.</li>
 <li><strong>Conversations :</strong>
 <code>GET/POST /v1/conversations</code>,
 <code>PATCH /v1/conversations/{id}</code> (champs de la fiche de notes,
@@ -1536,9 +1530,9 @@ l’objet », « Copier le courriel » ; remplacer <code>{prenom}</code> et
 <code>{source_adresse}</code> avant l’envoi ; « à moins de 5 / 10 / 15
 km de votre labo » est mesuré entre centres de communes, pas depuis
 l’adresse du labo), avec la version LinkedIn (note d’invitation de 200
-caractères au plus, message après acceptation qui demande « exemple » et
-une adresse courriel, relance unique ; « Voir les messages ») ; sous 8
-changements, elle avertit « Accroche faible ». API :
+caractères au plus, message après acceptation qui demande un échange de
+20 minutes (réponse « oui »), relance unique ; « Voir les messages ») ;
+sous 8 changements, elle avertit « Accroche faible ». API :
 <code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et

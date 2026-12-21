@@ -1,8 +1,9 @@
-# Fichier de prospection configurable + contenus pour laboratoires de prothèse dentaire — Version v4.16 (17/12/2026)
+# Pilotage commercial de zone pour laboratoires de prothèse dentaire — Version v5.3 (21/12/2026)
 
-> **Décision : ADAPTER, pas rejeter. GO sous conditions** (test de la demande d'abord ; GO commercial seulement après ≥ 3 préventes sur 30 conversations. Depuis la v4.4, le backend complet et l'interface sont construits **en local** avant le GO ; mise en ligne, paiement réel et accès clients restent après le GO).
+> **Décision : ADAPTER, pas rejeter. GO sous conditions** (GO commercial seulement après ≥ 3 préventes sur 30 conversations, **sur l'abonnement** et non plus sur un fichier ; **aucune vente avant la réponse écrite de l'ANS et l'avis d'un avocat** ; le backend et l'interface sont construits en local, la mise en ligne, le paiement réel et l'accès des clients restent après le GO).
 > **Entrée :** ROME J1410 – Prothèses dentaires · RNCP42629 – Prothésiste dentaire numérique (niveau 6).
-> **Cette version v4.16** remplace la v4.15 (15/12/2026) : l'export de l'historique devient **lisible sur le terrain** pour un prospecteur de labo, à partir d'un test utilisateur **simulé** (pas d'un labo réel) : **profils d'export** (« Terrain » par défaut en version client, « Complet », profils enregistrés), feuille « À faire » **regroupée par visite et triée par priorité** (Cagnes-sur-Mer, 40 km : 17 → 13 lignes), vocabulaire sans sigles, et **numéros douteux signalés** sans être retirés. La détection et le classement des mouvements ne changent pas (section 0, « Ce qui change par rapport à la v4.15 » ; `plans/plan-export-terrain.md`).
+> **Cette version v5.3** remplace la v4.16 (17/12/2026) : le produit devient un **abonnement de pilotage commercial de zone** (Essentiel 29 € HT/mois, Pro 49 € HT/mois), conforme au RGPD **sans aucun courrier aux praticiens**, parce qu'**aucun nom de praticien n'est livré**, ni numéro RPPS. Sont livrés les signaux des **personnes morales** (sociétés d'exercice, SCM, centres de santé : dénomination, adresse, téléphone du cabinet) et, pour les installations individuelles, un **indice par commune**. L'abonnement doit servir chaque mois même sans nouveau cabinet (rapport de zone, veille clients, alertes concurrents, veille réglementaire, tournées, marchés publics) : sur un mois d'archive, la France compte **51 installations et reprises** et la médiane par département est de **0 installation** (section 3.1). Le moteur (archivage, différentiel, rapprochements, fiabilité) ne change pas. Sources : proposition de l'auteur du 20/12/2026 (`docs/simulation-labo/personas/amelioration-rgpd.md`) et ses décisions D1 à D16 du 21/12/2026 (`plans/plan-conformite-rgpd-v5.md`) (section 0, « Ce qui change par rapport à la v4.16 »).
+> La v4.16 remplaçait la v4.15 (15/12/2026) : l'export de l'historique devenait **lisible sur le terrain** pour un prospecteur de labo, à partir d'un test utilisateur **simulé** (pas d'un labo réel) : **profils d'export** (« Terrain » par défaut en version client, « Complet », profils enregistrés), feuille « À faire » **regroupée par visite et triée par priorité** (Cagnes-sur-Mer, 40 km : 17 → 13 lignes), vocabulaire sans sigles, et **numéros douteux signalés** sans être retirés (section 0, « Ce qui change par rapport à la v4.15 » ; `plans/plan-export-terrain.md`).
 > La v4.15 remplaçait la v4.14 (14/12/2026) : le classement des mouvements est **mesuré et corrigé** (comparaison des adresses, annuaire Ameli comme second avis, Base adresse nationale), et l'export reçoit les **téléphones complétés** : lignes de « À faire » joignables **14 % → 45 %**, aucune erreur affirmée sur les premiers verdicts de l'auteur, mais **62 % de justes et 8 erreurs affirmées sur 21 cas neufs** (point 9) ; **Sirene**, première source indépendante du RPPS, confirme 29 mouvements (« sûr » 44 → 72). Pour tester le format, l'auteur a levé deux réserves en attendant l'avocat (section 0, « Ce qui change par rapport à la v4.14 » ; `plans/plan-amelioration-classement-v2.md`, `plans/bilan-classement-v2.md`). La v4.14 rendait l'historique lisible par un labo (une ligne par praticien et par déplacement, une action par ligne).
 > La v4.13 remplaçait la v4.12 (03/12/2026) : les **changements vus dans le RPPS sont classés pour un labo** (6 catégories depuis le 01/12/2026 : installation, reprise, nouveau lieu, équipe, départ, contact) et une **proposition de classification** (décembre 2026) est intégrée par étapes : sous-types, priorités par sous-type, identifiant d'événement, fiabilité, durée de validité, feuille « Changements » ; le fichier livré reste le **périmètre complet**. Premières mesures (13 jours d'archive) : autour d'un labo, **moins d'une installation par mois** dans 40 km pour la moitié des labos ; à confirmer sur un mois (section 0, « Ce qui change par rapport à la v4.12 » ; `plans/plan-classification-prospection.md`).
 > La v4.12 remplaçait la v4.11 (29/11/2026) : la **liste des laboratoires à contacter** pour le test de la demande devient un outil local (page « Recrutement ») : labos tirés de Sirene par la convention collective des prothésistes dentaires (**IDCC 0993**) en plus du code 32.50A, importés dans la base locale, filtrés par profil et par rayon autour d'un cabinet nouveau. Côte-d'Or, 29/11/2026 : **17** labos certains (IDCC 0993), dont **6** de 3 à 9 salariés diffusibles (section 0, « Ce qui change par rapport à la v4.11 »).
@@ -23,19 +24,41 @@
 
 ## 0. Résumé exécutif
 
-| Élément | Décision v4.2 |
+| Élément | Décision v5.3 |
 |---|---|
-| Verdict | **ADAPTER** ; **GO sous conditions** : préventes d'abord |
-| Rôle de l'auteur | **Curation de données et de contenus.** Ni qualification de leads, ni appels, ni envois au nom du labo |
-| Ce qui est vendu | Un **fichier de cabinets dentaires configurable** : le client choisit sa **zone** (département(s), région, rayon autour de son labo ; national sur licence) et sa **période** (« apparu dans nos données entre deux dates »), et le mode : **achat ponctuel**, **abonnement** ou **alerte**. Livraison par défaut : **tout le périmètre**, avec colonnes indicatrices (nouveau, groupe, a un téléphone…). **Contacts fournis quand ils existent**, avec leur source et un tableau de remplissage par zone. Contenus d'accompagnement en plus |
-| Fraîcheur | Traitement **quotidien** (l'ANS publie les extractions environ 5 jours sur 6, mesuré en v4.8), alertes le jour du traitement, promesse prudente : **jusqu'à 24–48 h après la publication de l'ANS** (hypothèse) |
-| Qualité des contacts (**mesurée les 22 et 23/11/2026**) | En **sites distincts**, après correction gratuite (RPPS, propagation, Sirene, FINESS) : téléphone **13,4 %** (Côte-d'Or), **17,9 %** (Creuse), **42,3 %** (Rhône) ; e-mail 3,5–7,1 % ; SIRET **89 % / 68 % / 92 %**. **Avec l'annuaire santé Ameli (v4.5)** : téléphone **66,5 % / 85,7 % / 88,4 %**, France 78,4 % des sites depuis la v4.7 (77,4 % en v4.5 ; réutilisation **à faire valider par un avocat**). France, RPPS seul : téléphone 19,8 %, e-mail 4,9 % des sites (section 3.4). En lignes d'activité : téléphone 31 %, e-mail 4,4 %, SIRET 62 % |
-| Clients visés | 6 segments (section 3.2) ; gérants de labos et indépendants d'abord |
-| Prix à tester (**hypothèses**) | Fichier par département : **39 / 59 / 79 € HT** selon le nombre de **sites distincts** (à revoir après le recadrage, **non tranché**, section 3.8) · option rayon : 59–89 € · abonnement ou alerte par zone : **19–29 €/mois** · licence multi-clients : sur devis (100–200 €/mois) · extrait gratuit de 20 lignes |
-| Principe de prix | Le prix dépend de la **taille du périmètre** et du mode, **pas des filtres** (hypothèse) |
-| Backend | **Noyau complet, fonctions limitées** : moteur de segments, archivage, différentiel, géographie, prix, journal de livraison, opposition. Les droits de chaque formule décident de ce qui est exposé |
-| Objectif de revenu | **500 €/mois** : ≈ 11 ventes ponctuelles de 49 €, ou 5–6 ventes par mois avec abonnés cumulés après 12 mois. **Non atteint dans le scénario prudent** (section 5) |
-| Conditions d'arrêt | < 1 nouvel installé indépendant par mois et par département hors métropoles (au sens « nouveau cabinet » de la v4.11) · 0 prévente sur 30 conversations. Téléphone < 40 % des sites après correction (seuil **hypothétique**) = **recadrage**, pas arrêt (section 6) : **déclenché** en Côte-d'Or et en Creuse sans Ameli ; avec Ameli, les 3 départements mesurés sont au-dessus du seuil. Maintien ou levée du recadrage : **non tranché** (v4.5) |
+| Verdict | **ADAPTER** ; **GO sous conditions** : préventes sur l'abonnement d'abord, aucune vente avant l'ANS et l'avocat |
+| Rôle de l'auteur | **Curation de données et de contenus.** Ni qualification de leads, ni appels, ni envois au nom du labo, **ni courrier aux praticiens** |
+| Ce qui est vendu | Un **abonnement « Pilotage de zone »** qui sert chaque mois, même sans nouveau cabinet : rapport de zone, signaux d'ouverture de structures, alertes concurrents, veille clients, fichier de zone (structures), veille réglementaire, simulateur 100 % Santé, modèles de courriers, planificateur de visites. **Pro** ajoute les fiches de préparation de visite, les tournées de livraison et les marchés publics (section 3.3) |
+| Ce qui est livré | Signaux des **personnes morales** : dénomination publiée, adresse, téléphone du cabinet, type et date d'événement, fiabilité. Installations individuelles : **indice par commune**, sans nom. **Jamais** : nom, prénom ou numéro RPPS d'un praticien (gérants et associés compris), mobiles, e-mails du RPPS (sections 3.4 et 3.14) |
+| Formules et prix (**hypothèses**) | **Essentiel 29 € HT/mois** · **Pro 49 € HT/mois** · offre entreprise de veille clients ≈ 200 à 800 €/mois · produits ponctuels 39 à 249 € · licence mandataire 150 €/mois (section 3.8) |
+| Volume de signaux (**mesuré**, France, 20/11 → 19/12/2026) | 51 installations et reprises, 164 signaux positifs fiables, 114 coordonnées modifiées, 66 départs ; par département, **médiane de 0 installation** et de 1 signal positif par mois. Cabinets de groupe : 3,6 % rattachés sans doute à une société, donc livrables en entier (section 3.4) |
+| Fraîcheur | Traitement **quotidien** (l'ANS publie environ 5 jours sur 6, mesuré en v4.8) ; rapport de zone et newsletter **mensuels** |
+| Qualité des contacts (**mesurée les 22 et 23/11/2026**, sur tout le périmètre) | En **sites distincts**, avec l'annuaire santé Ameli : téléphone **66,5 % / 85,7 % / 88,4 %** (Côte-d'Or, Creuse, Rhône), France 78,4 % des sites ; RPPS seul : 19,8 %. En lignes d'activité : téléphone 31 %, SIRET 62 %. La couverture des **seules structures livrées en v5.3** n'est pas mesurée (section 7) |
+| Conformité | Information publique (page « Réglementation et bon usage des données »), note d'exception de l'art. 14.5.b pour le traitement interne, RPPS pseudonymisé en production, AIPD, contrats écrits, liste d'opposition commune ; **à faire valider par un avocat** (section 3.14) |
+| Objectif de revenu | **500 €/mois** avec environ 15 à 17 abonnés (**hypothèse**). Chiffre de pilotage, personne seule : ≈ 26 000 / 70 000 / 109 000 € HT sur les années 1 à 3 (**hypothèses non validées**, section 5) |
+| Avant toute vente | Courrier à l'ANS, consultation d'avocat (1 à 2 heures) ou accompagnement de la CNIL, pipeline mis en conformité, dossier de conformité (section 6) |
+| Conditions d'arrêt | **STOP** si 0 prévente sur 30 conversations ; **AJUSTER** si 1 ou 2 ; **recadrage** si les labos refusent de payer un usage mensuel non lié aux signaux, ou si l'absence de nom de praticien les dissuade. La condition de la v4 « < 1 nouvel installé par mois et par département » est **atteinte** par la mesure (médiane 0) : elle ne porte plus la décision, l'abonnement ne reposant plus sur les seuls signaux |
+
+### Ce qui change par rapport à la v4.16
+
+Source : proposition de l'auteur (`docs/simulation-labo/personas/amelioration-rgpd.md`, v5.3 du 20/12/2026), décisions D1 à D16 de l'auteur du 21/12/2026 et plan de mise en œuvre (`plans/plan-conformite-rgpd-v5.md`). Le moteur (archivage, différentiel, rapprochements, calcul de la fiabilité) ne change pas ; ce qui est vendu, ce qui est livré et ce qui est conservé changent.
+
+1. **Produit.** Le fichier configurable et ses alertes de mouvements deviennent un **abonnement de pilotage de zone** en deux formules (Essentiel 29 €, Pro 49 € HT/mois), des produits ponctuels (39 à 249 €) et une offre entreprise de veille clients. La **licence multi-clients** (prestataires, agents, agences) devient une **licence mandataire** : chaque labo final est nommé, signe et reste destinataire ; l'agence agit comme sous-traitante du labo (section 3.3).
+2. **Aucun nom de praticien livré**, gérants et associés compris, et **aucun numéro RPPS**. Le numéro RPPS devient une clé interne : en clair en local, pseudonymisé en production, jamais exporté (profil « Interne » réservé à l'auteur). **Contradiction résolue** : la décision D7 de la v4.16 (numéro RPPS dans le profil Complet en version client) et la levée du 15/12/2026 (v4.15, point 7) sont **abandonnées** ; la décision D6 de la v4.13 (numéro RPPS non livré) est rétablie et étendue aux noms.
+3. **Signaux et indices.** Seuls les événements positifs des **personnes morales** sont livrés en détail ; les installations, reprises et nouveaux lieux d'un cabinet individuel, ou d'un cabinet de groupe sans société retrouvée, sont livrés en **indice par commune** (seuil de 3, regroupement à l'intercommunalité puis au département en dessous, décision D4, **hypothèse** à faire valider par un avocat). Les départs, « n'exerce plus », « reste salarié », « lieu inconnu », la dernière présence et le statut « détachée » ne sont plus livrés : la livraison des structures « détachées » (v4.10) est abandonnée. Le calcul reste, parce qu'il évite de fausses installations.
+4. **Fiabilité livrée** : « confirmé par Sirene », « lu au registre », « à confirmer » ; les lignes « à vérifier » ne sont **jamais livrées** et le mot « sûr » n'est plus employé (décision D2). Le calcul de la v4.15 ne change pas ; seuls les libellés remplacent la définition affichée de la v4.15 (point 8).
+5. **Durées** (décision D3) : une **fenêtre d'opportunité** par type (nouveau cabinet à contacter sous 30 jours, nouveau titulaire sous 60 jours, autres sous 90 jours) donne « à contacter avant le » ; une **durée de conservation** par type (180 jours pour une installation ou une reprise, 120 jours pour un deuxième site ou un nouveau praticien, 90 jours pour une nouvelle adresse ; plafond de 12 mois) donne « valable jusqu'au » et remplace la durée de validité de la v4.13 ; la période « apparu dans nos données » est limitée à 12 mois. Durées : **hypothèses**.
+6. **Téléphones.** Les **mobiles ne sont jamais livrés**, quelle que soit la source. Un numéro douteux est **retiré** s'il est mobile, sous opposition ou déclaré faux par un retour vérifié ; les autres doutes restent signalés (décision D5). Cela **contredit** la v4.16 (point 4 : « signalé, jamais retiré ») ; la v5.3 l'emporte. Les numéros Ameli ne servent qu'aux structures livrées.
+7. **Unités Sirene en diffusion partielle ou opposées à la diffusion commerciale** : la structure est **exclue** de tous les livrables (la v4.2 masquait le SIRET et livrait le cabinet, question laissée à l'avocat).
+8. **Information des praticiens sans courrier.** Aucun courrier ni e-mail individuel ; les e-mails publiés dans le RPPS ne sont plus stockés (les détenir rendrait l'information par e-mail attendue) ; page publique renforcée, réutilisation déclarée sur data.gouv.fr. L'« e-mail d'information annuel » de la v4.1 (section 3.14) est abandonné.
+9. **Premier contact et parcours gratuit.** Plus d'extrait de 20 lignes (v4.3), d'exemple de fichier joint ni d'évaluation par cinq changements nommés (`plans/plan-evaluation-labos.md`, suspendu le 21/12/2026). Le premier contact donne le **portrait chiffré** de la zone et propose un échange de 20 minutes. Parcours gratuit : newsletter mensuelle, portrait de zone, **audit du fichier clients** du labo (en sous-traitance, art. 28), essai de 30 jours sous licence. Arrêt fait dans le code le 21/12/2026 (plan v5.3, R0.2).
+10. **Conservation.** En production, un **jeu de fichiers Parquet** recalculé à chaque traitement : aucun nom, RPPS pseudonymisé, aucune donnée échue, aucun fichier brut (section 3.6). En local, l'**archive brute reste conservée sans limite** (décision de l'auteur), ce qui n'est **pas conforme** au principe de limitation de la conservation (art. 5.1.e du RGPD) : c'est le principal risque juridique résiduel, **non résolu**. Une copie pseudonymisée est prévue (décision D12) ; la date de suppression de l'archive nominative est **à fixer** avant la mise en ligne ; les sauvegardes seront chiffrées (décision D13).
+11. **Nouvelles briques** : rapport de zone mensuel, alertes labos concurrents fermés ou cédés, veille clients, veille réglementaire, simulateur 100 % Santé, planificateur de visites, tournées de livraison, marchés publics, newsletter. Le **fichier de zone** ne contient plus que des structures livrables (décision D14) : le labo perd les téléphones des cabinets individuels, question posée pendant les 30 conversations.
+12. **Marché** : revue des **28 réutilisations déclarées** du jeu RPPS (20/12/2026) : aucune ne vend de signaux d'installation à des fournisseurs ; les annuaires nominatifs (Woxup, MonSuiviMédical) fonctionnent sans courrier aux praticiens (section 3.10). Ces déclarations ne sont vérifiées ni par data.gouv.fr ni par l'ANS.
+13. **Volume mesuré sur un mois** (20/11 → 19/12/2026) : il confirme le constat de la v4.13 (moins d'une installation par mois autour de la moitié des labos). La condition d'arrêt « < 1 nouvel installé par mois et par département » est atteinte ; elle est remplacée par les conditions du résumé.
+14. **Revenus** : nouveaux scénarios sur l'abonnement et 25 pistes de monétisation classées (section 5) ; les scénarios de la v4 sont dans l'historique git.
+
+Le reste de la v4.16 est conservé pour mémoire (mesures, classement des mouvements, architecture locale).
 
 ### Ce qui change par rapport à la v4.15
 
@@ -263,13 +286,13 @@ Le reste de la v4 (configurateur, modes, architecture, cadence, prix de base, co
 | 3 | Fréquence de mise à jour | **Confirmé** : l'ANS indique une mise à jour quotidienne de l'Annuaire Santé ; la fréquence dépend de la source des données. Extractions « stock » (pas de fichier de différences). **Mesuré le 24/11/2026** ([historique data.gouv.fr](https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365)) : extractions publiées 66 jours sur 80, jusqu'à 3 jours sans publication, le plus souvent entre 11 h 30 et 13 h 50 UTC ; pas de versions antérieures conservées (v4.8) |
 | 4 | BODACC, FINESS, Sirene | **Partiellement confirmé** (BODACC : API gratuite, Licence Ouverte 2.0). **Confirmé le 03/12/2026** : Sirene publie chaque mois le fichier des liens de succession entre établissements, en CSV jusqu'au 01/01/2027 puis en parquet ([Insee](https://www.insee.fr/fr/information/3591226)) ; FINESS : 3 107 maisons de santé (catégorie 603) dans l'extraction du 12/05/2026, extraction TXT plus mise à jour sur data.gouv.fr. Conditions d'usage des API **non vérifiées** |
 | 5 | Anti-cadeaux | **Seuils confirmés**. L'UNPPD questionne le scanner « mis à disposition ». Cas du prestataire et de la remise : **avocat** |
-| 6 | CNIL / RGPD | **Confirmé** : B2B possible sur l'intérêt légitime si l'objet est en rapport avec la profession, avec information et opposition ; le consentement préalable au démarchage téléphonique (11/08/2026) vise les consommateurs. **Lu via le rapport de recherche** : recommandations CNIL du 12/06/2024 (intérêt légitime dans la quasi-totalité des cas ; information de l'article 14 requise) ; texte intégral à relire |
-| 7 | Charte RPPS | **Non lue** ; les CGU de l'Annuaire Santé (Licence Ouverte 2.0, mention « RPPS » et date obligatoires) sont connues par le rapport de recherche |
+| 6 | CNIL / RGPD | **v5.3** : aucun nom de praticien livré ; information publique sans courrier, note art. 14.5.b, AIPD, à faire valider par un avocat (section 3.14). **Confirmé** : B2B possible sur l'intérêt légitime si l'objet est en rapport avec la profession, avec information et opposition ; le consentement préalable au démarchage téléphonique (11/08/2026) vise les consommateurs. **Lu via le rapport de recherche** : recommandations CNIL du 12/06/2024 (intérêt légitime dans la quasi-totalité des cas ; information de l'article 14 requise) ; texte intégral à relire |
+| 7 | Charte RPPS | **v5.3** : la section 5 (« rediffusion », arrêté de 2009) est citée par le document de l'auteur ; sa portée sur les données en accès libre fait l'objet d'un **courrier à l'ANS**, aucune vente avant réponse ; texte intégral non relu par moi. Avant : **non lue** ; les CGU de l'Annuaire Santé (Licence Ouverte 2.0, mention « RPPS » et date obligatoires) sont connues par le rapport de recherche |
 | 8 | Marché | **Partiellement confirmé** : enquête de branche UNPPD/Xerfi/AG2R. **Non trouvé** : budgets commerciaux des labos, nombre de labos par dentiste récent |
 | 9 | Consentement à payer | **Non vérifiable** sur sources ; indices : mission freelance à moins de 500 €, listes à quelques dizaines d'euros |
 | 10 | Sources gratuites de correction (API Recherche d'entreprises, Sirene, FINESS) | **Confirmé par le rapport de recherche** : Sirene ne fournit ni téléphone ni e-mail ; FINESS fournit téléphone et SIRET pour les établissements ; API gratuite limitée à 7 requêtes/s par IP. **Mesuré le 22/11/2026** (21, 23, 69) : 313 SIRET retrouvés ; FINESS n'ajoute ni téléphone ni SIRET aux centres déjà dans le RPPS ; 55 structures écartées pour opposition à la diffusion commerciale (section 3.4). **Ajouté le 23/11/2026** : annuaire santé Ameli (CNAM, Licence Ouverte 2.0), téléphone de 69 % des lignes « Dentistes » ; FINESS – Structures (ANS, quotidien) : +1 téléphone de centre, standard du gestionnaire pour 1 101 centres. ROR : 3 centres dentaires sur 145 en PACA, écarté |
 | 11 | Taux de couverture après correction | **Mesuré le 22/11/2026** en sites distincts : SIRET 89 % / 68 % / 92 % (21 / 23 / 69 ; hypothèse 85–90 %) ; téléphone 13,4 % / 17,9 % / 42,3 % sans Ameli ; e-mail 3,5–7,1 %. **Mesuré le 23/11/2026** avec l'annuaire santé Ameli : téléphone **66,5 % / 85,7 % / 88,4 %**, France 77,4 % des sites, 78,4 % avec les règles de la v4.7 ; numéro identique au RPPS dans 88,4 % des cas comparables. **Reste une hypothèse** : e-mail 15–25 % avec la lecture des sites de cabinets (après avis juridique) |
-| 12 | Revente de données d'API payantes ; lecture des sites de cabinets ; revente des téléphones de l'annuaire Ameli (v4.5) ; lecture des sites des organismes gestionnaires et fichiers transmis par eux (v4.6) | **Non vérifié** : avocat |
+| 12 | v5.3 : dénomination « SELARL du Docteur X », signaux portés par une SCM, seuil des indices communaux, exception art. 14.5.b, archive locale, noms rendus au labo dans la veille clients. Avant : revente de données d'API payantes ; lecture des sites de cabinets ; revente des téléphones de l'annuaire Ameli (v4.5) ; lecture des sites des organismes gestionnaires et fichiers transmis par eux (v4.6) | **Non vérifié** : avocat |
 
 ---
 
@@ -289,7 +312,7 @@ Le rôle retenu (curation de données et de contenus pour la prospection) appliq
 
 | Idée | Total /35 | Sort |
 |---|---|---|
-| C1 Nouveaux prescripteurs (prospection) | 32 | **Retenue, adaptée en v3 et v4** : fichier configurable + contenus |
+| C1 Nouveaux prescripteurs (prospection) | 32 | **Retenue, adaptée en v3, v4 et v5.3** : fichier configurable + contenus (v4), puis abonnement de pilotage de zone sans nom de praticien (v5.3) |
 | C2 Registre certificats CE / FDS (MDR) | 27 | Tuée : ROI non chiffrable |
 | C3 Comparateur zircone / consommables CFAO | 27 | Non retenu |
 | C4 Finder de bibliothèques implantaires | 26 | Probablement fatal (exocad Library Finder gratuit) |
@@ -297,64 +320,152 @@ Le rôle retenu (curation de données et de contenus pour la prospection) appliq
 
 ---
 
-## 3. Les sections du format GO (v4.1)
+## 3. Les sections du format GO (v5.3)
 
 ### 3.1 Problème
 
-- **Tâche.** Un acteur de la prospection pour un labo (gérant, agent, freelance, commercial) doit trouver des cabinets dentaires dans une zone, savoir lesquels sont nouveaux ou plus gros, disposer de coordonnées exploitables et suivre ses contacts.
-- **Information manquante.** Le RPPS ouvert est gratuit mais brut : fichiers nationaux volumineux, plusieurs lignes par praticien, SIRET absent pour les cabinets individuels ou de groupe, aucune date d'installation. Les fichiers du commerce (Sirene) ne disent pas libéral/salarié, remplaçant ou centre de santé.
-- **Comment les labos prospectent aujourd'hui** (rapport de recherche) : la relation, la compétence, la proximité et la durée comptent plus que le prix (décision 03-D-52 du Conseil de la concurrence, source ancienne) ; l'essai est le levier visible (« trois premiers cas » chez Dentaixel, « premier cas offert » chez Labora Dental, scanner intra-oral mis à disposition chez LABO ONE et Jasper), pratique que l'UNPPD questionne ; puis le téléphone et le terrain par un commercial (annonce EVI LAB ; mission freelance de prise de rendez-vous à moins de 500 €) ; dans les petits labos, c'est le gérant qui prospecte. Aucun budget commercial chiffré de labo n'a été trouvé.
-- **Coût aujourd'hui.** Fichier easyfichiers : 79 € HT minimum, dès 0,05 €/contact. Lettre verte : 1,52 € en 2026, 1,67 € au 01/01/2027. Temps du gérant : **hypothèse** de 3 h/mois à ≈ 31,5 €/h chargées.
-- **Contexte de marché.** Enquête de branche UNPPD/Xerfi/AG2R (données 2024, publiée le 08/01/2026) : 2 695 entreprises (−14 %), 88 % de TPE, CA de 1,515 Md€ hors importateurs (−6,2 %), 86 % équipées en CAO, **63 % des dirigeants envisagent de transmettre** (73 % entre 6 et 9 salariés). « 445 laboratoires fermés entre 2023 et 2024 » est une déclaration parlementaire (JO du 27/01/2026) ; l'UNPPD parle de 800 entreprises perdues en deux ans (Sénat, 27/11/2025) puis de « près de 1 000 » (octobre 2026) : chiffres non indépendants. Cible (**mon calcul, approximatif**) : environ 1 300 entreprises de 3 à 9 salariés, dont une partie seulement en croissance.
+- **Tâche.** Un petit laboratoire de prothèse doit trouver de nouveaux cabinets, garder ses clients et organiser ses visites et ses livraisons, sans temps ni outil dédiés. Dans les petits labos, c'est le gérant qui prospecte.
+- **Information manquante.** Le RPPS ouvert est gratuit mais brut : fichiers nationaux volumineux, plusieurs lignes par praticien, SIRET absent pour les cabinets individuels ou de groupe, aucune date d'installation. Les fichiers du commerce (Sirene) ne disent pas libéral ou salarié, remplaçant ou centre de santé.
+- **Les ouvertures sont rares.** Mesure sur l'archive RPPS (France, 20/11 → 19/12/2026, exports « historique client » du 20/12/2026) : **51 installations et reprises**, 164 signaux positifs fiables, 114 coordonnées modifiées et 66 départs en un mois ; par département, **médiane de 0 installation** et de 1 signal positif par mois. Le RPPS couvre bien les arrivées ; ce sont les ouvertures au sens strict qui sont rares. Une seule mesure, sur un mois de décembre : la saisonnalité est inconnue (section 7). Conséquence : un abonnement fondé sur les seuls signaux laisserait des mois vides ; il doit servir chaque mois autrement (rapport de zone, veille clients, veille réglementaire, tournées).
+- **Flux de la profession** : 2 567 primo-inscriptions à l'Ordre en 2025 ([rapport d'activité 2025 de l'Ordre](https://www.ordre-chirurgiens-dentistes.fr/wp-content/uploads/2026/07/ONCD_RAPPORT_ACTIVITE_2025.pdf)), 1 448 départs en retraite en 2025 ([CARCDSF](https://www.carcdsf.fr/qui-sommes-nous-/chiffres-cles)) ; 1 828 nouveaux installés libéraux en 2024 (CNAM) et 1 452 créations de sociétés d'exercice en 2025 sont des chiffres de sources secondaires, **à vérifier** sur la source primaire (section 7). Depuis le 01/01/2025, en zone non prioritaire, un conventionnement se fait en remplacement d'un praticien qui cesse ([Ameli](https://www.ameli.fr/chirurgien-dentiste/actualites/mise-en-place-le-1er-janvier-2025-de-la-regulation-du-conventionnement-en-zone-non-prioritaire)) : la reprise y devient la règle.
+- **Comment les labos prospectent aujourd'hui** (rapport de recherche) : la relation, la compétence, la proximité et la durée comptent plus que le prix (décision 03-D-52 du Conseil de la concurrence, source ancienne) ; l'essai est le levier visible (« trois premiers cas » chez Dentaixel, « premier cas offert » chez Labora Dental, scanner intra-oral mis à disposition chez LABO ONE et Jasper), pratique que l'UNPPD questionne ; puis le téléphone et le terrain par un commercial. Aucun budget commercial chiffré de labo n'a été trouvé.
+- **Contexte de marché.** Enquête de branche UNPPD/Xerfi/AG2R (données 2024, publiée le 08/01/2026) : 2 695 entreprises (−14 %), 88 % de TPE, CA de 1,515 Md€ hors importateurs (−6,2 %), 86 % équipées en CAO, **63 % des dirigeants envisagent de transmettre**. « 445 laboratoires fermés entre 2023 et 2024 » est une déclaration parlementaire (JO du 27/01/2026) ; l'UNPPD parle de 800 entreprises perdues en deux ans puis de « près de 1 000 » : chiffres non indépendants. Cible (**mon calcul, approximatif**) : environ 1 300 labos de 3 à 9 salariés.
 
 ### 3.2 Clients et modèle par segment
 
-Le moteur est le même ; le **format, la fréquence et le prix** changent.
-
-| Segment | Besoin | Livrable et modèle | Statut |
+| Segment | Besoin principal | Offre | Priorité |
 |---|---|---|---|
-| **Gérant d'un petit labo (3–9 salariés)** | Cabinets près de chez lui, sans traiter de données brutes | Fichier par département ou rayon, contacts inclus, achat ponctuel puis abonnement ou alerte à petit prix | Cible principale ; décide seul (**hypothèse**) |
-| **Labo avec commerciaux** | Multi-départements importable dans un CRM, à jour | Abonnement par zone ou région, tarif plus élevé | Hypothèse |
-| **Agent, VRP multicarte, freelance** | Liste pour son territoire | Achat ponctuel par zone ou lot régional, prix bas | Hypothèse |
-| **Prestataire de prise de rendez-vous** | Listes fraîches et régulières, téléphones normalisés, liste d'opposition à jour | Abonnement ou alerte avec **licence multi-clients** (100–200 €/mois, hypothèse) ; source de retours d'erreurs | Hypothèse |
-| **Agence de communication dentaire** | Données à intégrer à leurs offres | Licence ou marque blanche, sur devis | Hors premier lancement |
-| **Groupements et syndicats** | Un service pour leurs adhérents | **Canal de diffusion**, remise pour les membres | Hors premier lancement |
+| **Gérant de labo de 3 à 9 salariés** | Trouver et garder des cabinets près de chez lui, sans traiter de données | Essentiel, puis Pro | 1 |
+| **Labo avec commerciaux ou multi-sites** | Plusieurs zones, tournées, marchés publics | Pro, zone élargie | 2 |
+| **Groupe de labos, labo à couverture nationale** | Suivre un grand nombre de cabinets clients | Offre entreprise de veille clients (≈ 200 à 800 €/mois, **hypothèse**) | 2 |
+| **Agent, freelance, prestataire de prise de rendez-vous** | Listes à jour pour des labos clients | Licence mandataire (chaque labo final nommé et signataire) | 3 |
+| **Repreneur ou cédant de labo** | Connaître la clientèle et la concurrence d'une zone | Rapport transmission | Ponctuel |
+| **Fournisseurs, éditeurs, revues, syndicats** | Recommander un service à leurs propres clients | **Partenaires hôtes** (part des revenus la première année), pas des clients au lancement | Levier d'acquisition |
 
-**Priorité :** (1) gérants et indépendants ; (2) prestataires de prise de rendez-vous pour le récurrent ; (3) labos avec commerciaux ; (4) agences et groupements après les premières ventes.
+### 3.3 Offre
 
-### 3.3 Offre et configurateur
+**Un abonnement d'usage mensuel, pas un fichier.** L'abonnement garantit au moins quatre moments d'usage par mois, même dans une zone sans aucune ouverture : le rapport de zone, la veille réglementaire, la veille clients et les tournées. Les signaux (ouvertures de structures, concurrents fermés, appels d'offres) viennent par-dessus.
 
-**Un fichier de données configurable et des contenus, pas un service d'exécution.**
+| Brique | Contenu | Essentiel 29 € | Pro 49 € |
+|---|---|---|---|
+| Rapport de zone mensuel | Cabinets, centres, orthodontistes, zonage ARS, activité prothétique CNAM du département, démographie agrégée | Oui | Oui |
+| Signaux d'ouverture | Société d'exercice créée, centre ouvert, nouvelle adresse ou deuxième site d'une structure, structure qui s'agrandit : dénomination, adresse, téléphone du cabinet. Installations individuelles : indice par commune | Oui | Oui |
+| Alertes concurrents | Labos en société fermés, radiés, cédés ou avec une annonce BODACC dans la zone ; labos en nom propre en indice par commune ; carte de la concurrence | Oui | Oui |
+| Veille clients | Le labo dépose sa liste ; alertes neutres sur ses seuls clients (en sous-traitance) | Oui | Oui |
+| Fichier de zone | Structures de la zone (sociétés, centres, SCM) mises à jour chaque mois | Oui | Oui |
+| Veille réglementaire | Digest mensuel : 100 % Santé, MDR, cobalt CMR, démarchage | Oui | Oui |
+| Simulateur 100 % Santé | Honoraires limites publics, base de remboursement, coût de revient saisi par le labo | Oui | Oui |
+| Modèles de courriers | Courriers et e-mails du labo, avec mentions d'information et d'opposition | Oui | Oui |
+| Planificateur de visites | Itinéraire optimisé d'une journée de prospection | Oui | Oui |
+| Fiches de préparation de visite | Par structure : type, taille en ordre de grandeur, ancienneté de l'établissement, zonage ; aucun nom de praticien | — | Oui |
+| Tournées de livraison | Optimisation quotidienne des collectes et livraisons sur les clients du labo, zone desservie J/J+1 | — | Oui |
+| Marchés publics | Alertes DECP/BOAMP sur les prothèses à façon, historique des attributaires, kit de pièces types | — | Oui |
 
-**Paramètres du configurateur (v1, volontairement limités) :**
+**Produits ponctuels.** Fichier de zone seul : 39 à 79 € selon la taille. Étude de zone (création, deuxième site, financement) : 79 à 149 €. Rapport transmission (clientèle d'une zone, concurrence, labos cédés, repères de prix publics) : 149 à 249 €. Prix : **hypothèses**.
 
-| Paramètre | Options |
+**Licence mandataire** (150 €/mois, **hypothèse**) : pour un agent ou un prestataire de prise de rendez-vous. Chaque labo final est nommé, accepte les conditions et reste destinataire ; l'agence agit comme sous-traitante du labo ; extraction cloisonnée par labo, sans mutualisation.
+
+**Zone et période.** Le rayon proposé est celui qui donne environ 2 à 3 signaux par mois selon l'historique de la zone (25 km à Lyon, 70 km dans la Creuse : **hypothèses** du document de l'auteur, à recalculer sur 12 mois d'archive). Le volume attendu est affiché avant l'achat. Période « apparu dans nos données » limitée à 12 mois. National : sur licence seulement (inchangé). Le moteur de segments de la v4 (zone, période, filtres, aperçu, prix) sert au fichier de zone et aux rapports.
+
+**Inversion du risque.** Audit gratuit du fichier clients, essai de 30 jours, **garantie de volume** (moins de 3 signaux dans le trimestre donne le trimestre suivant offert ou un rayon élargi), résiliation sans frais à tout moment pour les formules mensuelles.
+
+**Parcours gratuit vers l'abonnement** (il remplace l'extrait gratuit de 20 lignes) :
+
+| Étape | Pour qui | Ce que le labo reçoit | Ce que ça prouve | Cadre |
+|---|---|---|---|---|
+| 1. Newsletter mensuelle + flashs | Labos inscrits | Baromètre régional des cabinets, marchés publics (avec un décalage, pour préserver Pro), créations et fermetures de labos en chiffres, veille réglementaire, un conseil pratique, aperçu chiffré de sa zone ; 2 à 3 flashs par trimestre | L'utilité régulière | Données agrégées ou de personnes morales ; inscription volontaire |
+| 2. Portrait de zone | Sur demande | Cabinets, centres et signaux de l'année dans sa zone, en chiffres | L'ampleur des données | Agrégé, aucune case de moins de 3 |
+| 3. Audit du fichier clients | Labo qui envoie sa liste de clients | Coordonnées corrigées, cabinets non retrouvés au registre, structures qui ont changé | La justesse, vérifiable ligne à ligne | Contrat art. 28 même gratuit ; la liste ne sert jamais à enrichir la base |
+| 4. Essai de 30 jours | Labo qui accepte la licence | Formule Essentiel sur sa zone : signaux de structures et indices par commune | La valeur des signaux | Licence de 30 jours (signée en PDF avant la mise en ligne, décision D11), suppression sans abonnement |
+
+Ce qui reste payant : les signaux détaillés (dénomination, adresse et téléphone des structures), les alertes en continu et la veille clients permanente. La newsletter se génère en grande partie depuis le pipeline, pour 2 à 3 heures de rédaction par mois (**hypothèse**).
+
+**Ordre d'implémentation** (détail : `plans/plan-conformite-rgpd-v5.md`) : 1 mise en conformité du pipeline ; 2 portrait chiffré de zone ; 3 veille clients et audit ; 4 signaux de structures et indices communaux ; 5 rapport de zone mensuel (1 à 5 suffisent pour les préventes) ; 6 flux Sirene, RNE et BODACC ; 7 alertes concurrents ; 8 newsletter ; 9 veille réglementaire et modèles ; 10 simulateur (6 à 10 complètent Essentiel) ; 11 planificateur ; 12 tournées ; 13 marchés publics ; 14 fiches de visite (11 à 14 complètent Pro) ; 15 intégrations entreprise et 16 facturation annuelle, garantie automatisée, licence mandataire après le GO.
+
+**Exclus :** appels et qualification de leads, envois au nom du labo, courriers aux praticiens, garantie de clients, tout avantage au dentiste, génération de documents MDR, logiciel de gestion de labo, prise de rendez-vous, fraisage, toute vente de données nominatives de praticiens. La conception CAO sous-traitée reste une piste distincte, hors abonnement.
+
+### 3.4 Données et sources
+
+#### Sources retenues (v5.3)
+
+Toutes les sources retenues sont publiques et gratuites, sous Licence Ouverte 2.0 ou une licence équivalente. Ajouter Sirene, le RNE, FINESS et les marchés publics ferait passer les signaux fiables d'environ 164 à environ 280 par mois en France (**estimation** à mesurer).
+
+| Source | Usage | Statut | Règle de conformité |
+|---|---|---|---|
+| RPPS (ANS, data.gouv.fr) | Structures, différentiel quotidien | En place | Numéros RPPS en clair en local, pseudonymisés en production ; aucun nom de praticien en production ; mention « Source : RPPS (ANS), extraction du [date] » ; e-mails non stockés |
+| Annuaire santé Ameli (CNAM) | Téléphone fixe du cabinet | En place | Seulement pour les structures livrées ; mobiles jamais livrés |
+| Sirene, flux quotidien 86.23Z (86.23Y à partir du 01/01/2027, **à vérifier**) | Sociétés d'exercice créées, établissements secondaires, transferts, rapprochement des cabinets de groupe avec une société | À intégrer, priorité 1 | Dénomination livrée telle que publiée ; diffusion partielle (P) et opposition exclues, contrôlées à chaque mise à jour |
+| RNE / INPI | Créations de SELARL et SELAS, transferts de siège | À intégrer, priorité 1 (compte INPI à créer) | Ni dirigeants, ni associés, ni domicile, ni date de naissance |
+| FINESS, flux ANS « FINESS – Structures » | Centres de santé, maisons de santé, standard du gestionnaire | Déjà prioritaire dans le code ; retirer le secours vers l'ancien flux | Personnes morales : risque faible |
+| BODACC | Labos concurrents fermés, radiés, cédés ; contrôle croisé des fermetures | À intégrer, priorité 1 | Sociétés seulement en nominatif ; procédures jamais qualifiées dans nos propres mots |
+| DECP / BOAMP | Appels d'offres de prothèses à façon (hôpitaux, centres) | À intégrer (Pro) | Personnes morales publiques ; aucune extraction d'agrégateurs privés |
+| Sirene, liens de succession | Qualifier reprises et transferts | À tester | Idem Sirene |
+| CNAM open data agrégé, DREES | Rapport de zone, calibrage de la garantie de volume | À intégrer | Agrégés ; seuil de la source respecté |
+| Zonage ARS | Lecture des signaux, rapport de zone | À intégrer | Données publiques ; zonage des dentistes en données ouvertes non trouvé en v4.13 (section 7) |
+| Base adresse nationale, OSRM / OpenStreetMap | Géocodage, distances, tournées | En place / à intégrer | Attribution ODbL pour OpenStreetMap |
+| Sites des organismes gestionnaires de centres | Standard des centres | En place (saisie manuelle) | URL et date tracées |
+
+**Sources écartées.** Google, Pages Jaunes, Doctolib, annuaire de l'Ordre, Facebook, LinkedIn (pour les dentistes), aspiration du site annuairesante.ameli.fr, sites d'annonces de cession, API payantes, BAL MSSanté, e-mails déduits. La lecture des sites de cabinets est reportée (elle demanderait une AIPD dédiée).
+
+**Retours clients et fichiers de gestionnaires.** Seulement des corrections factuelles au niveau du cabinet (numéro faux, cabinet fermé), vérifiées sur une source publique avant intégration ; aucune donnée nominative de salarié transmise par un gestionnaire.
+
+**Couverture dégradée.** Centre-Val de Loire, Pays de la Loire, Bretagne et Nouvelle-Aquitaine montrent très peu de mouvements sur un mois, probablement un retard de saisie (**hypothèse**). Le produit les signale comme zones à couverture dégradée et compense avec Sirene et le RNE.
+
+#### Signaux livrés et vocabulaire (v5.3)
+
+Un signal décrit ce que montre le registre au sujet d'une **structure**, avec sa date et sa source. Il ne nomme jamais un praticien : le commercial appelle le cabinet et demande le titulaire.
+
+| Événement détecté | Libellé livré | Où |
+|---|---|---|
+| Installation ou reprise dans une société d'exercice, une SCM ou un centre | « Nouvelle structure inscrite » ou « Nouveau titulaire dans la structure » : dénomination, adresse, téléphone du cabinet | Signaux |
+| Société d'exercice créée (Sirene, RNE) | « Société d'exercice dentaire créée le … » : dénomination, adresse | Signaux |
+| Nouvelle adresse ou deuxième site d'une structure | « Structure inscrite à une nouvelle adresse », « Nouveau site de la structure » | Signaux |
+| Structure qui s'agrandit | « La structure compte désormais N praticiens » | Signaux |
+| Ouverture d'un centre de santé (FINESS) | « Centre de santé dentaire ouvert » : nom, adresse, téléphone | Signaux |
+| Installation, reprise ou nouveau lieu d'un cabinet individuel, ou d'un cabinet de groupe sans société retrouvée | « N installations individuelles ce mois à [commune] », regroupé à l'intercommunalité puis au département sous le seuil | Indice par commune |
+| Arrivée dans une équipe à confirmer | Masquée tant qu'elle n'est pas confirmée | — |
+| Coordonnées modifiées ; changement d'adresse d'un client (cabinet libéral) ; cabinet disparu du registre | « Coordonnées du cabinet mises à jour » ; « Votre client a changé d'adresse d'exercice » ; « Structure non retrouvée à la dernière mise à jour, à vérifier » | Veille clients |
+| Salarié, n'exerce plus, plus aucune activité, lieu inconnu | Rien | Supprimé partout |
+| Labo concurrent fermé, radié, cédé | Société : raison sociale, commune, date ; labo en nom propre : indice par commune | Alertes concurrents |
+| Appel d'offres | Acheteur, objet, date limite, lien BOAMP | Marchés publics |
+
+**Fiabilité livrée** (décision D2) : « confirmé par Sirene » (juste 6 fois sur 7 à la vérification de la v4.15), « lu au registre » (3 fois sur 5), « à confirmer » (le « probable » de la v4.15 : 4 fois sur 9, environ une fois sur deux), livrée seulement pour les événements positifs, avec une formulation neutre. Les lignes « à vérifier » ne sont jamais livrées. Échantillon de 21 cas : taux **indicatifs** ; une campagne de 100 vérifications par type est prévue.
+
+**Vocabulaire banni** dans les livrables : « n'exerce plus », « reste salarié », « le retrouver à », « détachée », « dernière présence RPPS », « sûr », « certifié CNIL », tout nom ou prénom de praticien ; « offert », « gratuit » et « cadeau » dans les modèles destinés aux dentistes.
+
+#### Cabinets de groupe : rattachement mesuré (20/12/2026)
+
+Analyse ponctuelle de l'auteur (RPPS du 20/12/2026, stock Sirene du 01/12/2026 ; rapport local, non versionné) : sur **8 012 cabinets de groupe** du RPPS, 1 450 (18,1 %) se rattachent à une société Sirene à la même adresse, mais 1 159 de ces rattachements sont douteux (société d'un confrère, sans praticien commun) : il en reste **291 (3,6 %)**. Pour les installations et reprises, la part livrable en entier passe ainsi de 33 % à 35 % seulement ; environ deux tiers restent en indice par commune. Une variante fondée sur les SCM dentaires uniques à l'adresse (38 % des cabinets) porterait cette part à 50 %, mais une SCM ne fait que mettre des moyens en commun : le signal décrirait l'installation d'une personne. Elle **n'est pas appliquée sans avis d'avocat** (décision D8). Contrôle de la méthode : la bonne société est retrouvée dans 85 % des cas ; 40 rapprochements restent à vérifier à la main. Dénomination livrée : celle de Sirene pour un cabinet rattaché, jamais la raison sociale RPPS d'un cabinet de groupe ou individuel (elle contient souvent des noms).
+
+#### Colonnes livrées (v5.3)
+
+Deux profils client, sans aucune donnée nominative de praticien, et un profil interne réservé à l'auteur. Le Lisez-moi est toujours livré et rappelle les obligations du client : information au premier contact, opposition, durée de la licence.
+
+| Profil | Colonnes |
 |---|---|
-| **Zone** | Un ou plusieurs départements ; une région ; **rayon** autour d'un code postal ; **national sur licence uniquement** (pas en libre-service) |
-| **Période** | « Apparu dans nos données entre deux dates » (depuis le début de l'archive) ; ou tout le stock. Le client voit « archive disponible depuis le … » |
-| **Filtres** (≈ 6 maximum) | Type de structure (individuel, groupe, société, centre) ; taille (nb de praticiens) ; statut (nouveau, déménagé, disparu) ; avec téléphone ; avec email ; spécialités à exclure |
-| **Colonnes et format** | Jeu standard ou prêt pour un CRM ; CSV, Excel ou Google Sheets |
-| **Mode** | **Achat ponctuel** · **Abonnement** · **Alerte**, avec la fréquence (quotidienne, hebdomadaire, mensuelle) comme paramètre |
-| **Autre besoin** | Champ libre. Il sert d'étude de marché, pas de commande sur mesure |
+| **Terrain** (défaut client) | Structure (dénomination publiée), type, adresse, commune, distance, téléphone du cabinet et sa source, nombre de praticiens en ordre de grandeur, événement, fenêtre d'opportunité, que faire, fiabilité, valable jusqu'au, colonnes de suivi à listes fermées, identifiant de ligne masqué ; une feuille séparée pour les indices par commune |
+| **Complet** (client) | Terrain + SIRET, FINESS, groupe, gestionnaire et son standard, sources et dates de chaque valeur, première apparition dans nos données ; **jamais de numéro RPPS** (le site web n'a pas de source retenue : colonne absente) |
+| **Interne** (auteur seulement) | Toutes les colonnes, numéro RPPS compris ; refusé dès qu'un client ou une commande est en jeu, absent de la production |
 
-**Livraison par défaut : tout le périmètre**, avec des colonnes indicatrices. Le client filtre lui-même dans son tableur. Les filtres servent surtout aux abonnements et aux alertes (liste des seuls changements).
+| Colonne de la v4.16 | Décision v5.3 |
+|---|---|
+| Noms des praticiens, `praticien_concerne`, gérants, associés | Jamais livrés |
+| Numéro RPPS | Profil Interne seulement |
+| `ancien_cabinet`, `telephone_ancien_cabinet` | Veille clients uniquement |
+| `derniere_presence_rpps`, statut « détachée », `contexte_exercice`, spécialités individuelles, `email*` | Supprimés |
+| Détail complet (texte libre de parcours) | Supprimé ; remplacé par le libellé neutre de l'événement |
+| Lignes de cabinets individuels | Remplacées par l'indice par commune |
+| Statut « déménagé » | Renommé « nouvelle adresse de la structure » |
+| Avis Ameli | Non livré |
+| Mobiles | Jamais livrés |
+| Numéros douteux | Signalés ; retirés s'ils sont mobiles, sous opposition ou déclarés faux |
+| Résultat, notes du commercial | Listes fermées : à contacter, intéressé, pas intéressé, rappeler le, opposition ; aucun texte libre sur une personne |
 
-**Préréglages par type de client** (modifiables) : petit labo (rayon de 40 km, nouveaux et groupes), prestataire (département avec téléphone), labo avec commerciaux (région, tous les statuts).
+**Traçabilité.** Chaque export porte la mention des sources et dates (« Source : RPPS – ANS, extraction du [date] ; Annuaire santé Ameli – CNAM, [date] ; Licence Ouverte 2.0 »), l'identifiant de commande et un filigrane par client. Le journal de livraison sait qui a reçu quelle ligne, pour propager rectifications et oppositions (art. 19).
 
-**Aperçu avant paiement :** nombre de **sites distincts**, part avec téléphone et avec email (avec la source de chaque donnée), prix, quelques lignes masquées, date des données. Aucune donnée complète n'est livrée avant le paiement.
+**Mesures de la v4 ci-dessous.** Les mesures de remplissage portent sur **tout le périmètre**, cabinets individuels compris ; elles restent vraies mais ne décrivent plus ce qui est livré en v5.3 (section 7).
 
-**Offres :**
-1. **Extrait gratuit** : 20 lignes de la zone du labo, mention « Source : RPPS – date », 1 courrier modèle, tableau de suivi vide.
-2. **Fichier ponctuel** : périmètre choisi, prix selon la taille (paliers comptés en **sites distincts**), avec un **tableau de remplissage** par champ (téléphone, e-mail, SIRET) et par source.
-3. **Abonnement ou alerte** : changements du périmètre selon la fréquence choisie, liste d'opposition à jour.
-4. **Licence multi-clients** (prestataires, agences) : sur devis.
-5. **Contenus** (section 3.7).
-
-**Droits par formule :** le backend sait gérer beaucoup de zones et de filtres, mais la formule du client autorise un sous-ensemble (par exemple, national et exports de très grande taille seulement sur licence). Le refus est la règle par défaut.
-
-**Exclus :** appels et qualification de leads, envois au nom du labo, garantie de clients, tout avantage au dentiste, adresses MSSanté, données patients, scraping contraire aux conditions d'utilisation, offres d'essai rédigées par défaut.
-
-### 3.4 Données : état du fichier exemple et compléments
+#### Fichier exemple et mesures de la v4
 
 #### Fichier exemple `sites_21.csv` (extraction du 19/11/2026, Côte-d'Or)
 
@@ -406,7 +517,7 @@ Les taux par site sont nettement plus bas que les taux par ligne d'activité (t�
 
 **Nombre de sites distincts : 23 257** (France, mesuré), contre 30 000–38 000 estimés d'après les fichiers concurrents dans la v4.1.
 
-#### Colonnes du fichier livré (périmètre complet)
+#### Colonnes du fichier livré en v4.16 (remplacées en v5.3, voir « Colonnes livrées (v5.3) »)
 
 Identité et lieu : `id_structure`, `type_structure`, `raison_sociale`, `enseigne`, `adresse`, `code_postal`, `commune`, `siret`, `source_siret`, `finess_site`, `groupe_id` (dédoublonnage).
 Personnes : `praticiens`, `nb_praticiens`, `nb_decideurs`, `specialites`.
@@ -415,7 +526,7 @@ Statut et dates : `statut` (nouveau, existant, déménagé, détachée depuis la
 Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km` (si rayon), `geocode_ok`.
 Événement (v4.13, en tête du fichier) : `evenement`, `priorite`, `que_faire`, `sous_type`, `id_evenement`, `praticien_concerne` (nom seulement), `ancien_cabinet`, `telephone_ancien_cabinet`, `contexte_exercice`, `fiabilite`, `valide_jusqu_au` ; feuille « Changements » (une ligne par événement).
 
-#### Compléments à produire
+#### Compléments à produire (v4.1 ; en v5.3, les e-mails ne sont plus lus ni livrés et la lecture des sites de cabinets est reportée)
 
 | Donnée | Comment | Priorité |
 |---|---|---|
@@ -458,7 +569,7 @@ Indicateurs : `est_groupe`, `est_centre`, `a_telephone`, `a_email`, `distance_km
 
 ### 3.5 Cadence et fraîcheur
 
-**Principe :** le traitement est **quotidien** et **incrémental** ; la **livraison** suit le rythme choisi par le client.
+**Principe :** le traitement est **quotidien** et **incrémental** ; la **livraison** suit le rythme choisi par le client. **v5.3 :** les signaux restent quotidiens ; le rapport de zone et la newsletter sont mensuels ; le jeu de production est recalculé à chaque traitement (section 3.6).
 
 - L'ANS indique que les données de l'Annuaire Santé sont mises à jour quotidiennement, mais précise que la fréquence dépend de la source des données. **Mesuré le 24/11/2026 :** les extractions sont publiées sur data.gouv.fr **66 jours sur 80** (04/09 → 22/11/2026), sans calendrier régulier, avec jusqu'à 3 jours d'écart, le plus souvent entre 11 h 30 et 13 h 50 UTC, parfois le soir ; chaque publication remplace la précédente, sans versions conservées ([historique d'activité](https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365)). Aller plus vite qu'une fois par jour n'apporte rien ; aller plus lentement fait perdre de la fraîcheur et de la précision sur la date d'apparition.
 - Les extractions sont des extractions « stock » : elles contiennent toutes les données, sans fichier de différences. Le calcul des changements est à votre charge.
@@ -568,161 +679,168 @@ Les autres types de zone sont `departements` (liste de codes), `region` et `nati
 
 Python (libphonenumber pour les téléphones, Base Adresse Nationale pour les adresses) ; fichiers Parquet avec DuckDB pour les données ; Postgres ou SQLite pour clients, commandes et spécifications ; Stripe (paiement ponctuel et abonnements ; 2,8 % + 0,25 € pour une carte d'entreprise, 1,5 % + 0,25 € pour une carte EEE standard) ; tâches planifiées ; stockage de fichiers avec liens signés ; facturation compatible facture électronique (réception obligatoire depuis le 01/09/2026, émission pour les TPE au 01/09/2027) ; micro-entreprise (plafond 83 600 €, franchise de TVA jusqu'à 37 500 € ; pistes, pas un conseil).
 
+#### Production (v5.3)
+
+Les traitements tournent en local ; à chaque traitement terminé, seul le **résultat final** est publié en production, sous la forme d'un **dossier de fichiers Parquet** (structures livrables, signaux dans leur durée de conservation, indices par commune, agrégats, référentiel des communes, manifeste). Aucun nom, aucun numéro RPPS en clair, aucun fichier brut. Le dossier est recalculé en entier et remplace le précédent : une donnée qui a dépassé sa durée n'est plus dans le jeu publié. Envoi par des cibles configurables (dossier, Google Cloud Storage, BigQuery, serveur SSH ; région de l'UE), contrôles avant publication et bascule atomique. L'application de production (Nuxt, Firebase App Hosting) est une autre application, développée plus tard ; elle lira seulement ce dossier. Rien n'est publié avant le GO (`plans/plan-conformite-rgpd-v5.md`, R15).
+
+| Base de production | Contenu | Durée |
+|---|---|---|
+| État actuel des structures | Structure, adresse, téléphone, rattachements ; numéro RPPS pseudonymisé, aucun nom | Tant que la structure figure dans les sources, puis 3 mois |
+| Événements détaillés | Installation, reprise, nouvelle adresse, deuxième site, nouveau praticien, société créée | 180 jours (installation, reprise), 120 jours (deuxième site, nouveau praticien), 90 jours (nouvelle adresse) ; **plafond de 12 mois** |
+| Agrégats | Créations, reprises et départs par commune, mois et type | Sans limite (aucune donnée personnelle, comptes publiables seulement) |
+| Liste d'opposition | Identifiant interne minimal | Pendant toute l'activité |
+| Journal de livraison | Qui a reçu quelle ligne, et quand | 5 ans |
+| Données chez le labo | Licence de 12 mois ; prospects 3 ans après leur dernier contact | Contrat |
+
+Durées : **hypothèses** du document de l'auteur, à faire valider par un avocat.
+
 ### 3.7 Contenus et documents minimaux
 
 | # | Document | Format | Contenu minimal |
 |---|---|---|---|
-| C1 | **Courriers par déclencheur** | Texte modifiable + PDF | 3 modèles : nouvel installé, cabinet de groupe, centre de santé. **Aucune offre d'essai, aucun cadeau, aucun avantage.** Mention d'information (source RPPS), moyen d'opposition, **code à citer** (ex. « DIJ-01 ») |
-| C2 | **Tableau de suivi** | Google Sheet | Cabinet, praticien, statut, date du dernier contact, canal, prochaine relance, source (« comment nous avez-vous connus ? »), opposition reçue, notes ; onglet de synthèse. Aucun pixel de suivi |
-| C3 | **Kit d'information et d'opposition** | Texte/PDF | Mention art. 14 à adapter, règles B2B (email, téléphone, courrier), liste d'opposition (conservation d'au moins 3 ans recommandée par la CNIL), rappel anti-cadeaux |
-| C4 | **Conditions de vente et licence d'usage** | PDF | Périmètre d'usage, **finalité déclarée à la commande**, interdiction de revente, clause de retour d'informations, absence de garantie de résultat |
-| C5 | **Devis / facture / lien de paiement** | PDF | Compatible facturation électronique |
-| C6 | Script d'appel (optionnel, après les premières ventes) | PDF | Contenu pour freelances et commerciaux ; l'auteur ne passe aucun appel |
+| C1 | **Modèles de courriers et d'e-mails du labo** | Texte modifiable + PDF | Écrits pour le labo, envoyés par lui : nouvelle structure, cabinet de groupe, centre de santé. Délais, qualité, flux numérique, prix ; **aucune offre d'essai, aucun cadeau, aucun avantage**. Mention d'information (sources citées), moyen d'opposition |
+| C2 | **Tableau de suivi** | Tableur | Structure, statut, date du dernier contact, canal, prochaine relance, opposition reçue ; résultats en **listes fermées**, aucun texte libre sur une personne ; aucun pixel de suivi |
+| C3 | **Page « Réglementation et bon usage des données »** | Page publique statique | Sources, finalités, base légale, destinataires, durées, formulaire d'opposition en un clic ; distinction personne morale et personne physique ; plages d'appel ; usages interdits ; répartition des responsabilités (section 3.14) |
+| C4 | **CGV et licence d'usage** | PDF | Finalité unique, interdictions (revente, rediffusion brute, sous-licence, croisement, enrichissement), information au premier contact, remontée des oppositions sous 72 h, appels humains seulement, purge à l'échéance, audit, résiliation |
+| C5 | **Contrat de sous-traitance (art. 28)** | PDF | Veille clients, audit et tournées, avec clause d'étanchéité vis-à-vis de la base maître |
+| C6 | **Veille réglementaire** | Digest mensuel | Information générale, datée et sourcée, jamais de conseil juridique individuel (loi n° 71-1130, art. 54) |
+| C7 | **Devis / facture / lien de paiement** | PDF | Compatible facturation électronique |
 
-**À valider avant la première vente :** conditions de vente, rôle de fournisseur de données (RGPD) et périmètre anti-cadeaux, par un avocat.
+**À valider avant la première vente :** C3, C4, C5, registre des traitements, test de mise en balance, note art. 14.5.b et AIPD, par un avocat (section 3.14).
 
 ### 3.8 Prix (hypothèses à tester)
 
 | Composant | Prix | Justification |
 |---|---|---|
-| Extrait gratuit | 0 € | Démontre la qualité sans livrer le fichier |
-| Fichier par département, **petit** (< 300 sites distincts ; Côte-d'Or : 164, Creuse : 28) | **39 € HT** | Hypothèse ; easyfichiers impose un minimum de 79 € |
-| **Moyen** (300–800 sites distincts ; Rhône : 660) | **59 € HT** | Hypothèse |
-| **Grand** (> 800 sites distincts) | **79 € HT** | Hypothèse ; équivalent du minimum easyfichiers |
-| Option rayon autour du labo | 59–89 € HT | Hypothèse |
-| Abonnement ou alerte par zone, mensuel | **19 €/mois** (retenu pour les calculs) | Hypothèse ; plus bas que la veille d'ADNMK (frais fixes de 150 € HT) |
-| Alerte quotidienne ou hebdomadaire | 29 €/mois | Hypothèse à tester (option payante) |
-| Licence multi-clients | 100–200 €/mois | Hypothèse ; à tester avec prestataires et agents |
+| **Essentiel** | **29 € HT/mois** | Hypothèse ; quatre usages par mois même sans signal |
+| **Pro** (tournées, marchés publics, fiches de visite) | **49 € HT/mois** | Hypothèse ; part de Pro retenue : 35 % |
+| Abonnement annuel | Deux mois offerts | Hypothèse ; durée et rétention |
+| Offre entreprise de veille clients | ≈ 200 à 800 €/mois selon le nombre de cabinets suivis | Hypothèse ; sous-traitance art. 28 |
+| Nettoyage ponctuel de fichiers clients | 0,10 à 0,30 € par ligne, minimum 49 à 99 € | Hypothèse ; porte d'entrée vers l'offre entreprise |
+| Fichier de zone seul | 39 à 79 € | Hypothèse ; reprend les paliers de la v4.2 en sites distincts |
+| Étude de zone | 79 à 149 € | Hypothèse |
+| Rapport transmission | 149 à 249 € | Hypothèse |
+| Licence mandataire | 150 €/mois | Hypothèse |
 
-**Principe :** le prix dépend de la taille du périmètre et du mode, **pas des filtres**. **Commande de plusieurs départements (décision v4.2) :** on retient le calcul **le plus favorable au client** entre la somme des paliers de chaque département et un seul palier appliqué au total des sites distincts de la zone. Comme le palier le plus haut est 79 € et que deux départements font déjà au moins 78 € additionnés, c'est en pratique toujours le palier du total : **toute commande de plusieurs départements coûte au plus 79 € HT**. Le national reste sur licence (section 3.12). **Risque** : une région entière au prix d'un grand département ; la règle et le plafond sont à revoir avec les retours de prix (**hypothèse**). Repères : easyfichiers (0,05 €/contact, minimum 79 €), Ideactif-MD (0,03–0,055 €/adresse, minimum 230 € HT + 80 €, d'après le rapport), ADNMK (frais fixes de 150 € HT pour les nouveaux emails), Bases & Fichiers (mise à jour tous les 6 mois). **Point faible :** aucun prix publié pour des services destinés aux labos ; le consentement à payer reste à prouver.
-
-**Point d'attention (v4.1) :** d'après le rapport de recherche (non vérifié par moi), des fichiers nationaux de dentistes se vendent 79,63 € HT (Génération Prospects : 37 138 entreprises, 6 636 e-mails vérifiés) et 99 € (Fichiers des professionnels : 38 930 dentistes, 6 180 e-mails). Un labo qui veut plusieurs départements peut donc payer moins avec un fichier national qu'avec des paliers départementaux. La valeur à défendre est la **fraîcheur quotidienne, le rayon, les nouveaux installés et la transparence des sources**, pas le volume. À tester dès les premières conversations ; le prix par site distinct et les paliers peuvent être revus.
-
-**Recadrage (v4.2) :** le téléphone reste sous 40 % des sites après correction en Côte-d'Or et en Creuse (section 3.4). Selon la règle de la section 6, le prix est à revoir. **Non tranché :** aucun nouveau prix n'est fixé sans retour client ; les conversations testent les paliers actuels face à un fichier vendu comme « adresses + fraîcheur + SIRET », contacts en bonus.
+**Principe :** on vend de l'**usage**, pas du volume de données. La règle de la v4 (« le prix dépend de la taille du périmètre et du mode ») ne vaut plus que pour le fichier de zone seul. **Garantie de volume** : moins de 3 signaux dans le trimestre donne le trimestre suivant offert ou une extension du rayon. **Repères** : fichiers nationaux à 79–99 € (d'après le rapport de recherche), easyfichiers dès 0,05 €/contact avec un minimum de 79 € ; aucun prix publié pour un service d'usage mensuel destiné aux labos. **Point faible :** le consentement à payer un usage mensuel non lié aux signaux reste à prouver.
 
 ### 3.9 ROI (pour le client)
 
-Le fichier ne fait gagner du temps que s'il est utilisé ; le ROI vient des **cabinets gagnés**.
+Le ROI vient toujours des **cabinets gagnés ou gardés** ; la veille clients et les tournées ajoutent un gain de temps non chiffré.
 
-| Calcul | Résultat |
-|---|---|
-| Coût la première année (fichier moyen 59 € + 12 × 19 €) | **287 € HT** |
-| Marge d'un cabinet gagné : 11 400 €/an × 35 % (**hypothèses**) | ≈ 3 990 €/an |
-| Seuil de rentabilité à 35 % de marge | **0,07 cabinet gagné par an** |
-| Seuil à 15 % de marge | **0,17 cabinet par an** |
-| Seuil à 7,6 % de marge (marge nette observée dans un labo) | **0,33 cabinet par an** |
+| Calcul | Essentiel (348 € HT/an) | Pro (588 € HT/an) |
+|---|---|---|
+| Marge d'un cabinet gagné à 35 % (11 400 €/an × 35 % ≈ 3 990 €, **hypothèses**) | **0,09 cabinet par an** | **0,15 cabinet par an** |
+| À 15 % de marge (≈ 1 710 €) | 0,20 cabinet par an | 0,34 cabinet par an |
+| À 7,6 % de marge (≈ 866 €, marge nette observée dans un labo) | 0,40 cabinet par an | 0,68 cabinet par an |
 
-**Fragilités :** les 11 400 €/an correspondent à un seul cas de presse (400 000 € de CA pour 35 clients), pas à une moyenne ; la marge de 35 % n'est pas sourcée (7,6 à 10,3 % de marge nette et 10,7 à 14,8 % d'EBE dans un labo aux comptes publiés ; EBE d'environ 20 % pour une cession de 20 personnes). La bonne mesure est la **marge sur coûts variables d'un cabinet additionnel** : à demander au gérant.
+**Fragilités (inchangées) :** les 11 400 €/an correspondent à un seul cas de presse, pas à une moyenne ; la marge de 35 % n'est pas sourcée. La bonne mesure est la **marge sur coûts variables d'un cabinet additionnel** : à demander au gérant pendant les conversations.
 
 ### 3.10 Positionnement concurrentiel
 
-| Acteur | Offre vérifiée | Ce qui manque |
+| Acteur | Offre vérifiée | Différence avec le projet |
 |---|---|---|
-| easyfichiers | « + de 47 000 dentistes » (mise à jour 20/11/2026) : 47 188 adresses postales, 23 804 téléphones fixes (environ la moitié des adresses), 1 111 mobiles, 44 300 dirigeants ; critère « Période de Création » ; dès 0,05 €/contact, minimum 79 € ; cible explicite : laboratoires | Aucun nombre d'e-mails affiché ; filtrage libéral/salarié, statut mensuel, zone en rayon, contenus |
-| ADNMK | 36 000 fiches, ≈ 22 000 emails mis à jour par enquête téléphonique ; veille mensuelle des nouveaux installés ; frais fixes de 150 € HT | Concurrent direct de l'abonnement |
-| Bases & Fichiers | Nouveaux installés, mise à jour tous les 6 mois | Fraîcheur limitée |
-| Ideactif-MD | Plus de 45 000 dentistes, critère « date de création du cabinet » | Même manque |
-| fichierentreprise.fr | 5 610 emails de dentistes à 79 € (d'après le rapport) | Même manque |
-| Génération Prospects | 37 138 entreprises, 6 636 e-mails vérifiés, 79,63 € HT France entière (d'après le rapport) | Même manque ; prix national bas |
-| Fichiers des professionnels | 38 930 dentistes, 6 180 e-mails, 99 € (d'après le rapport) | Même manque |
-| Agences (Chocolat Noir, Metara) | Supports, web, annuaire ; prix sur devis | Pas de fichier ; partenaires potentiels |
+| [Woxup](https://woxup.fr/professionnels-sante) | Annuaire commercial de 1,08 million de professionnels ; croisement RPPS, Ameli, FINESS, SIRET ; exports et API payants pour la prospection B2B | Données nominatives ; pas de signaux par zone ni d'usage métier pour les labos |
+| [MonSuiviMédical](https://monsuivimedical.fr) | Annuaire public (RPPS, Ameli), liens commerciaux vers des services pour professionnels de santé | Destiné aux patients ; données nominatives |
+| [OuConsulter](https://ouconsulter.fr), [infirmiers.fr](https://infirmiers.fr) | Annuaires publics gratuits, simple rediffusion | Aucun usage commercial |
+| [Croisement des référentiels santé](https://france-data-mcp.vercel.app/) | Outil open source qui croise 13 référentiels publics | Outil technique, sans offre pour les labos |
+| easyfichiers | « + de 47 000 dentistes », critère « Période de Création », dès 0,05 €/contact, minimum 79 € ; cible explicite : laboratoires (consulté le 22/11/2026) | Fichier nominatif ; pas d'usage mensuel |
+| ADNMK | 36 000 fiches, veille mensuelle des nouveaux installés ; frais fixes de 150 € HT | Concurrent le plus proche de la veille ; nominatif |
+| Génération Prospects, Fichiers des professionnels | Fichiers nationaux à 79,63 € HT et 99 € (d'après le rapport, non vérifié) | Volume, pas d'usage |
 
-**Positionnement v4.1 :** « le fichier de votre zone, à votre rayon et sur la période qui vous intéresse : qui est nouveau, qui est un cabinet de groupe ou un centre, avec les contacts disponibles, mis à jour chaque jour, et des contenus pour démarrer. »
+**Réutilisations du RPPS.** Le jeu compte **28 réutilisations déclarées** au 20/12/2026 ; aucune ne vend de signaux d'installation à des fournisseurs ([page des réutilisations](https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps/reuses_and_dataservices)). Ces déclarations ne sont vérifiées ni par data.gouv.fr ni par l'ANS : elles montrent des pratiques, pas leur conformité.
 
-Les contacts sont fournis quand ils existent, avec leur source ; la promesse porte sur la fraîcheur et la zone, pas sur le volume de téléphones ou d'e-mails. **Constat du 22/11/2026 :** easyfichiers n'offre pas de fichier dédié aux laboratoires de prothèses (catégorie Santé : fournisseurs de matériel médical, dentistes, paramédical, laboratoires d'analyses). Piste de produit pour les fournisseurs des labos, non évaluée (section 4).
+**Positionnement v5.3 :** « le pilotage commercial de votre zone, chaque mois : ce qui s'ouvre, ce que deviennent vos clients et vos concurrents, vos visites et vos tournées, sans traiter de données personnelles ». La différence porte sur l'**usage mensuel**, la fraîcheur et la **conformité comme argument**, pas sur le volume.
 
 ### 3.11 Revue adversariale
 
-| Critère | Verdict | Éléments |
+| Risque | Niveau | Mesure |
 |---|---|---|
-| Solutions existantes | **Affaibli** | easyfichiers et ADNMK couvrent déjà les nouveaux installés ; reste la finesse RPPS, le rayon, la période datée, la fraîcheur quotidienne, les contenus |
-| Consentement à payer | **Non vérifiable** | À prouver par les préventes |
-| Usage récurrent | **Affaibli** | L'alerte et l'abonnement créent du récurrent, mais le marché recule (CA −6,2 %) et 63 % des dirigeants envisagent de transmettre |
-| Faisable soi-même | **Affaibli** | Données gratuites sur data.gouv.fr ; la valeur est dans le traitement, la fraîcheur et la facilité d'usage |
-| Complexité de construction | **Risque nouveau** | Un backend complet retarde le test de vente ; atténué par le noyau limité, la commande en ligne d'abord et les préventes avant la construction |
-| Conformité des exports | **Risque nouveau** | Plus de souplesse = plus d'usages possibles ; atténué par les droits par formule, la finalité à la commande et l'absence d'export national en libre-service |
-| Clarté du ROI | **Survit sous condition** | ROI seulement via les cabinets gagnés |
-| Qualité des contacts | **Affaibli (mesuré)** | Après correction gratuite, en sites distincts : téléphone 13–42 % selon le département, e-mail 3,5–7,1 % ; la correction n'améliore que le SIRET ; recadrage déclenché en Côte-d'Or et en Creuse |
-| Prix face aux fichiers nationaux | **Risque nouveau** | Des fichiers nationaux à 79–99 € (d'après le rapport) peuvent coûter moins qu'un client multi-départements ne paierait avec les paliers ; valeur à défendre : fraîcheur, rayon, nouveaux installés |
-| Dépendance aux conditions de tiers | **Risque nouveau** | API gratuites à débit limité ; conditions de revente des API payantes et de réutilisation des sites de cabinets non vérifiées ; atténué : sources officielles seulement au lancement |
-| Juridique | **Affaibli, non fatal** | Fournisseur de données, charte RPPS non lue, CNIL 2024 lue via le rapport (texte à relire), anti-cadeaux, lecture des sites de cabinets, information individuelle : avocat |
+| Consentement à payer 29 ou 49 €/mois | Élevé | Préventes sur l'abonnement, deux formules côte à côte, inversion du risque (essai, garantie, résiliation libre) |
+| Rareté des signaux, mois vides (22 à 37 % de mois sans signal pour 1 à 1,5 signal par mois, **calcul du document de l'auteur**) | Élevé | Socle d'usage mensuel, rayon adaptatif, digest trimestriel, garantie de volume |
+| Temps d'une personne seule (≈ 1 600 h/an), qui plafonne les revenus avant la demande | Élevé | Agents IA sur les tâches répétitives, pistes classées par revenu par heure, apporteur d'affaires ou associé commercial |
+| L'absence de nom de praticien dissuade les labos | Moyen | Question posée pendant les 30 conversations ; argument : le commercial appelle le cabinet ; envoi d'information limité aux installations individuelles réintroductible plus tard |
+| Un annuaire commercial existant (Woxup) ajoute des alertes d'installation | Moyen | Avancer vite sur l'usage métier mensuel et sur la conformité comme argument |
+| Désabonnement | Moyen | Tournées (usage quotidien), abonnement annuel, relance si moins de 4 usages par mois, mesure dès 20 clients |
+| Concentration sur trois paris (abonnement, veille entreprise, licence aux industriels : ≈ 68 % du CA de base en année 3) | Moyen | Pilote payant à ≈ 5 000 € auprès d'un distributeur avant d'investir ; premier client entreprise visé avant le 6e mois |
+| Dépendance à un partenaire hôte ; erreur d'un agent IA | Moyen | Plusieurs hôtes, contrat non exclusif, message relu ; relecture humaine systématique, sources citées |
+| Requalification de la dénomination « SELARL du Docteur X » en donnée personnelle | Faible à moyen | Dénomination livrée telle que publiée, sans donnée de la fiche RPPS individuelle ; avocat |
+| Réidentification par les indices communaux | Faible à moyen | Seuil de 3, regroupement à l'intercommunalité puis au département |
+| Ambiguïté « rediffusion » de la Charte RPPS face aux CGU de 2024 | Moyen | Courrier à l'ANS, réponse conservée ; aucune vente avant réponse |
+| Exactitude des déductions (« à confirmer » juste une fois sur deux) | Moyen | « À vérifier » jamais livré, formulations neutres, 100 vérifications par type |
+| Archive locale conservée sans limite | Principal risque juridique résiduel | Copie pseudonymisée, date de suppression à fixer avant la mise en ligne, chiffrement en attendant |
+| Plainte d'un praticien | Faible | Aucune donnée nominative livrée, opposition en un clic, AIPD et test de mise en balance prêts |
+| Marché des labos en recul (−6,2 %), transmissions nombreuses | Moyen | Rapport transmission, alertes concurrents fermés ou cédés |
+| Dépendance aux sources publiques (cadence, format) | Faible | Surveillance de fraîcheur par source, alertes de silence |
 
-**Conclusion :** aucun critère fatal. Le projet tient s'il reste **simple à utiliser** (préréglages, aperçu, périmètre complet), **frais** (quotidien) et **sobre** (prix bas, périmètre de lancement réduit). **ADAPTER ; GO sous conditions.**
+**Conclusion :** aucun critère fatal. Le risque principal n'est plus juridique : c'est le **consentement à payer pour un usage mensuel**, à prouver par les préventes. **Ce qui tient** : données gratuites et publiques, valeur dans le traitement et l'usage, coût marginal quasi nul par abonné, conformité qui devient un argument. **Ce qui reste fragile** : prix, rétention et volume réel de signaux sur 12 mois, non mesurés. **ADAPTER ; GO sous conditions.**
 
 ### 3.12 Périmètre : lancement, puis plus tard
 
-| Au lancement (noyau) | Reporté après les premières ventes | Retiré |
-|---|---|---|
-| Archivage quotidien, différentiel, garde-fous | Score de priorité élaboré | Formulaire libre de personnalisation |
-| Moteur de segments, zones, rayon, période | Date de création Sirene, signaux BODACC, jointure FINESS avancée | Promesse « immédiat » (remplacée par 24–48 h) |
-| Aperçu, prix, export, liens signés | Script d'appel | Export national en libre-service |
-| Alertes et abonnements | Licences agences et groupements | Dates d'installation avant le début de l'archive |
-| Liste d'opposition, journal de livraison | Espace client en libre-service | |
-| Contenus C1 à C5 | QR codes, page dédiée, tournée de visites | |
-| **Correction gratuite** : dédoublonnage et propagation, SIRET par API Recherche d'entreprises, FINESS pour les centres, validation MX et numérotation, tableau de remplissage | Lecture des sites de cabinets et API payantes (après avis juridique et mesure du manque) | Google Places, Pages Jaunes, Doctolib, e-mails devinés |
+| Avant les préventes (points 1 à 5) | Pendant les conversations, en local (points 6 à 14) | Après le GO (points 15, 16 et mise en ligne) | Exclu |
+|---|---|---|---|
+| Pipeline mis en conformité ; portrait chiffré de zone ; audit du fichier clients et veille clients ; signaux de structures et indices communaux ; rapport de zone mensuel | Flux Sirene, RNE, BODACC ; alertes concurrents ; newsletter ; veille réglementaire et modèles ; simulateur ; planificateur ; tournées ; marchés publics ; fiches de visite ; construction du jeu de production | Publication du jeu Parquet, application Nuxt de production, intégrations entreprise, facturation annuelle, garantie de volume automatisée, licence mandataire | Données nominatives de praticiens, courriers aux praticiens, documents MDR, logiciel de gestion de labo, prise de rendez-vous, lecture des sites de cabinets (sans AIPD dédiée) |
 
-**Précision v4.1 :** la jointure Sirene du lancement ne sert qu'à retrouver le SIRET. La date de création Sirene et BODACC ne sont pas livrées au lancement : ils servent seulement de repères de test en J1 (section 6). FINESS au lancement = téléphone et SIRET des centres ; la jointure avancée reste reportée.
-
-**Feuille de route :**
-- **Phase A (test de demande, ≈ 3 jours, hypothèse) :** scripts en ligne de commande, fichier d'un département **avec dédoublonnage et correction gratuite mesurée**, extrait gratuit, formulaire simple, lien de paiement, archivage quotidien démarré. **Partie code faite le 22/11/2026** (mesures en section 3.4) ; formulaire, paiement et activation de l'archivage restent à faire.
-- **Phase B (v4.4 : construite en local dès maintenant ; mise en ligne après ≥ 3 préventes) :** noyau backend complet, documentation générée et README, tests sur jeu réel, aperçu et prix automatiques. **Durée à chiffrer avant de commencer** (nettement plus longue que la phase A).
-- **Phase C (v4.4 : interface Nuxt 4 + Nuxt UI 4 et modes planifiés construits en local ; espace client en ligne si les ventes le justifient) :** alertes et abonnements planifiés, puis espace client.
+**Feuille de route** (`plans/plan-conformite-rgpd-v5.md`) : phase A avant les préventes (lots R0 à R5, plus le dossier juridique) ; **porte 1** : réponse écrite de l'ANS et avis de l'avocat, aucune vente ni signal livré avant ; phase B pendant les conversations, en local (R6 à R14) ; **porte 2** : GO commercial (≥ 3 préventes sur 30) ; phase C après le GO (production, R15 à R17). Le temps de développement des nouvelles briques est estimé à environ 12 semaines (**hypothèse**).
 
 ### 3.13 Plan de première vente
 
-- **Gérants de labos :** annuaires de labos (lesprothesistesdentairesfrancais.fr, protesia.net), LinkedIn, délégués régionaux UNPPD, réseaux ORT et Académie d'Art Dentaire. Liste des laboratoires : aussi le répertoire Sirene (code 32.50A, entreprises seulement ; v4.3), puis la page locale « Recrutement » (v4.12 : convention collective IDCC 0993 en plus, filtres par profil, rayon autour d'un cabinet nouveau). Accroche (v4.3) : d'abord le **portrait chiffré de leur zone** (aucune donnée personnelle), puis **leur** extrait réel de 20 lignes s'ils répondent « extrait », puis 20 minutes d'échange ; le nombre de nouveaux installés de leur zone dès que l'archive en montre.
-- **Agents, freelances et prestataires :** plateformes de freelances, LinkedIn, groupes de commerciaux dentaires. Question clé : « quelle zone, quelle période, à quelle fréquence, et combien paieriez-vous ? ».
-- **Agences et groupements :** premier contact pour un partenariat, après les premières ventes.
-- **Retiré :** congrès ADF (24–28/11/2026), trop proche et orienté dentistes.
-- **Offre d'ouverture :** fichier du premier département à prix réduit pour les 10 premiers clients, en échange d'un retour sur le taux de numéros faux à 60 jours, sans garantie de résultat.
+- **Gérants de labos :** liste tirée de la page locale « Recrutement » (Sirene, IDCC 0993 et code 32.50A), LinkedIn, annuaires de labos, délégués régionaux UNPPD. Premier contact : le **portrait chiffré** de leur zone (des comptes seulement, aucune donnée personnelle), puis la proposition d'un **échange de 20 minutes** (réponse « oui »). Aucun fichier de cabinets n'est envoyé (fait dans le code le 21/12/2026).
+- **Preuve de qualité :** l'**audit du fichier clients**, sous contrat art. 28 même gratuit, dès que le contrat est relu (section 3.14) ; puis l'essai de 30 jours sous licence, après la porte 1.
+- **Newsletter :** les labos de la page Recrutement sont invités à s'inscrire dans le premier message, jamais inscrits d'office.
+- **Partenaires hôtes :** fournisseurs, éditeurs, revues, syndicats qui recommandent l'offre à leurs propres clients contre 20 à 30 % des revenus la première année (**hypothèse**) ; aucune liste échangée.
+- **Questions des 30 conversations :** comment avez-vous gagné vos cinq derniers cabinets ? Quelle zone, et combien de cabinets clients suivez-vous ? Que vaut un cabinet pour vous (CA et marge) ? Organisez-vous des tournées de livraison ? Répondez-vous aux marchés publics ? Entre Essentiel à 29 € et Pro à 49 €, lequel prendriez-vous, et pourquoi ? L'absence de nom de praticien vous gêne-t-elle ?
+- **Offre d'ouverture :** les labos testeurs auront ensuite 50 % de réduction (premier courriel de l'auteur), sans garantie de résultat.
 
 ### 3.14 Risques juridiques
 
-| Risque | Règle ou constat | Mesure |
-|---|---|---|
-| Rôle de fournisseur de données | CGU Annuaire Santé : le réutilisateur devient responsable de traitement ; source « RPPS » et date obligatoires. Vendre des listes expose davantage que la simple prestation (**analyse**, non position de la CNIL) | Registre, analyse d'intérêt légitime, mention d'information, **avocat**, lecture de la charte RPPS |
-| Réutilisation de données publiques pour la prospection | Recommandations de la CNIL du 12/06/2024 : l'intérêt légitime sert de base dans la quasi-totalité des cas ; l'Annuaire Santé/RPPS y est cité ; celui qui vend la base et ses clients sont des responsables de traitement distincts (d'après le rapport ; texte à relire) | À relire avant la première vente |
-| Souplesse du configurateur | Plus d'options = plus d'usages possibles, dont des usages hors profession | Finalité déclarée à la commande, conditions acceptées, droits par formule, national sur licence, plafonds de volume |
-| Email B2B | Possible sur l'intérêt légitime si l'objet est en rapport avec la profession ; information et opposition simple à chaque envoi | Kit C3, liste d'opposition commune appliquée à chaque export |
-| Téléphone B2B | Le consentement préalable (11/08/2026) vise les **consommateurs** | Mention dans le kit ; l'auteur ne passe pas d'appels |
-| Courrier | Information et droit d'opposition | Kit C3 |
-| Anti-cadeaux | Arrêté du 07/08/2020 : échantillon 20 €, 3 par an ; autre produit ou service 20 €/an ; repas 30 €, 2 par an. Les pratiques de marché (premier cas offert, scanner mis à disposition) sont questionnées par l'UNPPD | Aucun courrier avec offre d'essai par défaut ; toute offre est décidée et validée par le labo |
-| Remise commerciale | L1453-6 3° : avantages issus de conventions écrites | **Avocat** |
-| Sous-traitance (art. 28) | Sans envois ni hébergement des listes du labo, le contrat peut être inutile ; si le tableau de suivi est hébergé, à valider | **Avocat** |
-| Données traitées | Fichier de professionnels : conservation limitée des fichiers livrés, liens signés, journal des livraisons | Durée de conservation à fixer avec l'avocat |
-| BODACC | Licence Ouverte 2.0 ; avertissement DILA sur les données personnelles | Pas de diffusion brute ; supprimer les avis retirés |
-| Traçage | Pixels d'email soumis à consentement (CNIL, 2026) | Aucun pixel |
-| Messagerie sécurisée | Extraction MSSanté séparée, destinée à la messagerie de santé | Exclue |
-| Coordonnées de praticiens en nom propre | Téléphone et e-mail d'un cabinet exercé en nom propre = données personnelles du praticien, même professionnelles ; la qualification d'adresse générique ne vaut que pour une structure distincte d'une personne | Traiter toutes les coordonnées comme des données personnelles B2B ; ne jamais deviner d'adresse nominative |
-| Extrait de 20 lignes avant commande (v4.3) | L'extrait contient des noms de praticiens et part chez un prospect qui n'a accepté aucune condition d'usage | Premier message limité à des comptes ; extrait envoyé seulement sur demande ; conditions éventuelles : **avocat** |
-| Information individuelle (art. 14) | La CNIL attend en principe une information par e-mail quand elle est possible, au plus tard au premier contact et sous un mois ; sinon information générale en ligne (d'après le rapport) | Page publique d'information (source par champ, finalité, durée, opposition) + e-mail d'information annuel aux adresses détenues |
-| Lecture des sites de cabinets | Données publiées volontairement pour être contactées : risque plus faible si la collecte se limite aux contacts. Sanction CNIL de 240 000 € contre KASPR (délibération SAN-2024-020, 05/12/2024) pour une collecte de coordonnées masquées : le moissonnage hors cadre est sanctionné | **Après avis juridique** ; robots.txt ; 1 requête/s par domaine ; ni annuaires ni plateformes |
-| Droit des bases de données | Extraction substantielle d'une base tierce (Pages Jaunes, Doctolib, Google) | Exclus : Google Places (hors identifiant), Pages Jaunes, Doctolib, annuaire de l'Ordre |
-| API payantes (societe.com, Pappers) | Droit de revente des champs de contact **non vérifié** | Hors lancement ; avocat avant tout achat |
-| OpenStreetMap | Licence ODbL : attribution et partage à l'identique | Non utilisé au lancement |
-| Conservation des données | Prospects : 3 ans à compter de la collecte ou du dernier contact venant du prospect (référentiel CNIL de 2021, d'après le rapport) | Durée à fixer avec l'avocat |
-| Opposition à la diffusion commerciale (Sirene) | Mesuré le 22/11/2026 : 55 structures des départements 21, 23 et 69 appartiennent à une unité légale opposée à la diffusion commerciale de ses données Sirene (champ renvoyé par l'API Recherche d'entreprises) | Le SIRET n'est pas livré ; exclure aussi le cabinet du fichier ? **Avocat** |
-| Sites des organismes gestionnaires de centres (v4.6) | Coordonnées d'une **personne morale** (mutuelle, association, commune), publiées pour être contactées ; le cadre de la lecture des sites (section ci-dessus) s'applique | Saisie manuelle seulement, avec l'URL et la date ; pas de moissonnage automatique ; **à faire valider par un avocat** |
-| Fichiers transmis par les gestionnaires (v4.6) | Un gestionnaire peut autoriser par écrit la réutilisation des coordonnées de ses centres | Référence de l'autorisation conservée dans chaque ligne ; périmètre et durée de l'autorisation : **à faire valider par un avocat** |
-| Annuaire santé Ameli (v4.5) | Licence Ouverte 2.0 ; publié en application de l'article L1461-2 du code de la santé publique ; la page du jeu de données signale des données personnelles de professionnels de santé et soumet la réutilisation à la réglementation sur la vie privée ; l'annuaire a pour finalité l'information des assurés (art. L162-1-11 CSS, d'après la page). Environ 1 000 numéros de dentistes sont des mobiles | Source et date dans chaque fichier ; colonne `source_telephone` ; revente pour la prospection, mobiles et information article 14 : **à faire valider par un avocat** avant toute vente |
-| Liste de recrutement des labos (v4.12) | Données Sirene (Licence Ouverte 2.0) sur des **entreprises** ; pour un entrepreneur individuel, la raison sociale est le nom d'une personne. Score de priorité calculé sur la taille, l'ancienneté, la forme et la proximité de cabinets nouveaux | Opposition à la diffusion commerciale exclue ; aucun nom de dirigeant ni date de naissance stockés ; prospection des labos tenue à la main ; profilage par l'âge du gérant non construit ; cadre : **à faire valider par un avocat** (question n° 23) |
-| Réutilisation du RPPS | Licence Ouverte 2.0 ; mention de la source « RPPS » et de la date de mise à jour obligatoire ; données des militaires non réutilisables | Mention dans chaque fichier ; colonnes d'origine et colonnes enrichies séparées |
-| Numéro RPPS et événements par praticien (v4.13) | La feuille « Changements » nomme le praticien concerné par une installation, une reprise ou un départ : un fait daté sur une personne, déduit de la comparaison d'extractions | Nom livré, **numéro RPPS non livré** avant avis ; départs « à confirmer » tant qu'une seconde source ne les corrobore pas ; **à faire valider par un avocat** |
-| Mouvements nommés de praticiens (v4.14, v4.15) | L'export dit à un labo qu'un praticien nommé s'installe, déménage, devient salarié ou « n'exerce plus » ; la cause est inconnue et le registre peut se tromper. Depuis la v4.15, pour tester le format, le numéro RPPS peut être choisi en version client et les téléphones Ameli y sont livrés avec leur source | Numéro RPPS jamais livré par défaut ; personnes opposées retirées ; source de chaque téléphone ; mention « d'après le RPPS » et fiabilité ; rien envoyé avant avis ; **à faire valider par un avocat** (question n° 27 bis) ; contradiction avec la décision D6 de la v4.13 **non résolue** |
+La prospection B2B des chirurgiens-dentistes à partir des données ouvertes est possible sur la base de l'intérêt légitime ; la CNIL cite elle-même la prospection des professionnels de l'Annuaire Santé ([recommandations du 06/2024](https://www.cnil.fr/sites/default/files/2024-06/recommandations_reutilisateurs_donnees_publiees_sur_internet.pdf)). Sans courrier, la condition retenue est de **ne livrer aucune donnée nominative de praticien** : d'après la lecture de l'auteur, la CNIL n'admet l'information publique seule que pour la simple rediffusion de registres, pas pour des signaux nominatifs croisés destinés à la prospection ([CNIL, annuaires en ligne](https://www.cnil.fr/fr/reutilisation-de-donnees-par-des-annuaires-en-ligne-quels-droits-pour-les-professionnels-concernes) ; [WP260](https://www.cnil.fr/sites/default/files/atoms/files/wp260_guidelines-transparence-fr.pdf)). Tout ce qui suit est **à faire valider par un avocat** ; ce n'est pas un avis juridique.
+
+**Rôles.** Fichier, signaux, alertes, rapport de zone : l'auteur est responsable de traitement pour la constitution et la commercialisation ; chaque labo est responsable distinct de sa prospection. Veille clients, audit et tournées : le labo est responsable de traitement, l'auteur son sous-traitant (art. 28) ; la liste des clients ne sert jamais à enrichir la base maître. Licence mandataire : le labo final reste destinataire, l'agence est sous-traitante du labo. DPO : désigner un DPO externe mutualisé, ou documenter pourquoi l'art. 37 ne s'applique pas.
+
+**Documentation avant la première vente.** Registre des traitements ; test de mise en balance par brique ; note justifiant l'exception des efforts disproportionnés (art. 14.5.b) pour le traitement interne (différentiel pseudonymisé, aucune livraison nominative, information publique) ; AIPD (croisement de sources à grande échelle, [liste CNIL](https://www.cnil.fr/sites/cnil/files/atoms/files/liste-traitements-aipd-requise.pdf)), avec la méthode de fiabilité ; outil conseillé : le logiciel PIA de la CNIL.
+
+**Information des praticiens (art. 14), sans courrier.** Aucun courrier ni e-mail individuel ; e-mails du RPPS non stockés ; page publique distincte des CGU, bien référencée ; réutilisation déclarée sur data.gouv.fr (RPPS, Ameli, Sirene) ; chaque labo délivre sa propre mention au premier contact, selon le modèle fourni ; aucune rediffusion brute de données nominatives du RPPS, même à la demande d'un labo. La page « Réglementation et bon usage des données » est publiée, seule exception à « rien en ligne avant le GO », après relecture de l'avocat et avant le premier signal livré (décision D11) : personne morale et personne physique, source à citer, retrait sous 48 heures de toute personne qui s'oppose, plages d'appel (8 h–20 h en semaine, 9 h–20 h le samedi, jamais le dimanche ni les jours fériés), usages interdits, répartition des responsabilités.
+
+**Opposition et exclusions.** Liste commune minimale (identifiant interne), appliquée à chaque export et propagée à tous les destinataires (art. 19) grâce au journal de livraison ; oppositions remontées par les labos sous 72 heures. Exclus d'office : unités Sirene en diffusion partielle ou opposées à la diffusion commerciale, numéros des praticiens disparus de l'annuaire Ameli.
+
+**Conservation.** Base de production et durées : section 3.6. Une donnée qui dépasse sa durée est réellement supprimée ou agrégée ; les sauvegardes et les journaux suivent les mêmes durées. **Archive locale** : conservée sans limite par décision de l'auteur ; non conforme au principe de limitation de la conservation (art. 5.1.e), qui s'applique aussi au local. Option retenue (décision D12) : une copie dont noms et prénoms sont retirés et dont le numéro RPPS est remplacé par un identifiant haché avec une clé secrète (conservation à des fins statistiques, art. 89, à documenter), lue par tous les traitements ; date de suppression de l'archive nominative **à fixer** avant la mise en ligne ; disque et sauvegardes chiffrés en attendant.
+
+**Contrats.** CGV et licence (C4), contrat art. 28 (C5), limitation de responsabilité pour la veille réglementaire et les modèles (C6). **Partenaires hôtes** : contrat avec part des revenus, durée, code de suivi ; l'hôte écrit à ses propres clients sous sa responsabilité ; aucune liste échangée ; message relu par l'auteur. **Prestataires d'IA** : sous-traitance, hébergement dans l'UE, aucun entraînement sur les données, inscription au registre et à l'AIPD ; aucune publication sans relecture humaine ; un assistant destiné aux clients dit qu'il est une IA (règlement européen sur l'IA).
+
+**Téléphone.** Le consentement préalable en vigueur depuis le 11/08/2026 vise les consommateurs ; un dentiste appelé sur la ligne de son cabinet au sujet de son activité relève de l'intérêt légitime : identité de l'appelant, information, opposition ([CNIL](https://www.cnil.fr/fr/prospection-commerciale-par-telephone-hors-automate-dappel-quelles-sont-les-regles)).
+
+**Newsletter.** Inscription volontaire avec double confirmation ; lien de désinscription ; aucun pixel ; outil d'envoi hébergé dans l'UE ; chiffres agrégés et personnes morales seulement ; un labo en entreprise individuelle n'y est jamais nommé.
+
+**Anti-cadeaux.** Les labos ne peuvent offrir aucun avantage aux dentistes (art. L1453-1 et s. CSP ; arrêté du 07/08/2020). Les modèles parlent de délais, qualité, flux numérique et prix ; jamais de « premier cas offert » ni de scanner « mis à disposition » gratuitement. Une remise de bienvenue n'est défendable que facturée, dans une convention commerciale écrite (à faire valider par le conseil du labo). Aucun livrable n'est conçu pour être remis gratuitement à un cabinet.
+
+**Concurrence.** Le simulateur 100 % Santé n'affiche que les honoraires limites publics et les coûts propres du labo ; jamais de grille recommandée ni d'agrégation des prix des abonnés. **MDR.** L'outil ne fabrique pas, n'émet aucune déclaration annexe XIII et ne se présente pas comme personne chargée de veiller au respect de la réglementation.
+
+**Lignes rouges.**
+
+1. Aucun nom, prénom, numéro RPPS ni adresse précise d'un chirurgien-dentiste personne physique (exercice individuel, collaborateur, associé, gérant) dans les livrables.
+2. Aucun croisement nominatif livré (RPPS, Ameli, Sirene, RNE), aucun score ni profil de praticien.
+3. Aucune exploitation des e-mails du RPPS ni de la messagerie MSSanté.
+4. Aucune réutilisation des listes clients des labos pour enrichir la base.
+5. Aucune donnée nominative d'entrepreneur individuel en diffusion partielle Sirene ou de labo exploité en nom propre.
+6. Aucune qualification de « sous-traitant » pour la base commune : l'auteur en est responsable de traitement.
+
+**Points de la v4 toujours valables.** Sanction KASPR (240 000 €, 05/12/2024) contre le moissonnage hors cadre ; droit des bases de données (Pages Jaunes, Doctolib, Google exclus) ; BODACC sans diffusion brute ; OpenStreetMap sous ODbL ; liste de recrutement des labos : opposition à la diffusion commerciale exclue, aucun nom de dirigeant stocké (question n° 23) ; Ameli : finalité d'information des assurés, mobiles non livrés.
+
+**Questions pour l'ANS et l'avocat** (section 7) : portée de la section 5 de la Charte RPPS (« rediffusion ») sur les données en accès libre ; suffisance de l'information publique quand aucune donnée nominative n'est livrée ; signaux portés par une SCM à l'adresse d'un cabinet de groupe ; livraison de la seule dénomination « SELARL du Docteur X » ; seuil d'anonymat des indices communaux ; exception de l'art. 14.5.b ; archive locale ; noms rendus au labo dans la veille clients (décision D6).
 
 ### 3.15 Hypothèses à tester d'abord (par risque décroissant)
 
-1. **Consentement à payer** pour un fichier à 39–79 € et un abonnement ou une alerte à 19–29 €/mois, par segment.
-2. **Valeur d'un fichier recadré** (« adresses + fraîcheur + SIRET ») : la correction gratuite est **mesurée** (téléphone 13–42 % des sites selon le département, sans gain ; section 3.4) ; reste à savoir si les clients paient malgré des téléphones rares.
-3. **Volume de nouveaux installés** : ≥ 1 par mois et par département hors métropoles.
-4. **Paramètres réellement demandés** : zone, période, fréquence, filtres. Lesquels les clients choisissent-ils, lesquels ignorent-ils ?
-5. **Avantage perçu face à easyfichiers et ADNMK** (rayon, période datée, fraîcheur quotidienne, contenus).
-6. **Intérêt des prestataires et agents** pour une licence multi-clients.
-7. **Validation juridique** (avocat, charte RPPS, CNIL 2024).
-8. **Rétention** de l'abonnement ou de l'alerte au-delà de 4 mois.
-9. **Part masquée par la diffusion partielle** de Sirene (SIRET retrouvés : mesuré, 68–92 % des sites selon le département) et justesse des SIRET retrouvés sur un échantillon plus grand que 8.
-10. **Part d'e-mails trouvés** sur les sites de cabinets et part valide au contrôle MX (cible **hypothétique** 15–25 %).
-11. **Effet du prix** face aux fichiers nationaux à 79–99 € (d'après le rapport).
+1. **Consentement à payer** 29 ou 49 €/mois un usage mensuel, par segment, et part qui choisit Pro.
+2. **Usage sans signal** : le labo utilise-t-il le rapport de zone, la veille clients et les tournées les mois sans ouverture ?
+3. **Absence de nom de praticien** : dissuade-t-elle les labos ?
+4. **Volume de signaux sur 12 mois** par zone (une seule mesure, en décembre) et rayon adaptatif.
+5. **Offre entreprise** : nombre de labos multi-sites et intérêt pour la veille clients.
+6. **Réponse de l'ANS et avis de l'avocat** sur les questions de la section 3.14.
+7. **Justesse de la fiabilité** sur au moins 100 cas par type d'événement (21 cas à ce jour).
+8. **Rétention** et nombre d'usages par mois ; désabonnement réel.
+9. **Couverture dégradée** de quatre régions : retard de saisie ou réalité ?
+10. **Apport de Sirene, du RNE et de BODACC** (de 164 à environ 280 signaux fiables par mois : estimation).
 
 ---
 
@@ -740,57 +858,83 @@ Fichier configurable (zone, période, filtres, mode ponctuel/abonnement/alerte),
 Veille cessions/rachats de laboratoires de prothèse (63 % des dirigeants envisagent de transmettre selon l'enquête de branche ; 31 % envisagent de vendre selon 3D Dental Labs) (repérée, non évaluée)
 Correction gratuite de la qualité des données du fichier (dédoublonnage et propagation, SIRET par API, FINESS pour les centres, validation MX) avec tableau de remplissage et source par valeur (v4.1 : retenu)
 Fichier des laboratoires de prothèses dentaires pour leurs fournisseurs (aucun fichier dédié trouvé chez easyfichiers le 22/11/2026) (repérée, non évaluée)
+Abonnement de pilotage commercial de zone pour labos (Essentiel 29 €, Pro 49 €), signaux des personnes morales et indices communaux, aucun nom de praticien, aucun courrier (v5.3 : retenu, ADAPTER, GO sous conditions)
+Veille clients en offre entreprise pour groupes de labos, en sous-traitance art. 28 (v5.3 : piste 2)
+Licence de données de marché agrégées aux industriels et distributeurs dentaires (v5.3 : piste 6, après 2 à 3 références)
+Extension du moteur aux autres professions de santé (v5.3 : piste 11, après un modèle dentaire rentable)
 ```
 
 ---
 
 ## 5. Revenus : scénarios
 
-**Formules.** Abonnés : Sₘ = Sₘ₋₁ × (1 − churn) + P × a. CA du mois : CAₘ = 49 × P + 19 × Sₘ (+ licences B2B). P = ventes de fichiers par mois (prix moyen 49 €) ; a = part des acheteurs qui prennent l'abonnement ou l'alerte à 19 €. Pas de montée en charge. Frais : Stripe carte d'entreprise (2,8 % + 0,25 €). L'option à 29 € n'est pas incluse (hypothèse favorable).
+Modèle de revenus de l'auteur du 20/12/2026 (`docs/simulation-labo/personas/amelioration-rgpd.md`) : **toutes les valeurs sont des hypothèses, non validées par des ventes**. Prix € HT.
 
-| Scénario (churn 6 %/mois) | P / a | Abonnés M6 / M12 | CA M6 | CA M12 | CA 12 mois |
-|---|---|---|---|---|---|
-| Prudent | 4 / 30 % | 6,2 / 10,5 | ≈ 314 € | ≈ 395 € | ≈ 3 790 € |
-| Base | 8 / 40 % | 16,5 / 28,0 | ≈ 706 € | ≈ 923 € | ≈ 8 540 € |
-| Optimiste | 15 / 50 % | 38,8 / 65,5 | ≈ 1 472 € | ≈ 1 980 € | ≈ 17 820 € |
+| Hypothèse | Prudent | Base | Optimiste |
+|---|---|---|---|
+| Nouveaux abonnés par mois (50 % les 3 premiers mois) | 3 | 6 | 10 |
+| Part de clients en Pro | 35 % | 35 % | 35 % |
+| Désabonnement mensuel | Essentiel 4,5 %, Pro 3,5 % | idem | idem |
+| Fichiers seuls à 49 € par mois | 2 | 4 | 6 |
+| Études de zone à ≈ 110 € par mois | 1 | 2 | 4 |
+| Rapports transmission à ≈ 199 € par mois | 0,3 | 0,5 | 1 |
+| Licences mandataires à 150 €/mois | 1 dès le mois 18 | 1, puis 2, puis 3 | 2, puis 4, puis 6 |
+| Labos recrutés en 3 ans | ≈ 105 | ≈ 210 | ≈ 345 |
 
-| Test de résistance (churn 10 %/mois) | Abonnés M6 / M12 | CA M6 | CA M12 | CA 12 mois |
-|---|---|---|---|---|
-| Prudent | 5,6 / 8,6 | ≈ 303 € | ≈ 360 € | ≈ 3 620 € |
-| Base | 15,0 / 23,0 | ≈ 677 € | ≈ 828 € | ≈ 8 070 € |
-| Optimiste | 35,1 / 53,8 | ≈ 1 403 € | ≈ 1 758 € | ≈ 16 720 € |
-
-**Net au 12e mois (churn 6 %, avant cotisations sociales, taux non vérifié) :** prudent ≈ 380 € ; base ≈ 888 € ; optimiste ≈ 1 904 €.
-
-**Licences B2B à 150 €/mois (hypothèse) :** dans le scénario base, 2 licences portent le CA du 12e mois à ≈ 1 223 € et 4 licences à ≈ 1 523 €.
+| CA HT, personne seule (scénario base sauf mention) | Année 1 | Année 2 | Année 3 |
+|---|---|---|---|
+| Abonnements seuls | ≈ 12 400 € | ≈ 28 800 € | ≈ 39 000 € |
+| Toutes pistes compatibles avec le temps disponible (plafond ≈ 1 600 h/an) | ≈ 37 000 € | ≈ 92 000 € | ≈ 142 000 € |
+| **Chiffre de pilotage** (moyenne prudent / base) | **≈ 26 000 €** | **≈ 70 000 €** | **≈ 109 000 €** |
+| Avec partenariats hôtes et agents IA (après partage de revenus et coût des outils) | ≈ 42 000 € | ≈ 114 000 € | ≈ 172 000 € |
+| **Chiffre de pilotage avec ces leviers** | **≈ 30 000 €** | **≈ 85 000 €** | **≈ 132 000 €** |
 
 **Lecture.**
-- Les **500 €/mois** sont atteints au 12e mois à partir de **5 à 6 ventes de fichiers par mois** avec 30–40 % d'abonnés. **Le scénario prudent ne les atteint pas.**
-- Sans abonnement, il faudrait ≈ 11 ventes ponctuelles par mois (49 € − 1,62 € de frais = 47,38 € net).
-- Le scénario optimiste reste sous la franchise de TVA (37 500 €) et le plafond micro (83 600 €).
-- **Attention :** ces scénarios ne comprennent pas le coût en temps de construction du backend complet (phase B), ni l'hébergement et les outils (environ 10–20 €/mois d'hébergement selon le rapport de recherche, **hypothèse**). Les hypothèses P et a **ne tiennent pas compte** de la qualité réelle des contacts : le téléphone est mesuré à 13–42 % des sites après correction et l'e-mail sous 8 % (section 3.4) ; la conversion peut être plus faible (non modélisé). La correction gratuite coûte peu en euros ; son coût est du temps de développement et de contrôle.
+
+- **Écart avec une version nominative (≈ 55 600 € d'abonnements en année 3).** Seules 35 % environ des installations et reprises restent livrables en entier (section 3.4) ; l'hypothèse « structures seulement » retire environ 30 % à tous les scénarios (**estimation, non mesurée**).
+- Quatre pistes portent l'essentiel : l'abonnement, la veille clients entreprise, la licence aux industriels et la licence aux éditeurs. La somme brute des 25 pistes (≈ 256 000 € en année 3) n'est pas atteignable seul : le temps plafonne avant la demande. Les coûts fixes (≈ 5 000 à 8 000 €/an) ne sont pas déduits de ces CA.
+- **Coûts compris dans le net** : frais Stripe (2,8 % + 0,25 € par paiement), DPO externe 600 €/an, assurance RC pro 400 €/an, hébergement et outils ≈ 600 €/an, avocat 2 500 € la première année ; aucun courrier. Abonnements seuls, net de l'année 3 avant cotisations sociales et impôt : ≈ 16 900 € (prudent), 36 000 € (base), 62 600 € (optimiste). Le temps de développement (≈ 12 semaines) n'est pas compté.
+- **Sensibilité.** Avec 20 % de Pro, le CA d'abonnements de l'année 3 (base) est d'environ 35 700 € ; avec 50 %, environ 42 100 €. Avec un désabonnement de 7 % (Essentiel) et 6 % (Pro), il tombe à environ 15 400 €, 31 400 € et 54 000 €. Le nombre de labos recrutés pèse bien plus que la répartition entre formules.
+- **Objectif de 500 €/mois** : environ 15 à 17 abonnés.
+- **Fiscalité.** Avec les autres sources de revenus, la franchise de TVA (37 500 €) est dépassée dès l'année 2 du scénario base, et le plafond de la micro-entreprise (83 600 €) peut l'être en année 3 : voir un expert-comptable avant le lancement.
+- Valeur indicative de l'entreprise en année 3, scénario base seul : 170 000 à 335 000 € (1,5 à 3 fois le revenu récurrent de ≈ 111 000 €), **hypothèse**.
+
+**Pistes de monétisation, par ordre de priorité** (principe commun : vendre de l'usage, de l'audience ou de la mise en relation consentie, jamais des données nominatives de praticiens ; chaque nouvelle catégorie de clients impose de mettre à jour la notice d'information, le test de mise en balance et l'AIPD avant la première vente).
+
+| Phase | Pistes |
+|---|---|
+| 1 — au lancement | (1) abonnement « Pilotage de zone » ; (2) veille clients en offre entreprise ; (3) nettoyage ponctuel de fichiers clients ; (4) produits ponctuels |
+| 2 — après 6 à 12 mois | (5) licence aux éditeurs de logiciels de labo ; (6) licence de données de marché agrégées aux industriels et distributeurs (10 000 à 50 000 €/an) ; (7) sponsoring de la newsletter (à partir de 300 abonnés) ; (8) observatoire et rapports de marché ; (9) observatoire territorial pour les collectivités ; (10) licence aux syndicats et groupements |
+| 3 — à partir de l'année 2 | (11) extension à d'autres professions de santé ; (12) plateforme où les dentistes demandent un labo (consentement explicite) ; (13) sous-traitance entre labos ; (14) centre de conception CAO ; (15) groupement d'achats ; (16) recrutement de prothésistes ; (17) conformité RGPD pour les labos ; (18) formation (Qualiopi) |
+| 4 — conditionnées | (19) conseil en transmission (loi Hoguet) ; (20) annonces de transmission ; (21) apport de financements (ORIAS) ; (22) affiliation ; (23) reprise de labos ; (24) revente de l'entreprise ; (25) envoi d'information limité aux installations individuelles (≈ 36 praticiens par mois, ≈ 70 €/mois d'affranchissement) |
+
+Conditions de démarrage et points juridiques de chaque piste : document de l'auteur, section « Monétisation ». **Deux leviers transversaux** : les partenariats hôtes (+2 abonnés par mois et un client entreprise de plus par an : **hypothèse**) et les agents IA avec relecture humaine (300 à 400 heures libérées par an : **hypothèse**).
 
 ---
 
-## 6. Plan de validation sur 14 jours (v4.1)
+## 6. Plan de validation et feuille de route (v5.3)
 
-| Jours | Action | Critère |
+La conformité passe avant toute prévente ; la mise en ligne n'a lieu qu'après le GO commercial ; les nouvelles briques avancent en local en parallèle des conversations. Détail par lot : `plans/plan-conformite-rgpd-v5.md`.
+
+| Étape | Action | Critère |
 |---|---|---|
-| J1 | **Démarrer l'archivage quotidien** (extraction du 19/11/2026 déjà disponible pour la Côte-d'Or). data.gouv.fr ne conserve pas les versions antérieures (vérifié le 24/11/2026, v4.8) | Sans archive antérieure, le **premier différentiel exige une 2e extraction** ; utiliser des indices en attendant (identifiants récents, BODACC, date de création Sirene des sociétés : **hypothèses**, **pour le test seulement** ; elles ne sont pas dans le produit du lancement, section 3.12) |
-| J1–2 | **Mesure nationale déjà faite** (22/11/2026). Sur 3 départements (petit, moyen, grand) : dédoublonner par site ; propager les contacts ; retrouver le SIRET (API Recherche d'entreprises) ; joindre FINESS pour les centres ; valider MX et numérotation. **Mesurer le gain après chaque étape.** Comparer avec un export easyfichiers « Période de Création » à 79 € | **Recadrage** si téléphone < 40 % après correction (seuil **hypothétique**) : vendre « adresses + fraîcheur », contacts en bonus, prix revu ; **STOP** si Sirene couvre déjà ≥ 90 % de la liste RPPS qualifiée (seuil hypothétique). **Fait le 22/11/2026** (`plans/phaseA-mesures.md`) : téléphone 13,4 % (21), 17,9 % (23), 42,3 % (69) des sites → **recadrage** en 21 et 23. Comparaison easyfichiers et test Sirene ≥ 90 % : non faits |
-| J3–5 (option) | Test de lecture des sites sur 100 cabinets, **seulement après avis juridique** | Part d'e-mails trouvés et valides ; abandon si le gain est faible |
-| J3–5 | Fichier d'un département complet, extrait gratuit de 20 lignes, contenus C1 à C3, formulaire simple de configuration, lien de paiement | Prêt à montrer. **Fichier, extrait et contenus produits le 22/11/2026** ; formulaire et lien de paiement : à faire |
-| J5–12 | **Premier contact (v4.3)** : portrait chiffré de la zone, extrait de 20 lignes sur réponse « extrait », puis proposition d'échange. **30 conversations** : gérants, agents et freelances, prestataires, agences. Questions : « comment avez-vous gagné vos cinq derniers cabinets ? », « quelle zone, quelle période, quelle fréquence ? », « que vaut un cabinet pour vous (CA et marge sur coûts variables) ? », « combien paieriez-vous ? » | Noter les paramètres demandés, les objections et la tolérance au prix |
-| J8–14 | **Préventes** (lien de paiement ou devis signé) | **GO** si ≥ 3 préventes sur 30 ; **AJUSTER** si 1–2 ; **STOP** si 0 |
-| ≈ 20/12/2026 | **Rythme des apparitions** : relancer `mesure` après 4 semaines d'archive ; cabinets apparus par mois et par zone | Seuil sous lequel l'alerte et l'abonnement sont revus : **hypothèse**, à fixer avec la mesure |
-| En parallèle | Consultation d'un avocat ; lecture de la charte RPPS et de la fiche CNIL du 12/06/2024 | Obligatoire avant la première vente |
-
-Le noyau backend complet et l'interface sont construits **en local** en parallèle des conversations (v4.4, `plans/plan-v5-local.md`) ; leur **mise en ligne** et l'accès des clients n'ont lieu **qu'après un GO**.
+| Fait le 21/12/2026 | Arrêt des sorties nominatives de l'auteur (extrait de 20 lignes, exemple joint, évaluation par cinq changements nommés) ; inventaire des fichiers nominatifs | Plus aucun nom de praticien envoyé à un labo |
+| Phase A | Pipeline mis en conformité (noms retirés des livrables, pseudonymisation, diffusion partielle exclue, durées paramétrables) ; portrait chiffré de zone ; audit du fichier clients ; signaux de structures et indices communaux ; rapport de zone mensuel | Tests de conformité sur toutes les sorties ; un portrait et un rapport réels relus par l'auteur |
+| En parallèle | Courrier à l'ANS ; consultation d'avocat (1 à 2 heures) ou service d'accompagnement de la CNIL ; registre, test de mise en balance, note art. 14.5.b, AIPD, CGV et licence, contrat art. 28, page de bon usage ; conseil des labos sur la remise de bienvenue ; expert-comptable | **Porte 1** : réponse écrite de l'ANS et avis de l'avocat avant toute vente ou tout signal livré |
+| Dès la fin du portrait | **30 conversations** : premier contact chiffré, échange de 20 minutes, questions de la section 3.13 | Noter usages, objections, choix entre Essentiel et Pro, tolérance à l'absence de nom |
+| Après la porte 1 | **Préventes** sur l'abonnement (devis signé ou lien de paiement en mode test) ; essais de 30 jours sous licence | **GO** si ≥ 3 préventes sur 30 ; **AJUSTER** si 1–2 ; **STOP** si 0 |
+| Phase B (local) | Sources Sirene, RNE, BODACC ; alertes concurrents ; newsletter ; veille réglementaire ; simulateur ; planificateur ; tournées ; marchés publics ; fiches de visite ; jeu de production en Parquet | Mesure de chaque lot consignée dans `plans/` |
+| Après le GO | Publication du jeu de production, application de production, facturation, garantie de volume, licence mandataire | Date de suppression de l'archive nominative fixée avant la mise en ligne |
+| 12 mois d'archive | Signaux par zone sur 12 mois, saisonnalité, rayon adaptatif | Recalibrer la garantie de volume |
 
 ---
 
 ## 7. Ce qui n'a pas pu être vérifié
 
+- **v5.3, à faire confirmer par écrit :** **ANS** : la section 5 de la Charte RPPS (« rediffusion », arrêté de 2009) vise-t-elle les données en accès libre ? Une information publique suffit-elle au regard du « droit à l'information préalable » des CGU quand aucune donnée nominative n'est livrée ? (Indice favorable : des réutilisations commerciales et nominatives figurent sur la page officielle du jeu ; une confirmation écrite reste nécessaire.) **Avocat ou CNIL** : SCM à l'adresse d'un cabinet de groupe ; dénomination « SELARL du Docteur X » ; seuil d'anonymat des indices communaux ; exception de l'art. 14.5.b ; archive locale ; noms rendus au labo dans la veille clients ; puis relecture des CGV, de la licence, du contrat art. 28, de la page de bon usage, du test de mise en balance et de l'AIPD ; besoin d'un DPO. **Conseil des labos** : remise de bienvenue facturée et scanner mis à disposition. **Expert-comptable** : statut et TVA.
+- **v5.3, à mesurer :** signaux par zone sur 12 mois (une seule mesure, en décembre) ; cause de la faible couverture en Centre-Val de Loire, Pays de la Loire, Bretagne et Nouvelle-Aquitaine ; volume exploitable de Sirene 86.23Z hors diffusion partielle et de BODACC pour les labos fermés ou cédés ; justesse de la fiabilité sur au moins 100 cas par type et des seuils (18 mois, 2 ans, 31 jours, 2 fichiers) ; part de labos en Pro, désabonnement réel, nombre d'usages par mois ; justesse des téléphones Ameli (aucun appel de vérification) ; **couverture téléphonique des seules structures livrées** (les mesures de la section 3.4 portent sur tout le périmètre) ; part des installations livrables en entier une fois Sirene et le RNE intégrés ; 40 rapprochements de cabinets de groupe à vérifier à la main ; rayons « 25 km à Lyon, 70 km dans la Creuse ».
+- **v5.3, chiffres de sources secondaires à vérifier sur la source primaire avant de les citer :** nouveaux installés CNAM 2024 (1 828) ; créations de sociétés d'exercice en 2025 (1 452) ; créations de centres de santé (Cour des comptes) ; volumes Sirene 86.23Z ; passage au code 86.23Y le 01/01/2027 ; équipement des cabinets en scanner (35 à 45 %) ; décret n° 2026-809 sur la part AMO dentaire ; version 2.0 des lignes directrices du CEPD sur l'intérêt légitime ; nombre de 28 réutilisations déclarées (page consultée par l'auteur le 20/12/2026, non relue par moi).
+- **v5.3, modèle de revenus :** toutes les valeurs de la section 5 (nouveaux abonnés, part de Pro, désabonnement, pistes, leviers) sont des hypothèses du modèle de l'auteur du 20/12/2026, dont le fichier de calcul n'est pas dans le dépôt.
 - **easyfichiers :** CGV, droits d'usage détaillés, option e-mail (le lien « Achat emails entreprises » n'a pas été exploré ; aucun nombre d'e-mails n'est affiché pour les dentistes), grille dégressive, contradiction « mise à jour quotidienne » (texte) / « hebdomadaire » (métadonnées).
 - **RPPS :** taux de remplissage **pour les seuls libéraux** (mesuré le 22/11/2026 par structure et par site, sans séparer les modes d'exercice) ; charte de réutilisation (texte intégral) ; position de l'ANS ou de la CNIL sur la prospection à partir du RPPS ; taille des fichiers ; nombre d'installations de dentistes par département ; délai entre l'inscription à l'Ordre et l'apparition dans le RPPS.
 - **CNIL :** texte intégral des recommandations du 12/06/2024 (lu via le rapport de recherche) ; Digital Omnibus / ePrivacy 2026.
@@ -815,6 +959,12 @@ Le noyau backend complet et l'interface sont construits **en local** en parallè
 
 ## 8. Sources
 
+- **v5.3 – Réutilisation du RPPS** : [Charte de réutilisation des données RPPS (ANS)](https://esante.gouv.fr/sites/default/files/media/document/Charte_d_utilisation_des_donnees_RPPS.pdf) · [CGU de l'Annuaire Santé, édition du 31/05/2024](https://annuaire.esante.gouv.fr/cgu) · [Annuaire Santé (ANS)](https://esante.gouv.fr/produits-services/annuaire-sante) · [réutilisations du jeu RPPS (consultées le 20/12/2026)](https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps/reuses_and_dataservices) · [ANS – SIRET dans l'extraction publique](https://esante.gouv.fr/faq/pour-quelles-structures-le-siret-est-il-present-dans-les-donnees-de-lextraction-publique)
+- **v5.3 – Réutilisateurs** : [Woxup – professionnels de santé](https://woxup.fr/professionnels-sante) · [Woxup – réglementation et bon usage des données B2B](https://woxup.fr/legal/usage-donnees-b2b) · [Woxup – politique de confidentialité](https://woxup.fr/legal/politique-confidentialite) · [MonSuiviMédical](https://monsuivimedical.fr) · [MonSuiviMédical – mentions légales](https://monsuivimedical.fr/mentions-legales) · [OuConsulter](https://ouconsulter.fr) · [infirmiers.fr](https://infirmiers.fr) · [Croisement des référentiels santé](https://france-data-mcp.vercel.app/)
+- **v5.3 – CNIL, information sans courrier** : [CNIL – réutilisation de données par des annuaires en ligne](https://www.cnil.fr/fr/reutilisation-de-donnees-par-des-annuaires-en-ligne-quels-droits-pour-les-professionnels-concernes) · [Lignes directrices sur la transparence (WP260)](https://www.cnil.fr/sites/default/files/atoms/files/wp260_guidelines-transparence-fr.pdf) · [CNIL – vente de fichiers clients](https://www.cnil.fr/fr/vente-de-fichiers-clients-la-cnil-rappelle-les-regles) · [CNIL – prospection par téléphone](https://www.cnil.fr/fr/prospection-commerciale-par-telephone-hors-automate-dappel-quelles-sont-les-regles) · [CNIL – sanction KASPR](https://www.cnil.fr/fr/aspiration-de-donnees-sanction-de-240-000-euros-lencontre-de-la-societe-kaspr) · [CNIL – sanction Solocal Marketing Services](https://www.cnil.fr/fr/sanction-de-900-000-euros-societe-solocal-marketing-services) · [CNIL – liste des traitements soumis à AIPD](https://www.cnil.fr/sites/cnil/files/atoms/files/liste-traitements-aipd-requise.pdf) · [CJUE, C-621/22 KNLTB](https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:62022CJ0621)
+- **v5.3 – Sirene, RNE, BODACC, FINESS, zonage** : [API Sirene (diffusion partielle)](https://www.data.gouv.fr/dataservices/api-sirene-open-data) · [Licence des données RNE (INPI)](https://www.inpi.fr/sites/default/files/Licence%20donn%C3%A9es%20RNE_2024_0.pdf) · [Zonages des professionnels de santé](https://www.data.gouv.fr/datasets/zonages-des-professionnels-de-sante-liberaux)
+- **v5.3 – Flux de la profession** : [Ordre – rapport d'activité 2025](https://www.ordre-chirurgiens-dentistes.fr/wp-content/uploads/2026/07/ONCD_RAPPORT_ACTIVITE_2025.pdf) · [CARCDSF – chiffres clés](https://www.carcdsf.fr/qui-sommes-nous-/chiffres-cles) · [CNAM – activité des chirurgiens-dentistes libéraux par département](https://www.assurance-maladie.ameli.fr/etudes-et-donnees/activite-chirurgiens-dentistes-liberaux-departement) · [Ameli – régulation du conventionnement en zone non prioritaire](https://www.ameli.fr/chirurgien-dentiste/actualites/mise-en-place-le-1er-janvier-2025-de-la-regulation-du-conventionnement-en-zone-non-prioritaire)
+- **v5.3 – Documents internes** : `docs/simulation-labo/personas/amelioration-rgpd.md` (proposition de l'auteur, 20/12/2026) · `plans/plan-conformite-rgpd-v5.md` (décisions D1–D16, 21/12/2026) · exports « historique client » du 16/12/2026 (40 km autour de Paris) et du 20/12/2026 (France) · analyse ponctuelle du rattachement des cabinets de groupe (20/12/2026, rapport local, non versionné)
 - **Concurrents (fichiers)** : [easyfichiers](https://www.easyfichiers.com/fr/achat-fichier-dentistes) · [ADNMK](https://www.adnmk.com/fichier-des-dentistes/) · [Ideactif-MD](https://www.ideactif-md.com/fichiers/fichier-des-dentistes/) · [Bases & Fichiers](https://www.basesetfichiers.com/fichiers-btob/dentistes) · [fichierentreprise.fr](https://www.fichierentreprise.fr/fichier-email-sante-medecine-social/17-fichier-mailing-des-dentistes.html)
 - **RPPS / Annuaire Santé** : [ANS – DSFT extractions libre accès v3.1](https://esante.gouv.fr/sites/default/files/media/document/Annuaire_DSFT_Extractions_donnees_libre-acces_v3.1.pdf) · [data.gouv.fr – extractions RPPS](https://www.data.gouv.fr/datasets/annuaire-sante-extractions-des-donnees-en-libre-acces-des-professionnels-intervenant-dans-le-systeme-de-sante-rpps) · [data.gouv.fr – historique d'activité du jeu RPPS (dates des publications)](https://www.data.gouv.fr/api/1/activity/?related_to=69025e6c73d1f9b79ca3c365) · [ANS – Annuaire Santé (mise à jour quotidienne)](https://esante.gouv.fr/annuaire-sante) · [ANS – Annuaire Santé (sécurité)](https://esante.gouv.fr/securite/annuaire-sante) · [ANS – description des extractions « stock »](https://industriels.esante.gouv.fr/sites/default/files/media/document/ANS_Description-des-nouvelles-extractions-en-libre-acces_V1.2.pdf) · [ANS – FAQ (disparition et réapparition dans le RPPS)](https://esante.gouv.fr/index%2Ephp/node/1544) · [ANS – évolution des extractions au 02/11/2026](https://esante.gouv.fr/actualites/les-extractions-publiques-de-l-annuaire-sante-evoluent-partir-du-2-novembre-2026) · [Annuaire Santé – CGU](https://annuaire.esante.gouv.fr/cgu) · [data.gouv.fr – BAL MSSanté](https://www.data.gouv.fr/datasets/6902546dfc27585fa038d104)
 - **BODACC** : [DILA – API BODACC](https://www.dila.gouv.fr/services/api/api-bodacc-bulletin-officiel-des-annonces-civiles-et-commerciales-124/api-bodacc-bulletin-officiel-des-annonces-civiles-et-commerciales/api-bodacc-bulletin-officiel-des-annonces-civiles-et-commerciales) · [data.gouv.fr – BODACC](https://www.data.gouv.fr/datasets/bodacc)
