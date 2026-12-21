@@ -18,12 +18,14 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import fichier
-from .export_mouvements import RESULTATS, ColonneProfil
+from .export_mouvements import ColonneProfil
+from .export_signaux import RESULTATS
 
-# colonnes de suivi : vides à la livraison, remplies par le client (D8)
+# colonnes de suivi : vides à la livraison, remplies par le client (D8) ; listes fermées (v5.3, R4.5)
 SUIVI = ("votre_client", "contacte_le", "resultat")
 CHOIX = {"votre_client": ("oui", "non"), "resultat": RESULTATS}
-CONNUES = (*fichier.COLUMNS, *SUIVI)
+# v5.3 (R4.6) : seulement les colonnes qu'un fichier client peut contenir
+CONNUES = (*fichier.COLONNES_CLIENT, *SUIVI)
 OBLIGATOIRES = ("id_structure",)          # retrouver une ligne d'une livraison à l'autre
 ZONE = ("distance_km",)                   # renseignée seulement pour une zone en rayon
 AIDES = {
@@ -87,19 +89,18 @@ def _colonnes(*paires: tuple[str, str | None]) -> list[ColonneProfil]:
     return [ColonneProfil(code=code, libelle=libelle) for code, libelle in paires]
 
 
-# § 2 bis du plan ; colonnes de suivi après « Praticien concerné » (D8)
+# v5.3 (R4.5, tableau « Exports et colonnes » du document de l'auteur) : aucune donnée nominative de praticien
 TERRAIN = ProfilFichier(
     nom="Terrain", lecture_seule=True, commune_repli=True, id_masque=True, telephone_lisible=True, tri_priorite=True,
     cabinets=_colonnes(
-        ("commune", "Commune"), ("distance_km", "Distance (km)"), ("evenement", "Événement"),
-        ("praticiens", "Praticiens"), ("praticien_concerne", "Praticien concerné"),
+        ("raison_sociale", "Structure"), ("type_structure", "Type"), ("adresse", "Adresse"), ("commune", "Commune"),
+        ("distance_km", "Distance (km)"), ("telephone", "Téléphone du cabinet"), ("source_telephone", "Source du numéro"),
+        ("nb_praticiens", "Praticiens"), ("evenement", "Événement"), ("que_faire", "Que faire"),
+        ("fiabilite", "Fiabilité"), ("valide_jusqu_au", "Valable jusqu'au"),
         ("votre_client", "Votre client ?"), ("contacte_le", "Contacté le"), ("resultat", "Résultat"),
-        ("telephone", "Téléphone"), ("telephone_info", "Info téléphone"),
-        ("telephone_ancien_cabinet", "Tél. ancien cabinet"), ("que_faire", "Que faire"),
-        ("fiabilite", "Fiabilité"), ("raison_sociale", "Cabinet"), ("adresse", "Adresse"),
-        ("type_structure", "Type de cabinet"), ("apparu_le", "Vu le"), ("source_telephone", "Source du numéro"),
         ("id_structure", None)))
-COMPLET = ProfilFichier(nom="Complet", lecture_seule=True, cabinets=_colonnes(*((c, None) for c in fichier.COLUMNS)))
+COMPLET = ProfilFichier(nom="Complet", lecture_seule=True,
+                        cabinets=_colonnes(*((c, None) for c in fichier.COLONNES_CLIENT)))
 
 
 def integres() -> list[ProfilFichier]:

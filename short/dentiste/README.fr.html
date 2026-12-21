@@ -531,11 +531,28 @@ de suppression est passée</td>
 <td>Fichier d’une zone</td>
 <td><code>uv run prospection fichier --depts 21 --apercu</code> ou
 <code>--rayon 21000:40 --apercu</code></td>
-<td>Suspendu depuis le dossier v5.3 jusqu’à R4 (code de sortie 2 sans
-<code>--apercu</code>). <code>--apercu</code> :
+<td>Depuis le dossier v5.3 (R4.6), le contenu est celui du client :
+<strong>structures livrables seulement</strong> (sociétés d’exercice,
+centres de santé, cabinets de groupe rattachés à leur société ; les
+cabinets individuels et les cabinets de groupe sans société vont dans la
+feuille « Indices par commune »), structures détachées retirées,
+colonnes limitées à <code>fichier.COLONNES_CLIENT</code> (aucun nom de
+praticien, aucun numéro RPPS, pas le téléphone brut du RPPS, nombre de
+praticiens en ordre de grandeur), fiabilité « lu au registre » / « à
+confirmer » (événements « à vérifier » affichés « Établi »), statut «
+nouvelle adresse de la structure », obligations du client au Lisez-moi ;
+chaque classeur passe par <code>conformite.controler</code>. La
+livraison reste suspendue jusqu’au journal de livraison ligne par ligne
+(R4.7 ; code de sortie 2 sans <code>--apercu</code>).
+<code>--apercu</code> :
 <code>data/out/apercu-fichier/&lt;commande ou zone&gt;/&lt;date d'extraction&gt;/</code>
-: CSV + XLSX préfixés <code>APERCU-</code> (feuilles Lisez-moi avec « NE
-PAS ENVOYER », Cabinets, Remplissage)</td>
+: CSV + XLSX préfixés <code>APERCU-</code> (feuilles Guide, Lisez-moi
+avec « NE PAS ENVOYER », Cabinets, Changements, Indices par commune,
+Remplissage). Spécification de segment v5 (<code>segment.SpecV5</code> :
+plus de filtre cabinet individuel ni détachée, colonnes client seulement
+; une spécification ancienne les perd en silence) ; l’aperçu du
+Configurateur compte les structures livrables et
+<code>en_indice</code></td>
 </tr>
 <tr class="even">
 <td>Aperçus des extraits (vérification, jamais envoyés)</td>

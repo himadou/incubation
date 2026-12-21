@@ -592,6 +592,74 @@ def compute(zone: Zone, *, periode: tuple[date, date] | None = None, opposition:
     return pr, rows, stats
 
 
+# --- livraison client (v5.3, R4.6) ----------------------------------------------------------------------------------
+# colonnes qu'un fichier client peut contenir : jamais une colonne interdite (``conformite.COLONNES_INTERDITES``), ni le
+# numéro brut du registre (il peut être un mobile ; ``telephone`` est la valeur livrée)
+RETIREES_CLIENT = ("telephone_rpps", "nb_decideurs", "nb_salaries")      # petits comptes de personnes
+COLONNES_CLIENT = [c for c in COLUMNS if c not in conformite.COLONNES_INTERDITES and c not in RETIREES_CLIENT]
+STATUT_CLIENT = {"déménagé": "nouvelle adresse de la structure"}
+FIABILITE_CLIENT = {"sûr": "lu au registre", "probable": "à confirmer"}          # D2 ; « à vérifier » : jamais livré
+_EVENEMENT = ("evenement", "priorite", "que_faire", "sous_type", "id_evenement", "fiabilite", "valide_jusqu_au")
+
+
+def livrer(pr: Perimetre, rows: list[list], *, periode: tuple[date, date] | None = None,
+           natures: dict[str, str] | None = None, le: date | None = None,
+           avec_indices: bool = True) -> tuple[list[list], dict, dict]:
+    """Lignes d'un fichier client (D14) : structures ``livrable`` seulement (cabinets individuels et cabinets de groupe
+    sans société retrouvée : feuille « Indices par commune ») ; structure détachée retirée (D9) ; statut « déménagé »
+    renommé ; événement « à vérifier » remplacé par « Établi », les autres fiabilités au vocabulaire D2. Renvoie
+    (lignes au format ``COLUMNS``, indices {mois : cases}, comptes des lignes écartées)."""
+    from collections import Counter
+
+    from . import signaux
+
+    natures = signaux.natures() if natures is None else natures
+    i = {c: k for k, c in enumerate(COLUMNS)}
+    out, ecartes = [], Counter()
+    for r in rows:
+        nat = signaux.nature_de(r[i["id_structure"]], r[i["type_structure"]], natures)
+        if nat != signaux.LIVRABLE:
+            ecartes["en indice par commune"] += 1
+            continue
+        if r[i["statut"]] == "détachée":
+            ecartes["structure détachée"] += 1
+            continue
+        r = list(r)
+        r[i["statut"]] = STATUT_CLIENT.get(r[i["statut"]], r[i["statut"]])
+        r[i["nb_praticiens"]] = signaux.ordre_de_grandeur(r[i["nb_praticiens"]])       # 1, 2 à 3, 4 à 9, 10 et plus
+        if r[i["fiabilite"]] == categories.FIABILITES["a_verifier"][0]:
+            for c, v in zip(_EVENEMENT, (categories.ETABLI.libelle, None, categories.ETABLI.que_faire, None, None, None,
+                                         None)):
+                r[i[c]] = v
+            ecartes["événement à vérifier remplacé par « Établi »"] += 1
+        elif r[i["fiabilite"]]:
+            r[i["fiabilite"]] = FIABILITE_CLIENT.get(r[i["fiabilite"]], r[i["fiabilite"]])
+        out.append(r)
+    indices = indices_zone(rows, periode=periode, natures=natures, le=le) if avec_indices else {}
+    return out, indices, dict(ecartes)
+
+
+def indices_zone(rows: list[list], *, periode: tuple[date, date] | None = None, natures: dict[str, str] | None = None,
+                 le: date | None = None) -> dict:
+    """Indices par commune des structures de la zone (``rows`` : toutes, avant ``livrer``), sur la période (sans
+    période : tant que dure leur conservation)."""
+    from . import diffusion, mouvements, signaux
+
+    i = {c: k for k, c in enumerate(COLUMNS)}
+    ids = {r[i["id_structure"]] for r in rows}
+    if not ids:
+        return {}
+    deps = sorted({r[i["departement"]] for r in rows if r[i["departement"]]})
+    du, au = periode if periode else (None, None)
+    mvts = [m for m in mouvements.lister(departements=deps, du=du, au=au, version="client")["mouvements"]
+            if m["id_structure"] in ids]
+    infos = signaux.infos_structures()
+    sirets = [m.get("siret") or (infos.get(m["id_structure"]) or {}).get("siret") for m in mvts]
+    res = signaux.construire(mvts, natures=signaux.natures() if natures is None else natures, structures=infos,
+                             diffusion=diffusion.verifier(sirets), le=le)
+    return res.indices
+
+
 def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
     sources = [source_mention(pr.snapshot)]
     if "FINESS" in pr.sources:
@@ -605,12 +673,30 @@ def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
     return sources
 
 
-def definitions(cols: list[str], libelles: dict[str, str] | None = None) -> list[tuple[str, str]]:
+# fichier client (v5.3, R4.6) : définitions au vocabulaire livré (D2, D9)
+DEFINITIONS_CLIENT = {
+    "fiabilite": "lu au registre : lu tel quel dans le registre public, pas vérifié sur place ; à confirmer : déduit "
+                 "d'un rapprochement par l'adresse ou par une fenêtre de temps. Les événements les plus incertains ne "
+                 "sont pas livrés (la structure apparaît alors « Établi »).",
+    "statut": "Par rapport à la publication précédente du registre dans notre archive : nouveau (structure inconnue "
+              "auparavant), nouvelle adresse de la structure, existant. Quand le registre donne un nouvel identifiant "
+              "à une structure (mêmes praticiens), elle n'est pas comptée comme nouvelle.",
+    "Unité": "Une ligne = une structure du registre : société d'exercice, centre de santé ou cabinet de groupe rattaché "
+             "à sa société. « groupe_id » regroupe les structures d'un même site physique (même SIRET, ou même adresse "
+             "avec numéro de voie) ; le prix et les comptages portent sur les sites distincts.",
+    "nb_praticiens": "Nombre de praticiens de la structure, en ordre de grandeur : 1, 2 à 3, 4 à 9, 10 et plus.",
+}
+
+
+def definitions(cols: list[str], libelles: dict[str, str] | None = None, *,
+                client: bool = False) -> list[tuple[str, str]]:
     """Définitions utiles au fichier livré : celles qui ne nomment que des colonnes absentes sont omises. ``libelles`` :
-    une colonne renommée par le profil est nommée par son libellé affiché."""
+    une colonne renommée par le profil est nommée par son libellé affiché ; ``client`` : textes de
+    ``DEFINITIONS_CLIENT``."""
     libelles = libelles or {}
     garder = []
     for libelle, texte in DEFINITIONS:
+        texte = DEFINITIONS_CLIENT.get(libelle, texte) if client else texte
         noms = [n.strip() for n in libelle.split(",")]
         if libelle == "Colonnes *_rpps":
             present = any(c.endswith("_rpps") for c in cols)
@@ -648,7 +734,8 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
           remplissage_de: list[list] | None = None, note_remplissage: str | None = None,
           lisez_moi: list[tuple[str, str]] | None = None, avertissement: str | None = None,
           libelles: dict[str, str] | None = None, commune_repli: bool = False, id_masque: bool = False,
-          profil: str | None = None, telephone_lisible: bool = False, tri_priorite: bool = False) -> Path:
+          profil: str | None = None, telephone_lisible: bool = False, tri_priorite: bool = False,
+          client: bool = False, indices: dict | None = None, ecartes: dict | None = None) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
     les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
     ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
@@ -658,14 +745,20 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     (``profil_fichier``, lot 1 bis) : ``colonnes`` dans l'ordre du profil, colonnes de suivi comprises (vides, listes
     déroulantes), ``libelles`` affichés dans les en-têtes, le Lisez-moi et le Guide, ``commune_repli``, ``id_masque``,
     ``telephone_lisible`` (« 03 80 12 34 56 » au lieu de « +33380123456 »), ``tri_priorite`` (priorité, puis distance,
-    puis apparition la plus récente ; sinon par département, code postal et commune)."""
+    puis apparition la plus récente ; sinon par département, code postal et commune).
+
+    ``client`` (v5.3, R4.6) : ``rows`` sort de ``livrer`` ; colonnes limitées à ``COLONNES_CLIENT``, feuille
+    « Indices par commune » (``indices``), obligations du client au Lisez-moi, « Changements » sans colonne interdite
+    ni événement à vérifier ; le classeur passe par ``conformite.controler`` (supprimé s'il est refusé)."""
     from .enrich.phones import national
     from .profil_fichier import CHOIX, SUIVI
     libelles = libelles or {}
     sources = sources_lines(pr, siret=siret)
     spec_version = spec_version or SPEC_VERSION
     zone_txt = zone_libelle or zone.libelle
-    cols = colonnes or COLUMNS
+    cols = colonnes or (COLONNES_CLIENT if client else COLUMNS)
+    if client and (interdites := [c for c in cols if c not in COLONNES_CLIENT and c not in SUIVI]):
+        raise conformite.LivraisonRefusee(f"colonnes jamais livrées à un client : {', '.join(interdites)}")
     pos = [COLUMNS.index(c) if c in COLUMNS else None for c in cols]        # suivi : vide
     if tri_priorite:
         rows = sorted(rows, key=_cle_priorite)
@@ -714,9 +807,13 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
              "remplir par vous ; elles sont vides à chaque livraison. Gardez vos notes et retrouvez une ligne d'une "
              "livraison à l'autre par la colonne id_structure" + (" (masquée : clic droit sur les en-têtes, « "
              "Afficher »)" if id_masque else "") + ".")] if any(c in SUIVI for c in cols) else []),
+        *([("Structures livrées", "sociétés d'exercice, centres de santé et cabinets de groupe rattachés à leur "
+             "société ; les cabinets individuels et les cabinets de groupe sans société retrouvée sont comptés dans "
+             "« Indices par commune »" + (" (" + " ; ".join(f"{k} : {v}" for k, v in ecartes.items()) + ")"
+                                         if ecartes else ""))] if client else []),
         *[(k, v.replace("au format international (E.164)", "au format national (« 03 80 12 34 56 »)")
-           if telephone_lisible else v) for k, v in definitions(cols, libelles)],
-        *CONFORMITE,
+           if telephone_lisible else v) for k, v in definitions(cols, libelles, client=client)],
+        *(_obligations() if client else CONFORMITE),
     ])
     ws = add_table_sheet(wb, "Cabinets", entetes, livrees,
                          widths={libelles.get(c, c): w for c, w in WIDTHS.items()},
@@ -725,11 +822,28 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         ws.column_dimensions[get_column_letter(cols.index("id_structure") + 1)].hidden = True
     if "evenement" in cols and stats.get("changements") is not None:      # D1 (v4.13) : une ligne par événement
         garder = {r[COLUMNS.index("id_structure")] for r in rows}
+        ch_cols = [c for c in COLONNES_CHANGEMENTS if not client or c not in conformite.COLONNES_INTERDITES]
+        ch_pos = [COLONNES_CHANGEMENTS.index(c) for c in ch_cols]
+        i_fiab = COLONNES_CHANGEMENTS.index("fiabilite")
         tels = [i for i, c in enumerate(COLONNES_CHANGEMENTS) if c in TELEPHONES] if telephone_lisible else []
-        changements = [[national(v) or v if i in tels else v for i, v in enumerate(c)] for c in stats["changements"]
-                       if c[COLONNES_CHANGEMENTS.index("id_structure")] in garder]
-        add_table_sheet(wb, "Changements", [libelles.get(c, c) for c in COLONNES_CHANGEMENTS], changements,
+        changements = []
+        for c in stats["changements"]:
+            if c[COLONNES_CHANGEMENTS.index("id_structure")] not in garder:
+                continue
+            if client and c[i_fiab] == categories.FIABILITES["a_verifier"][0]:
+                continue
+            v = [national(x) or x if i in tels else x for i, x in enumerate(c)]
+            if client:
+                from .signaux import ordre_de_grandeur
+
+                v[i_fiab] = FIABILITE_CLIENT.get(v[i_fiab], v[i_fiab])
+                i_nb = COLONNES_CHANGEMENTS.index("nb_praticiens")
+                v[i_nb] = ordre_de_grandeur(v[i_nb]) if isinstance(v[i_nb], int) else v[i_nb]
+            changements.append([v[k] for k in ch_pos])
+        add_table_sheet(wb, "Changements", [libelles.get(c, c) for c in ch_cols], changements,
                         widths={libelles.get(c, c): w for c, w in WIDTHS.items()})
+    if client:
+        _feuille_indices(wb, indices or {})
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     if "evenement" in cols:
         # renvois du Guide : seulement aux colonnes livrées (Cabinets, Changements)
@@ -737,21 +851,50 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         categories.ajouter_guide(wb, categories.guide({c: libelles.get(c, c) for c in livrees}))
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")
+    if client:
+        try:
+            conformite.controler(conformite.textes_xlsx(out / f"{name}.xlsx"), colonnes=cols, quoi=name)
+        except conformite.LivraisonRefusee:
+            for ext in (".xlsx", ".csv"):
+                (out / f"{name}{ext}").unlink(missing_ok=True)
+            raise
     return out / f"{name}.xlsx"
+
+
+def _obligations() -> list[tuple[str, str]]:
+    from .export_signaux import OBLIGATIONS
+
+    return [("Finalité", "Prospection professionnelle des structures dentaires pour une offre en rapport avec leur "
+                         "activité (prothèse dentaire). Toute autre finalité est exclue."), *OBLIGATIONS,
+            ("Anti-cadeaux", "Aucun avantage ni cadeau ne doit être proposé au praticien (art. L1453-3 et suivants du "
+                             "code de la santé publique).")]
+
+
+def _feuille_indices(wb, indices: dict) -> None:
+    from .export_signaux import NIVEAUX
+
+    lignes = [[mois, NIVEAUX[c.niveau], c.nom, c.nombre if c.nombre is not None else c.libelle]
+              for mois, cases in indices.items() for c in cases]
+    add_table_sheet(wb, "Indices par commune", ["Mois", "Niveau", "Territoire",
+                                                "Installations, reprises et nouveaux lieux"],
+                    lignes or [["Aucun indice dans cette zone et cette période.", None, None, None]],
+                    widths={"Territoire": 40, "Installations, reprises et nouveaux lieux": 22})
 
 
 def build(zone: Zone, *, periode: tuple[date, date] | None = None, commande: str | None = None,
           opposition: Path | None = None, network: bool = True, siret: bool = True,
           pr: Perimetre | None = None, out_dir: Path | None = None, apercu: bool = False) -> tuple[Path, dict]:
-    """Fichier d'une zone. v5.3 (R1.1) : suspendu jusqu'à R4 ; ``apercu`` écrit la version de vérification
+    """Fichier d'une zone, au contenu client de la v5.3 (``livrer``, R4.6). La livraison reste suspendue jusqu'au
+    journal de livraison ligne par ligne (R4.7) ; ``apercu`` écrit la version de vérification
     (``data/out/apercu-fichier/``, préfixe ``APERCU-``, « NE PAS ENVOYER »)."""
-    from . import conformite
-
     if not apercu:
-        conformite.suspendre("le fichier client", conformite.SUSPENDU_R4)
+        conformite.suspendre("le fichier client", conformite.SUSPENDU_R47)
     pr, rows, stats = compute(zone, periode=periode, opposition=opposition, network=network, siret=siret, pr=pr)
+    rows, indices, ecartes = livrer(pr, rows, periode=periode)
+    stats = {**stats, "structures": len(rows), "sites": len({r[COLUMNS.index("groupe_id")] for r in rows})}
     out = out_dir or DATA_DIR / "out" / "apercu-fichier" / (commande or zone.slug) / pr.snapshot
     write(out, f"APERCU-cabinets-dentaires-{zone.slug}", rows, pr=pr, zone=zone, stats=stats, periode=periode,
-          commande=commande, siret=siret, avertissement=conformite.APERCU)
+          commande=commande, siret=siret, avertissement=conformite.APERCU, client=True, indices=indices,
+          ecartes=ecartes)
     log.info("Fichier : %d structures, %d sites distincts -> %s", stats["structures"], stats["sites"], out)
     return out, stats

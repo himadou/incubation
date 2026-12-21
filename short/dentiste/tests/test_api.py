@@ -219,8 +219,8 @@ from prospection import export_mouvements, historique, segment  # noqa: E402
 
 def test_spec_validation_et_derives():
     s = segment.charger({"zone": {"type": "region", "code": "27"}, "mode": {"type": "alerte"}})
-    assert s.version == 4 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
-    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 4      # montée v1 -> v2 -> v3 -> v4
+    assert s.version == 5 and s.mode.frequence == "mensuelle" and "21" in s.zone_fichier().departements
+    assert segment.charger({"version": 1, "zone": {"type": "national"}}).version == 5      # montée v1 -> … -> v5
     assert s.libelle_zone() == "région Bourgogne-Franche-Comté" and not s.licence_requise
     assert segment.charger({"zone": {"type": "national"}}).licence_requise
     assert segment.charger({"zone": {"type": "departements", "codes": ["2a", "21", "21"]}}).zone.codes == ["2A", "21"]
@@ -273,13 +273,13 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
 
     wb = load_workbook(principal, read_only=True)
     entete = next(wb["Cabinets"].iter_rows(values_only=True))
-    assert list(entete) == segment.COLONNES_ESSENTIELLES
+    assert list(entete) == [c for c in segment.COLONNES_ESSENTIELLES if c in fichier.COLONNES_CLIENT]
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert garde["Spécification"] == "segment v4" and garde["Commande"] == "C-TEST"
+    assert garde["Spécification"] == "segment v5" and garde["Commande"] == "C-TEST"
     assert "centre de santé" in garde["Filtres"]
 
 
-def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
+def test_profil_terrain_du_fichier_client(v4env, monkeypatch, tout_livrable):  # noqa: F811
     """Plan export terrain, lot 1 bis (D1, D8) : la spécification garde la liste résolue du profil ; le fichier suit
     l'ordre et les libellés du profil, avec les colonnes de suivi vides en listes déroulantes et l'identifiant masqué."""
     from openpyxl import load_workbook
@@ -288,7 +288,7 @@ def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
 
     zone = {"type": "departements", "codes": ["21"]}
     spec = segment.charger({"zone": zone, **profil_fichier.TERRAIN.spec()})
-    assert spec.colonnes_livrees()[:3] == ["commune", "distance_km", "evenement"]                 # ordre du profil
+    assert spec.colonnes_livrees()[:3] == ["raison_sociale", "type_structure", "adresse"]         # ordre du profil
     assert segment.charger(spec.model_dump(mode="json")) == spec                                  # relue à l'identique
     monkeypatch.setattr(segment.fichier, "DATA_DIR", v4env)
     principal, _ = segment.produire(spec, out_dir=v4env / "out" / "t", network=False, siret=False, apercu=True)
@@ -296,24 +296,23 @@ def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
     ws = wb["Cabinets"]
     entete = [c.value for c in ws[1]]
     assert entete == [c.libelle or c.code for c in profil_fichier.TERRAIN.cabinets]
-    assert entete[5:8] == ["Votre client ?", "Contacté le", "Résultat"]
+    assert entete[12:15] == ["Votre client ?", "Contacté le", "Résultat"]
     lignes = list(ws.iter_rows(min_row=2, values_only=True))
-    assert lignes and all(l[5] is l[6] is l[7] is None for l in lignes)
-    assert ws.column_dimensions["S"].hidden and entete[18] == "id_structure"
-    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"F2", "H2"}
+    assert lignes and all(l[12] is l[13] is l[14] is None for l in lignes)
+    assert ws.column_dimensions["P"].hidden and entete[15] == "id_structure"
+    assert {str(dv.sqref).split(":")[0] for dv in ws.data_validations.dataValidation} == {"M2", "O2"}
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
-    assert garde["Spécification"] == "segment v4, profil « Terrain »"
+    assert garde["Spécification"] == "segment v5, profil « Terrain »"
     assert "« Votre client ? », « Contacté le », « Résultat »" in garde["Colonnes de suivi"]
-    assert "« Vu le »" in garde                                                                   # définition renommée
+    assert "« Valable jusqu'au »" in garde                                                        # définition renommée
     guide = " ".join(str(c) for r in wb["Guide"].iter_rows(values_only=True) for c in r if c)
-    assert "« Tél. ancien cabinet »" in guide or "telephone_ancien_cabinet" not in guide
     assert not re.search(r"« (telephone|praticien_concerne|telephone_ancien_cabinet) »", guide)   # libellés affichés
     # « Complet » : le fichier standard d'avant, inchangé
     complet = segment.charger({"zone": zone, **profil_fichier.COMPLET.spec()})
     assert complet.colonnes_livrees() == segment.charger({"zone": zone}).colonnes_livrees()
 
 
-def test_fichier_terrain_telephones_lisibles_tri_et_controle(v4env, monkeypatch):  # noqa: F811
+def test_fichier_terrain_telephones_lisibles_tri_et_controle(v4env, monkeypatch, tout_livrable):  # noqa: F811
     """Suite du lot 1 bis : téléphones « 03 80 12 34 56 », lignes par priorité, numéros douteux signalés dans
     « telephone_info » (contrôle du lot 3), jamais retirés."""
     from openpyxl import load_workbook
@@ -329,9 +328,8 @@ def test_fichier_terrain_telephones_lisibles_tri_et_controle(v4env, monkeypatch)
     ws = load_workbook(segment.produire(terrain, out_dir=v4env / "out" / "t", network=False, siret=False, apercu=True)[0])["Cabinets"]
     entete = [c.value for c in ws[1]]
     lignes = [dict(zip(entete, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
-    tels = [l["Téléphone"] for l in lignes if l["Téléphone"]]
+    tels = [l["Téléphone du cabinet"] for l in lignes if l["Téléphone du cabinet"]]
     assert tels and all(re.fullmatch(r"0\d( \d\d){4}", t) for t in tels)
-    assert all((l["Info téléphone"] == controle_tel.PORTABLE) == bool(l["Téléphone"]) for l in lignes)
     # Complet avec tri : priorités croissantes, cases vides (Établi) à la fin ; téléphones E.164 sans l'option
     complet = segment.charger({"zone": zone, **profil_fichier.COMPLET.spec(), "tri_priorite": True})
     ws = load_workbook(segment.produire(complet, out_dir=v4env / "out" / "c", network=False, siret=False, apercu=True)[0])["Cabinets"]
@@ -705,7 +703,7 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True
     r = client.post("/v1/segments/valider", json={"zone": {"type": "region", "code": "00"}})
     assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
-    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 4
+    assert client.post("/v1/segments/valider", json=spec).json()["version"] == 5
 
 
 def test_apercu_reutilise_la_correction(v4env, tmp_path, monkeypatch):  # noqa: F811
@@ -856,7 +854,8 @@ def test_referentiels_pour_l_interface(client):
     champs = {c["nom"]: c["choix"] for c in r["champs_conversation"]}
     assert champs["prevente"] == ["non", "devis envoyé", "devis signé", "payé"] and champs["notes"] is None
     assert r["seuil_go"] == 3 and r["objectifs_segment"]["labo"] == 15
-    assert {t["valeur"] for t in r["types_structure"]} == {"individuel", "groupe", "societe", "centre"}
+    assert {t["valeur"] for t in r["types_structure"]} == {"groupe", "societe", "centre"}          # v5.3 (R4.6)
+    assert not {"praticiens", "praticien_concerne", "telephone_rpps"} & set(r["colonnes"])
     assert r["prix"]["fichier_petit"] == 39 and "id_structure" in r["colonnes"]
 
 

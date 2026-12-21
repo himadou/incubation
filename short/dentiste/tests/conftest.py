@@ -61,3 +61,17 @@ def portrait_sans_perimetre_reel(monkeypatch):
     from prospection import portrait
     monkeypatch.setattr(portrait, "_telephone", lambda *a, **k: {
         "sites": portrait.case(10), "avec_telephone": portrait.case(8), "pct": 80.0})
+
+
+class _ToutLivrable(dict):
+    def get(self, cle, defaut=None):
+        return "livrable"
+
+
+@pytest.fixture
+def tout_livrable(monkeypatch):
+    """Fichier client (v5.3, R4.6) : toutes les structures du jeu de test livrables, pour tester ce que le fichier
+    livre d'une structure (sinon les cabinets individuels partent en indice par commune)."""
+    from prospection import signaux
+
+    monkeypatch.setattr(signaux, "natures", lambda: _ToutLivrable())

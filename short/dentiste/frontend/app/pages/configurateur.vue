@@ -47,7 +47,7 @@ const spec = computed(() => {
   if (avecSiret.value) filtres.avec_siret = true
   if (seulementChangements.value) filtres.seulement_changements = true
   return {
-    version: 4,
+    version: 5,
     zone,
     ...(avecPeriode.value && du.value && au.value ? { periode: { type: 'apparus_entre', du: du.value, au: au.value } } : {}),
     filtres,
@@ -244,6 +244,7 @@ async function commander() {
               <p class="text-sm text-muted">{{ apercu.zone }}</p>
               <p class="text-3xl font-semibold">{{ apercu.sites.toLocaleString('fr-FR') }} <span class="text-base font-normal">sites distincts</span></p>
               <p class="text-xs text-muted">{{ apercu.structures }} structures · {{ apercu.nouveaux }} nouveaux · extraction du {{ dateFr(apercu.extraction) }}</p>
+              <p v-if="apercu.en_indice" class="text-xs text-muted">{{ apercu.en_indice }} cabinets individuels ou de groupe sans société : comptés seulement dans « Indices par commune ».</p>
             </div>
             <div class="rounded-md bg-elevated p-3">
               <template v-if="apercu.licence_requise">

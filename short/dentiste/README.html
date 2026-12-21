@@ -511,11 +511,26 @@ lawyer). No name or RPPS number from the registry is ever written (D6).
 <td>File for a zone</td>
 <td><code>uv run prospection fichier --depts 21 --apercu</code> or
 <code>--rayon 21000:40 --apercu</code></td>
-<td>Suspended since dossier v5.3 until R4 (exit code 2 without
+<td>Since dossier v5.3 (R4.6) the content is the client one:
+<strong>deliverable structures only</strong> (practice companies, health
+centres, group practices attached to their company; individual practices
+and group practices without a company go to the « Indices par commune »
+sheet), detached structures removed, columns limited to
+<code>fichier.COLONNES_CLIENT</code> (no practitioner name, no RPPS
+number, no raw RPPS phone, practitioner count as an order of magnitude),
+reliability « lu au registre » / « à confirmer » (« à vérifier » events
+shown as « Établi »), status « nouvelle adresse de la structure », the
+client’s obligations in Lisez-moi; every workbook passes
+<code>conformite.controler</code>. Delivery stays suspended until the
+line-by-line delivery log (R4.7; exit code 2 without
 <code>--apercu</code>). <code>--apercu</code>:
 <code>data/out/apercu-fichier/&lt;commande or zone&gt;/&lt;extract date&gt;/</code>:
-CSV + XLSX prefixed <code>APERCU-</code> (sheets Lisez-moi with « NE PAS
-ENVOYER », Cabinets, Remplissage)</td>
+CSV + XLSX prefixed <code>APERCU-</code> (sheets Guide, Lisez-moi with «
+NE PAS ENVOYER », Cabinets, Changements, Indices par commune,
+Remplissage). Segment spec v5 (<code>segment.SpecV5</code>: no
+individual-practice or detached filter, client columns only; older specs
+lose those silently); the Configurator preview counts the deliverable
+structures and <code>en_indice</code></td>
 </tr>
 <tr class="even">
 <td>Extract previews (checking, never sent)</td>

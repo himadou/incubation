@@ -921,6 +921,12 @@ export interface components {
             sites: number;
             /** Nouveaux */
             nouveaux: number;
+            /**
+             * En Indice
+             * @description structures de la zone comptées seulement dans « Indices par commune » (cabinets individuels, cabinets de groupe sans société retrouvée)
+             * @default 0
+             */
+            en_indice: number;
             /** Retirees Opposition */
             retirees_opposition: number;
             /** Retirees Filtres */
@@ -1847,17 +1853,17 @@ export interface components {
             /** Fichier */
             fichier: string;
         };
-        /** FiltresV2 */
-        FiltresV2: {
+        /** FiltresV5 */
+        FiltresV5: {
             /** Types Structure */
-            types_structure?: ("individuel" | "groupe" | "societe" | "centre")[] | null;
+            types_structure?: ("groupe" | "societe" | "centre")[] | null;
             /**
              * Taille Min
              * @description nombre minimal de praticiens de la structure
              */
             taille_min?: number | null;
             /** Statuts */
-            statuts?: ("nouveau" | "demenage" | "existant" | "detachee")[] | null;
+            statuts?: ("nouveau" | "demenage" | "existant")[] | null;
             /** Avec Telephone */
             avec_telephone?: boolean | null;
             /**
@@ -3189,20 +3195,20 @@ export interface components {
             fenetre_jours?: number | null;
         };
         /**
-         * SpecV4
-         * @description v4 (plan export terrain, suite du lot 1 bis) : options ``telephone_lisible`` et ``tri_priorite`` du profil.
+         * SpecV5
+         * @description v5 (v5.3, R4.6) : périmètre livrable seulement ; colonnes limitées à ``fichier.COLONNES_CLIENT``.
          */
-        SpecV4: {
+        SpecV5: {
             /**
              * Version
-             * @default 4
+             * @default 5
              * @constant
              */
-            version: 4;
+            version: 5;
             /** Zone */
             zone: components["schemas"]["ZoneDepartements"] | components["schemas"]["ZoneRegion"] | components["schemas"]["ZoneRayon"] | components["schemas"]["ZoneNationale"];
             periode?: components["schemas"]["Periode"] | null;
-            filtres?: components["schemas"]["FiltresV2"];
+            filtres?: components["schemas"]["FiltresV5"];
             /**
              * Colonnes
              * @default standard
@@ -4309,7 +4315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpecV4"];
+                    "application/json": components["schemas"]["SpecV5"];
                 };
             };
             /** @description Validation Error */

@@ -505,6 +505,7 @@ class Apercu(BaseModel):
     structures: int
     sites: int
     nouveaux: int
+    en_indice: int = Field(0, description="structures de la zone comptées seulement dans « Indices par commune » (cabinets individuels, cabinets de groupe sans société retrouvée)")
     retirees_opposition: int
     retirees_filtres: int
     contacts: dict[str, Remplissage]

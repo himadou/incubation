@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 from test_pipeline import COMMUNES, act, write_snapshot
 
-from prospection import categories, completer, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, segment, vente
+from prospection import categories, completer, conformite, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, segment, vente
 from prospection.dedup import group_sites, propagate_contacts
 from prospection.enrich import ameli as ameli_enrich
 from prospection.enrich import email, manuel, phones, siret
@@ -318,7 +318,7 @@ def test_emails_du_rpps_jamais_lus(v4env):
                                           "colonnes": ["telephone", "email"]}).colonnes == ["telephone"]
 
 
-def test_mobile_jamais_livre(v4env):
+def test_mobile_jamais_livre(v4env, tout_livrable):
     """v5.3 (R1.4, D5) : le numéro RPPS de S1 est un mobile ; ni lui ni sa propagation (S1B) ne sont livrés."""
     import shutil
 
@@ -343,7 +343,7 @@ def test_mobile_jamais_livre(v4env):
     assert "06 12" not in str(rows["S1"]) and "+3361" not in str(rows["S1"])
 
 
-def test_opposition_par_rpps_en_clair_et_par_numero(v4env):
+def test_opposition_par_rpps_en_clair_et_par_numero(v4env, tout_livrable):
     """v5.3 (R1.8) : une liste au numéro RPPS en clair (liste d'un client) retire ses structures, comparée par
     pseudonyme ; un numéro de téléphone opposé est retiré seul, la structure reste (D5)."""
     (v4env / "opposition.csv").write_text("rpps;telephone\nD;\n;03 80 00 00 01\n", encoding="utf-8")
@@ -353,11 +353,11 @@ def test_opposition_par_rpps_en_clair_et_par_numero(v4env):
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
     assert "S2B" not in rows                                       # praticien D : structure retirée
     assert rows["S1"]["telephone"] is None and rows["S1"]["telephone_info"] == fichier.TELEPHONE_OPPOSE
-    assert rows["S1"]["telephone_rpps"] is None and rows["S1"]["a_telephone"] == "non"
+    assert "telephone_rpps" not in rows["S1"] and rows["S1"]["a_telephone"] == "non"     # numéro brut jamais livré
     assert rows["S1B"]["telephone"] is None                        # même numéro propagé : retiré aussi
 
 
-def test_diffusion_partielle_sirene_exclue(v4env, monkeypatch):
+def test_diffusion_partielle_sirene_exclue(v4env, monkeypatch, tout_livrable):
     """v5.3 (R1.3) : S1 (SIRET au RPPS) est une unité en diffusion partielle dans Sirene : exclue, comptée ; la
     structure n'est pas seulement privée de son SIRET."""
     from prospection import diffusion
@@ -372,40 +372,39 @@ def test_diffusion_partielle_sirene_exclue(v4env, monkeypatch):
         "11111111100011": diffusion.MOTIF_PARTIELLE, "22222222200010": diffusion.MOTIF_OPPOSITION}
     out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
     ws = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
-    ids = {r[0] for r in ws["Cabinets"].iter_rows(min_row=2, values_only=True,
-                                                   min_col=fichier.COLUMNS.index("id_structure") + 1,
-                                                   max_col=fichier.COLUMNS.index("id_structure") + 1)}
+    k = [c.value for c in ws["Cabinets"][1]].index("id_structure")
+    ids = {r[k] for r in ws["Cabinets"].iter_rows(min_row=2, values_only=True)}
     assert "S1" not in ids and "S2B" in ids
     assert stats["retirees_diffusion"] == 1 and stats["diffusion_non_verifiee"] >= 1
     garde = {r[0]: r[1] for r in ws["Lisez-moi"].iter_rows(values_only=True)}
     assert garde["Diffusion Sirene"].startswith("1 structure(s) retirée(s)")
 
 
-def test_fichier_end_to_end(v4env):
+def test_fichier_end_to_end(v4env, tout_livrable):
     opp_file = v4env / "opposition.csv"
     opp_file.write_text("rpps;id_structure;siret\n;S2;\n", encoding="utf-8")
     out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
     csv_text = (out / "APERCU-cabinets-dentaires-dept-21.csv").read_text(encoding="utf-8-sig")
     assert "Source : RPPS" in csv_text
     wb = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
-    assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Changements", "Remplissage"]   # D1 (v4.13)
-    assert [c.value for c in wb["Changements"][1]] == fichier.COLONNES_CHANGEMENTS
+    assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Changements", "Indices par commune", "Remplissage"]
+    assert [c.value for c in wb["Changements"][1]] == [c for c in fichier.COLONNES_CHANGEMENTS if c not in conformite.COLONNES_INTERDITES]
     ws = wb["Cabinets"]
     hdr = [c.value for c in ws[1]]
-    assert hdr == fichier.COLUMNS
+    assert hdr == fichier.COLONNES_CLIENT                                   # v5.3 (R4.6)
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
     # catégorie pour un labo : sans historique publié, d'après le statut (nouveau = Installation)
     guide = [l[0] for l in wb["Guide"].iter_rows(min_row=2, values_only=True)]
     assert guide == [c.libelle for c in categories.CATEGORIES if c.dans_fichier for _ in c.sous_types] + ["Établi"]
     for r in rows.values():
-        attendu = {"nouveau": "Installation", "déménagé": "Nouveau lieu"}.get(r["statut"], "Établi")
+        attendu = {"nouveau": "Installation", "nouvelle adresse de la structure": "Nouveau lieu"}.get(r["statut"], "Établi")
         assert r["evenement"] == attendu and r["que_faire"]
     assert any(r["evenement"] == "Installation" for r in rows.values())
     assert "S2" not in rows and stats["retirees_opposition"] == 1        # opposition appliquée
     assert "S8" not in rows                                              # hors zone
     assert rows["S1B"]["telephone"] == "+33380000001"
     assert rows["S1B"]["source_telephone"].startswith("RPPS – même site")
-    assert rows["S1B"]["telephone_rpps"] is None                          # colonne d'origine intacte
+    assert "telephone_rpps" not in rows["S1B"]                            # numéro brut jamais livré
     assert rows["S5"]["telephone"] == "+33380999999" and rows["S5"]["source_telephone"].startswith("FINESS")
     assert rows["S5"]["source_telephone"].startswith("FINESS – structures du 20/11/2026")   # EGE fermée ignorée
     assert rows["S5"]["gestionnaire"] == "MUTUELLE TEST"
@@ -987,7 +986,7 @@ def test_categorie_par_structure_la_plus_prioritaire(monkeypatch):
     assert "D" in fichier.categories_structures(pr, (date(2026, 7, 1), date(2026, 12, 1)))
 
 
-def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch):
+def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch, tout_livrable):
     """v4.13 (K4) : la structure porte le détail de son événement retenu (sous-type, praticien concerné, ancien
     cabinet et son téléphone livré, fiabilité, date de validité) ; la feuille « Changements » a une ligne par
     événement valide de la zone, par priorité puis date ; hors zone et périmés exclus. Jamais de numéro RPPS."""
@@ -1014,14 +1013,36 @@ def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch):
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in wb["Cabinets"].iter_rows(min_row=2, values_only=True)}
     s = rows["S2B"]
     assert (s["evenement"], s["sous_type"], s["priorite"]) == ("Installation", "Nouvelle adresse", 1)
-    assert s["praticien_concerne"] == "ANNE TEST" and s["id_evenement"] == "abc" and s["fiabilite"] == "probable"
-    assert s["ancien_cabinet"] == "CABINET UN, 1 rue a, 21000"
-    assert s["telephone_ancien_cabinet"] == rows["S1"]["telephone"] == "+33380000001"   # téléphone livré, pas RPPS
-    assert s["valide_jusqu_au"] == "2027-05-24" and s["contexte_exercice"]
+    assert s["id_evenement"] == "abc" and s["fiabilite"] == "à confirmer"             # v5.3 : vocabulaire D2
+    assert not {"praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet", "contexte_exercice"} & set(s)
+    assert "ANNE TEST" not in str(list(wb["Cabinets"].iter_rows(values_only=True)))
+    assert s["valide_jusqu_au"] == "2027-05-24"
     assert rows["S4"]["valide_jusqu_au"] is None                  # événement périmé : classement d'après le statut
     ch = list(wb["Changements"].iter_rows(values_only=True))
-    assert ch[0] == tuple(fichier.COLONNES_CHANGEMENTS)
+    assert ch[0] == tuple(c for c in fichier.COLONNES_CHANGEMENTS if c not in conformite.COLONNES_INTERDITES)
     assert [(r[ch[0].index("id_structure")], r[ch[0].index("sous_type")]) for r in ch[1:]] == [
         ("S2B", "Nouvelle adresse"), ("S1", "Déménagement")]
     assert ch[1][ch[0].index("telephone")] == s["telephone"]
     assert not any("rpps" in c for c in fichier.COLONNES_CHANGEMENTS)
+
+
+def test_fichier_client_conforme_et_indices(v4env, monkeypatch):
+    """v5.3 (R4.6) : le fichier ne livre que les structures livrables (les autres vont en indice par commune), sans
+    colonne interdite, au vocabulaire livré ; sa livraison reste suspendue jusqu'au journal ligne par ligne (R4.7)."""
+    from prospection import signaux
+
+    monkeypatch.setattr(signaux, "natures", lambda: {"S5": "livrable", "S2B": "livrable"})
+    out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    path = out / "APERCU-cabinets-dentaires-dept-21.xlsx"
+    wb = load_workbook(path)
+    ws = wb["Cabinets"]
+    hdr = [c.value for c in ws[1]]
+    ids = {r[hdr.index("id_structure")] for r in ws.iter_rows(min_row=2, values_only=True)}
+    types = {r[hdr.index("type_structure")] for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert ids <= {"S5", "S2B"} or "cabinet individuel" not in types
+    assert "Indices par commune" in wb.sheetnames
+    assert conformite.problemes(conformite.textes_xlsx(path), colonnes=hdr) == []
+    garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
+    assert "en indice par commune" in garde["Structures livrées"] and "72 heures" in garde["Opposition"]
+    with pytest.raises(conformite.SortieSuspendue):
+        fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out")

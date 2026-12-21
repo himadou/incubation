@@ -1939,7 +1939,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpecV4"
+                  "$ref": "#/components/schemas/SpecV5"
                 }
               }
             }
@@ -4561,6 +4561,12 @@
             "type": "integer",
             "title": "Nouveaux"
           },
+          "en_indice": {
+            "type": "integer",
+            "title": "En Indice",
+            "description": "structures de la zone comptées seulement dans « Indices par commune » (cabinets individuels, cabinets de groupe sans société retrouvée)",
+            "default": 0
+          },
           "retirees_opposition": {
             "type": "integer",
             "title": "Retirees Opposition"
@@ -7129,7 +7135,7 @@
         ],
         "title": "Fichier"
       },
-      "FiltresV2": {
+      "FiltresV5": {
         "properties": {
           "types_structure": {
             "anyOf": [
@@ -7137,7 +7143,6 @@
                 "items": {
                   "type": "string",
                   "enum": [
-                    "individuel",
                     "groupe",
                     "societe",
                     "centre"
@@ -7172,8 +7177,7 @@
                   "enum": [
                     "nouveau",
                     "demenage",
-                    "existant",
-                    "detachee"
+                    "existant"
                   ]
                 },
                 "type": "array"
@@ -7276,7 +7280,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "FiltresV2"
+        "title": "FiltresV5"
       },
       "HTTPValidationError": {
         "properties": {
@@ -10698,13 +10702,13 @@
         "title": "SousTypeLabo",
         "description": "Sous-type d'une catégorie (v4.13) : sa priorité est celle des événements qu'il classe."
       },
-      "SpecV4": {
+      "SpecV5": {
         "properties": {
           "version": {
             "type": "integer",
-            "const": 4,
+            "const": 5,
             "title": "Version",
-            "default": 4
+            "default": 5
           },
           "zone": {
             "oneOf": [
@@ -10743,7 +10747,7 @@
             ]
           },
           "filtres": {
-            "$ref": "#/components/schemas/FiltresV2"
+            "$ref": "#/components/schemas/FiltresV5"
           },
           "colonnes": {
             "anyOf": [
@@ -10821,8 +10825,8 @@
         "required": [
           "zone"
         ],
-        "title": "SpecV4",
-        "description": "v4 (plan export terrain, suite du lot 1 bis) : options ``telephone_lisible`` et ``tri_priorite`` du profil."
+        "title": "SpecV5",
+        "description": "v5 (v5.3, R4.6) : périmètre livrable seulement ; colonnes limitées à ``fichier.COLONNES_CLIENT``."
       },
       "StatsLabos": {
         "properties": {

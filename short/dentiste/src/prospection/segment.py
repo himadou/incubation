@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from . import categories, conservation, fichier, profil_fichier
 from .geo import DEPARTEMENTS_LOCATIF, REGIONS
 
-VERSION = 4
+VERSION = 5
 TYPES_STRUCTURE = {
     "individuel": "cabinet individuel",
     "groupe": "cabinet de groupe",
@@ -260,11 +260,52 @@ class SpecV4(SpecV3):
     tri_priorite: bool = False
 
 
-Spec = SpecV4
+# v5 (v5.3, R4.6) : le fichier ne livre plus que les structures livrables (D14) ; plus de cabinets individuels ni de
+# structures détachées à filtrer, plus de colonne interdite
+TYPES_STRUCTURE_V5 = ("groupe", "societe", "centre")
+STATUTS_V5 = ("nouveau", "demenage", "existant")
+
+
+class FiltresV5(FiltresV2):
+    types_structure: list[Literal[TYPES_STRUCTURE_V5]] | None = None
+    statuts: list[Literal[STATUTS_V5]] | None = None
+
+
+class SpecV5(SpecV4):
+    """v5 (v5.3, R4.6) : périmètre livrable seulement ; colonnes limitées à ``fichier.COLONNES_CLIENT``."""
+    version: Literal[5] = 5
+    filtres: FiltresV5 = Field(default_factory=FiltresV5)
+
+    def colonnes_livrees(self) -> list[str]:
+        if self.colonnes == "standard":
+            return list(fichier.COLONNES_CLIENT)
+        if self.colonnes == "essentielles":
+            return [c for c in COLONNES_ESSENTIELLES if c in fichier.COLONNES_CLIENT]
+        return super().colonnes_livrees()
+
+
+def _vers_v5(d: dict) -> dict:
+    """v4 -> v5 : colonnes interdites, cabinets individuels et structures détachées retirés en silence (une commande
+    ancienne reste relisible ; une liste vide redevient « tout »)."""
+    d = {**d, "version": 5}
+    if isinstance(d.get("colonnes"), list):
+        d["colonnes"] = [c for c in d["colonnes"] if c in profil_fichier.CONNUES] or "standard"
+    d["libelles"] = {k: v for k, v in (d.get("libelles") or {}).items() if k in profil_fichier.CONNUES}
+    if not isinstance(d.get("colonnes"), list):
+        d["libelles"], d["profil"] = {}, d.get("profil")
+    f = dict(d.get("filtres") or {})
+    for cle, gardes in (("types_structure", TYPES_STRUCTURE_V5), ("statuts", STATUTS_V5)):
+        if f.get(cle):
+            f[cle] = [x for x in f[cle] if x in gardes] or None
+    d["filtres"] = f
+    return d
+
+
+Spec = SpecV5
 # version n -> fonction qui rend la version n+1 ; v1 -> v2 : mêmes champs, nouveaux filtres absents (tout garder) ;
 # v2 -> v3 : pas de profil (colonnes et libellés d'avant) ; v3 -> v4 : téléphones E.164, ordre du fichier standard
 MONTEES: dict[int, Callable[[dict], dict]] = {1: lambda d: {**d, "version": 2}, 2: lambda d: {**d, "version": 3},
-                                              3: lambda d: {**d, "version": 4}}
+                                              3: lambda d: {**d, "version": 4}, 4: _vers_v5}
 
 
 def charger(data: dict[str, Any] | Spec) -> Spec:
@@ -375,9 +416,12 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
     from . import DATA_DIR, conformite
 
     if not apercu:
-        conformite.suspendre("le fichier client", conformite.SUSPENDU_R4)
+        conformite.suspendre("le fichier client", conformite.SUSPENDU_R47)
     zone = spec.zone_fichier()
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
+    rows, indices, ecartes = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode
+                                            else None)
+    stats = {**stats, "structures": len(rows), "sites": len({r[fichier.COLUMNS.index("groupe_id")] for r in rows})}
     slug = {"region": f"region-{getattr(spec.zone, 'code', '')}", "national": "national"}.get(spec.zone.type, zone.slug)
     out = out_dir or DATA_DIR / "out" / "apercu-fichier" / (commande or slug) / pr.snapshot
     xlsx = fichier.write(out, f"APERCU-cabinets-dentaires-{slug}", rows, pr=pr, zone=zone, stats=stats,
@@ -387,7 +431,7 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
                          zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None,
                          libelles=spec.libelles, commune_repli=spec.commune_repli, id_masque=spec.id_masque,
                          profil=spec.profil, telephone_lisible=spec.telephone_lisible,
-                         tri_priorite=spec.tri_priorite)
+                         tri_priorite=spec.tri_priorite, client=True, indices=indices, ecartes=ecartes)
     principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
     ids = [r[fichier.COLUMNS.index("id_structure")] for r in rows]
     return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out), "ids": ids}
@@ -420,6 +464,10 @@ def apercu(spec: Spec, *, pr=None, opposition=None) -> dict:
 
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=False, siret=True, memoriser=True)
     idx = {c: i for i, c in enumerate(COLUMNS)}
+    # v5.3 (R4.6) : ce que le fichier livrerait (structures livrables), sans calculer les indices
+    rows, _, ecartes = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode else None,
+                                      avec_indices=False)
+    stats = {**stats, "structures": len(rows), "sites": len({r[idx["groupe_id"]] for r in rows})}
     contacts: dict[str, dict] = {}
     for champ, source, n, _pct, n_sites, pct_sites in remplissage(rows):
         c = contacts.setdefault(champ, {"sites": 0, "pct_sites": 0.0, "par_source": []})
@@ -434,6 +482,7 @@ def apercu(spec: Spec, *, pr=None, opposition=None) -> dict:
         "structures": stats["structures"],
         "sites": stats["sites"],
         "nouveaux": len({r[idx["groupe_id"]] for r in rows if r[idx["statut"]] == "nouveau"}),
+        "en_indice": ecartes.get("en indice par commune", 0),
         "retirees_opposition": stats["retirees_opposition"],
         "retirees_filtres": stats["retirees_filtres"],
         "contacts": contacts,

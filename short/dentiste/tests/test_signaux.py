@@ -166,9 +166,14 @@ def test_profil_enregistre_perd_ses_colonnes_interdites(tmp_path):
     from prospection import profil_fichier, profils, store
 
     con = store.connect(tmp_path / "app.sqlite")
+    with pytest.raises(ValueError, match="inconnue"):                # un nouveau profil ne peut plus la citer
+        profil_fichier.ProfilFichier(nom="X", cabinets=[profil_fichier.ColonneProfil(code="praticien_concerne")])
+    # profil enregistré avant la v5.3 (écrit directement en base)
     p = profil_fichier.ProfilFichier(nom="Ancien", cabinets=[profil_fichier.ColonneProfil(code=c) for c in
-                                                             ("id_structure", "praticien_concerne", "telephone")])
+                                                             ("id_structure", "telephone")])
     profils.enregistrer(con, p, export="fichier")
+    con.execute("UPDATE profil_export SET definition = json_insert(definition, '$.cabinets[#]', "
+                "json('{\"code\": \"praticien_concerne\"}'))")
     relu = profils.trouver(con, "Ancien", export="fichier")
     assert [c.code for c in relu.cabinets] == ["id_structure", "telephone"]
     assert "praticien_concerne" in relu.avertissements[0]

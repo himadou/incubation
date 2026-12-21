@@ -383,6 +383,17 @@ d'exercice unipersonnelle porte souvent le nom de son praticien (« SELARL DU DO
 dénomination est livrée telle que publiée, comme le prévoit le document, mais elle désigne alors une personne : à
 poser à l'avocat avec le lot RJ.
 
+**R4.6 fait le 21/12/2026** (`fichier.livrer`, `fichier.COLONNES_CLIENT`, `write(client=True)`, `segment.SpecV5`,
+profils du fichier et Configurateur). Choix : les lignes de `fichier.compute` ne changent pas (le portrait, la
+sous-traitance et les mesures les lisent) ; la livraison client les filtre et les projette. Retirés aussi du fichier
+client : le téléphone brut du RPPS (il peut être un mobile), `nb_decideurs` et `nb_salaries` (petits comptes de
+personnes) ; `nb_praticiens` en ordre de grandeur. Un événement « à vérifier » laisse la structure en « Établi ». La
+livraison reste suspendue jusqu'à R4.7 (journal ligne par ligne) : seul l'aperçu est produit, au contenu client.
+Mesure sur l'extraction du 21/12/2026 (aperçus sans réseau) : Côte-d'Or 111 structures livrées (90 sites), 104 en
+indice, téléphone 48,9 % des sites distincts ; Rhône 549 (433 sites), 362 en indice, 88,9 % ; 40 km autour de
+Cagnes-sur-Mer 356 (312 sites), 617 en indice, 68,9 %. Le principal changement de valeur (D14) se voit : entre 40 % et
+65 % des structures de la zone ne sont plus livrées une par une.
+
 ### R5 — Rapport de zone mensuel (point 5)
 
 - `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS

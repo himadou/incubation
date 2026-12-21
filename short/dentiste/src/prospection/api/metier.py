@@ -63,9 +63,12 @@ def referentiels():
     return {
         "champs_conversation": [{"nom": c, "choix": cv.CHOIX.get(c)} for c in store.CONVERSATION_COLONNES],
         "objectif_conversations": cv.OBJECTIF, "seuil_go": cv.SEUIL_GO, "objectifs_segment": cv.SEGMENTS,
-        "types_structure": [{"valeur": k, "libelle": v} for k, v in segment.TYPES_STRUCTURE.items()],
-        "statuts": [{"valeur": k, "libelle": v} for k, v in segment.STATUTS.items()],
-        "colonnes": fichier.COLUMNS, "colonnes_essentielles": segment.COLONNES_ESSENTIELLES,
+        # v5.3 (R4.6) : ce que le fichier client peut livrer (spécification v5)
+        "types_structure": [{"valeur": k, "libelle": segment.TYPES_STRUCTURE[k]} for k in segment.TYPES_STRUCTURE_V5],
+        "statuts": [{"valeur": k, "libelle": fichier.STATUT_CLIENT.get(segment.STATUTS[k], segment.STATUTS[k])}
+                    for k in segment.STATUTS_V5],
+        "colonnes": fichier.COLONNES_CLIENT,
+        "colonnes_essentielles": [c for c in segment.COLONNES_ESSENTIELLES if c in fichier.COLONNES_CLIENT],
         "types_evenement": list(historique.TYPES_EVENEMENT),
         "categories_evenement": [{**c.dict(), "par_defaut": c.code in categories.CODES_PAR_DEFAUT}
                                  for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)],
