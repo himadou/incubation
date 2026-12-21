@@ -359,6 +359,19 @@ contrat | purger`, `templates/contrat-sous-traitance.html.j2`). Choix et écarts
 - Fin de R4 : export Terrain réel sur une zone test (par exemple Cagnes-sur-Mer, comme le 17/12/2026), relu par vous ;
   test R1.1 vert ; Playwright Historique et Configurateur mis à jour.
 
+**R4.1 à R4.4 faits le 21/12/2026** (`signaux.py` : `construire` sur les lignes client de `mouvements.lister`,
+`lister`). Choix : un signal par structure, par libellé et par jour (les praticiens d'un même événement ne font qu'un
+signal) ; « La structure compte désormais N praticiens » écrit N en ordre de grandeur (2 à 3, 4 à 9, 10 et plus), par
+prudence avec le seuil de 3 ; un nouveau praticien n'est un signal que si l'effectif connu est d'au moins 2 ; les
+indices excluent aussi les lignes « à vérifier » et les structures en diffusion partielle ou en opposition
+commerciale ; une structure apparue après le dernier rattachement prend la nature de son secteur (cabinet de groupe :
+indice). Mesure sur l'historique courant (premier événement le 20/11/2026, donc un mois seulement), France : 29
+signaux (15 nouvelles adresses, 8 équipes agrandies, 2 centres ouverts, 2 nouveaux sites, 1 nouvelle structure, 1
+nouveau titulaire ; 12 confirmés par Sirene, 9 lus au registre, 8 à confirmer ; 12 avec un téléphone) et 41 cases
+d'indices sur deux mois. L'opposition commerciale Sirene écarte 53 lignes, soit presque la moitié des événements
+positifs des structures livrables : à mesurer de nouveau quand l'historique sera plus long. Zone de Cagnes-sur-Mer
+(40 km) : 1 signal, 4 cases d'indices.
+
 ### R5 — Rapport de zone mensuel (point 5)
 
 - `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS
