@@ -201,3 +201,45 @@ def test_rapport_en_comptes_seulement(tmp_path, monkeypatch, sources, tout_livra
     assert r["rayon"]["rayon_km"] == 40 and r["rayon"]["jours_mesures"] == 6
     # zone par départements : pas de rayon à proposer
     assert rapport_zone.calculer(portrait.ZonePortrait(departements=("14",)), "2026-11")["rayon"] is None
+
+
+def test_rapport_produit_et_livre(tmp_path, monkeypatch, sources, tout_livrable):
+    import prospection
+    from openpyxl import load_workbook
+
+    from prospection import conformite, export_signaux, obligations, store
+
+    batir(tmp_path, monkeypatch, suite(6))
+    monkeypatch.setattr(prospection, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(export_signaux, "DATA_DIR", tmp_path)
+    z = portrait.ZonePortrait("14258", 40)
+    # aperçu : comptes seulement, rien au journal, la liste des signaux n'est pas jointe
+    a = rapport_zone.produire(z, "2026-11", le=date(2026, 12, 1))
+    assert a["pdf"].read_bytes().startswith(b"%PDF") and a["signaux"] is None
+    assert a["xlsx"].parent == tmp_path / "out" / "rapports" / "apercu" / "2026-11"
+    wb = load_workbook(a["xlsx"])
+    assert wb.sheetnames[0] == "Lisez-moi" and {"Ce mois-ci", "Sur 12 mois", "Zonage ARS", "Départements"} <= set(
+        wb.sheetnames)
+    textes = conformite.textes_xlsx(a["xlsx"])
+    assert any(rapport_zone.LICENCE_CNAM in t for t in textes)          # attribution ODbL
+    assert not any("FICTIF" in t or "Dr " in t for t in textes)
+    assert "mois couvert en partie : dernière extraction le 06/11/2026" in rapport_zone.html(a["rapport"])
+    # client : la page de bon usage est exigée, le rapport part avec les signaux du mois, inscrits au journal
+    con = store.connect(tmp_path / "app.sqlite")
+    try:
+        with pytest.raises(ValueError, match="journal"):
+            rapport_zone.produire(z, "2026-11", client="Labo C")
+        monkeypatch.setattr(obligations, "url_page", lambda: "")
+        with pytest.raises(conformite.LivraisonRefusee):
+            rapport_zone.produire(z, "2026-11", client="Labo C", con=con)
+        monkeypatch.setattr(obligations, "url_page", lambda: "https://exemple.invalid/bon-usage")
+        c = rapport_zone.produire(z, "2026-11", client="Labo C", commande="C-1", con=con, le=date(2026, 12, 1))
+        assert c["xlsx"].parent == c["signaux"].parent == tmp_path / "out" / "rapports" / "labo-c" / "2026-11"
+        assert load_workbook(c["xlsx"]).properties.description == "Licence : Labo C, commande C-1"
+        e = con.execute("SELECT export, destinataire, nb_lignes FROM envoi WHERE id = ?", (c["envoi_id"],)).fetchone()
+        assert (e["export"], e["destinataire"]) == ("signaux", "Labo C")
+        assert e["nb_lignes"] == c["rapport"]["signaux"]["total"] > 0
+        assert "des signaux joint" in rapport_zone.html(c["rapport"], signaux_joints=True)
+        assert con.execute("SELECT count(*) FROM envoi").fetchone()[0] == 1
+    finally:
+        con.close()

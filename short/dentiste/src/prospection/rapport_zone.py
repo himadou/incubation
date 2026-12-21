@@ -150,7 +150,7 @@ def _cnam_case(n) -> dict | None:
 
 def _departement(code: str, nom: str, cn: dict, dr: dict) -> dict:
     c, d = cn.get(code) or {}, dr.get(code) or {}
-    out: dict = {"code": code, "nom": nom}
+    out: dict = {"code": code, "nom": nom, "cnam": None, "honoraires": None, "drees": None}
     if c.get("effectifs"):
         a = max(c["effectifs"])
         avant = a - ANNEES_TENDANCE
@@ -246,4 +246,207 @@ def calculer(z: portrait.ZonePortrait, mois: str | None = None, *, telephone: bo
         debut, fin = date.fromisoformat(couvert[0]), date.fromisoformat(couvert[1])
         france = _par_mois(_lignes(None, debut, fin, oppositions), debut, fin)
         out["rayon"] = calibrer(z.code_commune, z.rayon_km, france, (fin - debut).days + 1)
+    return out
+
+
+# --- sorties (R5.3) -----------------------------------------------------------------------------------------------
+
+NIVEAUX = {"commune": "commune", "epci": "intercommunalité", "departement": "département"}
+LICENCE_CNAM = ("Contient des données de l'Assurance Maladie (data.ameli.fr) sous licence Open Database License "
+                "(ODbL)")
+
+
+def _milliers(n) -> str:
+    return f"{int(n):,}".replace(",", " ") if n is not None else ""
+
+
+def _euros(n) -> str:
+    return f"{_milliers(round(n))} €" if n is not None else ""
+
+
+def sources(r: dict) -> str:
+    from .export import date_courte
+
+    pub = r["contexte"]["publications"]
+    parts = [f"RPPS – Annuaire Santé (ANS), extraction du {date_courte(r['extraction'])}",
+             "base Sirene (Insee)", "annuaire santé Ameli (CNAM)"]
+    if pub.get("zonage"):
+        parts.append(f"zonage des chirurgiens-dentistes, arrêtés des ARS (Atlasanté, {date_courte(pub['zonage'])})")
+    if pub.get("cnam"):
+        parts.append(f"{LICENCE_CNAM}, {date_courte(pub['cnam'])}")
+    if pub.get("drees"):
+        parts.append(f"DREES, démographie des professionnels de santé ({date_courte(pub['drees'])})")
+    return " ; ".join(parts) + " ; Licence Ouverte 2.0 pour les autres sources"
+
+
+def _annee(r: dict, source: str) -> int | None:
+    return next((d[source]["annee"] for d in [*r["contexte"]["departements"], r["contexte"]["france"]]
+                 if d[source]), None)
+
+
+def partiel(r: dict) -> str | None:
+    """Pourquoi le mois n'est couvert qu'en partie (None s'il l'est en entier)."""
+    from .export import date_courte
+
+    if r["mois_complet"]:
+        return None
+    raisons = []
+    if r["du"] > f"{r['mois']}-01":
+        raisons.append(f"notre suivi du registre commence le {date_courte(r['historique_depuis'])}")
+    if r["au"] < _fin_mois(date.fromisoformat(r["du"])).isoformat():
+        raisons.append(f"dernière extraction le {date_courte(r['au'])}")
+    return "mois couvert en partie : " + " ; ".join(raisons)
+
+
+def html(r: dict, *, destinataire: str | None = None, signaux_joints: bool = False) -> str:
+    from . import documents
+
+    return documents.render_html(
+        "rapport-zone.html.j2", r=r, date_fr=documents.date_fr, du=date.fromisoformat(r["du"]),
+        au=date.fromisoformat(r["au"]), depuis=date.fromisoformat(r["historique_depuis"]), niveaux=NIVEAUX,
+        departements=[*r["contexte"]["departements"], r["contexte"]["france"]], milliers=_milliers, euros=_euros,
+        annee_cnam=_annee(r, "cnam"), annee_drees=_annee(r, "drees"), rayon_max=RAYONS[-1], sources=sources(r),
+        destinataire=destinataire, signaux_joints=signaux_joints, partiel=partiel(r))
+
+
+def ecrire_pdf(r: dict, dest, **k):
+    from . import documents
+
+    return documents.write_pdf(html(r, **k), dest)
+
+
+def ecrire_xlsx(r: dict, path, *, destinataire: str | None = None, commande: str | None = None):
+    """Classeur du rapport (comptes seulement) ; refusé si ``conformite.controler`` trouve un problème."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    from . import conformite
+    from .export import add_cover_sheet, date_courte
+    from .tracabilite import filigraner
+
+    def feuille(titre: str, entete: list[str], lignes: list[list], largeurs: tuple[int, ...]):
+        ws = wb.create_sheet(titre)
+        ws.append(entete)
+        for ligne in lignes:
+            ws.append(ligne)
+        for k, w in enumerate(largeurs, start=1):
+            ws.cell(1, k).font = Font(bold=True)
+            ws.column_dimensions[ws.cell(1, k).column_letter].width = w
+        if not lignes:
+            ws.append(["Rien sur la période."])
+        return ws
+
+    def n(case: dict):
+        return case["nombre"] if case["nombre"] is not None else case["libelle"]
+
+    wb = Workbook()
+    s = r["signaux"]
+    feuille("Ce mois-ci", ["Quoi", "Nombre"],
+            [["Signaux de structures", s["total"]], ["dont avec un numéro de cabinet", s["avec_telephone"]],
+             *[[e["nom"], e["nombre"]] for e in s["evenements"]],
+             *[[f"Fiabilité : {f['nom']}", f["nombre"]] for f in s["fiabilites"]],
+             ["Indices par commune (cabinets individuels)", n(r["indices"]["total"])]], (48, 12))
+    feuille("Indices du mois", ["Territoire", "Niveau", "Installations, reprises et nouveaux lieux"],
+            [[c["nom"], NIVEAUX[c["niveau"]], n(c)] for c in r["indices"]["cases"]], (40, 18, 22))
+    feuille("Sur 12 mois", ["Mois", "Signaux de structures", "Indices par commune"],
+            [[m["mois"], m["signaux"], n(m["indices"])] for m in r["evolution"]], (12, 22, 22))
+    p = r["portrait"]
+    feuille("Votre zone", ["Quoi", "Nombre"],
+            [*[[x["nom"], n(x)] for x in p["structures"]], ["Total", n(p["total_structures"])],
+             ["Dont structures où exerce un orthodontiste (ODF)", n(p["odf"])],
+             *([["Lieux d'exercice", n(p["telephone"]["sites"])],
+                ["Lieux d'exercice avec un numéro fixe publié", n(p["telephone"]["avec_telephone"])]]
+               if p.get("telephone") else [])], (48, 12))
+    if r["rayon"]:
+        feuille("Volume attendu", ["Rayon (km)", "Signaux par mois (moyenne)"],
+                [[t["rayon_km"], t["par_mois"]] for t in r["rayon"]["table"]], (14, 26))
+    z = r["contexte"]["zonage"]
+    feuille("Zonage ARS", ["Niveau", "Communes", "Habitants"],
+            [[x["niveau"], x["communes"], x["population"]] for x in z["niveaux"]], (24, 12, 14))
+    deps = []
+    for d in [*r["contexte"]["departements"], r["contexte"]["france"]]:
+        c, h, dr = d.get("cnam") or {}, d.get("honoraires") or {}, d.get("drees") or {}
+        deps.append([d["nom"], n(c["liberaux"]) if c else None, c.get("densite"),
+                     n(c["liberaux_avant"]) if c.get("liberaux_avant") else None, c.get("annee_avant"),
+                     h.get("sans_depassement"), h.get("depassements"),
+                     n(dr["effectifs"]) if dr else None, dr.get("part_60_et_plus")])
+    feuille("Départements", ["Département", f"Dentistes libéraux {_annee(r, 'cnam') or ''}".strip(),
+                             "Pour 100 000 habitants", "Dentistes libéraux 5 ans avant", "Année",
+                             "Honoraires moyens sans dépassement (€)", "Dépassements moyens (€)",
+                             f"Dentistes inscrits {_annee(r, 'drees') or ''}".strip(), "Part des 60 ans et plus (%)"],
+            deps, (26, 16, 14, 16, 8, 18, 16, 16, 14))
+
+    src = sources(r)
+    wb.active = 0
+    add_cover_sheet(wb, "Lisez-moi", [
+        ("Rapport de zone", f"{r['nom_mois']} : ce qui a bougé dans les cabinets dentaires de votre zone, en comptes "
+                            "seulement. Aucun praticien n'est nommé."),
+        *([("Destinataire", destinataire + (f", commande {commande}" if commande else ""))] if destinataire else []),
+        ("Zone", r["zone"]),
+        ("Période", f"du {date_courte(r['du'])} au {date_courte(r['au'])}"
+                    + ("" if r["mois_complet"] else f" ({partiel(r)})")),
+        ("Historique", f"notre suivi du registre commence le {date_courte(r['historique_depuis'])}"),
+        ("Signaux", "La liste des signaux (structure, adresse, numéro du cabinet, que faire) est dans le classeur des "
+                    "signaux joint au rapport."),
+        ("Petits nombres", f"Une case de 1 ou 2 s'écrit « moins de {r['seuil']} » (« moins de 5 » pour les chiffres de "
+                           "l'Assurance Maladie) ; un total qui permettrait de la retrouver n'est pas publié."),
+        ("Volume attendu", "Moyenne mesurée sur notre historique, à vol d'oiseau entre centres de communes : une "
+                           "estimation, pas un engagement."),
+        ("Sources", src),
+    ])
+    wb.properties.title = f"Rapport de zone, {r['nom_mois']}"
+    wb.properties.subject = src
+    filigraner(wb, destinataire, commande)
+    wb.move_sheet("Lisez-moi", offset=-(len(wb.sheetnames) - 1))
+    wb.active = 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+    try:
+        conformite.controler(conformite.textes_xlsx(path), quoi=path.name)
+    except conformite.LivraisonRefusee:
+        path.unlink()
+        raise
+    return path
+
+
+def _nom(texte: str) -> str:
+    import re
+    import unicodedata
+
+    plat = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
+    return re.sub(r"-+", "-", "".join(ch if ch.isalnum() else "-" for ch in plat)).strip("-")
+
+
+def produire(z: portrait.ZonePortrait, mois: str | None = None, *, client: str | None = None,
+             commande: str | None = None, con=None, client_id: int | None = None, commande_id: int | None = None,
+             oppositions=(), le: date | None = None, telephone: bool = True) -> dict:
+    """PDF et classeur du rapport. Sans client : aperçu en comptes seulement (``data/out/rapports/apercu/``), qu'on
+    peut montrer pendant une conversation. Avec un client : la page de bon usage doit être publiée (D11), le dossier
+    porte le nom du client, et les signaux du mois partent dans le classeur des signaux, inscrit au journal des
+    livraisons (``export_signaux.livrer``, R4.7). Renvoie {pdf, xlsx, signaux, envoi_id, rapport}."""
+    from . import DATA_DIR, conformite, export_signaux, obligations
+
+    if client is not None and not client.strip():
+        raise ValueError("une livraison a un destinataire : indiquer le client")
+    if client:
+        obligations.exiger_page()
+        if con is None:
+            raise ValueError("une livraison s'inscrit au journal : connexion à la base requise")
+    r = calculer(z, mois, telephone=telephone, oppositions=oppositions)
+    base = DATA_DIR / "out" / "rapports" / (_nom(client) if client else "apercu") / r["mois"]
+    nom = f"rapport-zone-{_nom(r['zone'])}-{r['mois']}"
+    out = {"rapport": r, "signaux": None, "envoi_id": None}
+    # le rapport d'abord : s'il est refusé, aucune livraison n'est inscrite au journal
+    out["xlsx"] = ecrire_xlsx(r, base / f"{nom}.xlsx", destinataire=client, commande=commande)
+    page = html(r, destinataire=client, signaux_joints=bool(client))
+    conformite.controler([page], quoi=f"{nom}.pdf")
+    out["pdf"] = ecrire_pdf(r, base / f"{nom}.pdf", destinataire=client, signaux_joints=bool(client))
+    if client:
+        config = export_signaux.ConfigSignaux(
+            commune=z.code_commune, rayon_km=z.rayon_km if z.code_commune else 40,
+            departement=list(z.departements) or None, du=date.fromisoformat(f"{r['mois']}-01"),
+            au=date.fromisoformat(r["au"]), client=client, commande=commande)
+        out["signaux"], out["envoi_id"] = export_signaux.livrer(
+            config, con, oppositions=oppositions, le=le, client_id=client_id, commande_id=commande_id,
+            path=base / f"signaux-{_nom(r['zone'])}-{r['mois']}.xlsx")
     return out

@@ -459,6 +459,18 @@ l'avocat (RJ) : la licence ODbL des chiffres CNAM (attribution, partage à l'ide
 classeur livré. Restent : R5.3 (PDF et XLSX, livraison au client avec l'export des signaux), R5.4 (tâche du worker
 au début du mois, CLI, API, interface).
 
+**R5.3 fait le 21/12/2026** (`rapport_zone.produire`, gabarit `templates/rapport-zone.html.j2`, sortie
+`rapport_zone` contrôlée). Un PDF de 2 à 3 pages (ce mois-ci, 12 mois, volume attendu, votre zone, contexte) et un
+classeur (Lisez-moi, Ce mois-ci, Indices du mois, Sur 12 mois, Votre zone, Volume attendu, Zonage ARS, Départements),
+tous deux en comptes seulement et passés par `conformite.controler`. Sans client : aperçu dans
+`data/out/rapports/apercu/<mois>/`, montrable pendant une conversation comme le portrait. Avec un client : page de bon
+usage exigée (D11), dossier `data/out/rapports/<client>/<mois>/`, filigrane, et les signaux du mois livrés à côté par
+`export_signaux.livrer` (journal ligne par ligne, R4.7) ; le rapport est écrit d'abord, pour qu'un rapport refusé ne
+laisse aucune livraison au journal. Le rapport lui-même n'est pas inscrit au journal : il ne contient aucune ligne
+livrée. La mention de licence ODbL de la CNAM figure dans les sources du PDF et du classeur. Aperçu réel :
+`data/out/rapports/apercu/2026-12/rapport-zone-40-km-autour-de-cagnes-sur-mer-2026-12.pdf` (3 pages ; téléphone
+fixe publié pour 569 des 763 lieux d'exercice de la zone, 74,6 %). Reste R5.4.
+
 ### RJ — Dossier juridique (hors code, en parallèle)
 
 Le code produit les pièces ; vous les faites relire. Rien ici n'est un conseil juridique.

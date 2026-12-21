@@ -157,6 +157,8 @@ SORTIES: dict[str, tuple[str, str]] = {
     "portrait": (CONTROLEE, "portrait.calculer / ecrire_pdf : portrait chiffré de zone (PDF, CLI, dossier de présentation)"),
     "signaux": (CONTROLEE, "export_signaux.exporter : signaux de structures et indices par commune (profils Terrain, "
                            "Complet ; GET /v1/signaux/export, CLI signaux)"),
+    "rapport_zone": (CONTROLEE, "rapport_zone.produire : rapport de zone mensuel (PDF et classeur en comptes seulement ; "
+                                "pour un client, signaux du mois par export_signaux.livrer, R5)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
     "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
                                  "seuls les noms fournis par le labo y figurent (D6)"),

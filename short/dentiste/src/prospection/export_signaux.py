@@ -280,7 +280,7 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
 
 
 def livrer(config: ConfigSignaux, con, *, oppositions=(), le: date | None = None,
-           client_id: int | None = None, commande_id: int | None = None) -> tuple[Path, int]:
+           client_id: int | None = None, commande_id: int | None = None, path: Path | None = None) -> tuple[Path, int]:
     """Export pour un client (``config.client`` obligatoire) inscrit au journal des livraisons, une ligne par signal
     (R4.7). Renvoie (classeur, id de la livraison)."""
     from . import historique, tracabilite
@@ -291,7 +291,7 @@ def livrer(config: ConfigSignaux, con, *, oppositions=(), le: date | None = None
     le = le or date.today()
     r = signaux.lister(zone=config.zone, du=config.du, au=config.au, departements=config.departement, le=le,
                        oppositions=oppositions)
-    path = exporter(config, le=le, resultat=r)
+    path = exporter(config, le=le, resultat=r, path=path)
     eid = tracabilite.enregistrer(
         con, "signaux", destinataire=config.client, client_id=client_id, commande_id=commande_id,
         commande=config.commande or "", extraction=(historique.etat_courant() or {}).get("derniere") or "",

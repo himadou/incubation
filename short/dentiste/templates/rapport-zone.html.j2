@@ -1,0 +1,95 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+body { font-size: 9.6pt; } h1 { font-size: 15pt; margin-bottom: 2mm; } h2 { margin: 5mm 0 1.5mm; }
+p { margin-bottom: 2mm; } td.n, th.n { text-align: right; } .note { font-size: 8.3pt; color: #444; }
+.chiffre { font-size: 13pt; font-weight: bold; } .alerte { background: #fff6d6; border-left: 3px solid #c9a227;
+padding: 1.5mm 3mm; }</style></head><body>
+<h1>Rapport de zone · {{ r.nom_mois }}</h1>
+<p><strong>{{ r.zone }}</strong> · registre public des dentistes (RPPS) du {{ date_fr(du) }} au {{ date_fr(au) }}
+{%- if not r.mois_complet %} ({{ partiel }}){% endif %}
+{%- if destinataire %} · pour {{ destinataire }}{% endif %}</p>
+
+<h2>Ce mois-ci</h2>
+<p><span class="chiffre">{{ r.signaux.total }}</span> signal{{ 's' if r.signaux.total > 1 }} de structure
+({{ r.signaux.avec_telephone }} avec un numéro de cabinet) ;
+indices par commune : <span class="chiffre">{{ r.indices.total.libelle }}</span>
+installation{{ 's' if (r.indices.total.nombre or 0) > 1 }}, reprise{{ 's' if (r.indices.total.nombre or 0) > 1 }}
+ou nouveau{{ 'x' if (r.indices.total.nombre or 0) > 1 }} lieu{{ 'x' if (r.indices.total.nombre or 0) > 1 }} de cabinets individuels.</p>
+<table>
+<tr><th style="width:55%">Signaux par événement</th><th class="n">Nombre</th></tr>
+{% for e in r.signaux.evenements %}<tr><td>{{ e.nom }}</td><td class="n">{{ e.nombre }}</td></tr>
+{% endfor %}</table>
+<table>
+<tr><th style="width:55%">Fiabilité</th><th class="n">Nombre</th></tr>
+{% for f in r.signaux.fiabilites %}<tr><td>{{ f.nom }}</td><td class="n">{{ f.nombre }}</td></tr>
+{% endfor %}</table>
+{% if r.indices.cases %}
+<table>
+<tr><th style="width:55%">Indices par commune</th><th>Niveau</th><th class="n">Nombre</th></tr>
+{% for c in r.indices.cases %}<tr><td>{{ c.nom }}</td><td>{{ niveaux[c.niveau] }}</td><td class="n">{{ c.libelle }}</td></tr>
+{% endfor %}</table>
+{% endif %}
+<p class="note">{% if signaux_joints %}La liste des signaux (structure, adresse, numéro du cabinet, que faire) est dans le classeur
+des signaux joint.{% else %}La liste des signaux est livrée aux abonnés, avec chaque rapport.{% endif %}&#32;Un cabinet individuel n'est jamais livré un par un : il compte dans les indices par commune, regroupés à
+l'intercommunalité puis au département sous {{ r.seuil }}.</p>
+
+<h2>Sur 12 mois</h2>
+<table>
+<tr><th>Mois</th><th class="n">Signaux de structures</th><th class="n">Indices par commune</th></tr>
+{% for m in r.evolution %}<tr><td>{{ m.nom }}</td><td class="n">{{ m.signaux }}</td><td class="n">{{ m.indices.libelle }}</td></tr>
+{% endfor %}</table>
+<p class="note">Notre suivi du registre commence le {{ date_fr(depuis) }} : les mois précédents n'apparaissent pas.</p>
+
+{% if r.rayon %}
+<h2>Volume attendu</h2>
+<p>Au rayon de {{ '%g' % r.rayon.rayon_km }} km : environ <strong>{{ ('%.1f' % r.rayon.par_mois).replace('.', ',') }}</strong>
+signal{{ 's' if r.rayon.par_mois >= 2 }} de structure par mois.
+{% if r.rayon.propose %}Rayon qui donne au moins {{ r.rayon.cible }} signaux par mois : <strong>{{ r.rayon.propose }} km</strong>.
+{% else %}Aucun rayon jusqu'à {{ rayon_max }} km ne donne {{ r.rayon.cible }} signaux par mois.{% endif %}</p>
+<p class="note">Moyenne mesurée sur les {{ r.rayon.jours_mesures }} jours de notre historique, à vol d'oiseau entre centres de
+communes ; une estimation, pas un engagement.</p>
+{% endif %}
+
+<h2>Votre zone</h2>
+<table>
+{% for s in r.portrait.structures %}<tr><th style="width:60%">{{ s.nom }}</th><td class="n">{{ s.libelle }}</td></tr>
+{% endfor %}<tr><th>Total</th><td class="n"><strong>{{ r.portrait.total_structures.libelle }}</strong></td></tr>
+<tr><th>Dont structures où exerce un orthodontiste (ODF)</th><td class="n">{{ r.portrait.odf.libelle }}</td></tr>
+{% if r.portrait.telephone %}<tr><th>Lieux d'exercice avec un numéro fixe publié</th>
+<td class="n">{{ r.portrait.telephone.avec_telephone.libelle }} sur {{ r.portrait.telephone.sites.libelle }}</td></tr>{% endif %}
+</table>
+{% set degradees = r.portrait.couverture.regions_zone | selectattr('degradee') | list %}
+{% if degradees %}<p class="alerte"><strong>Couverture à surveiller :</strong> {{ degradees | map(attribute='nom') | join(', ') }}
+{{ 'montre' if degradees|length == 1 else 'montrent' }} peu de changements dans le registre par rapport au reste de la France ;
+les chiffres de ce rapport sont sans doute en dessous de la réalité.</p>{% endif %}
+
+<h2>Contexte</h2>
+{% set z = r.contexte.zonage %}
+{% if z.niveaux %}
+<table>
+<tr><th>Zonage des chirurgiens-dentistes (ARS)</th><th class="n">Communes</th><th class="n">Habitants</th></tr>
+{% for n in z.niveaux %}<tr><td>{{ n.niveau }}</td><td class="n">{{ n.communes }}</td><td class="n">{{ milliers(n.population) }}</td></tr>
+{% endfor %}</table>
+<p class="note">Les zones sous-dotées ouvrent droit à des aides à l'installation : on y attend plus d'installations.
+Arrêtés en vigueur : {{ z.arretes | join(', ') }}.</p>
+{% endif %}
+{% if departements %}
+<table>
+<tr><th>Département</th><th class="n">Dentistes libéraux</th><th class="n">Pour 100 000 hab.</th>
+<th class="n">Honoraires moyens, dépassements compris</th><th class="n">dont dépassements</th><th class="n">60 ans et plus</th></tr>
+{% for d in departements %}<tr><td>{{ d.nom }}</td>
+<td class="n">{% if d.cnam %}{{ d.cnam.liberaux.libelle }}{% if d.cnam.liberaux_avant %} ({{ d.cnam.liberaux_avant.libelle }} en {{ d.cnam.annee_avant }}){% endif %}{% endif %}</td>
+<td class="n">{% if d.cnam and d.cnam.densite is not none %}{{ '%.0f' % d.cnam.densite }}{% endif %}</td>
+<td class="n">{% if d.honoraires and d.honoraires.sans_depassement is not none %}{{ euros((d.honoraires.sans_depassement or 0) + (d.honoraires.depassements or 0)) }}{% endif %}</td>
+<td class="n">{% if d.honoraires and d.honoraires.depassements is not none %}{{ euros(d.honoraires.depassements) }}{% endif %}</td>
+<td class="n">{% if d.drees and d.drees.part_60_et_plus is not none %}{{ ('%.0f' % d.drees.part_60_et_plus) }} %{% endif %}</td></tr>
+{% endfor %}</table>
+<p class="note">Dentistes libéraux, densité et honoraires : Assurance Maladie, année {{ annee_cnam }} (honoraires moyens par
+praticien, dépassements compris ; les dépassements portent surtout sur la prothèse). 60 ans et plus : part des dentistes
+inscrits au registre au 1er janvier {{ annee_drees }} (DREES) ; ce sont les départs en retraite et les reprises des
+prochaines années.</p>
+{% endif %}
+
+<p class="note">Comptes seulement : aucun nom de praticien. Une case de 1 ou 2 s'écrit « moins de {{ r.seuil }} » (« moins de 5 »
+pour les chiffres de l'Assurance Maladie) ; un total qui permettrait de la retrouver n'est pas publié.<br>
+Sources : {{ sources }}.</p>
+</body></html>

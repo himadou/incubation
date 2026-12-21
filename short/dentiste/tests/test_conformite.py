@@ -154,6 +154,23 @@ def _sortie_portrait(tmp_path, monkeypatch):
     return [portrait.html(p)]
 
 
+def _sortie_rapport_zone(tmp_path, monkeypatch):
+    """Rapport de zone sur l'historique fictif, toutes les structures livrables : PDF et classeur en comptes
+    seulement, sans nom de praticien ni dénomination de structure."""
+    import prospection
+    from prospection import portrait, rapport_zone, signaux
+
+    batir(tmp_path, monkeypatch, suite(6))
+    monkeypatch.setattr(prospection, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(signaux, "natures", lambda: {f"R{n:014d}": "livrable" for n in range(100)})
+    o = rapport_zone.produire(portrait.ZonePortrait("14258", 40), "2026-11")
+    assert o["rapport"]["signaux"]["total"] > 0 and o["pdf"].exists()
+    textes = conformite.textes_xlsx(o["xlsx"]) + [rapport_zone.html(o["rapport"])]
+    noms = {s["structure"] for s in signaux.lister().signaux if s["structure"]}
+    assert noms and not any(n in t for n in noms for t in textes)
+    return textes
+
+
 def _sortie_relances(tmp_path, monkeypatch):
     from prospection import appels, sms
 
@@ -219,6 +236,7 @@ VERIFICATIONS = {
     "presentation": _sortie_presentation,
     "resume_zone": _sortie_resume_zone,
     "portrait": _sortie_portrait,
+    "rapport_zone": _sortie_rapport_zone,
     "relances": _sortie_relances,
     "signaux": _sortie_signaux,
     "audit_clients": _sortie_audit_clients,
