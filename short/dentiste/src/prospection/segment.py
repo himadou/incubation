@@ -423,7 +423,7 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
         obligations.exiger_page()             # D11 : page de bon usage publiée avant la première livraison
     zone = spec.zone_fichier()
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
-    rows, indices, ecartes = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode
+    rows, indices, ecartes, signaux_ = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode
                                             else None)
     stats = {**stats, "structures": len(rows), "sites": len({r[fichier.COLUMNS.index("groupe_id")] for r in rows})}
     slug = {"region": f"region-{getattr(spec.zone, 'code', '')}", "national": "national"}.get(spec.zone.type, zone.slug)
@@ -435,7 +435,8 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
                          zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None,
                          libelles=spec.libelles, commune_repli=spec.commune_repli, id_masque=spec.id_masque,
                          profil=spec.profil, telephone_lisible=spec.telephone_lisible,
-                         tri_priorite=spec.tri_priorite, client=True, indices=indices, ecartes=ecartes)
+                         tri_priorite=spec.tri_priorite, client=True, indices=indices, ecartes=ecartes,
+                         signaux=signaux_)
     principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
     i = {c: k for k, c in enumerate(fichier.COLUMNS)}
     ids = [r[i["id_structure"]] for r in rows]
@@ -472,7 +473,7 @@ def apercu(spec: Spec, *, pr=None, opposition=None) -> dict:
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=False, siret=True, memoriser=True)
     idx = {c: i for i, c in enumerate(COLUMNS)}
     # v5.3 (R4.6) : ce que le fichier livrerait (structures livrables), sans calculer les indices
-    rows, _, ecartes = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode else None,
+    rows, _, ecartes, _ = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode else None,
                                       avec_indices=False)
     stats = {**stats, "structures": len(rows), "sites": len({r[idx["groupe_id"]] for r in rows})}
     contacts: dict[str, dict] = {}

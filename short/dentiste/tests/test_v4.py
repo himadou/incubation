@@ -393,7 +393,7 @@ def test_fichier_end_to_end(v4env, tout_livrable):
     assert "Source : RPPS" in csv_text
     wb = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
     assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Changements", "Indices par commune", "Remplissage"]
-    assert [c.value for c in wb["Changements"][1]] == [c for c in fichier.COLONNES_CHANGEMENTS if c not in conformite.COLONNES_INTERDITES]
+    assert [c.value for c in wb["Changements"][1]] == [t for _, t in fichier.CHANGEMENTS_CLIENT]      # v5.3 : signaux
     ws = wb["Cabinets"]
     hdr = [c.value for c in ws[1]]
     assert hdr == fichier.COLONNES_CLIENT                                   # v5.3 (R4.6)
@@ -1023,12 +1023,50 @@ def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch, tout_livr
     assert "ANNE TEST" not in str(list(wb["Cabinets"].iter_rows(values_only=True)))
     assert s["valide_jusqu_au"] == "2027-05-24"
     assert rows["S4"]["valide_jusqu_au"] is None                  # événement périmé : classement d'après le statut
+    # v5.3 : sans signal, le « Que faire » du client (jamais une colonne non livrée) ; « Changements » = les signaux
+    assert s["que_faire"] == fichier.QUE_FAIRE_CLIENT["installation"]
+    assert "ancien_cabinet" not in str(list(wb["Cabinets"].iter_rows(values_only=True)))
+    g = list(wb["Guide"].iter_rows(values_only=True))
+    assert g[0][:3] == ("Événement", "Précision", "Priorité")
+    actions = [r[g[0].index("Que faire")] for r in g[1:]]
+    assert not any("ancien cabinet" in (a or "") for a in actions) and fichier.QUE_FAIRE_CLIENT["nouveau_lieu"] in actions
     ch = list(wb["Changements"].iter_rows(values_only=True))
-    assert ch[0] == tuple(c for c in fichier.COLONNES_CHANGEMENTS if c not in conformite.COLONNES_INTERDITES)
-    assert [(r[ch[0].index("id_structure")], r[ch[0].index("sous_type")]) for r in ch[1:]] == [
-        ("S2B", "Nouvelle adresse"), ("S1", "Déménagement")]
-    assert ch[1][ch[0].index("telephone")] == s["telephone"]
+    assert ch[0] == tuple(t for _, t in fichier.CHANGEMENTS_CLIENT) and ch[1][0].startswith("Aucun signal")
     assert not any("rpps" in c for c in fichier.COLONNES_CHANGEMENTS)
+
+
+def test_fichier_aligne_sur_les_signaux(v4env, monkeypatch, tout_livrable):
+    """v5.3 : une structure qui a un signal porte, dans « Cabinets », son texte, sa fiabilité et sa validité (mêmes
+    valeurs que l'export des signaux) ; « Changements » liste les signaux, en-têtes lisibles, identifiants masqués."""
+    from datetime import date
+
+    from prospection import signaux
+
+    def ev(i, s, jour, **kw):
+        c, st = categories.SOUS_TYPES[s]
+        return {"id_structure": i, "categorie": c.code, "sous_type": s, "priorite": st.priorite,
+                "jour": date.fromisoformat(jour), "fiabilite": "probable", "id_evenement": None,
+                "praticien_concerne": None, "id_ancien_cabinet": None, **kw}
+
+    monkeypatch.setattr(historique, "evenements", lambda **kw: [ev("S2B", "deuxieme_site", "2026-11-25")])
+    sig = {"id_signal": "abc123", "jour": "2026-11-25", "signal": signaux.NOUVEAU_SITE,
+           "que_faire": signaux.QUE_FAIRE[signaux.NOUVEAU_SITE], "fiabilite": "confirmé par Sirene",
+           "a_contacter_avant": date(2027, 2, 23), "valable_jusqu_au": date(2027, 3, 25), "structure": "SELARL B",
+           "adresse": "2 rue b", "code_postal": "21000", "commune": "Dijon", "nb_praticiens": "2 à 3",
+           "telephone": "+33380000002", "id_structure": "S2B"}
+    monkeypatch.setattr(fichier, "signaux_zone", lambda *a, **k: signaux.Resultat(signaux=[sig, dict(sig, id_structure="S9")]))
+    out, _ = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    wb = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
+    hdr = [c.value for c in wb["Cabinets"][1]]
+    s = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in wb["Cabinets"].iter_rows(min_row=2, values_only=True)}["S2B"]
+    assert (s["que_faire"], s["fiabilite"], s["valide_jusqu_au"]) == (sig["que_faire"], "confirmé par Sirene", "2027-03-25")
+    wc = wb["Changements"]
+    ch = list(wc.iter_rows(values_only=True))
+    assert len(ch) == 2                                            # S9 hors du fichier : pas de ligne
+    ligne = dict(zip(ch[0], ch[1]))
+    assert ligne["Signal"] == signaux.NOUVEAU_SITE and ligne["id_signal"] == "abc123"
+    assert ligne["Date du registre"].date() == date(2026, 11, 25) and ligne["Fiabilité"] == "confirmé par Sirene"
+    assert wc.column_dimensions["N"].hidden and wc.column_dimensions["M"].hidden
 
 
 def test_fichier_client_conforme_et_indices(v4env, monkeypatch):

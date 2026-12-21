@@ -544,11 +544,16 @@ colonnes limitées à <code>fichier.COLONNES_CLIENT</code> (aucun nom de
 praticien, aucun numéro RPPS, pas le téléphone brut du RPPS, nombre de
 praticiens en ordre de grandeur), fiabilité « lu au registre » / « à
 confirmer » (événements « à vérifier » affichés « Établi »), statut «
-nouvelle adresse de la structure », obligations du client au Lisez-moi ;
-chaque classeur passe par <code>conformite.controler</code>. Livré
-seulement par une commande payée (R4.7 : interface ou
-<code>POST /v1/commandes/{id}/produire</code> ; la CLI sans
-<code>--apercu</code> sort avec le code 2) :
+nouvelle adresse de la structure », une structure qui a un signal porte
+son « Que faire », sa fiabilité et sa validité (mêmes valeurs que
+l’export des signaux ; sinon un « Que faire » centré sur la structure,
+<code>fichier.QUE_FAIRE_CLIENT</code>, repris par le Guide, aux en-têtes
+lisibles), la feuille « Changements » liste les signaux de la zone
+(en-têtes lisibles, <code>id_structure</code> et <code>id_signal</code>
+masqués), obligations du client au Lisez-moi ; chaque classeur passe par
+<code>conformite.controler</code>. Livré seulement par une commande
+payée (R4.7 : interface ou <code>POST /v1/commandes/{id}/produire</code>
+; la CLI sans <code>--apercu</code> sort avec le code 2) :
 <code>data/out/fichiers/&lt;commande&gt;/&lt;date d'extraction&gt;/</code>,
 sans préfixe <code>APERCU-</code>, nom du client sur la feuille de garde
 et dans les propriétés du classeur, chaque ligne inscrite au journal.

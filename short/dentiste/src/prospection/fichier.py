@@ -600,20 +600,44 @@ COLONNES_CLIENT = [c for c in COLUMNS if c not in conformite.COLONNES_INTERDITES
 STATUT_CLIENT = {"déménagé": "nouvelle adresse de la structure"}
 FIABILITE_CLIENT = {"sûr": "lu au registre", "probable": "à confirmer"}          # D2 ; « à vérifier » : jamais livré
 _EVENEMENT = ("evenement", "priorite", "que_faire", "sous_type", "id_evenement", "fiabilite", "valide_jusqu_au")
+# « Que faire » d'un événement sans signal, pour un labo (v5.3) : la structure seulement, jamais une colonne non livrée
+# ni un praticien à suivre ; avec un signal, son texte (``signaux.QUE_FAIRE``) et sa fiabilité, comme dans l'export des
+# signaux
+QUE_FAIRE_CLIENT = {
+    "installation": "Se présenter vite : une structure qui s'installe choisit ses fournisseurs maintenant.",
+    "reprise": "Appeler le cabinet et demander le titulaire : un nouveau titulaire revoit souvent ses fournisseurs.",
+    "nouveau_lieu": "Mettre l'adresse à jour ; si c'est un client, prévoir une visite à la nouvelle adresse.",
+    "equipe": "Appeler le cabinet : une équipe qui s'agrandit augmente son volume de prothèses.",
+    "depart": "Si c'est un client : appeler le cabinet pour savoir qui poursuit les soins prothétiques.",
+    "contact": "Mettre à jour le numéro dans votre fichier.",
+}
+# feuille « Changements » du fichier client : les signaux de la zone (mêmes lignes que l'export des signaux)
+CHANGEMENTS_CLIENT = [
+    ("signal", "Signal"), ("que_faire", "Que faire"), ("jour", "Date du registre"),
+    ("a_contacter_avant", "À contacter avant le"), ("valable_jusqu_au", "Valable jusqu'au"),
+    ("fiabilite", "Fiabilité"), ("structure", "Structure"), ("adresse", "Adresse"), ("code_postal", "Code postal"),
+    ("commune", "Commune"), ("nb_praticiens", "Praticiens"), ("telephone", "Téléphone du cabinet"),
+    ("id_structure", "id_structure"), ("id_signal", "id_signal"),
+]
 
 
 def livrer(pr: Perimetre, rows: list[list], *, periode: tuple[date, date] | None = None,
            natures: dict[str, str] | None = None, le: date | None = None,
-           avec_indices: bool = True) -> tuple[list[list], dict, dict]:
+           avec_indices: bool = True) -> tuple[list[list], dict, dict, list[dict]]:
     """Lignes d'un fichier client (D14) : structures ``livrable`` seulement (cabinets individuels et cabinets de groupe
     sans société retrouvée : feuille « Indices par commune ») ; structure détachée retirée (D9) ; statut « déménagé »
-    renommé ; événement « à vérifier » remplacé par « Établi », les autres fiabilités au vocabulaire D2. Renvoie
-    (lignes au format ``COLUMNS``, indices {mois : cases}, comptes des lignes écartées)."""
+    renommé ; événement « à vérifier » remplacé par « Établi », les autres fiabilités au vocabulaire D2 ; un événement
+    qui a un signal prend son texte, sa fiabilité et sa date de validité (mêmes valeurs que l'export des signaux),
+    sinon le texte de ``QUE_FAIRE_CLIENT``. Renvoie (lignes au format ``COLUMNS``, indices {mois : cases}, comptes des
+    lignes écartées, signaux de la zone). Sans ``avec_indices`` (comptes de l'aperçu) : ni indices ni signaux."""
     from collections import Counter
 
     from . import signaux
 
     natures = signaux.natures() if natures is None else natures
+    res = signaux_zone(rows, periode=periode, natures=natures, le=le) if avec_indices else None
+    par_structure = {s["id_structure"]: s for s in sorted(res.signaux if res else [], key=lambda s: s["jour"])}
+    code_de = {c.libelle: c.code for c in categories.PAR_CODE.values()}
     i = {c: k for k, c in enumerate(COLUMNS)}
     out, ecartes = [], Counter()
     for r in rows:
@@ -634,21 +658,38 @@ def livrer(pr: Perimetre, rows: list[list], *, periode: tuple[date, date] | None
             ecartes["événement à vérifier remplacé par « Établi »"] += 1
         elif r[i["fiabilite"]]:
             r[i["fiabilite"]] = FIABILITE_CLIENT.get(r[i["fiabilite"]], r[i["fiabilite"]])
+        code = code_de.get(r[i["evenement"]])
+        if code and code != categories.ETABLI.code:
+            if s := par_structure.get(r[i["id_structure"]]):
+                r[i["que_faire"]], r[i["fiabilite"]] = s["que_faire"], s["fiabilite"]
+                r[i["valide_jusqu_au"]] = str(s["valable_jusqu_au"])[:10]
+            else:
+                r[i["que_faire"]] = QUE_FAIRE_CLIENT.get(code, categories.ETABLI.que_faire)
         out.append(r)
-    indices = indices_zone(rows, periode=periode, natures=natures, le=le) if avec_indices else {}
-    return out, indices, dict(ecartes)
+    return out, (res.indices if res else {}), dict(ecartes), (res.signaux if res else [])
 
 
-def indices_zone(rows: list[list], *, periode: tuple[date, date] | None = None, natures: dict[str, str] | None = None,
-                 le: date | None = None) -> dict:
-    """Indices par commune des structures de la zone (``rows`` : toutes, avant ``livrer``), sur la période (sans
-    période : tant que dure leur conservation)."""
+def _date_xl(v):
+    """Date ISO (ou date) en date Excel ; autre valeur inchangée."""
+    if isinstance(v, date):
+        return v
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return v
+
+
+def signaux_zone(rows: list[list], *, periode: tuple[date, date] | None = None, natures: dict[str, str] | None = None,
+                 le: date | None = None):
+    """Signaux et indices par commune des structures de la zone (``rows`` : toutes, avant ``livrer``), sur la période
+    (sans période : tant que dure leur conservation) : ``signaux.Resultat``."""
+    from . import signaux as signaux_
     from . import diffusion, mouvements, signaux
 
     i = {c: k for k, c in enumerate(COLUMNS)}
     ids = {r[i["id_structure"]] for r in rows}
     if not ids:
-        return {}
+        return signaux_.Resultat()
     deps = sorted({r[i["departement"]] for r in rows if r[i["departement"]]})
     du, au = periode if periode else (None, None)
     mvts = [m for m in mouvements.lister(departements=deps, du=du, au=au, version="client")["mouvements"]
@@ -657,7 +698,7 @@ def indices_zone(rows: list[list], *, periode: tuple[date, date] | None = None, 
     sirets = [m.get("siret") or (infos.get(m["id_structure"]) or {}).get("siret") for m in mvts]
     res = signaux.construire(mvts, natures=signaux.natures() if natures is None else natures, structures=infos,
                              diffusion=diffusion.verifier(sirets), le=le)
-    return res.indices
+    return res
 
 
 def sources_lines(pr: Perimetre, *, siret: bool) -> list[str]:
@@ -736,7 +777,7 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
           libelles: dict[str, str] | None = None, commune_repli: bool = False, id_masque: bool = False,
           profil: str | None = None, telephone_lisible: bool = False, tri_priorite: bool = False,
           client: bool = False, indices: dict | None = None, ecartes: dict | None = None,
-          destinataire: str | None = None) -> Path:
+          destinataire: str | None = None, signaux: list[dict] | None = None) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
     les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
     ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
@@ -823,7 +864,23 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
                          choices={libelles.get(c, c): v for c, v in CHOIX.items() if c in cols})
     if id_masque and "id_structure" in cols:
         ws.column_dimensions[get_column_letter(cols.index("id_structure") + 1)].hidden = True
-    if "evenement" in cols and stats.get("changements") is not None:      # D1 (v4.13) : une ligne par événement
+    if client and "evenement" in cols:              # v5.3 : les signaux de la zone, comme l'export des signaux
+        garder = {r[COLUMNS.index("id_structure")] for r in rows}
+        lignes_ch = []
+        for s in sorted(signaux or [], key=lambda s: (s["jour"], s["structure"] or ""), reverse=True):
+            if s["id_structure"] not in garder:
+                continue
+            v = dict(s, telephone=national(s["telephone"]) or s["telephone"] if telephone_lisible else s["telephone"])
+            lignes_ch.append([_date_xl(v[c]) if c in ("jour", "a_contacter_avant", "valable_jusqu_au") else v[c]
+                              for c, _ in CHANGEMENTS_CLIENT])
+        entetes = [t for _, t in CHANGEMENTS_CLIENT]
+        add_table_sheet(wb, "Changements", entetes,
+                        lignes_ch or [["Aucun signal dans cette zone et cette période."] + [None] * (len(entetes) - 1)],
+                        widths={"Signal": 34, "Que faire": 50, "Structure": 32, "Adresse": 32})
+        wc = wb["Changements"]
+        for k in (len(entetes) - 1, len(entetes)):                      # id_structure et id_signal masqués
+            wc.column_dimensions[get_column_letter(k)].hidden = True
+    elif "evenement" in cols and stats.get("changements") is not None:      # D1 (v4.13) : une ligne par événement
         garder = {r[COLUMNS.index("id_structure")] for r in rows}
         ch_cols = [c for c in COLONNES_CHANGEMENTS if not client or c not in conformite.COLONNES_INTERDITES]
         ch_pos = [COLONNES_CHANGEMENTS.index(c) for c in ch_cols]
@@ -850,8 +907,12 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     add_table_sheet(wb, "Remplissage", REMPLISSAGE_COLUMNS, remplissage(rows if remplissage_de is None else remplissage_de))
     if "evenement" in cols:
         # renvois du Guide : seulement aux colonnes livrées (Cabinets, Changements)
-        livrees = [*cols, *(COLONNES_CHANGEMENTS if "Changements" in wb.sheetnames else ())]
-        categories.ajouter_guide(wb, categories.guide({c: libelles.get(c, c) for c in livrees}))
+        livrees = [*cols, *(COLONNES_CHANGEMENTS if "Changements" in wb.sheetnames and not client else ())]
+        entetes_g, lignes_g = categories.guide({c: libelles.get(c, c) for c in livrees},
+                                               que_faire=QUE_FAIRE_CLIENT if client else None)
+        if client:                                  # v5.3 : en-têtes lisibles par un labo
+            entetes_g = [categories.ENTETES_GUIDE_CLIENT.get(e, e) for e in entetes_g]
+        categories.ajouter_guide(wb, (entetes_g, lignes_g))
     from .tracabilite import filigraner
 
     filigraner(wb, destinataire, commande)
@@ -896,11 +957,11 @@ def build(zone: Zone, *, periode: tuple[date, date] | None = None, commande: str
     if not apercu:              # R4.7 : une livraison passe par une commande, inscrite au journal (taches.fichier)
         conformite.suspendre("le fichier client hors commande", conformite.PAR_COMMANDE)
     pr, rows, stats = compute(zone, periode=periode, opposition=opposition, network=network, siret=siret, pr=pr)
-    rows, indices, ecartes = livrer(pr, rows, periode=periode)
+    rows, indices, ecartes, signaux_ = livrer(pr, rows, periode=periode)
     stats = {**stats, "structures": len(rows), "sites": len({r[COLUMNS.index("groupe_id")] for r in rows})}
     out = out_dir or DATA_DIR / "out" / "apercu-fichier" / (commande or zone.slug) / pr.snapshot
     write(out, f"APERCU-cabinets-dentaires-{zone.slug}", rows, pr=pr, zone=zone, stats=stats, periode=periode,
           commande=commande, siret=siret, avertissement=conformite.APERCU, client=True, indices=indices,
-          ecartes=ecartes)
+          ecartes=ecartes, signaux=signaux_)
     log.info("Fichier : %d structures, %d sites distincts -> %s", stats["structures"], stats["sites"], out)
     return out, stats

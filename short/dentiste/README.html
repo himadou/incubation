@@ -523,8 +523,14 @@ sheet), detached structures removed, columns limited to
 <code>fichier.COLONNES_CLIENT</code> (no practitioner name, no RPPS
 number, no raw RPPS phone, practitioner count as an order of magnitude),
 reliability « lu au registre » / « à confirmer » (« à vérifier » events
-shown as « Établi »), status « nouvelle adresse de la structure », the
-client’s obligations in Lisez-moi; every workbook passes
+shown as « Établi »), status « nouvelle adresse de la structure », a
+structure with a signal shows the signal’s « Que faire », reliability
+and validity (same values as the signals export; otherwise a
+structure-centred « Que faire », <code>fichier.QUE_FAIRE_CLIENT</code>,
+also used by the Guide, whose headers are readable), the « Changements »
+sheet lists the zone’s signals (readable headers, hidden
+<code>id_structure</code> and <code>id_signal</code>), the client’s
+obligations in Lisez-moi; every workbook passes
 <code>conformite.controler</code>. Delivered only through a paid order
 (R4.7: interface or <code>POST /v1/commandes/{id}/produire</code>; the
 CLI without <code>--apercu</code> exits with code 2):

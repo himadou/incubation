@@ -368,11 +368,20 @@ CODES_EVENEMENT = tuple(c.code for c in (*CATEGORIES, ADMINISTRATIF))
 CODES_PAR_DEFAUT = tuple(c.code for c in CATEGORIES if c.par_defaut)
 
 
-def guide(libelles: dict[str, str] | None = None) -> tuple[list[str], list[list]]:
+# en-têtes lisibles du Guide du fichier client (v5.3)
+ENTETES_GUIDE_CLIENT = {"evenement": "Événement", "sous_type": "Précision", "priorite": "Priorité",
+                        "definition": "Définition", "pour_le_labo": "Pour le labo", "que_faire": "Que faire",
+                        "exemple_invente": "Exemple (inventé)"}
+
+
+def guide(libelles: dict[str, str] | None = None, *,
+          que_faire: dict[str, str] | None = None) -> tuple[list[str], list[list]]:
     """Feuille « Guide » du fichier client : en-têtes et une ligne par sous-type des catégories livrées. ``libelles`` :
-    colonnes livrées (code -> en-tête), pour les renvois ; absent : toutes, sous leur nom technique."""
+    colonnes livrées (code -> en-tête), pour les renvois ; absent : toutes, sous leur nom technique. ``que_faire`` :
+    textes à la place de ceux de la catégorie, par code (v5.3 : ``fichier.QUE_FAIRE_CLIENT``)."""
+    que_faire = que_faire or {}
     entetes = ["evenement", "sous_type", "priorite", "definition", "pour_le_labo", "que_faire", "exemple_invente"]
-    return entetes, [[*_tete(c, s), c.pour_le_labo, c.que_faire, s.exemple or c.exemple]
+    return entetes, [[*_tete(c, s), c.pour_le_labo, que_faire.get(c.code, c.que_faire), s.exemple or c.exemple]
                      for c in (*(_rendu(m, libelles) for m in _MODELES if m.dans_fichier), ETABLI)
                      for s in c.sous_types or (SousType("", "", c.priorite),)]
 
@@ -409,7 +418,10 @@ def ajouter_guide(wb, contenu: tuple[list[str], list[list]] | None = None, *, in
                          widths={"evenement": 22, "sous_type": 22, "priorite": 9, "definition": 55, "pour_le_labo": 45,
                                  "que_faire": 50, "exemple_invente": 50, "ce_que_ca_veut_dire": 55,
                                  "ce_que_vous_pouvez_en_faire": 55, "ce_que_montre_le_registre": 55,
-                                 "causes_possibles": 60, "a_verifier": 60})
+                                 "causes_possibles": 60, "a_verifier": 60,
+                                 **{ENTETES_GUIDE_CLIENT[k]: v for k, v in (("evenement", 22), ("sous_type", 22),
+                                    ("priorite", 9), ("definition", 55), ("pour_le_labo", 45), ("que_faire", 50),
+                                    ("exemple_invente", 50))}})
     for ligne in ws.iter_rows(min_row=2):
         for cell in ligne:
             cell.alignment = Alignment(wrap_text=True, vertical="top")

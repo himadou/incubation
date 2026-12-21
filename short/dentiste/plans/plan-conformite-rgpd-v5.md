@@ -414,6 +414,17 @@ règle dans `data/vendeur.toml` (`[bon_usage] url`) ; vide, toute livraison à u
 (`obligations.exiger_page`), ce qui applique D11 (page publiée avant le premier signal livré). Le modèle de mention
 est une proposition : à faire relire par l'avocat avec la page.
 
+**Relecture de fin de R4 (21/12/2026, 40 km autour de Cagnes-sur-Mer)** : signaux
+(`data/out/signaux/signaux-06027-40km-2026-12-21.xlsx`, 1 signal, 4 cases d'indices) et aperçu Terrain du fichier de
+zone (`data/out/apercu-fichier/relecture-terrain-cagnes/2026-12-21/`, 356 structures, 312 sites, 240 avec un
+téléphone). Corrigé après une première lecture : le « Que faire » du fichier renvoyait à la colonne « ancien_cabinet »,
+qui n'est plus livrée (textes client `fichier.QUE_FAIRE_CLIENT`, centrés sur la structure, aussi dans le Guide) ; une
+même structure était « confirmé par Sirene » dans les signaux et « lu au registre » dans le fichier (le fichier prend
+désormais le texte, la fiabilité et la validité de son signal, `fichier.signaux_zone`) ; la feuille « Changements »
+avait des en-têtes techniques et un identifiant vide (elle liste maintenant les signaux de la zone, en-têtes lisibles ;
+en-têtes du Guide lisibles aussi). Reste ouvert : 132 structures sur 356 ont un seul praticien et leur dénomination le
+nomme souvent (question RJ). Relecture de l'auteur attendue pour clore R4.
+
 ### R5 — Rapport de zone mensuel (point 5)
 
 - `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS
