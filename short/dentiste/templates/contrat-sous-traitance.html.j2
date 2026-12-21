@@ -1,0 +1,65 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+body { font-size: 9.8pt; } h1 { font-size: 15pt; } h2 { margin: 4mm 0 1.5mm; } p, li { margin-bottom: 1.5mm; }</style></head><body>
+<div class="note"><strong>PROJET – à faire relire par un avocat avant toute signature</strong> (dossier v5.3, lot RJ).
+Modèle établi à partir de l'article 28 du RGPD ; il ne constitue pas un avis juridique.</div>
+
+<h1>Contrat de sous-traitance de données personnelles (article 28 RGPD)</h1>
+<p><strong>Formule :</strong> {{ "audit gratuit du fichier clients" if formule == "gratuit" else "veille clients (abonnement)" }}</p>
+
+<h2>Entre</h2>
+<p><strong>{{ labo.nom }}</strong>{% if labo.siret %}, SIRET {{ labo.siret }}{% endif %}{% if labo.adresse %}, {{ labo.adresse }}{% endif %},
+ci-après « le Responsable de traitement » ;</p>
+<p>et <strong>{{ vendeur.nom }}</strong>{% if vendeur.siret and not vendeur.siret.startswith('[') %}, SIRET {{ vendeur.siret }}{% endif %},
+{{ vendeur.email }}, ci-après « le Sous-traitant ».</p>
+
+<h2>1. Objet</h2>
+<p>Le Sous-traitant traite, pour le compte et sur instruction documentée du Responsable de traitement, la liste de ses
+clients (cabinets dentaires) afin de {% if formule == "gratuit" %}la rapprocher du registre public des professionnels
+de santé (RPPS) et de lui remettre un audit ligne par ligne (coordonnées publiées, cabinets non retrouvés, changements)
+{% else %}la rapprocher du registre public des professionnels de santé (RPPS), de lui remettre un audit, puis de
+l'alerter à chaque mise à jour lorsque les coordonnées publiées d'un de ses clients changent, que ce client change
+d'adresse d'exercice ou qu'il n'est plus retrouvé{% endif %}.</p>
+
+<h2>2. Données et personnes concernées</h2>
+<ul>
+<li>Personnes : les praticiens et cabinets clients du Responsable de traitement.</li>
+<li>Données : celles de la liste fournie (nom du cabinet ou du praticien, adresse, téléphone, référence interne).
+Aucune donnée de santé ni de patient.</li>
+<li>Le Sous-traitant ne remet au Responsable de traitement que les noms que celui-ci a fournis : aucun nom ni numéro
+RPPS tiré du registre, aucun nouveau praticien.</li>
+</ul>
+
+<h2>3. Durée et suppression</h2>
+<p>{% if formule == "gratuit" %}Le traitement prend fin à la remise de l'audit. La liste et ses copies sont supprimées au
+plus tard {{ conservation_jours }} jours après sa réception.{% else %}Le traitement dure tant que l'abonnement est en
+cours. La liste, le suivi et les alertes sont supprimés au plus tard {{ conservation_jours }} jours après la fin de
+l'abonnement.{% endif %} Le Sous-traitant confirme la suppression par écrit sur demande.</p>
+
+<h2>4. Obligations du Sous-traitant</h2>
+<ul>
+<li>Traiter les données uniquement pour la finalité ci-dessus, sur instruction documentée du Responsable de traitement.</li>
+<li>Conserver la liste dans un espace séparé, sans la mêler à ses propres données ni s'en servir pour enrichir le
+registre, ses listes de prospection ou celles d'autres clients.</li>
+<li>Garantir la confidentialité : seul le Sous-traitant accède aux données ; poste chiffré, sauvegardes chiffrées.</li>
+<li>Ne pas recourir à un autre sous-traitant sans autorisation écrite préalable{% if hebergeurs %} ; sous-traitants
+autorisés : {{ hebergeurs }}{% endif %}.</li>
+<li>Aider le Responsable de traitement à répondre aux demandes d'exercice des droits des personnes concernées.</li>
+<li>Notifier toute violation de données au Responsable de traitement dans les 48 heures après en avoir eu connaissance.</li>
+<li>Mettre à disposition les informations nécessaires pour démontrer le respect du présent contrat.</li>
+<li>Aucun transfert de données hors de l'Union européenne.</li>
+</ul>
+
+<h2>5. Obligations du Responsable de traitement</h2>
+<ul>
+<li>Fournir une liste dont il est en droit de confier le traitement, et documenter ses instructions.</li>
+<li>Informer les personnes concernées du traitement, conformément aux articles 13 et 14 du RGPD.</li>
+</ul>
+
+<h2>6. Prix</h2>
+<p>{% if formule == "gratuit" %}L'audit est gratuit et n'engage le Responsable de traitement à aucun achat.{% else %}Selon
+le bon de commande de l'abonnement.{% endif %}</p>
+
+<p style="margin-top:8mm">Fait le ______________, en deux exemplaires.</p>
+<table><tr><th style="width:50%">Le Responsable de traitement</th><th>Le Sous-traitant</th></tr>
+<tr><td style="height:22mm"></td><td></td></tr></table>
+</body></html>

@@ -485,6 +485,29 @@ per month, phone coverage in distinct sites, degraded registry
 coverage); no cell of 1 or 2, no total that would give one back</td>
 </tr>
 <tr class="even">
+<td>Client-file audit and watch (v5.3, R3)</td>
+<td><code>uv run prospection sous-traitance importer &lt;list.xlsx\|csv&gt; --client ID [--abonnement] [--conservation-jours 30]</code>,
+then <code>auditer</code>, <code>veiller</code>, <code>clore</code>,
+<code>contrat [--formule gratuit\|abonnement] [--labo-nom …]</code>,
+<code>purger</code> (all with <code>--client ID</code> except
+<code>purger</code>)</td>
+<td>Everything stays in
+<code>data/clients/&lt;ID&gt;/sous-traitance/</code> (art. 28 processing
+for the lab; never the master base, <code>contacts-manuels.csv</code> or
+the opt-outs): <code>audit-&lt;date&gt;.xlsx</code> (one row per line of
+the lab’s list: match « retrouvé / par le nom / par l’adresse / à une
+autre adresse / plusieurs possibilités / non retrouvé », rule, published
+address and landline with its source, differences, a verdict column) +
+<code>guide-audit.html</code>; <code>suivi.json</code> (pseudonyms
+only); <code>alertes-&lt;date&gt;.xlsx</code> from <code>veiller</code>
+(subscription only: contact details updated, client changed practice
+address (individual practice), structure no longer found);
+<code>contrat-sous-traitance-&lt;formule&gt;.pdf</code> (draft for the
+lawyer). No name or RPPS number from the registry is ever written (D6).
+<code>clore</code> deletes the list and the follow-up unless subscribed;
+<code>purger</code> deletes spaces past their deletion date</td>
+</tr>
+<tr class="odd">
 <td>File for a zone</td>
 <td><code>uv run prospection fichier --depts 21 --apercu</code> or
 <code>--rayon 21000:40 --apercu</code></td>
@@ -494,7 +517,7 @@ coverage); no cell of 1 or 2, no total that would give one back</td>
 CSV + XLSX prefixed <code>APERCU-</code> (sheets Lisez-moi with « NE PAS
 ENVOYER », Cabinets, Remplissage)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Extract previews (checking, never sent)</td>
 <td><code>uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]</code></td>
 <td><code>data/out/apercu-extrait/prospect-&lt;id&gt;-&lt;zone&gt;/&lt;date&gt;/</code>:
@@ -502,7 +525,7 @@ ENVOYER », Cabinets, Remplissage)</td>
 extract to send, marked « NE PAS ENVOYER »; prospects who refused
 contact are skipped</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Free 20-line extract</td>
 <td><code>uv run prospection gratuit --dept 21 --apercu</code> (or
 <code>--rayon</code>)</td>
@@ -512,24 +535,24 @@ contact are skipped</td>
 <code>data/out/apercu-extrait/&lt;zone&gt;/&lt;date&gt;/</code> (prefix
 <code>APERCU-</code>, « NE PAS ENVOYER »)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Content C1–C3</td>
 <td><code>uv run prospection contenus</code></td>
 <td><code>data/out/contenus/&lt;date&gt;/</code>: 3 letters (PDF +
 DOCX), follow-up sheet, kit</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Quote</td>
 <td><code>uv run prospection devis-fichier &lt;client.toml&gt; --numero D2026-001 --depts 21 [--abonnement]</code></td>
 <td><code>&lt;client dir&gt;/devis/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Conversation tracking sheet (export)</td>
 <td><code>uv run prospection suivi-conversations</code>
 (<code>--vierge</code> for an empty 30-row sheet)</td>
 <td><code>data/out/conversations/suivi-conversations-&lt;date&gt;.xlsx</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>LinkedIn messages</td>
 <td><code>uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]</code>
 (model in <code>templates/prospects-linkedin.example.csv</code>;
@@ -539,44 +562,44 @@ DOCX), follow-up sheet, kit</td>
 prospect’s zone, no personal data, then the request for a 20-minute
 call, reply « oui » (no extract since dossier v5.3); one follow-up)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>E-mail follow-ups</td>
 <td><code>uv run prospection relances-courriel</code> (reads the base;
 <code>--suivi file.xlsx</code> to read a sheet)</td>
 <td><code>data/out/relances/&lt;date&gt;/</code>: one <code>.eml</code>
 draft per e-mail + CSV/Markdown summary</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Phone follow-ups</td>
 <td><code>uv run prospection relances-telephone</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-telephone.md</code> +
 CSV: opening line, answers, voicemail, what to record</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>SMS follow-ups (after a conversation only, mobiles only)</td>
 <td><code>uv run prospection relances-sms</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-sms.md</code> + CSV
 (length, encoding, segments)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Offer sheet (1 page)</td>
 <td><code>uv run prospection fiche-offre</code></td>
 <td><code>data/out/fiche-offre.pdf</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Sites still without a phone (manual check)</td>
 <td><code>uv run prospection a-completer --national \| --depts 21 [--centres]</code></td>
 <td><code>data/out/a-completer/&lt;date&gt;/a-completer-&lt;zone&gt;.xlsx</code>
 (+ CSV)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Phase A measurement</td>
 <td><code>uv run prospection mesure --depts 21,23,69</code></td>
 <td><code>plans/phaseA-mesures.md</code> (counts only) +
 <code>data/out/mesure/&lt;date&gt;/</code> (samples to check by
 hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Movement accuracy (plan v2, C1)</td>
 <td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NAME] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (counts only: correct rows,
@@ -600,7 +623,7 @@ of all sets are counted together; <code>--bilan</code> also writes
 before / after on the same extractions, reachable rows, what stays
 ambiguous)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Ameli as a second opinion (plan v2, C3)</td>
 <td><code>uv run prospection mesure-ameli [--arrivees]</code></td>
 <td><code>plans/mesure-ameli.md</code> (counts only: which source has a
@@ -621,7 +644,7 @@ by hand (decision D4). After the review, an arrival Ameli shows at the
 same address is shown as « Arrivée vue aussi dans Ameli » (Équipe qui
 s’agrandit, « à vérifier »); the others stay hidden</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>BAN for movements (plan v2, C5)</td>
 <td><code>uv run prospection ban</code></td>
 <td><code>data/cache/ban/geocodage.json</code>: geocodes, through the
@@ -635,7 +658,7 @@ point; <code>distance_adresses_m</code> in metres, information only. The
 worker runs it after every history rebuild (task <code>ban</code>, a
 follow-up of <code>historique</code>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Sirene for movements (after plan v2)</td>
 <td><code>uv run prospection sirene</code></td>
 <td><code>data/cache/sirene-mouvements/</code>: the Sirene establishment
@@ -657,7 +680,7 @@ than 18 months a « probable » move (<code>regle_classement</code>
 à vérifier ». Columns <code>sirene</code> (end of « Détail ») and
 <code>siret</code> (on request)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Sirene stock (v5.3, R1.2)</td>
 <td><code>uv run prospection archive --source sirene-stock</code></td>
 <td><code>data/raw/sirene-stock/&lt;date&gt;/</code>: the Insee monthly
@@ -666,7 +689,7 @@ only for establishments in 86.23Z / 86.23Y and every establishment of an
 SCM, with their legal units; used for the Sirene partial-diffusion check
 and the attachment of group practices</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -678,7 +701,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -687,7 +710,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -696,7 +719,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

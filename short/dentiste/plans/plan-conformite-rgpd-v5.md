@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lot R2 fait le 21/12/2026.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -307,6 +307,26 @@ Cadre : le labo est responsable de traitement, l'auteur est son sous-traitant (a
   tard dans la base de production sans nom.
 - **R3.5** Modèle de contrat art. 28 (gratuit et payant) dans `templates/` : projet, relu par l'avocat en RJ.
 - Mesure : part des lignes retrouvées sur un jeu fictif, puis sur la première vraie liste.
+
+**Fait le 21/12/2026** (`sous_traitance.py`, CLI `prospection sous-traitance importer | auditer | veiller | clore |
+contrat | purger`, `templates/contrat-sous-traitance.html.j2`). Choix et écarts :
+
+- **Espace** : `data/clients/<id>/sous-traitance/`, suppression par défaut 30 jours après l'import (**hypothèse**,
+  `--conservation-jours`), `purger` à lancer à la main (pas encore de tâche planifiée) ; `clore` après livraison. Le
+  test compare toute l'arborescence de `data/` hors de l'espace avant et après import, audit et veille. L'espace est
+  dans `data/`, donc dans la sauvegarde chiffrée quotidienne : une liste supprimée y reste jusqu'à la rotation des
+  archives (2 sur Drive, 1 en local).
+- **Rapprochement** sur les structures livrables du périmètre (`fichier.compute` sans réseau) : une structure en
+  opposition ou en diffusion partielle Sirene ressort « non retrouvé », sans dire pourquoi. Les noms du registre
+  restent en mémoire, jamais écrits ; le suivi garde les pseudonymes (structure et RPPS) et les coordonnées publiées.
+- **Mesure sur un jeu d'essai** tiré du registre réel (`jeu_essai`, 5 présentations : nom complet et adresse, « Dr »
+  + nom, nom seul sans adresse, adresse abrégée, « Cabinet » + nom avec un mauvais numéro), comptes seulement : Côte-
+  d'Or 130 / 137 retrouvées (94,9 %), Rhône 238 / 250 (95,2 %), **aucune fausse**. Optimiste : le jeu vient du registre
+  lui-même ; la vraie mesure reste la première liste d'un labo.
+- **Veille** : réservée à l'abonnement ; une alerte par client suivi (deux lignes du labo qui pointent vers le même
+  cabinet ont chacune leur alerte). Pas encore de déclenchement automatique après chaque mise à jour de l'historique.
+- **Contrat** : projet gratuit / abonnement, marqué « à faire relire par un avocat », à joindre au dossier RJ.
+- Pas d'écran dans l'interface pour l'instant (ligne de commande seulement).
 
 ### R4 — Signaux de structures, indices communaux, exports (point 4)
 

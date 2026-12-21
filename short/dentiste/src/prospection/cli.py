@@ -338,6 +338,44 @@ def cmd_portrait(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sous_traitance(args: argparse.Namespace) -> int:
+    from . import sous_traitance as st
+
+    try:
+        if args.action == "purger":
+            log.info("Espaces supprimés : %s", ", ".join(st.purger()) or "aucun")
+            return 0
+        if not args.client:
+            log.error("--client est obligatoire")
+            return 2
+        if args.action == "importer":
+            if not args.fichier:
+                log.error("indiquer le fichier de la liste du labo")
+                return 2
+            e = st.importer(args.client, Path(args.fichier), conservation_jours=args.conservation_jours,
+                            abonnement=args.abonnement)
+            log.info("Liste importée dans %s (suppression le %s)", e.dossier, e.supprimer_le)
+        elif args.action == "auditer":
+            r = st.auditer(args.client)
+            log.info("Audit : %s lignes, %s retrouvées (%s) ; %s + %s", r["lignes"], r["retrouves"],
+                     ", ".join(f"{k} {v}" for k, v in r["par_statut"].items() if v), r["classeur"], r["guide"])
+        elif args.action == "veiller":
+            r = st.veiller(args.client)
+            log.info("Veille : %s clients suivis, %s alerte(s)%s", r["suivis"], len(r["alertes"]),
+                     f" : {r['classeur']}" if r["classeur"] else "")
+        elif args.action == "clore":
+            e = st.clore(args.client)
+            log.info("Espace clos%s", " (abonnement : liste et suivi gardés)" if e.abonnement else " : liste supprimée")
+        elif args.action == "contrat":
+            p = st.contrat(args.client, labo={"nom": args.labo_nom or "[Nom du laboratoire]", "siret": args.labo_siret,
+                                              "adresse": None}, formule=args.formule)
+            log.info("Projet de contrat art. 28 (à faire relire par l'avocat) : %s", p)
+    except (ValueError, FileNotFoundError, PermissionError) as e:
+        log.error("%s", e)
+        return 2
+    return 0
+
+
 def cmd_fiche_offre(args: argparse.Namespace) -> int:
     from . import vente
 
@@ -587,6 +625,18 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--depts", help="départements, ex. 21,71")
     p.add_argument("--rayon", type=float, default=40, help="rayon en km autour de la commune (défaut 40)")
     p.set_defaults(func=cmd_portrait)
+
+    p = sub.add_parser("sous-traitance", help="audit du fichier clients d'un labo et veille (art. 28, v5.3 R3) ; "
+                       "tout reste dans data/clients/<client>/sous-traitance/")
+    p.add_argument("action", choices=["importer", "auditer", "veiller", "clore", "purger", "contrat"])
+    p.add_argument("fichier", nargs="?", help="importer : liste du labo (XLSX ou CSV)")
+    p.add_argument("--client", help="identifiant du labo (minuscules, chiffres, tirets)")
+    p.add_argument("--conservation-jours", type=int, default=30, help="suppression de l'espace (défaut 30 jours)")
+    p.add_argument("--abonnement", action="store_true", help="veille clients : liste et suivi gardés après l'audit")
+    p.add_argument("--formule", choices=["gratuit", "abonnement"], default="gratuit", help="contrat")
+    p.add_argument("--labo-nom", help="contrat : nom du laboratoire")
+    p.add_argument("--labo-siret", help="contrat : SIRET du laboratoire")
+    p.set_defaults(func=cmd_sous_traitance)
 
     p = sub.add_parser("a-completer", help="Sites encore sans téléphone, à vérifier à la main (contacts-manuels.csv)")
     g = p.add_mutually_exclusive_group(required=True)

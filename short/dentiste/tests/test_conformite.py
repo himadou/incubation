@@ -104,6 +104,30 @@ def _sortie_resume_zone(tmp_path, monkeypatch):
     return list(textes(r))
 
 
+def _sortie_audit_clients(tmp_path, monkeypatch):
+    """Registre aux noms du jeu de test ; le labo fournit d'autres noms : aucun nom du registre ne doit sortir (D6).
+    La colonne « nom fourni » est la donnée du labo : exclue du contrôle."""
+    from openpyxl import load_workbook
+
+    from prospection import sous_traitance as st
+    monkeypatch.setattr(st, "RACINE", tmp_path / "clients")
+    reg = st.Registre([st.Structure(f"S{k}", "cabinet individuel", f"SELARL {nom}", None, f"{k} RUE DE LA GARE",
+                                    "21000", "Dijon", f"+3338000000{k}", "RPPS", [(f"1000000000{k}", f"{prenom} {nom}")])
+                       for k, (prenom, nom) in enumerate(list(PRENOMS.values())[:6])], "2026-12-20")
+    liste = tmp_path / "liste.csv"
+    liste.write_text("Nom;Adresse;CP\n" + "".join(f"Client {k};{k} rue de la Gare;21000\n" for k in range(6)))
+    st.importer("labo-x", liste, abonnement=True)
+    r = st.auditer("labo-x", registre=reg)
+    ws = load_workbook(r["classeur"])["Audit"]
+    i = [c.value for c in ws[1]].index("nom fourni")
+    textes = [str(c) for row in ws.iter_rows(values_only=True) for k, c in enumerate(row) if k != i and c]
+    textes += [r["guide"].read_text()]
+    del reg.structures["S0"]
+    v = st.veiller("labo-x", registre=st.Registre(list(reg.structures.values()), "2026-12-27"))
+    textes += [str(x) for a in v["alertes"] for k, x in a.items() if k != "nom fourni" and x]
+    return textes
+
+
 def _sortie_portrait(tmp_path, monkeypatch):
     from prospection import portrait
     batir(tmp_path, monkeypatch, suite(6))
@@ -166,6 +190,7 @@ VERIFICATIONS = {
     "resume_zone": _sortie_resume_zone,
     "portrait": _sortie_portrait,
     "relances": _sortie_relances,
+    "audit_clients": _sortie_audit_clients,
     "extrait_gratuit": _suspendu_extrait_gratuit,
     "fichier_client": _suspendu_fichier_client,
     "export_mouvements_client": _suspendu_export_mouvements_client,

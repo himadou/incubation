@@ -50,6 +50,8 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(sirene_stock, "DATA_DIR", vide)
     monkeypatch.setattr(rattachement, "CACHE", vide / "cache" / "rattachement")
     monkeypatch.setattr(rattachement, "DOSSIER", vide / "out" / "analyse-groupes")
+    from prospection import sous_traitance
+    monkeypatch.setattr(sous_traitance, "RACINE", vide / "clients")
 
 
 @pytest.fixture(autouse=True)

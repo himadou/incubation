@@ -504,6 +504,30 @@ du registre dégradée) ; aucune case de 1 ou 2, aucun total qui
 permettrait d’en retrouver une</td>
 </tr>
 <tr class="even">
+<td>Audit du fichier clients et veille (v5.3, R3)</td>
+<td><code>uv run prospection sous-traitance importer &lt;liste.xlsx\|csv&gt; --client ID [--abonnement] [--conservation-jours 30]</code>,
+puis <code>auditer</code>, <code>veiller</code>, <code>clore</code>,
+<code>contrat [--formule gratuit\|abonnement] [--labo-nom …]</code>,
+<code>purger</code> (tous avec <code>--client ID</code> sauf
+<code>purger</code>)</td>
+<td>Tout reste dans <code>data/clients/&lt;ID&gt;/sous-traitance/</code>
+(sous-traitance art. 28 pour le labo ; jamais la base maître,
+<code>contacts-manuels.csv</code> ni les oppositions) :
+<code>audit-&lt;date&gt;.xlsx</code> (une ligne par ligne de la liste du
+labo : rapprochement « retrouvé / par le nom / par l’adresse / à une
+autre adresse / plusieurs possibilités / non retrouvé », règle, adresse
+et téléphone fixe publiés avec leur source, différences, colonne de
+verdict) + <code>guide-audit.html</code> ; <code>suivi.json</code>
+(pseudonymes seulement) ; <code>alertes-&lt;date&gt;.xlsx</code> par
+<code>veiller</code> (abonnement seulement : coordonnées mises à jour,
+client qui a changé d’adresse d’exercice (cabinet individuel), structure
+non retrouvée) ; <code>contrat-sous-traitance-&lt;formule&gt;.pdf</code>
+(projet pour l’avocat). Aucun nom ni numéro RPPS du registre n’est
+jamais écrit (D6). <code>clore</code> supprime la liste et le suivi,
+sauf abonnement ; <code>purger</code> supprime les espaces dont la date
+de suppression est passée</td>
+</tr>
+<tr class="odd">
 <td>Fichier d’une zone</td>
 <td><code>uv run prospection fichier --depts 21 --apercu</code> ou
 <code>--rayon 21000:40 --apercu</code></td>
@@ -513,7 +537,7 @@ permettrait d’en retrouver une</td>
 : CSV + XLSX préfixés <code>APERCU-</code> (feuilles Lisez-moi avec « NE
 PAS ENVOYER », Cabinets, Remplissage)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Aperçus des extraits (vérification, jamais envoyés)</td>
 <td><code>uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]</code></td>
 <td><code>data/out/apercu-extrait/prospect-&lt;id&gt;-&lt;zone&gt;/&lt;date&gt;/</code>
@@ -521,7 +545,7 @@ PAS ENVOYER », Cabinets, Remplissage)</td>
 l’extrait à envoyer, marqués « NE PAS ENVOYER » ; les prospects qui ont
 refusé d’être recontactés sont ignorés</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Extrait gratuit de 20 lignes</td>
 <td><code>uv run prospection gratuit --dept 21 --apercu</code> (ou
 <code>--rayon</code>)</td>
@@ -531,24 +555,24 @@ refusé d’être recontactés sont ignorés</td>
 <code>data/out/apercu-extrait/&lt;zone&gt;/&lt;date&gt;/</code> (préfixe
 <code>APERCU-</code>, « NE PAS ENVOYER »)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Contenus C1–C3</td>
 <td><code>uv run prospection contenus</code></td>
 <td><code>data/out/contenus/&lt;date&gt;/</code> : 3 courriers (PDF +
 DOCX), tableau de suivi, kit</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Devis</td>
 <td><code>uv run prospection devis-fichier &lt;client.toml&gt; --numero D2026-001 --depts 21 [--abonnement]</code></td>
 <td><code>&lt;dossier du client&gt;/devis/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Tableur de suivi des conversations (export)</td>
 <td><code>uv run prospection suivi-conversations</code>
 (<code>--vierge</code> pour un tableur vide de 30 lignes)</td>
 <td><code>data/out/conversations/suivi-conversations-&lt;date&gt;.xlsx</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Messages LinkedIn</td>
 <td><code>uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]</code>
 (modèle dans <code>templates/prospects-linkedin.example.csv</code> ;
@@ -559,45 +583,45 @@ la zone du prospect, sans donnée personnelle, puis la demande d’un
 échange de 20 minutes, réponse « oui » (plus d’extrait depuis le dossier
 v5.3) ; une relance)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Relances par courriel</td>
 <td><code>uv run prospection relances-courriel</code> (lit la base ;
 <code>--suivi fichier.xlsx</code> pour lire un tableur)</td>
 <td><code>data/out/relances/&lt;date&gt;/</code> : un brouillon
 <code>.eml</code> par courriel + récapitulatif CSV/Markdown</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Relances téléphoniques</td>
 <td><code>uv run prospection relances-telephone</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-telephone.md</code> +
 CSV : phrase d’ouverture, réponses, messagerie, ce qu’il faut noter</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Relances SMS (après une conversation seulement, mobiles
 seulement)</td>
 <td><code>uv run prospection relances-sms</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-sms.md</code> + CSV
 (longueur, encodage, segments)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Fiche d’offre (1 page)</td>
 <td><code>uv run prospection fiche-offre</code></td>
 <td><code>data/out/fiche-offre.pdf</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Sites encore sans téléphone (vérification manuelle)</td>
 <td><code>uv run prospection a-completer --national \| --depts 21 [--centres]</code></td>
 <td><code>data/out/a-completer/&lt;date&gt;/a-completer-&lt;zone&gt;.xlsx</code>
 (+ CSV)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesure de la phase A</td>
 <td><code>uv run prospection mesure --depts 21,23,69</code></td>
 <td><code>plans/phaseA-mesures.md</code> (comptages seulement) +
 <code>data/out/mesure/&lt;date&gt;/</code> (échantillons à vérifier à la
 main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Justesse des mouvements (plan v2, C1)</td>
 <td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NOM] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (comptages seulement :
@@ -623,7 +647,7 @@ ensemble ; <code>--bilan</code> écrit aussi
 avant / après sur les mêmes extractions, lignes joignables, ce qui reste
 ambigu)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Ameli comme second avis (plan v2, C3)</td>
 <td><code>uv run prospection mesure-ameli [--arrivees]</code></td>
 <td><code>plans/mesure-ameli.md</code> (comptages seulement : quelle
@@ -646,7 +670,7 @@ montre à la même adresse s’affiche en « Arrivée vue aussi dans Ameli »
 (Équipe qui s’agrandit, « à vérifier ») ; les autres restent
 masquées</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>BAN pour les mouvements (plan v2, C5)</td>
 <td><code>uv run prospection ban</code></td>
 <td><code>data/cache/ban/geocodage.json</code> : géocode, par le service
@@ -661,7 +685,7 @@ en mètres, information seulement. Le worker la lance après chaque
 reconstruction de l’historique (tâche <code>ban</code>, suite de
 <code>historique</code>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Sirene pour les mouvements (après le plan v2)</td>
 <td><code>uv run prospection sirene</code></td>
 <td><code>data/cache/sirene-mouvements/</code> : l’établissement Sirene
@@ -684,7 +708,7 @@ adresse depuis plus de 2 ans devient une correction d’adresse
 à vérifier ». Colonnes <code>sirene</code> (fin de « Détail ») et
 <code>siret</code> (sur demande)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Stock Sirene (v5.3, R1.2)</td>
 <td><code>uv run prospection archive --source sirene-stock</code></td>
 <td><code>data/raw/sirene-stock/&lt;date&gt;/</code> : le stock mensuel
@@ -694,7 +718,7 @@ de l’Insee (≈ 3 Go téléchargés, jamais compris dans
 au contrôle de diffusion partielle et au rattachement des cabinets de
 groupe</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -706,7 +730,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -715,7 +739,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -724,7 +748,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

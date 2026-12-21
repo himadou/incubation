@@ -147,6 +147,8 @@ SORTIES: dict[str, tuple[str, str]] = {
     "resume_zone": (CONTROLEE, "presentation.resume : portrait et textes de la page Historique (GET /v1/portrait)"),
     "portrait": (CONTROLEE, "portrait.calculer / ecrire_pdf : portrait chiffré de zone (PDF, CLI, dossier de présentation)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
+    "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
+                                 "seuls les noms fournis par le labo y figurent (D6)"),
     "extrait_gratuit": (SUSPENDUE, "vente.gratuit : extrait de 20 lignes (aperçu seulement, R0.2)"),
     "fichier_client": (SUSPENDUE, "segment.produire / fichier.build : fichier d'une commande (aperçu seulement, R4)"),
     "export_mouvements_client": (SUSPENDUE, "export_mouvements.exporter, version client (aperçu seulement, R4)"),
