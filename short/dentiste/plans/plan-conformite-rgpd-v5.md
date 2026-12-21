@@ -434,6 +434,31 @@ nomme souvent (question RJ). Relecture de l'auteur attendue pour clore R4.
 - Sert de base à la newsletter (R8), aux rapports ponctuels et au calibrage du rayon proposé (2 à 3 signaux par mois
   selon l'historique de la zone ; volume attendu affiché avant l'achat).
 
+**R5.1 et R5.2 faits le 21/12/2026** (`ingest/contexte.py`, `rapport_zone.calculer`). Sources vérifiées sur
+data.gouv.fr le 21/12/2026 et archivées par `prospection archive --source contexte` (aussi dans `--source all` ; dans
+la tâche du worker, un échec est noté sans bloquer l'historique) :
+
+| Source | Jeu | Licence | Publication archivée |
+|---|---|---|---|
+| Zonage des chirurgiens-dentistes par commune (arrêtés ARS, méthode de l'arrêté du 20/03/2024) | Atlasanté « Zonages des professionnels de santé libéraux », `t-zonages-com.csv` | Licence Ouverte 2.0 | 14/12/2026 |
+| Effectifs, densité et honoraires des chirurgiens-dentistes libéraux par département, 2010–2025 | CNAM, data.ameli.fr (filtré aux dentistes à l'export) | **ODbL** | 22/10/2026 et 12/10/2026 |
+| Démographie des chirurgiens-dentistes (RPPS au 1er janvier, 2012–2026) par département, âge, exercice | DREES, classeur « Chirurgiens-dentistes RPPS » | Licence Ouverte 2.0 | 17/11/2026 |
+
+L'URL publiée de la ressource de zonage mène à une page 404 : l'archivage passe par le lien stable de data.gouv.fr
+(`datagouv.lien_stable`). Le rapport est calculé en comptes seulement : portrait (R2), signaux du mois par événement et
+par fiabilité, indices par commune du mois, évolution sur 12 mois, zonage des communes de la zone (communes et
+population par niveau), chiffres CNAM et DREES par département et pour la France (seuil de 5 pour la CNAM), volume
+attendu et rayon proposé pour une zone commune + rayon (plus petit rayon de 10 à 100 km qui donne au moins
+2 signaux par mois sur tout l'historique : **hypothèse**, `CIBLE_PAR_MOIS`). La liste des signaux n'est jamais dans
+le rapport : elle part par l'export des signaux, déjà journalisé (R4.7). Mois par défaut : le dernier mois terminé que
+l'historique couvre, même en partie. Mesure du 21/12/2026 (historique depuis le 19/11/2026, 33 jours) : 40 km autour
+de Cagnes-sur-Mer, 1 signal en décembre, environ 0,9 signal par mois au rayon choisi et aucun rayon jusqu'à 100 km
+n'atteint 2 par mois ; 143 communes, dont 87 très sous-dotées (197 472 habitants) et 8 non prioritaires
+(456 079 habitants) ; Paris 10 km : 3 signaux en décembre, environ 5,5 par mois, rayon proposé 10 km. Questions pour
+l'avocat (RJ) : la licence ODbL des chiffres CNAM (attribution, partage à l'identique d'une base dérivée) dans un
+classeur livré. Restent : R5.3 (PDF et XLSX, livraison au client avec l'export des signaux), R5.4 (tâche du worker
+au début du mois, CLI, API, interface).
+
 ### RJ — Dossier juridique (hors code, en parallèle)
 
 Le code produit les pièces ; vous les faites relire. Rien ici n'est un conseil juridique.

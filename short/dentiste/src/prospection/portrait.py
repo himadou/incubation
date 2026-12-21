@@ -116,7 +116,7 @@ def _signaux(z: ZonePortrait, du: date) -> list[dict]:
     return mouvements.lister(categories_=list(POSITIFS), du=du, **arg)["mouvements"]
 
 
-def _mois(d: str) -> str:
+def nom_mois(d: str) -> str:
     return f"{MOIS[int(d[5:7]) - 1]} {d[:4]}"
 
 
@@ -189,7 +189,7 @@ def calculer(z: ZonePortrait, *, pr=None, memoriser: bool = False, telephone: bo
             "categories": [{"code": c, "nom": LIBELLES[c], **totaux[c]} for c in POSITIFS],
             "total": agregats.total_sur([t["nombre"] if t["nombre"] is not None else 1 for t in totaux.values()],
                                         len(sig)),
-            "mois": [{"mois": m, "nom": _mois(m),
+            "mois": [{"mois": m, "nom": nom_mois(m),
                       "cases": [case(par_mois.get((m, c), 0)) for c in POSITIFS]} for m in mois]},
         "telephone": (_telephone(z, {s["id_structure"] for s in zs}, deps, pr=pr, memoriser=memoriser)
                       if telephone else None),

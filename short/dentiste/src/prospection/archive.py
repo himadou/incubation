@@ -183,6 +183,7 @@ def archive_url(
     Le ``.download`` est lié à sa source par ``.download.json`` : si l'amont a publié entre-temps,
     on repart de zéro au lieu de mélanger deux fichiers. Le fichier brut est comparé à la taille et à
     la somme publiées par data.gouv.fr (``expected_size``, ``expected_checksum``), voir ``_controler``.
+    ``subset`` sans ``resumable`` : filtre déjà appliqué par l'API amont (``params``), noté au manifeste.
     ``transform`` (avec ``resumable``) : lit le fichier téléchargé et renvoie les octets à archiver
     (sous-ensemble décrit par ``subset`` dans le manifeste) ; la somme sha256 porte sur ces octets.
     """
@@ -191,7 +192,8 @@ def archive_url(
     if not resumable:
         return archive_stream(
             folder, name, http_chunks(url, params),
-            source_url=url, upstream_id=upstream_id, upstream_modified=upstream_modified,
+            source_url=str(httpx.URL(url, params=params)) if params else url,
+            upstream_id=upstream_id, upstream_modified=upstream_modified, subset=subset,
         )
     folder.mkdir(parents=True, exist_ok=True)
     raw = folder / f"{name}.download"

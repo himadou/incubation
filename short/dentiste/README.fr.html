@@ -749,6 +749,23 @@ au contrôle de diffusion partielle et au rattachement des cabinets de
 groupe</td>
 </tr>
 <tr class="odd">
+<td>Contexte du rapport de zone (v5.3, R5)</td>
+<td><code>uv run prospection archive --source contexte</code> (compris
+aussi dans <code>--source all</code> et dans la tâche d’archivage du
+worker, où un échec est seulement noté)</td>
+<td><code>data/raw/zonage/&lt;date&gt;/zonages-communes.csv.gz</code>
+(zonage ARS des chirurgiens-dentistes par commune, Atlasanté, Licence
+Ouverte), <code>data/raw/cnam/&lt;date&gt;/cnam-effectifs.csv.gz</code>
+et <code>cnam-honoraires.csv.gz</code> (CNAM, chirurgiens-dentistes
+libéraux par département : effectifs, densité, honoraires moyens ;
+filtrés aux dentistes à la source, <strong>licence ODbL</strong> :
+attribution et partage à l’identique, question pour l’avocat avant de
+livrer ces chiffres),
+<code>data/raw/drees/&lt;date&gt;/drees-chirurgiens-dentistes.xlsx.gz</code>
+(démographie DREES, RPPS 2012–2026, Licence Ouverte) ; lus par
+<code>ingest/contexte.py</code> pour le rapport de zone mensuel</td>
+</tr>
+<tr class="even">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -760,7 +777,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -769,7 +786,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -778,7 +795,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

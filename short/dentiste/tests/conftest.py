@@ -58,6 +58,8 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(tracabilite, "DATA_DIR", vide)               # brouillons de propagation
     from prospection import obligations
     monkeypatch.setattr(obligations, "url_page", lambda: URL_BON_USAGE)   # page de bon usage (D11) : publiée en test
+    from prospection.ingest import contexte
+    monkeypatch.setattr(contexte, "RAW_DIR", vide / "raw")           # zonage ARS, CNAM, DREES réels (R5)
 
 
 @pytest.fixture(autouse=True)

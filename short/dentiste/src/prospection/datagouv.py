@@ -8,6 +8,7 @@ import httpx
 
 API = "https://www.data.gouv.fr/api/1/datasets/{dataset}/"
 ACTIVITE = "https://www.data.gouv.fr/api/1/activity/"
+STABLE = "https://www.data.gouv.fr/api/1/datasets/r/{resource}"
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,12 @@ class Resource:
     @property
     def date(self) -> str:
         return self.last_modified[:10]
+
+
+def lien_stable(resource_id: str) -> str:
+    """Lien permanent d'une ressource : data.gouv.fr redirige vers son fichier actuel (utile quand l'URL publiée
+    de la ressource ne répond plus)."""
+    return STABLE.format(resource=resource_id)
 
 
 def list_resources(dataset: str) -> list[Resource]:

@@ -718,6 +718,22 @@ SCM, with their legal units; used for the Sirene partial-diffusion check
 and the attachment of group practices</td>
 </tr>
 <tr class="odd">
+<td>Zone report context (v5.3, R5)</td>
+<td><code>uv run prospection archive --source contexte</code> (also part
+of <code>--source all</code> and of the worker’s archive task, where a
+failure is only logged)</td>
+<td><code>data/raw/zonage/&lt;date&gt;/zonages-communes.csv.gz</code>
+(ARS dentist zoning per commune, Atlasanté, Licence Ouverte),
+<code>data/raw/cnam/&lt;date&gt;/cnam-effectifs.csv.gz</code> and
+<code>cnam-honoraires.csv.gz</code> (CNAM, liberal dentists per
+département: headcount, density, average fees; filtered at the source to
+dentists, <strong>ODbL licence</strong>: attribution and share-alike,
+lawyer question before delivering these figures),
+<code>data/raw/drees/&lt;date&gt;/drees-chirurgiens-dentistes.xlsx.gz</code>
+(DREES demography, RPPS 2012–2026, Licence Ouverte); read by
+<code>ingest/contexte.py</code> for the monthly zone report</td>
+</tr>
+<tr class="even">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -729,7 +745,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -738,7 +754,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -747,7 +763,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

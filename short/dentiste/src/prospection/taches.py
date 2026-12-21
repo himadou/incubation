@@ -76,16 +76,24 @@ def extrait(params: dict, progres: Progres) -> dict:
     return {"dossier": _relatif(out), "fichiers": _fichiers(out), "apercu": apercu}
 
 
+FACULTATIVES = {"contexte"}
+
+
 def archive(params: dict, progres: Progres) -> dict:
-    """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS (deux publications) et Ameli, comme ``deploy/worker.sh``."""
+    """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS (deux publications) et Ameli, comme ``deploy/worker.sh``,
+    puis les sources de contexte du rapport de zone (R5) : leur échec est noté sans faire échouer la tâche, pour que
+    l'historique se construise quand même."""
     codes, erreurs = {}, {}
     for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []), ("finess", []),
-                          ("finess-structures", []), ("ameli", [])):
+                          ("finess-structures", []), ("ameli", []), ("contexte", [])):
         progres(f"Archivage {source}")
         r = subprocess.run([sys.executable, "-c", "import sys; from prospection.cli import main; sys.exit(main())",
                             "archive", "--source", source, *extra], capture_output=True, text=True)
         codes[source] = r.returncode
-        if r.returncode:
+        if r.returncode and source in FACULTATIVES:
+            log.warning("Archivage %s (facultatif) : code %s\n%s", source, r.returncode,
+                        _fin_sortie(r.stderr or r.stdout))
+        elif r.returncode:
             erreurs[source] = _fin_sortie(r.stderr or r.stdout)
             log.error("Archivage %s : code %s\n%s", source, r.returncode, erreurs[source])
     if erreurs:

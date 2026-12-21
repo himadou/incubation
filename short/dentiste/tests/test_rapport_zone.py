@@ -1,0 +1,203 @@
+"""R5 : rapport de zone mensuel (sources de contexte et calcul, données fictives)."""
+
+import gzip
+import io
+from datetime import date
+
+import openpyxl
+import pytest
+
+from prospection import agregats, portrait, rapport_zone, signaux
+from prospection.datagouv import Resource
+from prospection.ingest import contexte
+
+from test_mouvements import JOURS, batir, suite
+
+
+def _gz(path, data: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wb") as f:
+        f.write(data)
+
+
+ZONAGE = (
+    '"source","date_maj","niveau","code","lib","com_code","com_lib","pop","zdent_niveau","zdent_date_arrete"\n'
+    '"DataSanté","14/12/2026","COM","14258","Falaise","14258","Falaise","8 000","2_Sous_dotee","18/07/2024"\n'
+    '"DataSanté","14/12/2026","COM","61006","Argentan","61006","Argentan","13 500","1_Tres_sous_dotee","18/07/2024"\n'
+    '"DataSanté","14/12/2026","COM","75056","Paris","75056","Paris","2 100 000","NC",""\n'
+    '"DataSanté","14/12/2026","ARM","75112","Paris 12e","75112","Paris 12e","140 000","4_Tres_dotee","01/02/2025"\n'
+)
+CNAM_EFF = (
+    "\ufeffannee;profession_sante;region;libelle_region;departement;libelle_departement;classe_age;"
+    "libelle_classe_age;libelle_sexe;effectif;densite\n"
+    "2025;Ensemble des chirurgiens-dentistes;28;Normandie;14;Calvados;tout_age;Tout âge;tout sexe;400;57.0\n"
+    "2025;Ensemble des chirurgiens-dentistes;28;Normandie;14;Calvados;tout_age;Tout âge;femmes;200;\n"
+    "2020;Ensemble des chirurgiens-dentistes;28;Normandie;14;Calvados;tout_age;Tout âge;tout sexe;380;55.0\n"
+    "2025;Chirurgiens-dentistes spécialistes d'orthopédie dento-faciale (ODF);28;Normandie;14;Calvados;tout_age;"
+    "Tout âge;tout sexe;4;\n"
+    "2025;Ensemble des chirurgiens-dentistes;28;Normandie;999;Tout département;tout_age;Tout âge;tout sexe;1500;50.0\n"
+    "2025;Ensemble des chirurgiens-dentistes;99;FRANCE;999;FRANCE;tout_age;Tout âge;tout sexe;40149;58.0\n"
+)
+CNAM_HONO = (
+    "\ufeffannee;profession_sante;region;libelle_region;departement;libelle_departement;"
+    "hono_sans_depassement_moyens;depassements_moyens\n"
+    "2025;Ensemble des chirurgiens-dentistes;28;Normandie;14;Calvados;150000;140000\n"
+    "2025;Ensemble des chirurgiens-dentistes;99;FRANCE;999;FRANCE;168777;NS\n"
+)
+
+
+def _drees() -> bytes:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Effectifs"
+    ws.append(["territoire", "region", "departement", "secteur_activite", "exercice", "tranche_age", "sexe",
+               "effectif_2021", "effectif_2026"])
+    ens = ("00-Ensemble", "0-Ensemble")
+    for terr, reg, dep in (("0-France entière", "00-Ensemble", "000-Ensemble"),
+                           ("1-France métropolitaine", "00-Ensemble", "000-Ensemble"),   # total partiel : ignoré
+                           ("1-France métropolitaine", "28-Normandie", "014 -Calvados"),
+                           ("1-France métropolitaine", "94-Corse", "02A -Corse-du-Sud")):
+        ws.append([terr, reg, dep, ens[0], ens[1], "00-Ensemble", "0-Ensemble", 100, 120])
+        ws.append([terr, reg, dep, ens[0], "1-Libéral", "00-Ensemble", "0-Ensemble", 80, 90])
+        ws.append([terr, reg, dep, ens[0], ens[1], "09-entre 60 et 64 ans", "0-Ensemble", 10, 15])
+        ws.append([terr, reg, dep, ens[0], ens[1], "10- 65 ans et plus", "0-Ensemble", 5, 9])
+        ws.append([terr, reg, dep, ens[0], ens[1], "00-Ensemble", "1-Hommes", 60, 70])      # par sexe : ignoré
+        ws.append([terr, reg, dep, "05-Cabinet individuel", ens[1], "00-Ensemble", "0-Ensemble", 1, 1])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def sources(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    monkeypatch.setattr(contexte, "RAW_DIR", raw)
+    _gz(raw / "zonage" / "2026-12-14" / f"{contexte.ZONAGE}.gz", ZONAGE.encode())
+    _gz(raw / "cnam" / "2026-10-22" / "cnam-effectifs.csv.gz", CNAM_EFF.encode())
+    _gz(raw / "cnam" / "2026-10-12" / "cnam-honoraires.csv.gz", CNAM_HONO.encode())
+    _gz(raw / "drees" / "2026-11-17" / f"{contexte.DREES}.gz", _drees())
+    for f in (contexte._zonage, contexte._cnam, contexte._drees):
+        f.cache_clear()
+    yield raw
+    for f in (contexte._zonage, contexte._cnam, contexte._drees):
+        f.cache_clear()
+
+
+def test_lecture_des_sources(sources):
+    z = contexte.zonage()
+    assert z["14258"]["niveau"] == "Sous-dotée" and z["14258"]["population"] == 8000
+    # Paris non classée : ses arrondissements comptent à sa place
+    assert [e["code"] for e in contexte.zonage_communes({"75056", "14258", "99999"})] == ["14258", "75112"]
+    c = contexte.cnam()
+    assert c["14"]["effectifs"] == {2025: 400, 2020: 380} and c["14"]["densite"][2025] == 57.0
+    assert c["14"]["odf"][2025] == 4 and c["14"]["honoraires_moyens"][2025] == 150000
+    assert c["France"]["effectifs"][2025] == 40149 and c["France"]["depassements_moyens"][2025] is None
+    assert "999" not in c                                       # total régional non lu
+    d = contexte.drees()
+    assert set(d) == {"France", "14", "2A"}
+    assert d["14"] == {"effectifs": {2021: 100, 2026: 120}, "liberaux": {2021: 80, 2026: 90},
+                       "60_et_plus": {2021: 15, 2026: 24}}
+    assert contexte.publications() == {"zonage": "2026-12-14", "drees": "2026-11-17", "cnam": "2026-10-22"}
+
+
+def test_sans_archive_rien_a_lire():
+    assert contexte.zonage() == {} and contexte.cnam() == {} and contexte.drees() == {}
+    assert contexte.publications() == {"zonage": None, "drees": None, "cnam": None}
+
+
+def test_archivage_lien_stable_et_sous_ensemble(tmp_path, monkeypatch):
+    monkeypatch.setattr(contexte, "RAW_DIR", tmp_path)
+    res = {contexte.ZONAGE_DATASET: Resource("z1", "t-zonages-com.csv", "https://static/404/", "2026-12-14T16:10:23", 10),
+           contexte.DREES_DATASET: Resource("d1", "Chirurgiens-dentistes RPPS 2012-2026.xlsx", "https://drees/x",
+                                            "2026-11-17T13:43:15", None)}
+    monkeypatch.setattr(contexte, "list_resources", lambda ds: [res[ds]])
+    monkeypatch.setattr(contexte, "_modifie_cnam", lambda jeu: "2026-10-22T17:24:04+00:00")
+    appels = []
+    monkeypatch.setattr(contexte, "archive_url", lambda dossier, nom, url, **k: appels.append((dossier, nom, url, k)))
+    contexte.archive()
+    par_nom = {a[1]: a for a in appels}
+    assert par_nom[contexte.ZONAGE][2] == "https://www.data.gouv.fr/api/1/datasets/r/z1"
+    assert par_nom[contexte.ZONAGE][0] == tmp_path / "zonage" / "2026-12-14"
+    assert par_nom[contexte.DREES][0] == tmp_path / "drees" / "2026-11-17"
+    eff = par_nom["cnam-effectifs.csv"]
+    assert eff[0] == tmp_path / "cnam" / "2026-10-22" and eff[3]["subset"] == "chirurgiens-dentistes, tout sexe"
+    assert 'libelle_sexe = "tout sexe"' in eff[3]["params"]["where"]
+
+
+def test_mois_par_defaut_et_bornes():
+    assert rapport_zone.mois_par_defaut(("2026-11-19", "2026-12-21")) == "2026-11"
+    assert rapport_zone.mois_par_defaut(("2026-12-02", "2026-12-21")) == "2026-12"     # aucun mois terminé couvert
+    assert rapport_zone.mois_par_defaut(("2026-11-19", "2026-12-31")) == "2026-12"
+    assert rapport_zone.bornes("2026-11", ("2026-11-19", "2026-12-21")) == (date(2026, 11, 19), date(2026, 11, 30), False)
+    assert rapport_zone.bornes("2026-12", ("2026-11-01", "2027-01-05"))[2] is True
+    with pytest.raises(ValueError):
+        rapport_zone.bornes("2026-09", ("2026-11-19", "2026-12-21"))
+
+
+def test_calibrage_du_rayon(monkeypatch):
+    from test_mouvements import REF
+
+    monkeypatch.setattr(rapport_zone.mouvements.geo, "communes", lambda: REF)
+    monkeypatch.setattr(rapport_zone.mouvements.ameli, "snapshots", lambda: [])
+    rapport_zone.mouvements._communes_version.cache_clear()
+    monkeypatch.setattr(rapport_zone.mouvements, "communes", lambda: _Communes())
+
+    def s(code):
+        return {"code_commune": code, "code_postal": REF[code]["codes_postaux"][0]}
+
+    # Argentan : 2 signaux sur place, 2 à Sévigny (≈ 3 km), 2 à Falaise (≈ 22 km) ; 60 jours mesurés
+    r = signaux.Resultat(signaux=[s("61006")] * 2 + [s("61474")] * 2 + [s("14258")] * 2)
+    c = rapport_zone.calibrer("61006", 40, {"2026-11": r}, 60)
+    vol = {t["rayon_km"]: t["par_mois"] for t in c["table"]}
+    assert vol[10] == 2.0 and vol[25] == 3.0 and c["par_mois"] == 3.0
+    assert c["propose"] == 10 and c["cible"] == rapport_zone.CIBLE_PAR_MOIS
+    assert rapport_zone.calibrer("61006", 40, {"2026-11": signaux.Resultat()}, 60)["propose"] is None
+
+
+class _Communes:
+    def __init__(self):
+        from test_mouvements import REF
+        self.ref = REF
+
+    def point(self, code, cp):
+        v = self.ref.get(code)
+        return (v["lat"], v["lon"], "commune") if v else None
+
+
+def _cases(x, chemin=()):
+    if isinstance(x, dict):
+        if set(x) >= {"nombre", "libelle"}:
+            yield chemin, x
+        for k, v in x.items():
+            yield from _cases(v, (*chemin, k))
+    elif isinstance(x, list):
+        for v in x:
+            yield from _cases(v, chemin)
+
+
+def test_rapport_en_comptes_seulement(tmp_path, monkeypatch, sources, tout_livrable):
+    batir(tmp_path, monkeypatch, suite(6))
+    z = portrait.ZonePortrait("14258", 40)
+    r = rapport_zone.calculer(z, JOURS[0][:7])
+    assert r["mois"] == "2026-11" and r["historique_depuis"] == JOURS[0] and r["zone"].startswith("40 km autour")
+    # aucun compte de personnes de 1 ou 2 ; les chiffres de la CNAM gardent son seuil de 5
+    for chemin, c in _cases(r):
+        if "cnam" in chemin:
+            assert c["nombre"] is None or c["nombre"] >= agregats.SEUIL_CNAM, chemin
+        elif chemin[:1] != ("signaux",):
+            assert c["nombre"] not in (1, 2), chemin
+    assert r["contexte"]["departements"][0]["cnam"]["odf"]["libelle"] == "moins de 5"
+    texte = repr(r)
+    assert "FICTIF" not in texte and "Dr " not in texte and "RPPS 1" not in texte
+    # les signaux du mois sont ceux de l'export des signaux, comptés seulement (aucune dénomination dans le rapport)
+    attendu = signaux.lister(zone=rapport_zone.mouvements.Zone("14258", 40), du=date(2026, 11, 1),
+                             au=date(2026, 11, 30), le=date(2026, 11, 30))
+    assert r["signaux"]["total"] == len(attendu.signaux) > 0
+    assert all(s["structure"] not in texte for s in attendu.signaux if s["structure"])
+    assert sum(e["nombre"] for e in r["signaux"]["evenements"]) == r["signaux"]["total"]
+    assert [e["mois"] for e in r["evolution"]] == ["2026-11"]
+    zon = r["contexte"]["zonage"]
+    assert {n["niveau"] for n in zon["niveaux"]} >= {"Sous-dotée", "Très sous-dotée"}
+    assert r["rayon"]["rayon_km"] == 40 and r["rayon"]["jours_mesures"] == 6
+    # zone par départements : pas de rayon à proposer
+    assert rapport_zone.calculer(portrait.ZonePortrait(departements=("14",)), "2026-11")["rayon"] is None
