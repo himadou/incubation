@@ -30,8 +30,8 @@ SUSPENDU = ("suspendu depuis la v5.3 (21/12/2026) : aucun nom de praticien ne so
             "(plans/plan-conformite-rgpd-v5.md, R0.2)")
 SUSPENDU_R4 = ("suspendu depuis la v5.3 (21/12/2026) jusqu'aux signaux de structures et aux indices par commune "
                "(plans/plan-conformite-rgpd-v5.md, R1.1 et R4) : il livre encore des noms de praticiens")
-SUSPENDU_R47 = ("suspendu depuis la v5.3 (21/12/2026) jusqu'au journal de livraison ligne par ligne "
-                "(plans/plan-conformite-rgpd-v5.md, R4.7) : son contenu est conforme, sa livraison pas encore tracée")
+PAR_COMMANDE = ("livré seulement par une commande (interface ou API : POST /v1/commandes/{id}/produire), inscrite "
+                "ligne par ligne au journal des livraisons (v5.3, R4.7)")
 APERCU = ("Aperçu interne pour vérification : NE PAS ENVOYER. Depuis la v5.3, ce document contient des données qui ne "
           "sortent plus de l'outil (noms de praticiens, cabinets individuels).")
 
@@ -161,7 +161,8 @@ SORTIES: dict[str, tuple[str, str]] = {
     "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
                                  "seuls les noms fournis par le labo y figurent (D6)"),
     "extrait_gratuit": (SUSPENDUE, "vente.gratuit : extrait de 20 lignes (aperçu seulement, R0.2)"),
-    "fichier_client": (SUSPENDUE, "segment.produire / fichier.build : fichier d'une commande (aperçu seulement, R4)"),
+    "fichier_client": (CONTROLEE, "segment.produire : fichier d'une commande (structures livrables, filigrane du client, "
+                                  "journal ligne par ligne, R4.6 et R4.7)"),
     "export_mouvements_client": (SUSPENDUE, "export_mouvements.exporter, version client (aperçu seulement) : remplacée "
                                             "par l'export des signaux ; profil Interne refusé pour un client (R4.5)"),
 }

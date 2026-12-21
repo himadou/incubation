@@ -53,7 +53,9 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
   await expect(page.getByText('sites distincts', { exact: true })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('39 € HT')).toBeVisible()
   // profil du fichier client (plan export terrain, lot 1 bis) : Terrain par défaut, colonnes de suivi comprises
-  await expect(page.getByText(/Commune, Événement, Praticiens, Praticien concerné, Votre client \?, Contacté le, Résultat/)).toBeVisible()
+  // v5.3 (R4.6) : structures seulement, aucun nom de praticien
+  await expect(page.getByText(/Structure, Type, .*Praticiens, Événement, Que faire, Fiabilité, Valable jusqu'au, Votre client \?, Contacté le, Résultat/)).toBeVisible()
+  await expect(page.getByText(/Praticien concerné/)).toHaveCount(0)
   await expect(page.getByText(/"profil": "Terrain"/)).toBeAttached()
   await page.getByRole('button', { name: 'Créer la commande' }).click()
   const modale = page.getByRole('dialog', { name: 'Créer la commande' })
@@ -76,10 +78,13 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Payée' }).click()
   await expect(page.getByText('Payée', { exact: true })).toBeVisible()
 
-  // 5. v5.3 (R1.1) : livraison suspendue jusqu'à R4 ; le fichier de contrôle passe par le worker
-  await expect(page.getByRole('button', { name: 'Produire et livrer' })).toBeDisabled()
+  // 5. fichier de contrôle, puis livraison (v5.3, R4.7 : filigrane du client, journal ligne par ligne) par le worker
   await page.getByRole('button', { name: 'Fichier de contrôle' }).click()
   await expect(page.getByText(/Tâche \d+/)).toBeVisible()
   worker()
   await expect(page.getByRole('link', { name: /^APERCU-/ }).first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Produire et livrer' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Produire et livrer' }).click()
+  worker()
+  await expect(page.getByRole('link', { name: /^cabinets-dentaires-.*\.xlsx$/ }).first()).toBeVisible({ timeout: 30_000 })
 })

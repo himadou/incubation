@@ -220,6 +220,11 @@ def write_ameli(folder: Path, rows, header=AMELI_HEADER) -> None:
 
 @pytest.fixture
 def v4env(tmp_path, monkeypatch):
+    return construire_v4env(tmp_path, monkeypatch)
+
+
+def construire_v4env(tmp_path, monkeypatch):
+    """Archive fictive (RPPS, FINESS, Ameli…) et modules pointés dessus ; aussi pour test_conformite."""
     raw = tmp_path / "raw"
     write_snapshot(raw / "rpps", "2026-11-01", OLD)
     write_snapshot(raw / "rpps", "2026-12-01", NEW)

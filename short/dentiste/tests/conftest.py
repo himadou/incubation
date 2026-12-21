@@ -52,6 +52,8 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(rattachement, "DOSSIER", vide / "out" / "analyse-groupes")
     from prospection import sous_traitance
     monkeypatch.setattr(sous_traitance, "RACINE", vide / "clients")
+    from prospection import tracabilite
+    monkeypatch.setattr(tracabilite, "DATA_DIR", vide)               # brouillons de propagation
 
 
 @pytest.fixture(autouse=True)

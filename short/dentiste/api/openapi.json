@@ -2695,7 +2695,7 @@
           "commandes"
         ],
         "summary": "Produire",
-        "description": "Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.\nRéservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle). v5.3 : la livraison est suspendue jusqu'à\nR4 (409) ; seul le fichier de contrôle, marqué « NE PAS ENVOYER », reste.",
+        "description": "Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.\nRéservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle, marqué « NE PAS ENVOYER »). v5.3 (R4.7) :\nle fichier livré porte le nom du client (filigrane) et chacune de ses lignes est inscrite au journal des\nlivraisons ; une commande sans client est refusée (409).",
         "operationId": "produire_v1_commandes__id___produire_post",
         "parameters": [
           {
@@ -2790,6 +2790,96 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Opposition"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/oppositions/{id_}/propagation": {
+      "get": {
+        "tags": [
+          "oppositions"
+        ],
+        "summary": "Propagation",
+        "description": "Art. 19 (v5.3, R4.7) : clients qui ont reçu une ligne visée par l'opposition, d'après le journal des\nlivraisons, avec les livraisons et les identifiants de lignes à retirer.",
+        "operationId": "propagation_v1_oppositions__id___propagation_get",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Destinataire"
+                  },
+                  "title": "Response Propagation V1 Oppositions  Id   Propagation Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/oppositions/{id_}/brouillons": {
+      "post": {
+        "tags": [
+          "oppositions"
+        ],
+        "summary": "Brouillons Opposition",
+        "description": "Un brouillon de courriel par client concerné (``data/out/propagation/opposition-<id>/``), jamais envoyé : à\nrelire et envoyer à la main.",
+        "operationId": "brouillons_opposition_v1_oppositions__id___brouillons_post",
+        "parameters": [
+          {
+            "name": "id_",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brouillons"
                 }
               }
             }
@@ -4683,6 +4773,23 @@
         ],
         "title": "BilanImport"
       },
+      "Brouillons": {
+        "properties": {
+          "fichiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fichiers",
+            "description": "brouillons .eml, chemins relatifs à data/ ; jamais envoyés"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fichiers"
+        ],
+        "title": "Brouillons"
+      },
       "Case": {
         "properties": {
           "nombre": {
@@ -5860,6 +5967,59 @@
           "locatif"
         ],
         "title": "Departement"
+      },
+      "Destinataire": {
+        "properties": {
+          "destinataire": {
+            "type": "string",
+            "title": "Destinataire"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "courriel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courriel"
+          },
+          "livraisons": {
+            "items": {
+              "$ref": "#/components/schemas/LivraisonVisee"
+            },
+            "type": "array",
+            "title": "Livraisons"
+          },
+          "lignes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lignes",
+            "description": "identifiants des lignes à retirer (id_structure ou id_signal)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "destinataire",
+          "livraisons",
+          "lignes"
+        ],
+        "title": "Destinataire",
+        "description": "Un client qui a reçu une ligne visée par une opposition (art. 19, R4.7)."
       },
       "EchecImportLabos": {
         "properties": {
@@ -7847,6 +8007,40 @@
           "livre_le"
         ],
         "title": "Livraison"
+      },
+      "LivraisonVisee": {
+        "properties": {
+          "envoi_id": {
+            "type": "integer",
+            "title": "Envoi Id"
+          },
+          "export": {
+            "type": "string",
+            "title": "Export",
+            "description": "fichier, signaux ou essai"
+          },
+          "fichier": {
+            "type": "string",
+            "title": "Fichier"
+          },
+          "commande": {
+            "type": "string",
+            "title": "Commande"
+          },
+          "livre_le": {
+            "type": "string",
+            "title": "Livre Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "envoi_id",
+          "export",
+          "fichier",
+          "commande",
+          "livre_le"
+        ],
+        "title": "LivraisonVisee"
       },
       "MessagesProspect": {
         "properties": {

@@ -661,8 +661,9 @@ export interface paths {
         /**
          * Produire
          * @description Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.
-         *     Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle). v5.3 : la livraison est suspendue jusqu'à
-         *     R4 (409) ; seul le fichier de contrôle, marqué « NE PAS ENVOYER », reste.
+         *     Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle, marqué « NE PAS ENVOYER »). v5.3 (R4.7) :
+         *     le fichier livré porte le nom du client (filigrane) et chacune de ses lignes est inscrite au journal des
+         *     livraisons ; une commande sans client est refusée (409).
          */
         post: operations["produire_v1_commandes__id___produire_post"];
         delete?: never;
@@ -688,6 +689,48 @@ export interface paths {
          *     ce numéro.
          */
         post: operations["creer_opposition_v1_oppositions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oppositions/{id_}/propagation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Propagation
+         * @description Art. 19 (v5.3, R4.7) : clients qui ont reçu une ligne visée par l'opposition, d'après le journal des
+         *     livraisons, avec les livraisons et les identifiants de lignes à retirer.
+         */
+        get: operations["propagation_v1_oppositions__id___propagation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oppositions/{id_}/brouillons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brouillons Opposition
+         * @description Un brouillon de courriel par client concerné (``data/out/propagation/opposition-<id>/``), jamais envoyé : à
+         *     relire et envoyer à la main.
+         */
+        post: operations["brouillons_opposition_v1_oppositions__id___brouillons_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -965,6 +1008,14 @@ export interface components {
             /** Conversations Maj */
             conversations_maj: number;
             /** Fichiers */
+            fichiers: string[];
+        };
+        /** Brouillons */
+        Brouillons: {
+            /**
+             * Fichiers
+             * @description brouillons .eml, chemins relatifs à data/ ; jamais envoyés
+             */
             fichiers: string[];
         };
         /**
@@ -1450,6 +1501,25 @@ export interface components {
              * @description Forme usuelle dans une phrase : « en Côte-d'Or », « dans le Rhône »
              */
             locatif: string;
+        };
+        /**
+         * Destinataire
+         * @description Un client qui a reçu une ligne visée par une opposition (art. 19, R4.7).
+         */
+        Destinataire: {
+            /** Destinataire */
+            destinataire: string;
+            /** Client Id */
+            client_id?: number | null;
+            /** Courriel */
+            courriel?: string | null;
+            /** Livraisons */
+            livraisons: components["schemas"]["LivraisonVisee"][];
+            /**
+             * Lignes
+             * @description identifiants des lignes à retirer (id_structure ou id_signal)
+             */
+            lignes: string[];
         };
         /** EchecImportLabos */
         EchecImportLabos: {
@@ -2059,6 +2129,22 @@ export interface components {
             sha256: string;
             /** Nb Lignes */
             nb_lignes: number;
+            /** Livre Le */
+            livre_le: string;
+        };
+        /** LivraisonVisee */
+        LivraisonVisee: {
+            /** Envoi Id */
+            envoi_id: number;
+            /**
+             * Export
+             * @description fichier, signaux ou essai
+             */
+            export: string;
+            /** Fichier */
+            fichier: string;
+            /** Commande */
+            commande: string;
             /** Livre Le */
             livre_le: string;
         };
@@ -4958,6 +5044,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Opposition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propagation_v1_oppositions__id___propagation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destinataire"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brouillons_opposition_v1_oppositions__id___brouillons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brouillons"];
                 };
             };
             /** @description Validation Error */

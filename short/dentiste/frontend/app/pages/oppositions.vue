@@ -23,6 +23,20 @@ async function ajouter() {
     await charger()
   }
 }
+// art. 19 (v5.3, R4.7) : clients qui ont reçu une ligne visée, d'après le journal des livraisons
+type Destinataire = { destinataire: string, courriel?: string | null, livraisons: { fichier: string, livre_le: string, commande: string, export: string }[], lignes: string[] }
+const propagation = ref<{ opposition: Opposition, destinataires: Destinataire[] } | null>(null)
+async function voirPropagation(o: Opposition) {
+  const r = await appel(api.GET('/v1/oppositions/{id_}/propagation', { params: { path: { id_: o.id } } }))
+  if (r) propagation.value = { opposition: o, destinataires: r as Destinataire[] }
+}
+async function brouillons() {
+  if (!propagation.value) return
+  const r = await appel(api.POST('/v1/oppositions/{id_}/brouillons', { params: { path: { id_: propagation.value.opposition.id } } }),
+    'Brouillons écrits : à relire et envoyer à la main')
+  if (r) propagation.value = null
+}
+
 async function supprimer(o: Opposition) {
   if (!confirm(`Supprimer « ${o.valeur} » ? Seulement pour corriger une erreur de saisie : une opposition réelle ne se retire pas.`)) return
   await appel(api.DELETE('/v1/oppositions/{id_}', { params: { path: { id_: o.id } } }), 'Supprimée')
@@ -60,8 +74,33 @@ const colonnes: TableColumn<Opposition>[] = [
       </template>
       <template #recu_le-cell="{ row }">{{ dateFr(row.original.recu_le) }}</template>
       <template #actions-cell="{ row }">
-        <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" @click="supprimer(row.original)" />
+        <div class="flex gap-1 justify-end">
+          <UButton icon="i-lucide-send" size="sm" color="neutral" variant="ghost" label="Clients concernés" @click="voirPropagation(row.original)" />
+          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" aria-label="Supprimer" @click="supprimer(row.original)" />
+        </div>
       </template>
     </UTable>
+    <UModal
+      :open="!!propagation" title="Clients qui ont reçu cette ligne"
+      description="D'après le journal des livraisons. Un brouillon de courriel par client, jamais envoyé par l'outil."
+      @update:open="v => { if (!v) propagation = null }"
+    >
+      <template #body>
+        <p v-if="!propagation?.destinataires.length" class="text-sm text-muted">Aucune livraison ne contient cette ligne.</p>
+        <ul v-else class="space-y-3 text-sm">
+          <li v-for="d in propagation.destinataires" :key="d.destinataire">
+            <p class="font-medium">{{ d.destinataire }} <span class="text-muted font-normal">{{ d.courriel || 'courriel inconnu' }}</span></p>
+            <p class="text-muted">{{ d.livraisons.map(l => `${l.fichier.split('/').pop()} (${dateFr(l.livre_le)})`).join(', ') }}</p>
+            <p class="text-xs text-muted">Lignes à retirer : {{ d.lignes.join(', ') }}</p>
+          </li>
+        </ul>
+      </template>
+      <template #footer>
+        <UButton
+          icon="i-lucide-mail" label="Écrire les brouillons" :disabled="!propagation?.destinataires.length"
+          @click="brouillons"
+        />
+      </template>
+    </UModal>
   </Panneau>
 </template>

@@ -333,11 +333,12 @@ def devis(id_: int, c: sqlite3.Connection = Depends(con)):
 @router.post("/commandes/{id_}/produire", response_model=s.Tache, status_code=202, tags=["commandes"])
 def produire(id_: int, essai: bool = False, c: sqlite3.Connection = Depends(con)):
     """Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.
-    Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle). v5.3 : la livraison est suspendue jusqu'à
-    R4 (409) ; seul le fichier de contrôle, marqué « NE PAS ENVOYER », reste."""
-    if not essai:
-        raise HTTPException(409, f"Livraison du fichier client {conformite.SUSPENDU_R4}")
+    Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle, marqué « NE PAS ENVOYER »). v5.3 (R4.7) :
+    le fichier livré porte le nom du client (filigrane) et chacune de ses lignes est inscrite au journal des
+    livraisons ; une commande sans client est refusée (409)."""
     cmd = _commande(c, id_)
+    if not essai and not cmd.get("client_id"):
+        raise HTTPException(409, "Commande sans client : un fichier livré a un destinataire")
     if cmd["statut"] not in ("payee", "livree") and not essai:
         raise HTTPException(409, f"Commande au statut « {cmd['statut']} » : production réservée aux commandes "
                                  "payées (ou essai=true pour un fichier de contrôle)")
@@ -352,6 +353,31 @@ def produire(id_: int, essai: bool = False, c: sqlite3.Connection = Depends(con)
 @router.get("/oppositions", response_model=list[s.Opposition], tags=["oppositions"])
 def oppositions(c: sqlite3.Connection = Depends(con)):
     return store.rows(c.execute("SELECT * FROM opposition ORDER BY id DESC"))
+
+
+@router.get("/oppositions/{id_}/propagation", response_model=list[s.Destinataire], tags=["oppositions"])
+def propagation(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Art. 19 (v5.3, R4.7) : clients qui ont reçu une ligne visée par l'opposition, d'après le journal des
+    livraisons, avec les livraisons et les identifiants de lignes à retirer."""
+    from .. import tracabilite
+
+    try:
+        return tracabilite.destinataires(c, id_)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.post("/oppositions/{id_}/brouillons", response_model=s.Brouillons, tags=["oppositions"])
+def brouillons_opposition(id_: int, c: sqlite3.Connection = Depends(con)):
+    """Un brouillon de courriel par client concerné (``data/out/propagation/opposition-<id>/``), jamais envoyé : à
+    relire et envoyer à la main."""
+    from .. import tracabilite
+
+    try:
+        chemins = tracabilite.brouillons(c, id_)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    return {"fichiers": [_relatif(p) for p in chemins]}
 
 
 @router.post("/oppositions", response_model=s.Opposition, status_code=201, tags=["oppositions"])

@@ -375,12 +375,13 @@ mode, live preview and price, client commitments, order creation</td>
 <td><strong>Commandes</strong></td>
 <td>Quote PDF, status
 (<code>brouillon → devis_envoye → payee → livree</code>), control file
-(<code>APERCU-</code> prefix, not logged, never sent); since dossier
-v5.3 the delivery is suspended until step R4 of
-<code>plans/plan-conformite-rgpd-v5.md</code> (the file still names
-practitioners): « Produire et livrer » is disabled and
-<code>POST /v1/commandes/{id}/produire</code> answers 409 without
-<code>essai=true</code>; delivery log with downloads</td>
+(<code>APERCU-</code> prefix, not logged, never sent); « Produire et
+livrer » for a paid order with a client (since R4.7, dossier v5.3): the
+file carries the client’s name (cover sheet « Destinataire » and
+workbook properties) and each delivered line is logged (table
+<code>envoi_ligne</code>); <code>POST /v1/commandes/{id}/produire</code>
+answers 409 for an order without a client; delivery log with
+downloads</td>
 </tr>
 <tr class="odd">
 <td><strong>Clients</strong></td>
@@ -408,7 +409,10 @@ means</a></td>
 </tr>
 <tr class="odd">
 <td><strong>Oppositions</strong></td>
-<td>Practitioners, structures or SIRETs that refused any contact</td>
+<td>Practitioners, structures, SIRETs or phones that refused any
+contact; « Clients concernés » lists the clients who received a matching
+line (delivery log) and writes one draft e-mail per client, never sent
+(art. 19)</td>
 </tr>
 </tbody>
 </table>
@@ -521,9 +525,12 @@ number, no raw RPPS phone, practitioner count as an order of magnitude),
 reliability « lu au registre » / « à confirmer » (« à vérifier » events
 shown as « Établi »), status « nouvelle adresse de la structure », the
 client’s obligations in Lisez-moi; every workbook passes
-<code>conformite.controler</code>. Delivery stays suspended until the
-line-by-line delivery log (R4.7; exit code 2 without
-<code>--apercu</code>). <code>--apercu</code>:
+<code>conformite.controler</code>. Delivered only through a paid order
+(R4.7: interface or <code>POST /v1/commandes/{id}/produire</code>; the
+CLI without <code>--apercu</code> exits with code 2):
+<code>data/out/fichiers/&lt;commande&gt;/&lt;extract date&gt;/</code>,
+no <code>APERCU-</code> prefix, the client’s name on the cover sheet and
+in the workbook properties, every line logged. <code>--apercu</code>:
 <code>data/out/apercu-fichier/&lt;commande or zone&gt;/&lt;extract date&gt;/</code>:
 CSV + XLSX prefixed <code>APERCU-</code> (sheets Guide, Lisez-moi with «
 NE PAS ENVOYER », Cabinets, Changements, Indices par commune,
@@ -1594,10 +1601,13 @@ signals, indices, counts of rows set aside),
 <code>GET /v1/signaux/export?commune=…&amp;rayon_km=…|departement=…&amp;du=…&amp;au=…&amp;profil=Terrain|Complet&amp;client=…&amp;commande=…</code>;
 CLI
 <code>uv run prospection signaux --commune INSEE [--rayon 40] | --depts 21 [--du D] [--profil Complet] [--client X --commande Y]</code>
-→ <code>data/out/signaux/</code>. The history workbook is internal only:
-its <strong>Interne</strong> profile (all columns, RPPS number included)
-and the workbook itself are refused when a client or an order is given
-and in production mode (<code>PROSPECTION_MODE=production</code>).</p>
+→ <code>data/out/signaux/</code>. With a client (<code>client=</code> /
+<code>--client</code>), the export is a delivery:
+<code>export_signaux.livrer</code> logs one line per signal. The history
+workbook is internal only: its <strong>Interne</strong> profile (all
+columns, RPPS number included) and the workbook itself are refused when
+a client or an order is given and in production mode
+(<code>PROSPECTION_MODE=production</code>).</p>
 <p>API: <code>GET /v1/mouvements</code> and
 <code>GET /v1/evenements/export</code> take the same filters: those of
 <code>/v1/evenements</code> plus <code>code_commune</code> (INSEE code),
@@ -1977,6 +1987,20 @@ Oppositions, <code>/v1/oppositions</code>) and
 <code>rpps</code>, <code>id_structure</code> and <code>siret</code> (one
 filled column per line is enough). An opposing practitioner removes
 every structure where they practise.</p>
+<p><strong>Delivery log and art. 19 propagation</strong> (R4.7,
+<code>tracabilite.py</code>). Every line delivered to a client, whatever
+the export (zone file of an order, signals with a client), is logged in
+<code>envoi</code> / <code>envoi_ligne</code> (migration 5): recipient,
+order, file, sha256, then per line <code>id_structure</code> or
+<code>id_signal</code>, structure, SIRET, delivered phone; never a name
+nor an RPPS number. <code>GET /v1/oppositions/{id}/propagation</code>
+lists the clients who received a line matched by an opt-out (structure
+id, SIRET or SIREN, phone, or the structures of an opposing practitioner
+in the current history), with the files and the line ids to remove;
+<code>POST /v1/oppositions/{id}/brouillons</code> writes one
+<code>.eml</code> draft per client in
+<code>data/out/propagation/opposition-&lt;id&gt;/</code> (neutral: line
+id and file, no name), never sent by the tool.</p>
 <pre><code>rpps;id_structure;siret
 10101234567;;
 ;R10100000785250;</code></pre>

@@ -265,6 +265,34 @@ MIGRATIONS: list[str] = [
     );
     CREATE UNIQUE INDEX profil_export_nom ON profil_export (export, lower(nom));
     """,
+    # 5 — v5.3 (R4.7) : journal de toute ligne livrée à un client, quel que soit l'export (fichier, signaux, essai),
+    # pour propager rectifications et oppositions (art. 19) ; ``livraison`` reste celui des commandes
+    """
+    CREATE TABLE envoi (
+        id INTEGER PRIMARY KEY,
+        export TEXT NOT NULL,                   -- fichier | signaux | essai
+        destinataire TEXT NOT NULL,             -- nom du client tel qu'écrit sur le classeur (filigrane)
+        client_id INTEGER REFERENCES client(id) ON DELETE SET NULL,
+        commande_id INTEGER REFERENCES commande(id) ON DELETE SET NULL,
+        commande TEXT NOT NULL DEFAULT '',
+        extraction TEXT NOT NULL DEFAULT '',
+        fichier TEXT NOT NULL,
+        sha256 TEXT NOT NULL DEFAULT '',
+        nb_lignes INTEGER NOT NULL DEFAULT 0,
+        livre_le TEXT NOT NULL
+    );
+    CREATE TABLE envoi_ligne (
+        envoi_id INTEGER NOT NULL REFERENCES envoi(id) ON DELETE CASCADE,
+        id_ligne TEXT NOT NULL,                 -- id_structure (fichier) ou id_signal (signaux)
+        id_structure TEXT NOT NULL,
+        siret TEXT,
+        telephone TEXT,                         -- chiffres seuls
+        PRIMARY KEY (envoi_id, id_ligne)
+    );
+    CREATE INDEX envoi_ligne_structure ON envoi_ligne (id_structure);
+    CREATE INDEX envoi_ligne_siret ON envoi_ligne (siret);
+    CREATE INDEX envoi_ligne_telephone ON envoi_ligne (telephone);
+    """,
 ]
 
 

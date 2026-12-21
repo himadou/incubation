@@ -407,7 +407,7 @@ def resume_filtres(spec: Spec) -> str:
 
 
 def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, opposition=None,
-             network: bool = True, siret: bool = True, apercu: bool = False):
+             network: bool = True, siret: bool = True, apercu: bool = False, destinataire: str | None = None):
     """Écrit le fichier d'une spécification : (chemin du fichier principal, statistiques).
 
     v5.3 (R1.1) : le fichier livre encore des noms de praticiens et des cabinets individuels ; il est suspendu jusqu'à
@@ -415,17 +415,17 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
     ``APERCU-`` et mention « NE PAS ENVOYER »."""
     from . import DATA_DIR, conformite
 
-    if not apercu:
-        conformite.suspendre("le fichier client", conformite.SUSPENDU_R47)
+    if not apercu and not (destinataire or "").strip():
+        raise ValueError("un fichier livré a un destinataire (filigrane et journal des livraisons, R4.7)")
     zone = spec.zone_fichier()
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
     rows, indices, ecartes = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode
                                             else None)
     stats = {**stats, "structures": len(rows), "sites": len({r[fichier.COLUMNS.index("groupe_id")] for r in rows})}
     slug = {"region": f"region-{getattr(spec.zone, 'code', '')}", "national": "national"}.get(spec.zone.type, zone.slug)
-    out = out_dir or DATA_DIR / "out" / "apercu-fichier" / (commande or slug) / pr.snapshot
-    xlsx = fichier.write(out, f"APERCU-cabinets-dentaires-{slug}", rows, pr=pr, zone=zone, stats=stats,
-                         avertissement=conformite.APERCU,
+    out = out_dir or DATA_DIR / "out" / ("apercu-fichier" if apercu else "fichiers") / (commande or slug) / pr.snapshot
+    xlsx = fichier.write(out, f"{'APERCU-' if apercu else ''}cabinets-dentaires-{slug}", rows, pr=pr, zone=zone,
+                         stats=stats, avertissement=conformite.APERCU if apercu else None, destinataire=destinataire,
                          periode=(spec.periode.du, spec.periode.au) if spec.periode else None, commande=commande,
                          siret=siret, colonnes=spec.colonnes_livrees(), spec_version=spec.libelle_version,
                          zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None,
@@ -433,8 +433,11 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
                          profil=spec.profil, telephone_lisible=spec.telephone_lisible,
                          tri_priorite=spec.tri_priorite, client=True, indices=indices, ecartes=ecartes)
     principal = xlsx if spec.format == "xlsx" else xlsx.with_suffix(".csv")
-    ids = [r[fichier.COLUMNS.index("id_structure")] for r in rows]
-    return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out), "ids": ids}
+    i = {c: k for k, c in enumerate(fichier.COLUMNS)}
+    ids = [r[i["id_structure"]] for r in rows]
+    lignes = [{"id_structure": r[i["id_structure"]], "siret": r[i["siret"]], "telephone": r[i["telephone"]]}
+              for r in rows]
+    return principal, {**stats, "extraction": pr.snapshot, "dossier": str(out), "ids": ids, "lignes": lignes}
 
 
 def prix(spec: Spec, sites: int, grille: dict | None = None) -> dict:

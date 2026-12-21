@@ -277,9 +277,9 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
     ])
     wb.properties.title = "Signaux de structures dentaires"
     wb.properties.subject = sources
-    if config.client:
-        wb.properties.description = f"Licence : {config.client}" + (f", commande {config.commande}"
-                                                                     if config.commande else "")
+    from .tracabilite import filigraner
+
+    filigraner(wb, config.client, config.commande)
     wb.move_sheet("Lisez-moi", offset=-(len(wb.sheetnames) - 1))
     wb.active = 1
     wb.save(path)
@@ -289,6 +289,27 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
         path.unlink()
         raise
     return path
+
+
+def livrer(config: ConfigSignaux, con, *, oppositions=(), le: date | None = None,
+           client_id: int | None = None, commande_id: int | None = None) -> tuple[Path, int]:
+    """Export pour un client (``config.client`` obligatoire) inscrit au journal des livraisons, une ligne par signal
+    (R4.7). Renvoie (classeur, id de la livraison)."""
+    from . import historique, tracabilite
+
+    if not (config.client or "").strip():
+        raise ValueError("une livraison a un destinataire : indiquer le client")
+    le = le or date.today()
+    r = signaux.lister(zone=config.zone, du=config.du, au=config.au, departements=config.departement, le=le,
+                       oppositions=oppositions)
+    path = exporter(config, le=le, resultat=r)
+    eid = tracabilite.enregistrer(
+        con, "signaux", destinataire=config.client, client_id=client_id, commande_id=commande_id,
+        commande=config.commande or "", extraction=(historique.etat_courant() or {}).get("derniere") or "",
+        fichier=str(path.relative_to(DATA_DIR)) if path.is_relative_to(DATA_DIR) else str(path),
+        lignes=[{"id_ligne": s["id_signal"], "id_structure": s["id_structure"], "siret": s["siret"],
+                 "telephone": s["telephone"]} for s in r.signaux])
+    return path, eid
 
 
 def _valeur(c: Colonne, s: dict):

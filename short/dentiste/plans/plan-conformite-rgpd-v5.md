@@ -394,6 +394,17 @@ indice, téléphone 48,9 % des sites distincts ; Rhône 549 (433 sites), 362 en 
 Cagnes-sur-Mer 356 (312 sites), 617 en indice, 68,9 %. Le principal changement de valeur (D14) se voit : entre 40 % et
 65 % des structures de la zone ne sont plus livrées une par une.
 
+**R4.7 fait le 21/12/2026** (`tracabilite.py`, migration 5 `envoi` / `envoi_ligne`, routes
+`/v1/oppositions/{id}/propagation` et `/brouillons`, bouton « Clients concernés » de la page Oppositions). Choix : un
+journal propre à toutes les livraisons à côté de `livraison` (gardé pour les commandes) ; par ligne, l'identifiant
+livré (`id_structure` ou `id_signal`), la structure, le SIRET et le téléphone livré, jamais un nom ni un numéro RPPS ;
+une opposition par numéro RPPS retrouve les structures du praticien dans l'historique courant (par pseudonyme). Le
+fichier de zone n'est plus suspendu : il est livré par une commande payée qui a un client (filigrane « Destinataire »
+et propriétés du classeur), hors commande seul l'aperçu existe ; sortie `fichier_client` contrôlée. L'export des
+signaux devient une livraison dès qu'un client est donné. Le fichier de contrôle (« essai ») n'est pas inscrit : il
+n'est jamais envoyé. Rappel : la porte 1 (réponse de l'ANS et avis d'avocat) reste la condition de toute vente ou
+livraison réelle, l'outil ne la vérifie pas.
+
 ### R5 — Rapport de zone mensuel (point 5)
 
 - `rapport_zone.py` : portrait (R2) + signaux du mois + indices + évolution sur 12 mois. Sources nouvelles : zonage ARS

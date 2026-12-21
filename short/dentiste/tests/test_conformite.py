@@ -177,14 +177,27 @@ def _suspendu_extrait_gratuit(tmp_path, monkeypatch):
         vente.gratuit(fichier.parse_zone("21"), network=False, out_dir=tmp_path)
 
 
-def _suspendu_fichier_client(tmp_path, monkeypatch):
-    from prospection import fichier, segment
+def _sortie_fichier_client(tmp_path, monkeypatch):
+    """R4.6 / R4.7 : fichier livré d'une commande sur l'archive fictive, toutes structures livrables ; sans
+    destinataire, refusé ; hors commande (``fichier.build``), seul l'aperçu existe."""
+    import prospection
+    from prospection import fichier, segment, signaux
 
-    with pytest.raises(SortieSuspendue, match="R4"):
-        fichier.build(fichier.parse_zone("21"), network=False, out_dir=tmp_path)
-    with pytest.raises(SortieSuspendue, match="R4"):
-        segment.produire(segment.charger({"zone": {"type": "departements", "codes": ["21"]}}), out_dir=tmp_path,
-                         network=False)
+    from conftest import _ToutLivrable
+    from test_v4 import construire_v4env
+
+    env = construire_v4env(tmp_path, monkeypatch)
+    monkeypatch.setattr(prospection, "DATA_DIR", env)
+    monkeypatch.setattr(signaux, "natures", lambda: _ToutLivrable())
+    spec = segment.charger({"zone": {"type": "departements", "codes": ["21"]}})
+    with pytest.raises(ValueError, match="destinataire"):
+        segment.produire(spec, out_dir=env / "x", network=False, siret=False)
+    with pytest.raises(SortieSuspendue, match="commande"):
+        fichier.build(fichier.parse_zone("21"), network=False, out_dir=env / "x")
+    path, stats = segment.produire(spec, commande="C-1", out_dir=env / "out", network=False, siret=False,
+                                   destinataire="Labo X")
+    assert stats["lignes"] and not path.name.startswith("APERCU-")
+    return conformite.textes_xlsx(path)
 
 
 def _suspendu_export_mouvements_client(tmp_path, monkeypatch):
@@ -210,7 +223,7 @@ VERIFICATIONS = {
     "signaux": _sortie_signaux,
     "audit_clients": _sortie_audit_clients,
     "extrait_gratuit": _suspendu_extrait_gratuit,
-    "fichier_client": _suspendu_fichier_client,
+    "fichier_client": _sortie_fichier_client,
     "export_mouvements_client": _suspendu_export_mouvements_client,
 }
 

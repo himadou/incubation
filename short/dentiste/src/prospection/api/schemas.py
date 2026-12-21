@@ -385,6 +385,27 @@ class ColonneSignaux(BaseModel):
     masquee: bool
 
 
+class LivraisonVisee(BaseModel):
+    envoi_id: int
+    export: str = Field(description="fichier, signaux ou essai")
+    fichier: str
+    commande: str
+    livre_le: str
+
+
+class Destinataire(BaseModel):
+    """Un client qui a reçu une ligne visée par une opposition (art. 19, R4.7)."""
+    destinataire: str
+    client_id: int | None = None
+    courriel: str | None = None
+    livraisons: list[LivraisonVisee]
+    lignes: list[str] = Field(description="identifiants des lignes à retirer (id_structure ou id_signal)")
+
+
+class Brouillons(BaseModel):
+    fichiers: list[str] = Field(description="brouillons .eml, chemins relatifs à data/ ; jamais envoyés")
+
+
 class RequetePortrait(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -735,7 +735,8 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
           lisez_moi: list[tuple[str, str]] | None = None, avertissement: str | None = None,
           libelles: dict[str, str] | None = None, commune_repli: bool = False, id_masque: bool = False,
           profil: str | None = None, telephone_lisible: bool = False, tri_priorite: bool = False,
-          client: bool = False, indices: dict | None = None, ecartes: dict | None = None) -> Path:
+          client: bool = False, indices: dict | None = None, ecartes: dict | None = None,
+          destinataire: str | None = None) -> Path:
     """CSV + XLSX (Lisez-moi, Cabinets, Remplissage). ``rows`` suit ``COLUMNS`` ; ``colonnes`` choisit
     les colonnes livrées (le tableau de remplissage est toujours calculé sur les lignes complètes).
     ``remplissage_de`` : lignes sur lesquelles calculer le remplissage quand ``rows`` n'est qu'une
@@ -784,6 +785,8 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     add_cover_sheet(wb, "Lisez-moi", [
         *([("ATTENTION", avertissement)] if avertissement else []),
         ("Fichier", titre or f"Cabinets dentaires – {zone_txt}"),
+        *([("Destinataire", f"{destinataire} : licence d'usage interne, fichier nominatif à ce client")]
+          if destinataire else []),
         ("Commande", commande or "—"),
         ("Données", " ; ".join(sources)),
         ("Archive disponible depuis", date_courte(pr.archive_start)),
@@ -849,6 +852,9 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         # renvois du Guide : seulement aux colonnes livrées (Cabinets, Changements)
         livrees = [*cols, *(COLONNES_CHANGEMENTS if "Changements" in wb.sheetnames else ())]
         categories.ajouter_guide(wb, categories.guide({c: libelles.get(c, c) for c in livrees}))
+    from .tracabilite import filigraner
+
+    filigraner(wb, destinataire, commande)
     out.mkdir(parents=True, exist_ok=True)
     wb.save(out / f"{name}.xlsx")
     if client:
@@ -887,8 +893,8 @@ def build(zone: Zone, *, periode: tuple[date, date] | None = None, commande: str
     """Fichier d'une zone, au contenu client de la v5.3 (``livrer``, R4.6). La livraison reste suspendue jusqu'au
     journal de livraison ligne par ligne (R4.7) ; ``apercu`` écrit la version de vérification
     (``data/out/apercu-fichier/``, préfixe ``APERCU-``, « NE PAS ENVOYER »)."""
-    if not apercu:
-        conformite.suspendre("le fichier client", conformite.SUSPENDU_R47)
+    if not apercu:              # R4.7 : une livraison passe par une commande, inscrite au journal (taches.fichier)
+        conformite.suspendre("le fichier client hors commande", conformite.PAR_COMMANDE)
     pr, rows, stats = compute(zone, periode=periode, opposition=opposition, network=network, siret=siret, pr=pr)
     rows, indices, ecartes = livrer(pr, rows, periode=periode)
     stats = {**stats, "structures": len(rows), "sites": len({r[COLUMNS.index("groupe_id")] for r in rows})}

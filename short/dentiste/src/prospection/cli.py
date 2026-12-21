@@ -195,7 +195,7 @@ def cmd_fichier(args: argparse.Namespace) -> int:
     from . import conformite, fichier
 
     if not args.apercu:
-        log.error("Fichier client %s. Pour vérifier le contenu sans l'envoyer : --apercu", conformite.SUSPENDU_R4)
+        log.error("Fichier client %s. Pour vérifier le contenu sans l'envoyer : --apercu", conformite.PAR_COMMANDE)
         return 2
     zone = fichier.parse_zone(args.depts, args.rayon)
     out, stats = fichier.build(
@@ -332,7 +332,17 @@ def cmd_signaux(args: argparse.Namespace) -> int:
             commune=args.commune, rayon_km=args.rayon, departement=args.depts.split(",") if args.depts else None,
             du=_date.fromisoformat(args.du) if args.du else None, au=_date.fromisoformat(args.au) if args.au else None,
             profil=args.profil, client=args.client, commande=args.commande)
-        p = export_signaux.exporter(cfg)
+        if cfg.client:          # R4.7 : livraison à un client inscrite au journal
+            from . import store
+
+            con = store.connect()
+            try:
+                p, eid = export_signaux.livrer(cfg, con)
+            finally:
+                con.close()
+            log.info("Livraison %s inscrite au journal (une ligne par signal)", eid)
+        else:
+            p = export_signaux.exporter(cfg)
     except (ValueError, conformite.LivraisonRefusee) as e:
         log.error("%s", e)
         return 2
@@ -651,7 +661,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--du", help="AAAA-MM-JJ")
     p.add_argument("--au", help="AAAA-MM-JJ")
     p.add_argument("--profil", choices=["Terrain", "Complet"], default="Terrain")
-    p.add_argument("--client", help="destinataire (filigrane)")
+    p.add_argument("--client", help="destinataire (filigrane) : la livraison est inscrite au journal")
     p.add_argument("--commande", help="identifiant de commande")
     p.set_defaults(func=cmd_signaux)
 

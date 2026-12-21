@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import threading
+from contextlib import closing
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Iterator, Literal
@@ -274,7 +275,11 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         from .. import conformite
 
         try:
-            path = export_signaux.exporter(f, oppositions=[cache.oppositions(app.state.db_path)])
+            if f.client:            # R4.7 : une livraison à un client est inscrite au journal, ligne par ligne
+                with closing(store.connect(app.state.db_path)) as c:
+                    path, _ = export_signaux.livrer(f, c, oppositions=[cache.oppositions(app.state.db_path)])
+            else:
+                path = export_signaux.exporter(f, oppositions=[cache.oppositions(app.state.db_path)])
         except conformite.LivraisonRefusee as e:
             raise HTTPException(409, str(e)) from e
         except ValueError as e:

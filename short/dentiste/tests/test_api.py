@@ -796,11 +796,15 @@ def test_prospect_messages_et_extrait(v4env, client, db):  # noqa: F811
     assert a["params"] == {"depts": "21", "docx": False, "apercu": True, "prospect_id": pid}
 
 
-def test_commande_devis_production_livraison_opposition(v4env, client, db, monkeypatch):  # noqa: F811
+def test_commande_devis_production_livraison_opposition(v4env, client, db, monkeypatch, tout_livrable):  # noqa: F811
     from prospection import fichier, taches, vente, worker
     from prospection.api import cache as api_cache, metier
 
-    for mod in (metier, api_cache, vente, taches, fichier):
+    import prospection
+    from prospection import tracabilite
+
+    # segment.produire lit DATA_DIR du paquet : sans cela, les fichiers du test allaient dans le vrai data/out/
+    for mod in (prospection, metier, api_cache, vente, taches, fichier, tracabilite):
         monkeypatch.setattr(mod, "DATA_DIR", v4env)
     monkeypatch.setattr(store, "CHEMIN", db)
     api_cache.vider()
@@ -826,27 +830,46 @@ def test_commande_devis_production_livraison_opposition(v4env, client, db, monke
     o = client.post("/v1/oppositions", json={"type": "id_structure", "valeur": "S1", "source": "courriel"})
     assert o.status_code == 201
     assert client.post("/v1/oppositions", json={"type": "id_structure", "valeur": "S1"}).status_code == 409
-    # v5.3 (R1.1) : la livraison est suspendue jusqu'à R4, même payée ; le fichier de contrôle reste
-    r = client.post(f"/v1/commandes/{cmd['id']}/produire")
-    assert r.status_code == 409 and "R4" in r.json()["title"]
-    t = client.post(f"/v1/commandes/{cmd['id']}/produire", params={"essai": "true"}).json()
+    # v5.3 (R4.7) : livraison filigranée au nom du client, chaque ligne inscrite au journal ; fichier de contrôle à part
+    t_essai = client.post(f"/v1/commandes/{cmd['id']}/produire", params={"essai": "true"}).json()
+    t = client.post(f"/v1/commandes/{cmd['id']}/produire").json()
     con = store.connect(db)
     while (x := store.prendre_tache(con)):
         params = x["params"]
         x["params"] = {**params, "reseau": False, "siret": False}
         worker.executer(con, x)
+    essai = store.tache(con, t_essai["id"])
+    assert essai["statut"] == "termine" and essai["resultat"]["livraison_id"] is None
+    assert Path(essai["resultat"]["fichier"]).name.startswith("APERCU-")
     fini = store.tache(con, t["id"])
     assert fini["statut"] == "termine", fini["erreur"]
-    assert fini["resultat"]["retirees_opposition"] >= 1 and fini["resultat"]["livraison_id"] is None
-    assert Path(fini["resultat"]["fichier"]).name.startswith("APERCU-")
-    assert client.get(f"/v1/commandes/{cmd['id']}").json()["livraisons"] == []
-    # une tâche de livraison mise en file à la main échoue aussi
-    tache = store.ajouter_tache(con, "fichier", {"spec": cmd["spec"], "commande": cmd["numero"],
-                                                 "commande_id": cmd["id"], "reseau": False, "siret": False})
+    assert fini["resultat"]["retirees_opposition"] >= 1 and fini["resultat"]["livraison_id"]
+    livre = v4env / fini["resultat"]["fichier"]
+    assert not livre.name.startswith("APERCU-")
+    from openpyxl import load_workbook
+
+    wb = load_workbook(livre)
+    assert wb.properties.description.startswith("Licence : Laboratoire Martin")
+    garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
+    assert garde["Destinataire"].startswith("Laboratoire Martin") and "ATTENTION" not in garde
+    envoi = con.execute("SELECT * FROM envoi").fetchone()
+    assert envoi["export"] == "fichier" and envoi["destinataire"] == "Laboratoire Martin"
+    livres = [r["id_structure"] for r in con.execute("SELECT id_structure FROM envoi_ligne")]
+    assert livres and len(livres) == envoi["nb_lignes"]
+    assert len(client.get(f"/v1/commandes/{cmd['id']}").json()["livraisons"]) == 1
+    assert "S1" not in livres                                        # opposé avant : jamais livré
+    # art. 19 : une opposition reçue ensuite donne les clients qui ont reçu la ligne, et un brouillon par client
+    o2 = client.post("/v1/oppositions", json={"type": "id_structure", "valeur": livres[0], "source": "téléphone"}).json()
+    dests = client.get(f"/v1/oppositions/{o2['id']}/propagation").json()
+    assert [d["destinataire"] for d in dests] == ["Laboratoire Martin"] and dests[0]["lignes"] == [livres[0]]
+    b = client.post(f"/v1/oppositions/{o2['id']}/brouillons").json()
+    assert len(b["fichiers"]) == 1 and (v4env / b["fichiers"][0]).read_text().count(livres[0]) == 1
+    assert client.get(f"/v1/oppositions/{o.json()['id']}/propagation").json() == []      # S1 jamais livré
+    # commande sans client : refusée
+    sans = store.ajouter_tache(con, "fichier", {"spec": cmd["spec"], "commande": "X", "commande_id": 999,
+                                                "reseau": False, "siret": False})
     worker.executer(con, store.prendre_tache(con))
-    echec = store.tache(con, tache)
-    assert echec["statut"] == "echec" and "R4" in echec["erreur"]
-    assert not con.execute("SELECT count(*) FROM livraison_ligne").fetchone()[0]
+    assert store.tache(con, sans)["statut"] == "echec"
 
 
 def test_referentiels_pour_l_interface(client):

@@ -388,12 +388,13 @@ de la commande</td>
 <td>Devis PDF, statut
 (<code>brouillon → devis_envoye → payee → livree</code>), fichier de
 contrôle (préfixe <code>APERCU-</code>, non inscrit au journal, jamais
-envoyé) ; depuis le dossier v5.3, la livraison est suspendue jusqu’à
-l’étape R4 de <code>plans/plan-conformite-rgpd-v5.md</code> (le fichier
-nomme encore des praticiens) : « Produire et livrer » est désactivé et
-<code>POST /v1/commandes/{id}/produire</code> répond 409 sans
-<code>essai=true</code> ; journal des livraisons avec
-téléchargements</td>
+envoyé) ; « Produire et livrer » pour une commande payée qui a un client
+(depuis R4.7, dossier v5.3) : le fichier porte le nom du client (ligne «
+Destinataire » de la feuille de garde et propriétés du classeur) et
+chaque ligne livrée est inscrite au journal (table
+<code>envoi_ligne</code>) ;
+<code>POST /v1/commandes/{id}/produire</code> répond 409 pour une
+commande sans client ; journal des livraisons avec téléchargements</td>
 </tr>
 <tr class="odd">
 <td><strong>Clients</strong></td>
@@ -423,7 +424,10 @@ href="#ce-que-veut-dire-un-événement-de-lhistorique">Ce que veut dire un
 </tr>
 <tr class="odd">
 <td><strong>Oppositions</strong></td>
-<td>Praticiens, structures ou SIRET qui refusent tout contact</td>
+<td>Praticiens, structures, SIRET ou téléphones qui refusent tout
+contact ; « Clients concernés » liste les clients qui ont reçu une ligne
+visée (journal des livraisons) et écrit un brouillon de courriel par
+client, jamais envoyé (art. 19)</td>
 </tr>
 </tbody>
 </table>
@@ -541,9 +545,13 @@ praticien, aucun numéro RPPS, pas le téléphone brut du RPPS, nombre de
 praticiens en ordre de grandeur), fiabilité « lu au registre » / « à
 confirmer » (événements « à vérifier » affichés « Établi »), statut «
 nouvelle adresse de la structure », obligations du client au Lisez-moi ;
-chaque classeur passe par <code>conformite.controler</code>. La
-livraison reste suspendue jusqu’au journal de livraison ligne par ligne
-(R4.7 ; code de sortie 2 sans <code>--apercu</code>).
+chaque classeur passe par <code>conformite.controler</code>. Livré
+seulement par une commande payée (R4.7 : interface ou
+<code>POST /v1/commandes/{id}/produire</code> ; la CLI sans
+<code>--apercu</code> sort avec le code 2) :
+<code>data/out/fichiers/&lt;commande&gt;/&lt;date d'extraction&gt;/</code>,
+sans préfixe <code>APERCU-</code>, nom du client sur la feuille de garde
+et dans les propriétés du classeur, chaque ligne inscrite au journal.
 <code>--apercu</code> :
 <code>data/out/apercu-fichier/&lt;commande ou zone&gt;/&lt;date d'extraction&gt;/</code>
 : CSV + XLSX préfixés <code>APERCU-</code> (feuilles Guide, Lisez-moi
@@ -1678,10 +1686,13 @@ lignes écartées),
 <code>GET /v1/signaux/export?commune=…&amp;rayon_km=…|departement=…&amp;du=…&amp;au=…&amp;profil=Terrain|Complet&amp;client=…&amp;commande=…</code>
 ; CLI
 <code>uv run prospection signaux --commune INSEE [--rayon 40] | --depts 21 [--du D] [--profil Complet] [--client X --commande Y]</code>
-→ <code>data/out/signaux/</code>. Le classeur de l’historique est
-réservé à l’interne : son profil <strong>Interne</strong> (toutes les
-colonnes, numéro RPPS compris) et le classeur lui-même sont refusés dès
-qu’un client ou une commande est fourni, et en mode production
+→ <code>data/out/signaux/</code>. Avec un client (<code>client=</code> /
+<code>--client</code>), l’export est une livraison :
+<code>export_signaux.livrer</code> inscrit une ligne par signal au
+journal. Le classeur de l’historique est réservé à l’interne : son
+profil <strong>Interne</strong> (toutes les colonnes, numéro RPPS
+compris) et le classeur lui-même sont refusés dès qu’un client ou une
+commande est fourni, et en mode production
 (<code>PROSPECTION_MODE=production</code>).</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
@@ -2083,6 +2094,22 @@ chaque export. Deux listes sont combinées : les oppositions de la base
 colonnes <code>rpps</code>, <code>id_structure</code> et
 <code>siret</code> (une colonne remplie par ligne suffit). Un praticien
 opposé retire toutes les structures où il exerce.</p>
+<p><strong>Journal des livraisons et propagation art. 19</strong> (R4.7,
+<code>tracabilite.py</code>). Chaque ligne livrée à un client, quel que
+soit l’export (fichier de zone d’une commande, signaux avec un client),
+est inscrite dans <code>envoi</code> / <code>envoi_ligne</code>
+(migration 5) : destinataire, commande, fichier, sha256, puis par ligne
+<code>id_structure</code> ou <code>id_signal</code>, structure, SIRET,
+téléphone livré ; jamais un nom ni un numéro RPPS.
+<code>GET /v1/oppositions/{id}/propagation</code> liste les clients qui
+ont reçu une ligne visée par une opposition (identifiant de structure,
+SIRET ou SIREN, téléphone, ou structures d’un praticien opposé dans
+l’historique courant), avec les fichiers et les identifiants de lignes à
+retirer ; <code>POST /v1/oppositions/{id}/brouillons</code> écrit un
+brouillon <code>.eml</code> par client dans
+<code>data/out/propagation/opposition-&lt;id&gt;/</code> (neutre :
+identifiant de ligne et fichier, aucun nom), jamais envoyé par
+l’outil.</p>
 <pre><code>rpps;id_structure;siret
 10101234567;;
 ;R10100000785250;</code></pre>

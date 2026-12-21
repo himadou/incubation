@@ -130,15 +130,29 @@ def fichier(params: dict, progres: Progres) -> dict:
     try:
         # liste d'opposition de la base, ajoutée à la liste commune data/opposition.csv
         opp = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base.csv")
-        # v5.3 (R1.1) : un fichier livré (commande_id) est suspendu jusqu'à R4 ; le fichier de contrôle reste
+        # v5.3 (R4.7) : un fichier livré (commande_id) a un destinataire, le client de la commande (filigrane), et
+        # chacune de ses lignes est inscrite au journal des livraisons ; sans commande : fichier de contrôle
+        client = None
+        if params.get("commande_id"):
+            client = con.execute("SELECT cl.id, cl.nom FROM commande c JOIN client cl ON cl.id = c.client_id "
+                                 "WHERE c.id = ?", (params["commande_id"],)).fetchone()
+            if client is None:
+                raise ParametreInvalide("commande sans client : un fichier livré a un destinataire")
         principal, stats = segment.produire(spec, commande=params.get("commande"), opposition=opp,
                                             network=params.get("reseau", True), siret=params.get("siret", True),
-                                            apercu=not params.get("commande_id"))
+                                            apercu=client is None, destinataire=client["nom"] if client else None)
         livraison = None
-        if params.get("commande_id"):
+        if client is not None:
+            from . import tracabilite
+
+            empreinte = _sha256(principal)
             livraison = store.enregistrer_livraison(con, params["commande_id"], fichier=_relatif(principal),
                                                     extraction=stats["extraction"], ids=stats["ids"],
-                                                    sha256=_sha256(principal))
+                                                    sha256=empreinte)
+            tracabilite.enregistrer(con, "fichier", destinataire=client["nom"], client_id=client["id"],
+                                    commande_id=params["commande_id"], commande=params.get("commande") or "",
+                                    extraction=stats["extraction"], fichier=_relatif(principal), sha256=empreinte,
+                                    lignes=stats["lignes"])
     finally:
         con.close()
     return {"fichier": _relatif(principal), "fichiers": _fichiers(principal.parent), "livraison_id": livraison,
