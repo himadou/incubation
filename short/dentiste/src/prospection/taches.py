@@ -130,8 +130,10 @@ def fichier(params: dict, progres: Progres) -> dict:
     try:
         # liste d'opposition de la base, ajoutée à la liste commune data/opposition.csv
         opp = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base.csv")
+        # v5.3 (R1.1) : un fichier livré (commande_id) est suspendu jusqu'à R4 ; le fichier de contrôle reste
         principal, stats = segment.produire(spec, commande=params.get("commande"), opposition=opp,
-                                            network=params.get("reseau", True), siret=params.get("siret", True))
+                                            network=params.get("reseau", True), siret=params.get("siret", True),
+                                            apercu=not params.get("commande_id"))
         livraison = None
         if params.get("commande_id"):
             livraison = store.enregistrer_livraison(con, params["commande_id"], fichier=_relatif(principal),

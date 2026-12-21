@@ -1,21 +1,152 @@
-"""Règles de livraison de la v5.3 (``plans/plan-conformite-rgpd-v5.md``).
+"""Règles de livraison de la v5.3 (``plans/plan-conformite-rgpd-v5.md``, R0.2 et R1.1).
 
 R0.2 (21/12/2026) : aucun nom de praticien ne sort plus de l'outil vers un labo. Les sorties nominatives de l'auteur
 (extrait gratuit de 20 lignes, exemple de fichier joint au dossier de présentation, courriels d'évaluation) sont
-arrêtées ; ce qui reste servi à l'auteur seul (aperçu marqué « NE PAS ENVOYER », page Historique) n'est pas une sortie.
-Le lot R1 complétera ce module : colonnes interdites, structures livrables, mobiles, vocabulaire banni.
+arrêtées ; ce qui reste servi à l'auteur seul (aperçu marqué « NE PAS ENVOYER », page Historique, version interne de
+l'export) n'est pas une sortie.
+
+R1.1 : **une seule règle** pour tout ce qui part chez un client.
+
+- ``COLONNES_INTERDITES`` : colonnes jamais livrées (noms, numéro RPPS, e-mails, spécialités individuelles, ancien
+  cabinet hors veille clients, dernière présence, statut « détachée », contexte d'exercice, textes libres de parcours),
+  sous leur nom technique, dans le fichier client (``fichier.COLUMNS``) comme dans l'export des mouvements.
+- ``VOCABULAIRE_BANNI`` : mots qu'aucun livrable n'emploie (« n'exerce plus », « sûr »…).
+- ``est_mobile`` : un numéro mobile n'est jamais livré (R1.4 l'applique aux téléphones).
+- ``SORTIES`` : registre de toutes les sorties destinées à un client, avec leur état. ``tests/test_conformite.py``
+  vérifie chacune : une sortie « contrôlée » passe les règles, une sortie « suspendue » refuse de produire autre chose
+  qu'un aperçu. Une nouvelle sortie client s'inscrit ici, sinon le test échoue.
+
+Le fichier client et la version client de l'export des mouvements livrent encore des cabinets individuels (raison
+sociale souvent nominative) et des colonnes interdites : ils sont **suspendus jusqu'à R4** (signaux de structures,
+indices par commune, profils réécrits). Seul leur aperçu, marqué « NE PAS ENVOYER », reste possible.
 """
 
 from __future__ import annotations
 
+import re
+from typing import Iterable
+
 SUSPENDU = ("suspendu depuis la v5.3 (21/12/2026) : aucun nom de praticien ne sort de l'outil "
             "(plans/plan-conformite-rgpd-v5.md, R0.2)")
+SUSPENDU_R4 = ("suspendu depuis la v5.3 (21/12/2026) jusqu'aux signaux de structures et aux indices par commune "
+               "(plans/plan-conformite-rgpd-v5.md, R1.1 et R4) : il livre encore des noms de praticiens")
+APERCU = ("Aperçu interne pour vérification : NE PAS ENVOYER. Depuis la v5.3, ce document contient des données qui ne "
+          "sortent plus de l'outil (noms de praticiens, cabinets individuels).")
 
 
 class SortieSuspendue(RuntimeError):
     """Une sortie nominative arrêtée par la v5.3."""
 
 
-def suspendre(quoi: str) -> None:
+class LivraisonRefusee(ValueError):
+    """Une sortie client qui enfreint les règles de livraison (colonne, mot ou nom interdits)."""
+
+
+def suspendre(quoi: str, motif: str = SUSPENDU) -> None:
     """Refuse la sortie ``quoi`` (« l'extrait gratuit de 20 lignes ») avec le motif commun."""
-    raise SortieSuspendue(f"{quoi} : {SUSPENDU}")
+    raise SortieSuspendue(f"{quoi} : {motif}")
+
+
+# --- colonnes --------------------------------------------------------------------------------------------------------
+
+_NOMS = "nom ou numéro d'un praticien"
+_EMAIL = "e-mail du registre (non stocké depuis la v5.3)"
+_PARCOURS = "parcours d'une personne"
+COLONNES_INTERDITES: dict[str, str] = {
+    # noms et identifiants de praticiens
+    "praticien": _NOMS, "praticien_concerne": _NOMS, "praticiens": _NOMS, "qui": _NOMS, "rpps": _NOMS,
+    "phrase": "phrase qui nomme le praticien",
+    "detail": "texte libre du registre « Nom (RPPS n) : … »",
+    # e-mails
+    "email": _EMAIL, "source_email": _EMAIL, "email_rpps": _EMAIL, "email_mx_ok": _EMAIL, "a_email": _EMAIL,
+    # informations individuelles
+    "specialites": "spécialités individuelles",
+    "contexte_exercice": _PARCOURS,
+    "derniere_presence_rpps": _PARCOURS,
+    "statut_structure": "statut « détachée » : parcours d'une personne",
+    # ancien cabinet : veille clients seulement (R3)
+    "ancien_cabinet": "ancien cabinet : veille clients seulement",
+    "telephone_ancien_cabinet": "ancien cabinet : veille clients seulement",
+    "telephone_ancien_cabinet_info": "ancien cabinet : veille clients seulement",
+    "telephone_ancien_cabinet_source": "ancien cabinet : veille clients seulement",
+    # interne
+    "opposition": "liste d'opposition : interne",
+    "ameli": "avis de l'annuaire Ameli : non livré",
+}
+
+
+def colonnes_interdites(codes: Iterable[str]) -> list[str]:
+    """Colonnes de ``codes`` qu'aucun livrable ne contient, avec leur motif (« rpps : nom ou numéro d'un praticien »)."""
+    return [f"{c} : {COLONNES_INTERDITES[c]}" for c in codes if c in COLONNES_INTERDITES]
+
+
+# --- vocabulaire -----------------------------------------------------------------------------------------------------
+
+VOCABULAIRE_BANNI = ("n'exerce plus", "reste salarié", "le retrouver à", "détachée", "dernière présence RPPS", "sûr",
+                     "certifié CNIL")
+_BANNI = re.compile("|".join(rf"(?<!\w){re.escape(m).replace(chr(39), '[’' + chr(39) + ']')}(?!\w)"
+                             for m in VOCABULAIRE_BANNI), re.IGNORECASE)
+# « sûr » banni, pas « sûrement » ni « assurer » : la frontière de mot le garantit ; « bien sûr » reste interdit
+
+
+def mots_bannis(texte: str) -> list[str]:
+    """Mots de ``VOCABULAIRE_BANNI`` présents dans ``texte`` (casse et apostrophe ignorées)."""
+    return sorted({m.group(0).lower() for m in _BANNI.finditer(texte or "")})
+
+
+# --- téléphones ------------------------------------------------------------------------------------------------------
+
+def est_mobile(numero: str | None) -> bool:
+    """Numéro mobile (libphonenumber, France et outre-mer) : jamais livré (D5). « fixe ou mobile » ne l'est pas."""
+    from .enrich.phones import normalise
+
+    return normalise(numero)[2] == "mobile"
+
+
+# --- contrôle d'une sortie -------------------------------------------------------------------------------------------
+
+def problemes(textes: Iterable[str], *, colonnes: Iterable[str] = (), noms: Iterable[str] = ()) -> list[str]:
+    """Ce qui interdit de livrer : colonnes interdites, mots bannis, et noms de ``noms`` (praticiens connus, par
+    exemple ceux du jeu de test) cités dans ``textes``."""
+    out = colonnes_interdites(colonnes)
+    noms = [n for n in noms if n and len(n) >= 3]
+    motif_noms = re.compile("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in noms), re.IGNORECASE) if noms else None
+    for t in textes:
+        if not isinstance(t, str) or not t:
+            continue
+        out += [f"mot banni « {m} » : {t[:80]}" for m in mots_bannis(t)]
+        if motif_noms and (m := motif_noms.search(t)):
+            out.append(f"nom de praticien « {m.group(0)} » : {t[:80]}")
+    return out
+
+
+def controler(textes: Iterable[str], *, colonnes: Iterable[str] = (), noms: Iterable[str] = (), quoi: str = "") -> None:
+    """Lève ``LivraisonRefusee`` si ``problemes`` en trouve."""
+    if p := problemes(textes, colonnes=colonnes, noms=noms):
+        raise LivraisonRefusee(f"{quoi or 'sortie'} : " + " ; ".join(p[:10]) + (f" (+{len(p) - 10})" if len(p) > 10 else ""))
+
+
+def textes_xlsx(path) -> list[str]:
+    """Toutes les cellules texte d'un classeur, propriétés comprises (pour ``problemes``)."""
+    from openpyxl import load_workbook
+
+    wb = load_workbook(path, read_only=True)
+    out = [str(v) for v in (wb.properties.title, wb.properties.subject, wb.properties.description) if v]
+    for ws in wb.worksheets:
+        out += [v for row in ws.iter_rows(values_only=True) for v in row if isinstance(v, str)]
+    return out
+
+
+# --- registre des sorties client --------------------------------------------------------------------------------------
+
+CONTROLEE, SUSPENDUE = "contrôlée", "suspendue"
+SORTIES: dict[str, tuple[str, str]] = {
+    "premier_courriel": (CONTROLEE, "courriel.premier_courriel : premier contact d'un labo (comptes seulement)"),
+    "linkedin": (CONTROLEE, "linkedin : invitation, message après acceptation, relance (comptes seulement)"),
+    "presentation": (CONTROLEE, "presentation.preparer : dossier labo (1-linkedin, 1-premier-message)"),
+    "resume_zone": (CONTROLEE, "presentation.resume : résumé de zone de la page Historique et de l'API"),
+    "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
+    "extrait_gratuit": (SUSPENDUE, "vente.gratuit : extrait de 20 lignes (aperçu seulement, R0.2)"),
+    "fichier_client": (SUSPENDUE, "segment.produire / fichier.build : fichier d'une commande (aperçu seulement, R4)"),
+    "export_mouvements_client": (SUSPENDUE, "export_mouvements.exporter, version client (aperçu seulement, R4)"),
+}

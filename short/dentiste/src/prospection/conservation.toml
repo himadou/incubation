@@ -1,0 +1,30 @@
+# Durées par sous-type d'événement (v5.3, décision D3 de plans/plan-conformite-rgpd-v5.md).
+# Hypothèses du document de l'auteur (docs/simulation-labo/personas/amelioration-rgpd.md), à faire valider par un
+# avocat. Toute durée est plafonnée à 365 jours par le code (conservation.PLAFOND_JOURS), même si ce fichier dit plus.
+# Un sous-type absent de [conservation] n'est jamais livré.
+
+# « valable jusqu'au » = jour de l'événement + durée. Au-delà, l'événement sort du flux des signaux et du jeu de
+# production ; il ne survit que dans les agrégats.
+[conservation]
+nouvelle_adresse = 180     # installation dans un lieu nouveau
+adresse_occupee = 180      # installation à une adresse déjà occupée
+reprise = 180
+passage_titulaire = 180
+deuxieme_site = 120
+nouveau_praticien = 120
+arrivee = 120              # nouveau praticien dans une structure (à confirmer)
+arrivee_ameli = 120
+demenage = 90              # nouvelle adresse de la structure
+avec_successeur = 90       # départs : veille clients seulement
+sans_successeur = 90
+hors_zone = 90
+autre_site = 90
+contact = 30               # coordonnées mises à jour
+
+# « à contacter avant le » = jour de l'événement + fenêtre d'opportunité.
+[fenetre]
+nouvelle_adresse = 30      # nouveau cabinet
+adresse_occupee = 30
+reprise = 60               # nouveau titulaire
+passage_titulaire = 60
+defaut = 90                # tous les autres sous-types

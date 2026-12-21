@@ -268,7 +268,7 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
     assert rn and all(r[idx["statut"]] == "nouveau" for r in rn)
     monkeypatch.setattr(segment.fichier, "DATA_DIR", v4env)
     principal, stats = segment.produire(centres, commande="C-TEST", out_dir=v4env / "out" / "c", network=False,
-                                        siret=False)
+                                        siret=False, apercu=True)
     from openpyxl import load_workbook
 
     wb = load_workbook(principal, read_only=True)
@@ -291,7 +291,7 @@ def test_profil_terrain_du_fichier_client(v4env, monkeypatch):  # noqa: F811
     assert spec.colonnes_livrees()[:3] == ["commune", "distance_km", "evenement"]                 # ordre du profil
     assert segment.charger(spec.model_dump(mode="json")) == spec                                  # relue à l'identique
     monkeypatch.setattr(segment.fichier, "DATA_DIR", v4env)
-    principal, _ = segment.produire(spec, out_dir=v4env / "out" / "t", network=False, siret=False)
+    principal, _ = segment.produire(spec, out_dir=v4env / "out" / "t", network=False, siret=False, apercu=True)
     wb = load_workbook(principal)
     ws = wb["Cabinets"]
     entete = [c.value for c in ws[1]]
@@ -326,7 +326,7 @@ def test_fichier_terrain_telephones_lisibles_tri_et_controle(v4env, monkeypatch)
     zone = {"type": "departements", "codes": ["21"]}
     terrain = segment.charger({"zone": zone, **profil_fichier.TERRAIN.spec()})
     assert terrain.telephone_lisible and terrain.tri_priorite
-    ws = load_workbook(segment.produire(terrain, out_dir=v4env / "out" / "t", network=False, siret=False)[0])["Cabinets"]
+    ws = load_workbook(segment.produire(terrain, out_dir=v4env / "out" / "t", network=False, siret=False, apercu=True)[0])["Cabinets"]
     entete = [c.value for c in ws[1]]
     lignes = [dict(zip(entete, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
     tels = [l["Téléphone"] for l in lignes if l["Téléphone"]]
@@ -334,7 +334,7 @@ def test_fichier_terrain_telephones_lisibles_tri_et_controle(v4env, monkeypatch)
     assert all((l["Info téléphone"] == controle_tel.PORTABLE) == bool(l["Téléphone"]) for l in lignes)
     # Complet avec tri : priorités croissantes, cases vides (Établi) à la fin ; téléphones E.164 sans l'option
     complet = segment.charger({"zone": zone, **profil_fichier.COMPLET.spec(), "tri_priorite": True})
-    ws = load_workbook(segment.produire(complet, out_dir=v4env / "out" / "c", network=False, siret=False)[0])["Cabinets"]
+    ws = load_workbook(segment.produire(complet, out_dir=v4env / "out" / "c", network=False, siret=False, apercu=True)[0])["Cabinets"]
     entete = [c.value for c in ws[1]]
     lignes = [dict(zip(entete, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
     prios = [l["priorite"] if isinstance(l["priorite"], int) else 99 for l in lignes]
@@ -541,7 +541,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     ev = client.get("/v1/evenements", params={"type": "apparu"}).json()
     assert ev and all(e["type"] == "apparu" for e in ev)
     assert client.get("/v1/evenements", params={"type": "inconnu"}).status_code == 422
-    r = client.get("/v1/evenements/export", params={"type": "apparu", "departement": "21", "profil": "Complet"})
+    r = client.get("/v1/evenements/export", params={"apercu": True, "type": "apparu", "departement": "21", "profil": "Complet"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     from io import BytesIO
 
@@ -569,7 +569,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     utiles = client.get("/v1/evenements", params={"limite": 5000, "categorie": list(categories.CODES_PAR_DEFAUT)}).json()
     assert len(utiles) == sum(e["categorie"] != "administratif" for e in cats) and len(utiles) < len(cats)
     assert client.get("/v1/evenements", params={"categorie": "inconnue"}).status_code == 422
-    r = client.get("/v1/evenements/export", params={"categorie": "installation", "profil": "complet"})
+    r = client.get("/v1/evenements/export", params={"apercu": True, "categorie": "installation", "profil": "complet"})
     lignes_cat = list(load_workbook(BytesIO(r.content), read_only=True)["Détail"].iter_rows(values_only=True))
     assert {l[0] for l in lignes_cat[1:]} <= {"Installation"}
     ref = client.get("/v1/referentiels").json()["categories_evenement"]
@@ -582,15 +582,15 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     choix = client.get("/v1/referentiels").json()["export_mouvements"]
     assert {"action", "fiabilite"} <= {c["code"] for c in choix["a_faire"]}
     assert {c["code"]: c["obligatoire"] for c in choix["a_faire"]}["votre_client"] is True
-    assert client.get("/v1/evenements/export", params={"profil": "Inconnu"}).status_code == 422
-    r = client.get("/v1/evenements/export", params={"colonnes_detail": ["commune", "detail"], "a_faire": False, "guide": False})
+    assert client.get("/v1/evenements/export", params={"apercu": True, "profil": "Inconnu"}).status_code == 422
+    r = client.get("/v1/evenements/export", params={"apercu": True, "colonnes_detail": ["commune", "detail"], "a_faire": False, "guide": False})
     wb = load_workbook(BytesIO(r.content), read_only=True)
     assert wb.sheetnames == ["Détail", "Lisez-moi"]
     assert next(wb["Détail"].iter_rows(values_only=True)) == ("commune", "fiabilite", "detail", "id_mouvement")
-    r = client.get("/v1/evenements/export", params={"colonnes_detail": "rpps"})
+    r = client.get("/v1/evenements/export", params={"apercu": True, "colonnes_detail": "rpps"})
     assert r.status_code == 200
-    assert client.get("/v1/evenements/export", params={"colonnes_detail": "xyz"}).status_code == 422
-    assert client.get("/v1/evenements/export", params={"type": "inconnu"}).status_code == 422
+    assert client.get("/v1/evenements/export", params={"apercu": True, "colonnes_detail": "xyz"}).status_code == 422
+    assert client.get("/v1/evenements/export", params={"apercu": True, "type": "inconnu"}).status_code == 422
 
     # tri par lieu : communes qui ont le plus d'événements d'abord ; compteurs sur tous les événements filtrés
     tous = client.get("/v1/evenements", params={"limite": 5000}).json()
@@ -618,7 +618,7 @@ def test_historique_publier_et_api(v4env, client, monkeypatch):  # noqa: F811
     zone = client.get("/v1/mouvements", params={"code_commune": "21231", "rayon_km": 30}).json()
     assert "Dijon" in zone["zone"] and 0 < zone["total"] <= mv["total"]
     par_lieu = client.get("/v1/mouvements", params={"tri": "lieu", "administratif": True}).json()["mouvements"]
-    r = client.get("/v1/evenements/export", params={"tri": "lieu", "administratif": True, "version": "interne"})
+    r = client.get("/v1/evenements/export", params={"apercu": True, "tri": "lieu", "administratif": True, "version": "interne"})
     lignes = list(load_workbook(BytesIO(r.content), read_only=True)["Détail"].iter_rows(values_only=True))
     i = lignes[0].index("nb_evenements_lieu")
     assert [l[i] for l in lignes[1:]] == [e["nb_evenements_lieu"] for e in par_lieu]
@@ -699,7 +699,7 @@ def test_api_apercu_et_validation(v4env, client):  # noqa: F811
     spec = {"zone": {"type": "departements", "codes": ["21"]}}
     a = client.post("/v1/apercu", json=spec).json()
     assert a["sites"] > 0 and a["extraction"] == "2026-12-01" and a["prix"]["fichier_ht"] == 39
-    assert set(a["contacts"]) == {"telephone", "email", "siret", "telephone_gestionnaire"}
+    assert set(a["contacts"]) == {"telephone", "siret", "telephone_gestionnaire"}   # v5.3 (R1.5) : aucun e-mail
     filtre = client.post("/v1/apercu", json={**spec, "filtres": {"types_structure": ["centre"]}}).json()
     assert filtre["sites"] < a["sites"] and filtre["retirees_filtres"] > 0
     assert client.post("/v1/apercu", json={"zone": {"type": "national"}}).json()["licence_requise"] is True
@@ -828,7 +828,10 @@ def test_commande_devis_production_livraison_opposition(v4env, client, db, monke
     o = client.post("/v1/oppositions", json={"type": "id_structure", "valeur": "S1", "source": "courriel"})
     assert o.status_code == 201
     assert client.post("/v1/oppositions", json={"type": "id_structure", "valeur": "S1"}).status_code == 409
-    t = client.post(f"/v1/commandes/{cmd['id']}/produire").json()
+    # v5.3 (R1.1) : la livraison est suspendue jusqu'à R4, même payée ; le fichier de contrôle reste
+    r = client.post(f"/v1/commandes/{cmd['id']}/produire")
+    assert r.status_code == 409 and "R4" in r.json()["title"]
+    t = client.post(f"/v1/commandes/{cmd['id']}/produire", params={"essai": "true"}).json()
     con = store.connect(db)
     while (x := store.prendre_tache(con)):
         params = x["params"]
@@ -836,14 +839,16 @@ def test_commande_devis_production_livraison_opposition(v4env, client, db, monke
         worker.executer(con, x)
     fini = store.tache(con, t["id"])
     assert fini["statut"] == "termine", fini["erreur"]
-    assert fini["resultat"]["retirees_opposition"] >= 1
-    cmd = client.get(f"/v1/commandes/{cmd['id']}").json()
-    assert len(cmd["livraisons"]) == 1
-    liv = cmd["livraisons"][0]
-    assert liv["extraction"] == "2026-12-01" and liv["nb_lignes"] == fini["resultat"]["structures"]
-    ids = {r[0] for r in con.execute("SELECT id_structure FROM livraison_ligne").fetchall()}
-    assert ids and "S1" not in ids
-    assert len(liv["sha256"]) == 64
+    assert fini["resultat"]["retirees_opposition"] >= 1 and fini["resultat"]["livraison_id"] is None
+    assert Path(fini["resultat"]["fichier"]).name.startswith("APERCU-")
+    assert client.get(f"/v1/commandes/{cmd['id']}").json()["livraisons"] == []
+    # une tâche de livraison mise en file à la main échoue aussi
+    tache = store.ajouter_tache(con, "fichier", {"spec": cmd["spec"], "commande": cmd["numero"],
+                                                 "commande_id": cmd["id"], "reseau": False, "siret": False})
+    worker.executer(con, store.prendre_tache(con))
+    echec = store.tache(con, tache)
+    assert echec["statut"] == "echec" and "R4" in echec["erreur"]
+    assert not con.execute("SELECT count(*) FROM livraison_ligne").fetchone()[0]
 
 
 def test_referentiels_pour_l_interface(client):

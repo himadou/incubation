@@ -32,7 +32,7 @@ Deux étages, écrits par le worker seulement :
   auparavant (v4.11 : ni salarié, ni sans structure ; 84 -> 5 sur les extractions du 19 au 25/11/2026) :
   le meilleur signal d'une primo-installation ;
 - ``demenage`` : adresse ou code postal modifiés ;
-- ``contact_modifie`` : téléphone ou e-mail RPPS modifiés ;
+- ``contact_modifie`` : téléphone RPPS modifié (avant la v5.3 : téléphone ou e-mail) ;
 - ``succession`` : une structure en **reprend** une autre absente depuis peu, qui ne revient pas
   entre-temps (l'ANS change parfois l'identifiant d'un cabinet, scinde un groupe en une structure par
   praticien ou rattache un praticien à la structure d'un confrère à la même adresse, sans que rien ne
@@ -251,7 +251,7 @@ def construire(con: duckdb.DuckDBPyConnection, jours: dict[str, Path], *, delai:
         CREATE OR REPLACE TABLE pres AS
         SELECT b.*, j.rang, j.precedent,
                lower(trim(coalesce(b.adresse, '') || '|' || coalesce(b.code_postal, ''))) AS cle_adresse,
-               coalesce(b.telephone_rpps, '') || '|' || coalesce(b.email_rpps, '') AS cle_contact
+               coalesce(b.telephone_rpps, '') AS cle_contact      -- v5.3 (R1.5) : plus d'e-mail
         FROM brut b JOIN jours j USING (jour)
     """)
     max_rang = con.execute("SELECT max(rang) FROM jours").fetchone()[0]

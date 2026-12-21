@@ -15,7 +15,7 @@ from typing import Annotated, Iterator
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 
-from .. import DATA_DIR, labos, segment, store
+from .. import DATA_DIR, conformite, labos, segment, store
 from . import cache
 from . import schemas as s
 
@@ -150,8 +150,6 @@ def extrait_prospect(id_: int, apercu: bool = False, c: sqlite3.Connection = Dep
     tout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER ».
     v5.3 (R0.2) : l'envoi est suspendu (409) ; seul l'aperçu reste possible."""
     from .. import taches
-
-    from .. import conformite
 
     p = _ligne(c, "prospect", id_)
     if not apercu:
@@ -332,7 +330,10 @@ def devis(id_: int, c: sqlite3.Connection = Depends(con)):
 @router.post("/commandes/{id_}/produire", response_model=s.Tache, status_code=202, tags=["commandes"])
 def produire(id_: int, essai: bool = False, c: sqlite3.Connection = Depends(con)):
     """Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.
-    Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle)."""
+    Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle). v5.3 : la livraison est suspendue jusqu'à
+    R4 (409) ; seul le fichier de contrôle, marqué « NE PAS ENVOYER », reste."""
+    if not essai:
+        raise HTTPException(409, f"Livraison du fichier client {conformite.SUSPENDU_R4}")
     cmd = _commande(c, id_)
     if cmd["statut"] not in ("payee", "livree") and not essai:
         raise HTTPException(409, f"Commande au statut « {cmd['statut']} » : production réservée aux commandes "
@@ -352,8 +353,12 @@ def oppositions(c: sqlite3.Connection = Depends(con)):
 
 @router.post("/oppositions", response_model=s.Opposition, status_code=201, tags=["oppositions"])
 def creer_opposition(e: s.OppositionEntree, c: sqlite3.Connection = Depends(con)):
-    """Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients."""
-    valeur = e.valeur.replace(" ", "") if e.type == "siret" else e.valeur.strip()
+    """Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients. v5.3 (R1.8) : un
+    numéro RPPS est gardé sous son pseudonyme (la réponse le montre), jamais en clair ; un téléphone retire seulement
+    ce numéro."""
+    valeur = store.valeur_opposition(e.type, e.valeur)
+    if not valeur:
+        raise HTTPException(422, "Valeur vide")
     try:
         cur = c.execute("INSERT INTO opposition (type, valeur, source, recu_le, notes) VALUES (?, ?, ?, ?, ?)",
                         (e.type, valeur, e.source, store.maintenant(), e.notes))

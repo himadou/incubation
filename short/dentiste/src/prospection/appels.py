@@ -25,14 +25,14 @@ log = logging.getLogger(__name__)
 
 TYPES = {
     "premier_contact": "Relance du premier contact (une seule)",
-    "apres_conversation": "Suite de la conversation (extrait envoyé)",
+    "apres_conversation": "Suite de la conversation",
     "documentation": "Suite de l'envoi de la fiche d'offre",
     "devis": "Relance du devis",
 }
 COLONNES_SORTIE = ["n°", "entreprise", "interlocuteur", "telephone", "type", "a_appeler_le", "accroche",
                    "si_oui", "si_non", "repondeur", "a_noter", "remarque"]
-A_NOTER = ("Dans le suivi : `relance_envoyee` = oui (premier contact) ; `prochaine_action` (relancer, envoyer "
-           "extrait, envoyer documentation, relancer devis, rien) ; `date_relance` ; `prevente` ; et "
+A_NOTER = ("Dans le suivi : `relance_envoyee` = oui (premier contact) ; `prochaine_action` (relancer, "
+           "envoyer documentation, relancer devis, rien) ; `date_relance` ; `prevente` ; et "
            "`opposition` = oui au moindre refus. Résultat de l'appel (joint, répondeur, pas joint) dans `notes`.")
 
 
@@ -64,8 +64,8 @@ def appel(kind: str, r: dict, vendeur: dict) -> Appel:
                       "jour à partir des données officielles. Je vous appelle une seule fois : avez-vous deux "
                       "minutes, ou je vous rappelle à un meilleur moment ?"),
             si_oui=(f"« Je ne vends rien aujourd'hui : je cherche à comprendre comment vous trouvez vos nouveaux "
-                    f"cabinets {zone}. Je vous propose 20 minutes cette semaine ; en échange, je vous envoie un "
-                    f"extrait de la liste de votre zone{chiffre}. Quel créneau vous arrange ? » S'il a le temps "
+                    f"cabinets {zone}{chiffre}. Je vous propose 20 minutes cette semaine. Quel créneau vous "
+                    "arrange ? » S'il a le temps "
                     "tout de suite : dérouler les questions B et C du script. Si on demande d'où vient le "
                     "numéro : le citer (annuaire, site, LinkedIn) et proposer de ne plus appeler."),
             si_non=refus,
@@ -77,28 +77,28 @@ def appel(kind: str, r: dict, vendeur: dict) -> Appel:
     if kind == "apres_conversation":
         offre = f" Le fichier complet de la zone est à {prix} € HT." if prix else ""
         return Appel(
-            accroche=(f"{bonjour} Je vous appelle après notre échange, pour savoir si vous avez reçu l'extrait des "
-                      f"cabinets {zone}. Vous avez deux minutes ?"),
-            si_oui=("« Qu'en avez-vous pensé ? Qu'est-ce qui vous serait utile, qu'est-ce qui manque ? » Noter mot "
+            accroche=(f"{bonjour} Je vous appelle après notre échange sur les cabinets {zone}. Vous avez deux "
+                      "minutes ?"),
+            si_oui=("« Avec le recul, qu'est-ce qui vous serait utile, qu'est-ce qui manque ? » Noter mot "
                     f"pour mot.{offre} « Si cela vous convient, je vous envoie le devis et le lien de paiement "
                     "aujourd'hui ; vous recevez le fichier sous un jour ouvré. On fait comme ça ? » Si non : "
                     "« Qu'est-ce qui vous ferait dire oui ? »"),
             si_non=("« Très bien, merci d'avoir pris le temps d'en parler. » → `prochaine_action` = rien. "
                     f"S'il refuse tout contact : {refus}"),
-            repondeur=(f"Bonjour{' ' + prenom if prenom else ''}, {moi}. Je voulais savoir si vous aviez bien reçu "
-                       "l'extrait des cabinets de votre zone et ce que vous en pensiez. Vous pouvez me rappeler au "
+            repondeur=(f"Bonjour{' ' + prenom if prenom else ''}, {moi}. Je vous rappelle après notre échange sur "
+                       "les cabinets de votre zone. Vous pouvez me rappeler au "
                        f"{tel} ou répondre par courriel. Bonne journée."),
         )
     if kind == "documentation":
         return Appel(
             accroche=(f"{bonjour} Je vous ai envoyé la fiche de présentation du fichier des cabinets dentaires. "
                       "Avez-vous pu la parcourir ? Vous avez deux minutes ?"),
-            si_oui=(f"« Avez-vous des questions ? » Puis proposer l'extrait de 20 lignes des cabinets {zone}{chiffre} "
-                    "et 20 minutes d'échange (questions B et C du script)."),
+            si_oui=(f"« Avez-vous des questions ? » Puis proposer 20 minutes d'échange sur les cabinets {zone}{chiffre} "
+                    "(questions B et C du script)."),
             si_non=f"Proposer un autre moment, une seule fois. S'il refuse tout contact : {refus}",
             repondeur=(f"Bonjour{' ' + prenom if prenom else ''}, {moi}. Je voulais savoir si la fiche de "
-                       "présentation que je vous ai envoyée répondait à vos questions. Je peux aussi vous envoyer "
-                       f"un extrait de la liste de votre zone. Vous pouvez me rappeler au {tel}. Bonne journée."),
+                       f"présentation que je vous ai envoyée répondait à vos questions. Vous pouvez me rappeler au "
+                       f"{tel}. Bonne journée."),
         )
     montant = f" de {prix} € HT" if prix else ""
     return Appel(

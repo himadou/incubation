@@ -193,9 +193,9 @@ ARGENTAN = {"code_commune": "61006", "rayon_km": 40}
 
 
 def test_export_client_et_interne(env):
-    terrain, _ = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    terrain, _ = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN), apercu=True))
     assert not any(re.search(r"\b1\d{10}\b", t) for t in terrain["tout"])          # Terrain : aucun numéro RPPS, nulle part
-    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet")))
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet"), apercu=True))
     assert infos["wb"].sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"] and infos["wb"].active.title == "À faire"
     # D7 (17/12/2026) : Complet client garde le numéro RPPS et l'opposition (toujours « non » : lignes opposées retirées)
     assert infos["entetes"][-2:] == ("id_mouvement", "rpps") and "opposition" in infos["entetes"]
@@ -208,7 +208,7 @@ def test_export_client_et_interne(env):
     assert {l["dans_zone"] for l in lignes} == {"oui", "non", None}
     assert [l["distance_km"] for l in lignes if l["id_structure"] == S(5)] == ["inconnue"]
 
-    infos, lignes = textes(export_mouvements.exporter(ConfigExport(version="interne", administratif=True)))
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(version="interne", administratif=True), apercu=True))
     assert infos["entetes"][-1] == "rpps" and "distance_km" not in infos["entetes"]   # sans zone : pas de distance
     assert infos["garde"]["Lignes « Administratif »"].startswith("affichées") and infos["garde"]["Zone"] == "France entière"
     assert "ne pas transmettre" in infos["garde"]["Mouvements de cabinets dentaires"]
@@ -217,7 +217,7 @@ def test_export_client_et_interne(env):
 def test_feuille_a_faire(env):
     """Départs d'abord, contacts mis à jour absents, colonnes à remplir vides avec leurs listes, identifiant masqué
     (profil Complet : noms techniques, ordre du tableau)."""
-    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet")))
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Complet"), apercu=True))
     ws = wb["À faire"]
     entetes, *lignes = list(ws.iter_rows(values_only=True))
     assert entetes == ("date", "evenement", "evenement_court", "praticien", "raison_sociale", "adresse", "commune", "distance_km",
@@ -237,7 +237,7 @@ def test_feuille_a_faire(env):
 
 def test_colonnes_choisies(env):
     c = ConfigExport(**ARGENTAN, colonnes_detail=["commune", "praticien"], colonnes_a_faire=["action"], guide=False)
-    wb = load_workbook(export_mouvements.exporter(c))
+    wb = load_workbook(export_mouvements.exporter(c, apercu=True))
     assert wb.sheetnames == ["À faire", "Détail", "Lisez-moi"]
     # ordre du tableau, pas celui de la demande ; fiabilité et identifiant toujours livrés
     assert [x.value for x in wb["Détail"][1]] == ["praticien", "commune", "fiabilite", "id_mouvement"]
@@ -245,9 +245,9 @@ def test_colonnes_choisies(env):
                                                    "id_mouvement"]                # suivi : obligatoire
     garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
     assert "action" in garde and "etablissement" not in garde                    # seules les colonnes livrées sont expliquées
-    assert load_workbook(export_mouvements.exporter(ConfigExport(a_faire=False))).sheetnames == ["Détail", "Guide", "Lisez-moi"]
+    assert load_workbook(export_mouvements.exporter(ConfigExport(a_faire=False), apercu=True)).sheetnames == ["Détail", "Guide", "Lisez-moi"]
     # version interne : colonnes au choix aussi
-    wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne", colonnes_detail=["rpps"], a_faire=False)))
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne", colonnes_detail=["rpps"], a_faire=False), apercu=True))
     assert [x.value for x in wb["Détail"][1]] == ["fiabilite", "opposition", "id_mouvement", "rpps"]   # opposition : interne
     for champs, message in (({"colonnes_a_faire": ["xyz"]}, "Colonne inconnue"),
                             ({"code_commune": "99999"}, "Commune inconnue"), ({"autre": 1}, "Extra")):
@@ -258,7 +258,7 @@ def test_colonnes_choisies(env):
 def test_profil_terrain_par_defaut(env):
     """Plan export terrain, lot 1 : Terrain par défaut en version client, colonnes et libellés de la proposition, dans
     cet ordre ; identifiant masqué ; Complet par défaut en version interne."""
-    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN)))
+    infos, lignes = textes(export_mouvements.exporter(ConfigExport(**ARGENTAN), apercu=True))
     wb = infos["wb"]
     assert wb.sheetnames == ["À faire", "Détail", "Guide", "Lisez-moi"]
     entetes = next(wb["À faire"].iter_rows(values_only=True))
@@ -281,7 +281,7 @@ def test_profil_terrain_par_defaut(env):
     assert set(entetes[:-1]) | set(infos["entetes"][:-1]) <= set(garde)         # chaque colonne visible est expliquée
     # commune inconnue : le code postal à la place
     assert [l["Commune"] for l in lignes if l["Cabinet"] == "CABINET BLANC"] == ["99999 (commune inconnue)"]
-    interne, _ = textes(export_mouvements.exporter(ConfigExport(version="interne")))
+    interne, _ = textes(export_mouvements.exporter(ConfigExport(version="interne"), apercu=True))
     assert interne["entetes"][-1] == "rpps" and interne["garde"]["Présentation"] == "profil « Complet »"
 
 
@@ -303,7 +303,7 @@ MINIMAL = export_mouvements.Profil(
     ({"guide": False}, MINIMAL), ({"a_faire": False}, None), ({"version": "interne", "administratif": True}, MINIMAL)])
 def test_aucun_renvoi_a_une_colonne_absente(env, config, profil):
     """Lisez-moi et Guide ne citent que des colonnes livrées, sous leur libellé (renvois.py)."""
-    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, **config), profil=profil))
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, **config), profil=profil, apercu=True))
     livrees = {v for f in ("À faire", "Détail") if f in wb.sheetnames for v in next(wb[f].iter_rows(values_only=True))}
     noms = ({c.code for t in export_mouvements.FEUILLES.values() for c in t}
             | {c.entete for t in export_mouvements.FEUILLES.values() for c in t}
@@ -360,7 +360,7 @@ def test_profils_enregistres(env, tmp_path):
     relu = profils.trouver(con, "mon TERRAIN")
     assert relu.nom == "Mon terrain" and not relu.lecture_seule and relu.a_faire == mien.a_faire
     assert [p.nom for p in profils.lister(con)] == ["Terrain", "Complet", "Mon terrain"]
-    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Mon terrain"), profil=relu))
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(**ARGENTAN, profil="Mon terrain"), profil=relu, apercu=True))
     entetes = next(wb["À faire"].iter_rows(values_only=True))
     assert entetes[0] == "Praticien" and "Source du numéro" not in entetes
     assert dict(wb["Lisez-moi"].iter_rows(values_only=True))["Présentation"] == "profil « Mon terrain »"
@@ -387,10 +387,10 @@ def test_toutes_les_colonnes_dans_les_deux_versions(env):
     il n'y est pas par défaut, et les lignes opposées restent retirées."""
     toutes = {nom: [c["code"] for c in cols] for nom, cols in export_mouvements.referentiel().items()}
     assert {"rpps", "opposition", "ameli", "telephone_source"} <= set(toutes["detail"])
-    infos, _ = textes(export_mouvements.exporter(ConfigExport(administratif=True)))
+    infos, _ = textes(export_mouvements.exporter(ConfigExport(administratif=True), apercu=True))
     assert not any(re.search(r"\b1\d{10}\b", t) for t in infos["tout"])            # par défaut : aucun numéro RPPS
     infos, lignes = textes(export_mouvements.exporter(ConfigExport(
-        administratif=True, colonnes_detail=toutes["detail"], colonnes_a_faire=toutes["a_faire"])))
+        administratif=True, colonnes_detail=toutes["detail"], colonnes_a_faire=toutes["a_faire"]), apercu=True))
     assert "rpps" in infos["entetes"] and any(l["rpps"] == P(1) for l in lignes)
     assert {l["opposition"] for l in lignes} == {"non"}
 
@@ -419,7 +419,7 @@ def test_telephone_complete_et_sa_source(tmp_path, monkeypatch):
 def test_opposition_absente_de_a_faire_en_interne(env):
     liste = env / "base.csv"
     liste.write_text(f"rpps;id_structure;siret\n{P(1)};;\n", encoding="utf-8")
-    wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne"), oppositions=[liste]))
+    wb = load_workbook(export_mouvements.exporter(ConfigExport(version="interne"), oppositions=[liste], apercu=True))
     assert not any("DURAND" in str(v) for l in wb["À faire"].iter_rows(values_only=True) for v in l)
     assert any("DURAND" in str(v) for l in wb["Détail"].iter_rows(values_only=True) for v in l)
     m = next(m for m in mouvements.lister(version="interne", oppositions=[liste])["mouvements"] if m["opposition"])
@@ -715,7 +715,7 @@ def test_depart_d_un_cabinet_de_groupe_lisible(tmp_path, monkeypatch):
     from prospection.export_mouvements import ConfigExport
 
     batir(tmp_path, monkeypatch, suite(6))
-    a_faire, detail, infos = _feuilles(export_mouvements.exporter(ConfigExport(profil="Complet")))
+    a_faire, detail, infos = _feuilles(export_mouvements.exporter(ConfigExport(profil="Complet"), apercu=True))
     cab = [x for x in a_faire if (x["evenement"] or "").startswith("Départ, sans successeur. Le cabinet a quitté")]
     assert len(cab) == 1 and "N'exercent plus, raison non précisée (2) : Dr Hugo GRIS, Dr Ines ROSE" in cab[0]["evenement"]
     lignes = [x for x in detail if x["id_mouvement"] == cab[0]["id_mouvement"]]
@@ -739,7 +739,7 @@ def test_groupes_de_depart_dans_l_ordre_utile():
 def test_terrain_regroupe_par_visite_et_trie_par_priorite(terrain):
     """Proposition § 5 et § 6 : une ligne par adresse pour un même événement, praticiens listés, action au pluriel,
     identifiants gardés ; priorité 1 d'abord ; « Détail » garde une ligne par praticien."""
-    a_faire, detail, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40)))
+    a_faire, detail, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40), apercu=True))
     neuve = [x for x in a_faire if x["Praticien"] and "BLEU" in x["Praticien"]]
     assert len(neuve) == 1 and neuve[0]["Praticien"] == "Dr Karim BLEU, Dr Lea MAUVE"
     assert a_faire[0] is not None and a_faire.index(neuve[0]) == 0                     # priorité 1 en tête
@@ -758,7 +758,7 @@ def test_terrain_regroupe_par_visite_et_trie_par_priorite(terrain):
     assert not any(re.search(r"\bRPPS\b|Sirene|CNAM|extraction", str(v)) for x in a_faire for v in x.values())
     # Complet : pas de regroupement, départs d'abord, noms techniques
     a_faire, _, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40,
-                                                                          profil="Complet")))
+                                                                          profil="Complet"), apercu=True))
     assert sum("BLEU" in (x["praticien"] or "") or "MAUVE" in (x["praticien"] or "") for x in a_faire) == 2
     assert a_faire[0]["evenement"].startswith("Départ") and "les départs d'abord" in garde["Lignes dans « À faire »"]
 
@@ -854,7 +854,7 @@ def test_numero_partage_signale_dans_l_export(tmp_path, monkeypatch):
     assert denis["telephone"] == "02 33 00 00 21" and "numéro partagé avec 1 autre cabinet" in denis["telephone_info"]
     assert "au 02 33 00 00 21 (numéro partagé avec d'autres cabinets, à vérifier)" in denis["action"]
     assert denis["fiabilite"] == sans["Dr Denis ROUX"][0]["fiabilite"]
-    a_faire, _, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40)))
+    a_faire, _, garde = _feuilles(export_mouvements.exporter(ConfigExport(code_commune="14258", rayon_km=40), apercu=True))
     ligne = next(x for x in a_faire if x["Praticien"] == "Dr Denis ROUX")
     assert ligne["Téléphone"] == "02 33 00 00 21" and "partagé" in ligne["Info téléphone"]
     assert "jamais retiré ni corrigé" in garde["Contrôle des numéros"]

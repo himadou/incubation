@@ -344,6 +344,8 @@ class ConfigExport(FiltresMouvements):
                                                "sous leur nom technique, dans l'ordre du tableau (GET /v1/referentiels : "
                                                "export_mouvements)")
     colonnes_detail: list[str] | None = Field(None, description="idem pour « Détail »")
+    apercu: bool = Field(False, description="v5.3 : version client en aperçu de vérification, marqué « NE PAS ENVOYER » "
+                         "(la version client est suspendue jusqu'à R4)")
 
     @model_validator(mode="after")
     def _colonnes(self):
@@ -532,14 +534,22 @@ def _aide(x: Livree, libelles: dict[str, str], profil: Profil, guide: bool) -> s
 
 
 def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None,
-             oppositions: Iterable[Path | None] = (), path: Path | None = None) -> Path:
+             oppositions: Iterable[Path | None] = (), path: Path | None = None, apercu: bool | None = None) -> Path:
     """Classeur XLSX des mouvements filtrés, sans limite. ``profil`` : le profil enregistré nommé par ``config.profil``,
-    déjà lu (``profils.trouver``) ; absent : un profil intégré. ``oppositions`` : listes en plus de la liste commune."""
+    déjà lu (``profils.trouver``) ; absent : un profil intégré. ``oppositions`` : listes en plus de la liste commune.
+
+    v5.3 (R1.1) : la version client nomme encore les praticiens ; elle est suspendue jusqu'à R4. ``apercu`` : même
+    contenu pour vérification (vide : ``config.apercu``), fichier préfixé ``APERCU-`` et mention « NE PAS ENVOYER ». La version interne reste
+    (auteur seul)."""
     from openpyxl import Workbook
 
+    from . import conformite
     from .export import add_cover_sheet, date_courte
 
     config = config or ConfigExport()
+    apercu = config.apercu if apercu is None else apercu
+    if config.version == "client" and not apercu:
+        conformite.suspendre("la version client de l'export des mouvements", conformite.SUSPENDU_R4)
     profil = profil or config.profil_integre()
     zone, interne = config.zone, config.version == "interne"
     r = mouvements.lister(**config.arguments(), version=config.version, oppositions=oppositions)
@@ -549,7 +559,7 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
     etat = historique.etat_courant() or {}
     aujourd_hui = date.today().isoformat()
     path = path or DATA_DIR / "out" / "historique" / (
-        f"historique-{config.version}-{f'{zone.code_commune}-{zone.rayon_km:g}km-' if zone else ''}{aujourd_hui}.xlsx")
+        f"{'APERCU-' if apercu else ''}historique-{config.version}-{f'{zone.code_commune}-{zone.rayon_km:g}km-' if zone else ''}{aujourd_hui}.xlsx")
     path.parent.mkdir(parents=True, exist_ok=True)
 
     livrees = config.livrees(profil)
@@ -606,6 +616,7 @@ def exporter(config: ConfigExport | None = None, *, profil: Profil | None = None
                           and cols_a_faire else ""), *aides]
     wb.active = wb.index(wb.create_sheet())
     add_cover_sheet(wb, "Lisez-moi", [
+        *([("ATTENTION", conformite.APERCU)] if apercu else []),
         ("Mouvements de cabinets dentaires", "Version interne : ne pas transmettre (lignes des personnes opposées comprises)."
          if interne else "Changements repérés en comparant les publications successives d'un registre public."),
         ("Zone", r["zone"] or "France entière"),

@@ -5,7 +5,7 @@ Pour chaque ligne du tableur, le type de courriel découle de son état :
 - ``opposition`` = oui, prévente signée ou payée, ou ``prochaine_action`` = rien : aucun courriel ;
 - ``prevente`` = devis envoyé : relance du devis ;
 - ``prochaine_action`` = envoyer documentation : fiche d'offre ;
-- conversation tenue (``date`` remplie) : suivi de l'échange, avec l'extrait promis ;
+- conversation tenue (``date`` remplie) : suivi de l'échange (v5.3 : sans extrait, qui nommait des praticiens) ;
 - pas encore de conversation : relance du premier contact, **une seule** (``relance_envoyee`` = oui
   l'empêche, y compris si la relance a été faite sur LinkedIn).
 
@@ -33,13 +33,13 @@ log = logging.getLogger(__name__)
 
 TYPES = {
     "premier_contact": "Relance du premier contact (une seule)",
-    "apres_conversation": "Suivi de la conversation, avec l'extrait promis",
+    "apres_conversation": "Suivi de la conversation",
     "documentation": "Envoi de la fiche d'offre",
     "devis": "Relance du devis",
 }
 PIECES = {
     "premier_contact": "",
-    "apres_conversation": "Extrait : uv run prospection gratuit --depts <zone> (ou --rayon CP:KM)",
+    "apres_conversation": "",
     "documentation": "Fiche d'offre : uv run prospection fiche-offre (data/out/fiche-offre.pdf)",
     "devis": "Devis PDF déjà envoyé + lien de paiement Stripe du montant (docs/liens-paiement-stripe.md)",
 }
@@ -99,8 +99,8 @@ def contenu(kind: str, r: dict, vendeur: dict) -> tuple[str, str]:
             "dentaires mis à jour chaque jour à partir des données officielles (RPPS – Annuaire Santé) : on voit "
             "quels cabinets apparaissent ou déménagent, avec leur adresse, leur type et leur SIRET.\n\n"
             f"Avant de le lancer, je cherche à comprendre comment vous trouvez vos nouveaux cabinets {zone}"
-            f"{chiffre}. Auriez-vous 20 minutes cette semaine ou la suivante ? En échange, je vous envoie un "
-            "extrait de la liste de votre zone, sans engagement.\n\n"
+            f"{chiffre}. Auriez-vous 20 minutes cette semaine ou la suivante ? Répondez simplement « oui » et "
+            "dites-moi le moment qui vous arrange.\n\n"
             "Si le sujet ne vous concerne pas, pas de souci : je ne vous recontacterai pas."
         )
     elif kind == "apres_conversation":
@@ -109,9 +109,8 @@ def contenu(kind: str, r: dict, vendeur: dict) -> tuple[str, str]:
                  "les mises à jour ou l'alerte sont en option à 19 € par mois. " if prix else "")
         corps = (
             f"{_bonjour(r)}\n\n"
-            "Merci pour notre échange. Comme convenu, vous trouverez en pièce jointe un extrait de 20 lignes des "
-            f"cabinets dentaires {zone}{chiffre}, avec la feuille de remplissage qui indique, pour chaque "
-            "champ, la part renseignée et sa source.\n\n"
+            f"Merci pour notre échange au sujet des cabinets dentaires {zone}{chiffre}. Vos remarques m'aident "
+            "à construire un service utile aux laboratoires.\n\n"
             f"{offre}Si cela vous convient, je vous envoie le devis et le lien de paiement.\n\n"
             "Et si quelqu'un de votre réseau pourrait être concerné, je suis preneur de son nom."
         )
@@ -121,8 +120,7 @@ def contenu(kind: str, r: dict, vendeur: dict) -> tuple[str, str]:
             f"{_bonjour(r)}\n\n"
             "Comme convenu, voici la fiche de présentation du fichier des cabinets dentaires (en pièce jointe) : "
             "ce qu'il contient, d'où viennent les données, les prix et ce que je ne fais pas.\n\n"
-            f"Pour les cabinets {zone}{chiffre}, je peux aussi vous envoyer un extrait de 20 lignes pour juger sur pièce. "
-            "Je vous propose d'en reparler quelques minutes la semaine prochaine : quel moment vous arrange ?"
+            f"Pour les cabinets {zone}{chiffre}, je peux vous en montrer les chiffres. Je vous propose d'en reparler quelques minutes la semaine prochaine : quel moment vous arrange ?"
         )
     else:
         objet = f"Votre devis pour le fichier des cabinets dentaires {zone}"

@@ -10,6 +10,7 @@ une migration appliquée n'est jamais modifiée, on en ajoute une nouvelle.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -282,6 +283,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     con.execute("PRAGMA foreign_keys=ON")
     con.execute("PRAGMA busy_timeout=30000")
     migrate(con)
+    pseudonymiser_oppositions(con)          # v5.3 (R1.8) : aucun numéro RPPS en clair dans la liste
     return con
 
 
@@ -508,17 +510,50 @@ def synthese(con: sqlite3.Connection) -> dict[str, Any]:
 
 # --- oppositions, numéros ------------------------------------------------------------------------
 
-TYPES_OPPOSITION = ("rpps", "id_structure", "siret")
+# v5.3 (R1.8) : la liste unique et minimale. Type « rpps » : la valeur est le **pseudonyme** du numéro
+# (``pseudonyme.de``), jamais le numéro ; « telephone » : le numéro seul est retiré, pas la structure.
+TYPES_OPPOSITION = ("rpps", "id_structure", "siret", "telephone")
+_COLONNE_EXPORT = {"rpps": "rpps_pseudo", "id_structure": "id_structure", "siret": "siret", "telephone": "telephone"}
+
+
+def valeur_opposition(type_: str, valeur: str) -> str:
+    """Ce que la base garde : pseudonyme d'un numéro RPPS (déjà pseudonymisé : inchangé), SIRET sans espace,
+    téléphone en chiffres seuls."""
+    from . import pseudonyme
+
+    v = valeur.strip()
+    if type_ == "rpps":
+        return v.lower() if re.fullmatch(r"[0-9a-fA-F]{64}", v) else pseudonyme.de(v)
+    if type_ in ("siret", "telephone"):
+        return re.sub(r"\D", "", v) if type_ == "telephone" else v.replace(" ", "")
+    return v
+
+
+def pseudonymiser_oppositions(con: sqlite3.Connection) -> int:
+    """Remplace les numéros RPPS en clair encore présents (saisis avant la v5.3) par leur pseudonyme ; idempotent."""
+    n = 0
+    for r in con.execute("SELECT id, valeur FROM opposition WHERE type = 'rpps'").fetchall():
+        v = valeur_opposition("rpps", r["valeur"])
+        if v != r["valeur"]:
+            if con.execute("SELECT 1 FROM opposition WHERE type = 'rpps' AND valeur = ?", (v,)).fetchone():
+                con.execute("DELETE FROM opposition WHERE id = ?", (r["id"],))
+            else:
+                con.execute("UPDATE opposition SET valeur = ? WHERE id = ?", (v, r["id"]))
+            n += 1
+    return n
 
 
 def exporter_oppositions(con: sqlite3.Connection, path: Path) -> Path:
-    """La liste d'opposition de la base au format lu par ``opposition.load`` (rpps;id_structure;siret)."""
+    """La liste d'opposition de la base au format lu par ``opposition.load``
+    (rpps_pseudo;id_structure;siret;telephone). Les anciennes oppositions par e-mail ne sont plus exportées (v5.3 :
+    aucun e-mail n'est livré)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    lignes = ["rpps;id_structure;siret"]
+    lignes = [";".join(_COLONNE_EXPORT.values())]
     for r in con.execute("SELECT type, valeur FROM opposition ORDER BY id"):
-        cols = {t: "" for t in TYPES_OPPOSITION}
-        cols[r["type"]] = r["valeur"].replace(";", "")
-        lignes.append(";".join(cols[t] for t in TYPES_OPPOSITION))
+        if r["type"] not in _COLONNE_EXPORT:
+            continue
+        valeur = valeur_opposition(r["type"], r["valeur"]) or ""
+        lignes.append(";".join(valeur.replace(";", "") if t == r["type"] else "" for t in TYPES_OPPOSITION))
     path.write_text("\n".join(lignes) + "\n", encoding="utf-8")
     return path
 

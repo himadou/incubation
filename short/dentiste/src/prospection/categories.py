@@ -17,14 +17,12 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 
-from . import renvois
+from . import conservation, renvois
 
 
-# Durée pendant laquelle un événement justifie un appel (v4.13, K4) : au-delà, la structure redevient « Établi » dans
-# le fichier client. **Hypothèse** de jugement, comme les priorités. Absent : jamais dans le fichier client.
-VALIDITE_JOURS = {"nouvelle_adresse": 180, "adresse_occupee": 180, "reprise": 180, "passage_titulaire": 180,
-                  "deuxieme_site": 120, "demenage": 90, "nouveau_praticien": 120, "arrivee": 90, "arrivee_ameli": 90,
-                  "avec_successeur": 90, "sans_successeur": 90, "hors_zone": 90, "autre_site": 90, "contact": 30}
+# Durée pendant laquelle un événement justifie un appel : depuis la v5.3 (R1.6, D3), la durée de conservation du
+# sous-type (``conservation.toml``) ; au-delà, la structure redevient « Établi » dans le fichier client. Elle remplace
+# ``VALIDITE_JOURS`` (v4.13, K4). **Hypothèse**. Absent : jamais dans le fichier client.
 
 
 @dataclass(frozen=True)
@@ -38,10 +36,14 @@ class SousType:
 
     @property
     def validite_jours(self) -> int | None:
-        return VALIDITE_JOURS.get(self.code)
+        return conservation.duree(self.code)
+
+    @property
+    def fenetre_jours(self) -> int | None:
+        return conservation.fenetre(self.code)
 
     def dict(self) -> dict:
-        return {**asdict(self), "validite_jours": self.validite_jours}
+        return {**asdict(self), "validite_jours": self.validite_jours, "fenetre_jours": self.fenetre_jours}
 
 
 @dataclass(frozen=True)
@@ -229,13 +231,13 @@ _MODELES: tuple[Categorie, ...] = (
             "radiation, départ)]. L'annuaire santé Ameli peut garder l'ancienne adresse quelque temps."),
     Categorie(
         "contact", "Contact mis à jour", 3,
-        "Le téléphone ou l'e-mail du cabinet a changé dans le RPPS.",
+        "Le téléphone du cabinet a changé dans le RPPS.",
         "Rien à prospecter, mais le carnet d'adresses est à corriger.",
         "Mettre à jour le numéro dans votre fichier.",
         "Le cabinet H remplace son ancien numéro par une ligne mobile.",
         "Contact modifié", dans_fichier=False,   # D3 (v4.13) : le nouveau numéro est déjà dans « telephone »
         sous_types=(SousType("contact", "Contact mis à jour", 3),),
-        ce_que_montre_le_rpps="Le téléphone ou l'e-mail inscrit au RPPS pour la structure a changé (ajout, "
+        ce_que_montre_le_rpps="Le téléphone inscrit au RPPS pour la structure a changé (ajout, "
             "suppression ou nouvelle valeur).",
         causes_possibles="Nouveau numéro ou nouvelle ligne ; secrétariat ou plateforme de rendez-vous ; correction "
             "d'une erreur ; numéro retiré par le praticien.",

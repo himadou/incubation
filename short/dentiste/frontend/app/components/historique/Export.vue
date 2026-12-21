@@ -83,6 +83,8 @@ async function supprimer() {
 const lien = computed(() => {
   const r = reglages.value
   const q = new URLSearchParams({ version: r.version })
+  // v5.3 (R1.1) : la version client est suspendue jusqu'aux signaux de structures (R4) ; seul son aperçu reste
+  if (r.version === 'client') q.append('apercu', 'true')
   if (r.profil) q.append('profil', r.profil)
   if (!r.a_faire) q.append('a_faire', 'false')
   if (!r.guide) q.append('guide', 'false')
@@ -107,6 +109,11 @@ const toutePeriode = () => { du.value = ''; au.value = '' }
         <UAlert
           v-if="reglages.version === 'interne'" color="warning" variant="subtle" icon="i-lucide-lock"
           title="Ne pas transmettre" description="Ce fichier contient les personnes qui ont refusé d'être contactées."
+        />
+        <UAlert
+          v-else color="warning" variant="subtle" icon="i-lucide-eye"
+          title="Aperçu seulement : ne pas envoyer"
+          description="Depuis la v5.3, la version client nomme encore des praticiens : elle est suspendue jusqu'aux signaux de structures. Le fichier est produit pour vérification, préfixé APERCU-."
         />
         <div class="flex flex-wrap items-end gap-3">
           <UFormField label="Depuis le" size="sm"><UInput v-model="du" type="date" /></UFormField>

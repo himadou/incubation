@@ -1,0 +1,309 @@
+"""R1.1 (plans/plan-conformite-rgpd-v5.md) : toute sortie destinée à un client passe par une seule règle de livraison.
+
+Chaque entrée de ``conformite.SORTIES`` a ici sa vérification : une sortie « contrôlée » ne contient ni colonne
+interdite, ni mot banni, ni nom de praticien du jeu de test ; une sortie « suspendue » refuse de produire autre chose
+qu'un aperçu marqué « NE PAS ENVOYER ». Une sortie ajoutée au registre sans vérification fait échouer le test.
+"""
+
+from datetime import date
+
+import pytest
+
+from prospection import conformite, courriel, linkedin, presentation, relances
+from prospection.conformite import SortieSuspendue
+
+from test_mouvements import PRENOMS, batir, suite
+
+# noms et prénoms des praticiens fictifs du jeu de test : aucun ne doit sortir
+NOMS = sorted({x for p in PRENOMS.values() for x in p})
+
+
+# --- les règles ------------------------------------------------------------------------------------------------------
+
+def test_colonnes_interdites():
+    assert conformite.colonnes_interdites(["commune", "telephone"]) == []
+    trouvees = conformite.colonnes_interdites(["rpps", "commune", "praticien_concerne", "email"])
+    assert [t.split(" : ")[0] for t in trouvees] == ["rpps", "praticien_concerne", "email"]
+
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("Fiabilité : sûr", ["sûr"]),
+    ("Bien SÛR", ["sûr"]),
+    ("Il n’exerce plus ici", ["n’exerce plus"]),
+    ("structure détachée", ["détachée"]),
+    ("Service certifié CNIL", ["certifié cnil"]),
+    ("Dernière présence RPPS : 01/12/2026", ["dernière présence rpps"]),
+    ("sûrement ; assurer ; mesure", []),
+])
+def test_vocabulaire_banni(texte, attendu):
+    assert conformite.mots_bannis(texte) == attendu
+
+
+@pytest.mark.parametrize("numero, mobile", [
+    ("06 12 34 56 78", True), ("+33781234567", True), ("0692 12 34 56", True),
+    ("03 80 12 34 56", False), ("+262262123456", False), (None, False), ("", False),
+])
+def test_mobile(numero, mobile):
+    assert conformite.est_mobile(numero) is mobile
+
+
+def test_noms_du_jeu_de_test_detectes():
+    assert conformite.problemes(["Le cabinet de M. DURAND ouvre"], noms=NOMS)
+    assert not conformite.problemes(["Deux cabinets ouverts à Falaise"], noms=NOMS)
+    with pytest.raises(conformite.LivraisonRefusee, match="rpps"):
+        conformite.controler([], colonnes=["rpps"], quoi="essai")
+
+
+# --- le registre des sorties -----------------------------------------------------------------------------------------
+
+def _sortie_premier_courriel(tmp_path, monkeypatch):
+    donnees = {"prenom": "Camille", "code_postal": "14700", "date_debut": "2026-11-01", "date_fin": "2026-12-01",
+               "distances_km": [3, 8, 12, 30], "source_adresse": "le site de votre labo",
+               **{champ: 2 for champ, _, _ in courriel.COMPTEURS}}
+    return list(courriel.premier_courriel(donnees, "Vendeur").values())
+
+
+def _sortie_linkedin(tmp_path, monkeypatch):
+    z = linkedin.ChiffresZone(sites=120, apparus=8, pct_telephone=72.5, praticiens=180, multi=30, centres=4,
+                              communes=[("Falaise", 20)])
+    p = {"prenom": "[Prénom]", "entreprise": "Labo fictif", "segment": "labo"}
+    out = []
+    for seg in linkedin.SEGMENTS:
+        out += [linkedin.invitation(seg, p, z, "autour de Falaise"),
+                linkedin.message(seg, p, z, "dans un rayon de 40 km autour de Falaise", "2026-11-01", "2026-12-01"),
+                linkedin.relance(seg, p, "dans un rayon de 40 km autour de Falaise")]
+    return out
+
+
+def _sortie_presentation(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(6))
+    d = presentation.preparer("14258", 40, out_dir=tmp_path / "presentation")
+    return [p.read_text() for p in d.iterdir() if p.name != "LISEZMOI.html"]   # LISEZMOI : pour l'auteur seul
+
+
+def _sortie_resume_zone(tmp_path, monkeypatch):
+    batir(tmp_path, monkeypatch, suite(6))
+    r = presentation.resume("14258", 40)
+
+    def textes(v):
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            for x in v.values():
+                yield from textes(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                yield from textes(x)
+    return list(textes(r))
+
+
+def _sortie_relances(tmp_path, monkeypatch):
+    from prospection import appels, sms
+
+    r = {"entreprise": "Labo fictif", "interlocuteur": "Camille Test", "zone": "14", "sites_zone": "120",
+         "prix_annonce": "49"}
+    vendeur = {"nom": "Vendeur", "email": "vendeur@example.org", "telephone": "03 80 00 00 00"}
+    out = []
+    for kind in relances.TYPES:
+        out += list(relances.contenu(kind, r, vendeur))
+        a = appels.appel(kind, r, vendeur)
+        out += [a.accroche, a.si_oui, a.si_non, a.repondeur]
+        if kind in sms.TYPES:
+            out.append(sms._texte(kind, r, vendeur))
+    return out
+
+
+def _suspendu_extrait_gratuit(tmp_path, monkeypatch):
+    from prospection import fichier, vente
+
+    with pytest.raises(SortieSuspendue):
+        vente.gratuit(fichier.parse_zone("21"), network=False, out_dir=tmp_path)
+
+
+def _suspendu_fichier_client(tmp_path, monkeypatch):
+    from prospection import fichier, segment
+
+    with pytest.raises(SortieSuspendue, match="R4"):
+        fichier.build(fichier.parse_zone("21"), network=False, out_dir=tmp_path)
+    with pytest.raises(SortieSuspendue, match="R4"):
+        segment.produire(segment.charger({"zone": {"type": "departements", "codes": ["21"]}}), out_dir=tmp_path,
+                         network=False)
+
+
+def _suspendu_export_mouvements_client(tmp_path, monkeypatch):
+    from prospection import export_mouvements
+
+    batir(tmp_path, monkeypatch, suite(6))
+    with pytest.raises(SortieSuspendue, match="R4"):
+        export_mouvements.exporter(export_mouvements.ConfigExport())
+    apercu = export_mouvements.exporter(export_mouvements.ConfigExport(apercu=True))
+    assert apercu.name.startswith("APERCU-")
+    assert any("NE PAS ENVOYER" in t for t in conformite.textes_xlsx(apercu))
+    # la version interne (auteur seul) reste
+    assert export_mouvements.exporter(export_mouvements.ConfigExport(version="interne")).exists()
+
+
+VERIFICATIONS = {
+    "premier_courriel": _sortie_premier_courriel,
+    "linkedin": _sortie_linkedin,
+    "presentation": _sortie_presentation,
+    "resume_zone": _sortie_resume_zone,
+    "relances": _sortie_relances,
+    "extrait_gratuit": _suspendu_extrait_gratuit,
+    "fichier_client": _suspendu_fichier_client,
+    "export_mouvements_client": _suspendu_export_mouvements_client,
+}
+
+
+def test_chaque_sortie_client_est_verifiee():
+    assert set(VERIFICATIONS) == set(conformite.SORTIES)
+
+
+@pytest.mark.parametrize("nom", sorted(conformite.SORTIES))
+def test_sortie_client(nom, tmp_path, monkeypatch):
+    etat, _ = conformite.SORTIES[nom]
+    resultat = VERIFICATIONS[nom](tmp_path, monkeypatch)
+    if etat == conformite.CONTROLEE:
+        assert resultat, f"{nom} : rien à contrôler"
+        assert conformite.problemes(resultat, noms=NOMS) == []
+    else:
+        assert etat == conformite.SUSPENDUE and resultat is None
+
+
+# --- R1.6 : durées ---------------------------------------------------------------------------------------------------
+
+def test_durees_d3():
+    from prospection import categories, conservation
+
+    assert conservation.valable_jusqu_au("2026-12-01", "reprise") == "2027-05-30"          # 180 jours
+    assert conservation.valable_jusqu_au("2026-12-01", "deuxieme_site") == "2027-03-31"    # 120 jours
+    assert conservation.valable_jusqu_au("2026-12-01", "demenage") == "2027-03-01"         # 90 jours
+    assert conservation.a_contacter_avant("2026-12-01", "nouvelle_adresse") == "2026-12-31"   # nouveau cabinet : 30
+    assert conservation.a_contacter_avant("2026-12-01", "passage_titulaire") == "2027-01-30"  # nouveau titulaire : 60
+    assert conservation.a_contacter_avant("2026-12-01", "deuxieme_site") == "2027-03-01"      # autres : 90
+    assert conservation.valable_jusqu_au("2026-12-01", "inconnu") is None
+    assert conservation.a_contacter_avant("2026-12-01", None) is None
+    assert conservation.encore_valable("2026-12-01", "demenage", date(2027, 3, 1))
+    assert not conservation.encore_valable("2026-12-01", "demenage", date(2027, 3, 2))
+    # chaque sous-type livrable d'une catégorie a sa durée
+    livrables = {s.code for c in categories.CATEGORIES if c.priorite for s in c.sous_types if s.priorite}
+    assert livrables <= set(conservation.CONSERVATION)
+    assert categories.SOUS_TYPES["reprise"][1].dict()["fenetre_jours"] == 60
+
+
+def test_plafond_de_douze_mois(tmp_path):
+    from prospection import conservation, segment
+
+    trop = tmp_path / "c.toml"
+    trop.write_text("[conservation]\nreprise = 400\n[fenetre]\ndefaut = 90\n")
+    with pytest.raises(ValueError, match="de 1 à 365"):
+        conservation.charger(trop)
+    orphelin = tmp_path / "o.toml"
+    orphelin.write_text("[conservation]\nreprise = 180\n[fenetre]\ndemenage = 30\ndefaut = 90\n")
+    with pytest.raises(ValueError, match="sans durée"):
+        conservation.charger(orphelin)
+    with pytest.raises(ValueError, match="12 mois"):
+        segment.Periode(du=date(2025, 1, 1), au=date(2026, 6, 1))
+    assert segment.Periode(du=date(2026, 1, 1), au=date(2026, 12, 31))
+
+
+# --- R1.7 : seuils d'anonymat ----------------------------------------------------------------------------------------
+
+COMMUNES = {"14258": {"nom": "Falaise"}, "14001": {"nom": "A"}, "14002": {"nom": "B"}, "14003": {"nom": "C"},
+            "14004": {"nom": "D"}, "61006": {"nom": "Argentan"}, "75112": {"nom": "Paris 12e"}}
+EPCI = {"communes": {"14258": "E1", "14001": "E1", "14002": "E1", "14003": "E2", "14004": "E2", "61006": "E3",
+                     "75056": "E4"},
+        "epcis": {"E1": "CC du Pays de Falaise", "E2": "CC voisine", "E3": "CC Argentan", "E4": "Métropole"}}
+
+
+@pytest.fixture
+def ref_geo(monkeypatch):
+    from prospection import geo
+
+    monkeypatch.setattr(geo, "communes", lambda: COMMUNES)
+    monkeypatch.setattr(geo, "epci", lambda: EPCI)
+
+
+def test_compte_publiable():
+    from prospection import agregats
+
+    assert [agregats.compte_publiable(n) for n in (0, 1, 2, 3, 10)] == [0, "moins de 3", "moins de 3", 3, 10]
+    assert agregats.compte_publiable(4, agregats.SEUIL_CNAM) == "moins de 5"
+
+
+def test_regroupement_commune_epci_departement(ref_geo):
+    from prospection import agregats
+
+    cases = agregats.regrouper({"14258": 4, "14001": 1, "14002": 2, "14003": 1, "61006": 1, "14004": 0})
+    vues = [(c.niveau, c.code, c.nombre, c.communes) for c in cases]
+    assert vues == [
+        ("commune", "14258", 4, ("14258",)),                 # au seuil : publiée seule
+        ("epci", "E1", 3, ("14001", "14002")),               # 1 + 2 sous le seuil, réunies dans leur EPCI
+        ("departement", "14", None, ("14003",)),             # EPCI sous le seuil : département, « moins de 3 »
+        ("departement", "61", None, ("61006",)),
+    ]
+    assert cases[0].nom == "Falaise" and cases[1].nom == "CC du Pays de Falaise"
+    assert cases[2].libelle == "moins de 3" and cases[2].nom == "Calvados"
+    # aucune case publiée de 1 ou 2, et les cases ne se recouvrent pas
+    assert all(c.nombre is None or c.nombre >= agregats.SEUIL for c in cases)
+    toutes = [x for c in cases for x in c.communes]
+    assert len(toutes) == len(set(toutes))
+
+
+def test_arrondissement_et_commune_sans_epci(ref_geo):
+    from prospection import agregats, geo
+
+    assert geo.epci_de("75112") == "E4" and geo.epci_de("99999") is None
+    cases = agregats.regrouper({"75112": 3, "dep:2A": 2, "dep:2B": 5})
+    assert [(c.niveau, c.code, c.nombre) for c in cases] == [
+        ("commune", "75112", 3), ("departement", "2A", None), ("departement", "2B", 5)]
+
+
+# --- R1.8 : pseudonymisation et liste d'opposition -------------------------------------------------------------------
+
+def test_pseudonyme_python_et_sql_identiques():
+    import os
+    import stat
+
+    import duckdb
+
+    from prospection import pseudonyme
+
+    p = pseudonyme.de("10101234567")
+    assert len(p) == 64 and p == pseudonyme.de(" 10101234567 ") and p != pseudonyme.de("10101234568")
+    assert pseudonyme.de("") is None
+    sql = duckdb.connect().execute(f"SELECT {pseudonyme.sql('x')} FROM (SELECT '10101234567' AS x)").fetchall()[0][0]
+    assert sql == p
+    assert stat.S_IMODE(os.stat(pseudonyme.chemin()).st_mode) == 0o600
+    assert "10101234567" not in pseudonyme.chemin().read_text()
+
+
+def test_liste_d_opposition_minimale(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from prospection import opposition, pseudonyme, store
+    from prospection.api import create_app
+
+    db = tmp_path / "app.sqlite"
+    client = TestClient(create_app(db))
+    r = client.post("/v1/oppositions", json={"type": "rpps", "valeur": "10101234567", "source": "courriel"})
+    assert r.status_code == 201 and r.json()["valeur"] == pseudonyme.de("10101234567")
+    assert client.post("/v1/oppositions", json={"type": "rpps", "valeur": pseudonyme.de("10101234567")}
+                       ).status_code == 409                                      # même pseudonyme : déjà là
+    assert client.post("/v1/oppositions", json={"type": "telephone", "valeur": "03 80 12 34 56"}).status_code == 201
+    con = store.connect(db)
+    # un numéro en clair saisi avant la v5.3 est pseudonymisé à l'ouverture suivante
+    con.execute("INSERT INTO opposition (type, valeur, source, recu_le) VALUES ('rpps', '10109999999', '', '2026-12-01')")
+    con.close()
+    con = store.connect(db)
+    valeurs = [r[0] for r in con.execute("SELECT valeur FROM opposition WHERE type = 'rpps'")]
+    assert pseudonyme.de("10109999999") in valeurs and not any(v.isdigit() for v in valeurs)
+    csv = store.exporter_oppositions(con, tmp_path / "opp.csv")
+    texte = csv.read_text()
+    assert texte.splitlines()[0] == "rpps_pseudo;id_structure;siret;telephone"
+    assert "10101234567" not in texte and ";;;0380123456" in texte
+    import duckdb
+
+    d = duckdb.connect()
+    assert opposition.load(d, [csv]) == 3
+    assert opposition.telephones_opposes(d) == {"380123456"}

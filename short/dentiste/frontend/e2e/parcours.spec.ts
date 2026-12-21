@@ -76,9 +76,10 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Payée' }).click()
   await expect(page.getByText('Payée', { exact: true })).toBeVisible()
 
-  // 5. production par le worker, inscrite au journal des livraisons
-  await page.getByRole('button', { name: 'Produire et livrer' }).click()
+  // 5. v5.3 (R1.1) : livraison suspendue jusqu'à R4 ; le fichier de contrôle passe par le worker
+  await expect(page.getByRole('button', { name: 'Produire et livrer' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Fichier de contrôle' }).click()
   await expect(page.getByText(/Tâche \d+/)).toBeVisible()
   worker()
-  await expect(page.getByText(/lignes · sha256/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('link', { name: /^APERCU-/ }).first()).toBeVisible({ timeout: 30_000 })
 })

@@ -28,7 +28,7 @@ Alternative : le service `worker` de `docker-compose.yml` fait le même travail 
 
 # Sauvegarde de data/ (systemd, utilisateur)
 
-`prospection-sauvegarde.timer` lance `deploy/sauvegarde-simple.sh` chaque jour à 22 h 30 (archive .tar.gz de data/ envoyée sur Google Drive par rclone). Mise en place et restauration : README principal, section « Sauvegarde et restauration ». Indépendant de la méthode d'archivage (timers ci-dessus ou worker Docker).
+`prospection-sauvegarde.timer` lance `deploy/sauvegarde-simple.sh` chaque jour à 22 h 30 (archive de data/ chiffrée par gpg, `.tar.gz.gpg`, envoyée sur Google Drive par rclone ; phrase de passe `~/.config/prospection/cle-sauvegarde`, à créer avant). Mise en place et restauration : README principal, section « Sauvegarde et restauration ». Indépendant de la méthode d'archivage (timers ci-dessus ou worker Docker).
 
 ```bash
 cp deploy/prospection-sauvegarde.* ~/.config/systemd/user/

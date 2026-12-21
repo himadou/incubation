@@ -271,7 +271,8 @@ export interface paths {
          * Export Evenements
          * @description Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,
          *     « Détail », « Guide », « Lisez-moi », présentés selon le profil choisi (``profil`` ; vide : Terrain en version
-         *     client, Complet en version interne). Profil ou colonne inconnus : 422.
+         *     client, Complet en version interne). Profil ou colonne inconnus : 422. v5.3 : la version client est suspendue
+         *     jusqu'à R4 (409) ; ``apercu=true`` la produit pour vérification, marquée « NE PAS ENVOYER ».
          */
         get: operations["export_evenements_v1_evenements_export_get"];
         put?: never;
@@ -616,7 +617,8 @@ export interface paths {
         /**
          * Produire
          * @description Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.
-         *     Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle).
+         *     Réservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle). v5.3 : la livraison est suspendue jusqu'à
+         *     R4 (409) ; seul le fichier de contrôle, marqué « NE PAS ENVOYER », reste.
          */
         post: operations["produire_v1_commandes__id___produire_post"];
         delete?: never;
@@ -637,7 +639,9 @@ export interface paths {
         put?: never;
         /**
          * Creer Opposition
-         * @description Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients.
+         * @description Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients. v5.3 (R1.8) : un
+         *     numéro RPPS est gardé sous son pseudonyme (la réponse le montre), jamais en clair ; un téléphone retire seulement
+         *     ce numéro.
          */
         post: operations["creer_opposition_v1_oppositions_post"];
         delete?: never;
@@ -1740,7 +1744,10 @@ export interface components {
             statuts?: ("nouveau" | "demenage" | "existant" | "detachee")[] | null;
             /** Avec Telephone */
             avec_telephone?: boolean | null;
-            /** Avec Email */
+            /**
+             * Avec Email
+             * @description v5.3 : aucun e-mail livré ; « avec » ne garde aucune ligne
+             */
             avec_email?: boolean | null;
             /** Avec Siret */
             avec_siret?: boolean | null;
@@ -2247,8 +2254,11 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "rpps" | "id_structure" | "siret";
-            /** Valeur */
+            type: "rpps" | "id_structure" | "siret" | "telephone";
+            /**
+             * Valeur
+             * @description rpps : le numéro reçu, gardé sous son pseudonyme (v5.3) ; telephone : ce numéro seul est retiré
+             */
             valeur: string;
             /**
              * Source
@@ -2272,8 +2282,11 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "rpps" | "id_structure" | "siret";
-            /** Valeur */
+            type: "rpps" | "id_structure" | "siret" | "telephone";
+            /**
+             * Valeur
+             * @description rpps : le numéro reçu, gardé sous son pseudonyme (v5.3) ; telephone : ce numéro seul est retiré
+             */
             valeur: string;
             /**
              * Source
@@ -2918,9 +2931,14 @@ export interface components {
             exemple: string;
             /**
              * Validite Jours
-             * @description durée pendant laquelle l'événement justifie un appel (hypothèse) ; vide : jamais dans le fichier client
+             * @description durée de conservation (v5.3, conservation.toml) : « valable jusqu'au » = jour + durée (hypothèse) ; vide : jamais livré
              */
             validite_jours?: number | null;
+            /**
+             * Fenetre Jours
+             * @description fenêtre d'opportunité : « à contacter avant le » = jour + fenêtre (hypothèse) ; vide : jamais livré
+             */
+            fenetre_jours?: number | null;
         };
         /**
          * SpecV4
@@ -3773,6 +3791,8 @@ export interface operations {
                 colonnes_a_faire?: string[] | null;
                 /** @description idem pour « Détail » */
                 colonnes_detail?: string[] | null;
+                /** @description v5.3 : version client en aperçu de vérification, marqué « NE PAS ENVOYER » (la version client est suspendue jusqu'à R4) */
+                apercu?: boolean;
             };
             header?: never;
             path?: never;

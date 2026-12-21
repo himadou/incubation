@@ -183,8 +183,10 @@ class SousTypeLabo(BaseModel):
     priorite: int | None = Field(None, description="1 forte, 2 moyenne, 3 faible ; vide = rien à prospecter")
     definition: str = Field("", description="vide : celle de la catégorie")
     exemple: str = Field("", description="vide : celui de la catégorie")
-    validite_jours: int | None = Field(None, description="durée pendant laquelle l'événement justifie un appel "
-                                       "(hypothèse) ; vide : jamais dans le fichier client")
+    validite_jours: int | None = Field(None, description="durée de conservation (v5.3, conservation.toml) : « valable "
+                                       "jusqu'au » = jour + durée (hypothèse) ; vide : jamais livré")
+    fenetre_jours: int | None = Field(None, description="fenêtre d'opportunité : « à contacter avant le » = jour + "
+                                      "fenêtre (hypothèse) ; vide : jamais livré")
 
 
 class CategorieLabo(BaseModel):
@@ -560,8 +562,9 @@ class Fichier(BaseModel):
 
 
 class OppositionEntree(BaseModel):
-    type: Literal["rpps", "id_structure", "siret"]
-    valeur: str = Field(min_length=1)
+    type: Literal["rpps", "id_structure", "siret", "telephone"]
+    valeur: str = Field(min_length=1, description="rpps : le numéro reçu, gardé sous son pseudonyme (v5.3) ; "
+                        "telephone : ce numéro seul est retiré")
     source: str = Field("", description="qui l'a reçue : client, courriel, téléphone…")
     notes: str = ""
 

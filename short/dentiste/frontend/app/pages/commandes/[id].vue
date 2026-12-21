@@ -89,13 +89,14 @@ const resultat = computed(() => tache.value?.resultat as { fichier?: string, fic
         <div class="flex flex-wrap gap-2">
           <UButton
             icon="i-lucide-play" label="Produire et livrer"
-            :disabled="!['payee', 'livree'].includes(commande.statut) || tache?.statut === 'en_cours' || tache?.statut === 'en_attente'"
+            disabled
             @click="produire(false)"
           />
           <UButton color="neutral" variant="outline" icon="i-lucide-flask-conical" label="Fichier de contrôle" @click="produire(true)" />
         </div>
-        <p v-if="!['payee', 'livree'].includes(commande.statut)" class="text-xs text-muted mt-2">
-          La livraison est réservée aux commandes payées ; le fichier de contrôle n'est pas inscrit au journal.
+        <p class="text-xs text-muted mt-2">
+          Livraison suspendue depuis la v5.3 : le fichier nomme encore des praticiens, jusqu'aux signaux de structures.
+          Le fichier de contrôle, préfixé APERCU-, n'est ni inscrit au journal ni à envoyer.
         </p>
         <div v-if="tache" class="mt-4 rounded-md bg-elevated p-3 text-sm">
           <p>

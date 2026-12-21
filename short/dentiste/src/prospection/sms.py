@@ -32,7 +32,7 @@ MAX_SEGMENTS = 2
 COLONNES_SORTIE = ["n°", "entreprise", "interlocuteur", "telephone", "type", "sms", "caracteres", "encodage",
                    "segments", "remarque"]
 TYPES = {
-    "apres_conversation": "Suite de la conversation (extrait envoyé)",
+    "apres_conversation": "Suite de la conversation",
     "documentation": "Suite de l'envoi de la fiche d'offre",
     "devis": "Relance du devis",
 }
@@ -67,11 +67,11 @@ def _texte(kind: str, r: dict, vendeur: dict) -> str:
     prix = r.get("prix_annonce", "")
     stop = "Répondez STOP pour ne plus recevoir de message."   # sans ê : reste en GSM-7
     if kind == "apres_conversation":
-        return (f"{bonjour} c'est {moi}. Je vous ai envoyé par mail l'extrait des cabinets dentaires {_zone(r)}. "
-                f"Je vous rappelle cette semaine pour en parler ? {stop}")
+        return (f"{bonjour} c'est {moi}. Merci pour notre échange sur les cabinets dentaires {_zone(r)}. "
+                f"Je vous rappelle cette semaine pour la suite ? {stop}")
     if kind == "documentation":
         return (f"{bonjour} c'est {moi}. Je vous ai envoyé par mail la fiche du fichier des cabinets dentaires. "
-                f"Des questions ? Je peux aussi vous envoyer un extrait de votre zone. {stop}")
+                f"Des questions ? Je peux vous rappeler quand vous voulez. {stop}")
     montant = f" ({prix} € HT)" if prix else ""
     return (f"{bonjour} c'est {moi}. Avez-vous des questions sur le devis{montant} du fichier des cabinets "
             f"dentaires ? Le lien de paiement est dans le mail du devis. {stop}")

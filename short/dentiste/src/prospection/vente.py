@@ -16,8 +16,8 @@ EXTRAIT_LIGNES = 20
 # colonnes (valeurs RPPS d'origine, identifiants, indicateurs, gestionnaire des centres…).
 EXTRAIT_COLONNES = [
     "evenement", "sous_type", "priorite", "que_faire", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse", "code_postal", "commune",
-    "departement", "siret", "praticiens", "nb_praticiens", "telephone", "source_telephone", "email",
-    "source_email", "statut", "apparu_le", "distance_km",
+    "departement", "siret", "praticiens", "nb_praticiens", "telephone", "source_telephone",
+    "statut", "apparu_le", "distance_km",
 ]
 STATUT_ORDRE = {"nouveau": 0, "déménagé": 1}
 
@@ -78,7 +78,7 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
         p = r[idx["priorite"]]
         return p if isinstance(p, int) and p <= 2 else 9
     rows = sorted(tout, key=lambda r: (prio(r), STATUT_ORDRE.get(r[idx["statut"]], 9), r[idx["est_groupe"]] != "oui",
-                                       r[idx["a_telephone"]] != "oui", r[idx["a_email"]] != "oui",
+                                       r[idx["a_telephone"]] != "oui",
                                        r[idx["id_structure"]]))[:EXTRAIT_LIGNES]
     racine = "apercu-extrait" if apercu else "gratuit"
     out = out_dir or DATA_DIR / "out" / racine / (sous_dossier or zone.slug) / pr.snapshot

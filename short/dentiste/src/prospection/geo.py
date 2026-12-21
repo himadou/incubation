@@ -61,6 +61,46 @@ def download_communes(path: Path = REF_PATH) -> Path:
     return path
 
 
+EPCI_PATH = DATA_DIR / "ref" / "epci.json.gz"
+# arrondissements municipaux : l'EPCI est celui de la commune (Paris, Marseille, Lyon)
+_PARENTS = (("751", "75056"), ("132", "13055"), ("6938", "69123"))
+
+
+def download_epci(path: Path = EPCI_PATH) -> Path:
+    """Intercommunalités (EPCI à fiscalité propre) : commune -> EPCI, et nom de chaque EPCI (geo.api.gouv.fr, même
+    source que les communes). Quelques îles mono-communales n'en ont pas : leur indice remonte au département."""
+    r = httpx.get(GEO_API, params={"fields": "code,codeEpci", "format": "json"}, timeout=120)
+    r.raise_for_status()
+    e = httpx.get(GEO_API.replace("/communes", "/epcis"), params={"fields": "code,nom", "format": "json"}, timeout=120)
+    e.raise_for_status()
+    ref = {"communes": {x["code"]: x["codeEpci"] for x in r.json() if x.get("codeEpci")},
+           "epcis": {x["code"]: x["nom"] for x in e.json()}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        json.dump(ref, f, ensure_ascii=False)
+    return path
+
+
+@lru_cache(maxsize=1)
+def epci(path: Path = EPCI_PATH) -> dict[str, dict[str, str]]:
+    """{"communes": code INSEE -> code EPCI, "epcis": code EPCI -> nom} ; téléchargé au premier appel."""
+    if not path.exists():
+        download_epci(path)
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def epci_de(code_commune: str | None) -> str | None:
+    """Code de l'EPCI de la commune (arrondissement municipal : celui de sa commune) ; None s'il n'y en a pas."""
+    if not code_commune:
+        return None
+    for prefixe, parent in _PARENTS:
+        if code_commune.startswith(prefixe) and code_commune != parent:
+            code_commune = parent
+            break
+    return epci()["communes"].get(code_commune)
+
+
 @lru_cache(maxsize=1)
 def communes(path: Path = REF_PATH) -> dict[str, dict]:
     """Code INSEE -> {nom, lat, lon, codes_postaux, departement}."""

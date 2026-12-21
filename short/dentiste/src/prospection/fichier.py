@@ -5,8 +5,8 @@ Zone : un ou plusieurs départements, ou un rayon autour d'un code postal. Péri
 indicatrices ; le client filtre lui-même. Les contacts sont fournis quand ils existent, avec leur
 source ; une absence reste vide, jamais devinée. Aucune donnée BODACC (§3.12).
 
-Les colonnes ``*_rpps`` gardent les valeurs d'origine du RPPS ; ``telephone``, ``email`` et
-``siret`` sont les valeurs livrées après correction, avec ``source_*``.
+Les colonnes ``*_rpps`` gardent les valeurs d'origine du RPPS ; ``telephone`` et ``siret`` sont les valeurs livrées
+après correction, avec ``source_*``. Depuis la v5.3 (R1.5), aucun e-mail : ni lu au RPPS, ni livré.
 
 Ce module deviendra l'exécuteur de la spécification de segment versionnée en Phase B.
 """
@@ -22,7 +22,7 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from . import DATA_DIR, categories, geo
+from . import DATA_DIR, categories, conformite, conservation, geo
 from . import opposition as opp
 from .correction import COMPLET, resolve, run
 from .export import add_cover_sheet, add_table_sheet, date_courte, source_mention, write_csv
@@ -44,30 +44,35 @@ COLUMNS = [
     # personnes
     "praticiens", "nb_praticiens", "nb_decideurs", "nb_salaries", "specialites",
     # contacts
-    "telephone", "source_telephone", "telephone_info", "telephone_rpps", "email", "source_email", "email_rpps",
-    "email_mx_ok", "date_verification_contact", "confiance_contact",
+    "telephone", "source_telephone", "telephone_info", "telephone_rpps", "date_verification_contact",
+    "confiance_contact",
     "gestionnaire", "telephone_gestionnaire",
     # statut et dates
     "statut", "apparu_le", "derniere_presence_rpps", "derniere_verification", "source_et_date",
     # indicateurs
-    "est_groupe", "est_centre", "a_decideur_liberal", "a_telephone", "a_email", "nb_structures_site",
+    "est_groupe", "est_centre", "a_decideur_liberal", "a_telephone", "nb_structures_site",
     "distance_km", "geocode_ok", "geocode_niveau",
 ]
+# colonnes retirées depuis la v5.3 (R1.5 : aucun e-mail) : une spécification enregistrée qui les cite les perd en
+# silence (une commande reste relisible) ; un profil enregistré les perd avec un avertissement (``profils.py``)
+MOBILE_NON_TRANSMIS = "numéro mobile non transmis"
+TELEPHONE_OPPOSE = "numéro retiré (opposition)"
+RETIREES = ("email", "source_email", "email_rpps", "email_mx_ok", "a_email")
 WIDTHS = {"evenement": 22, "sous_type": 22, "praticien_concerne": 24, "ancien_cabinet": 40, "contexte_exercice": 26,
           "que_faire": 50, "praticiens": 40, "raison_sociale": 32, "enseigne": 28, "adresse": 32, "source_telephone": 30,
-          "source_email": 30, "source_siret": 30, "source_et_date": 34, "specialites": 30, "email": 30}
+          "source_siret": 30, "source_et_date": 34, "specialites": 30}
 METHODES = {"origine": "RPPS (structure)", "propagation": "RPPS (même site)", "finess": "FINESS",
             "api_recherche_entreprises": "API Recherche d'entreprises", "ameli": "Annuaire santé Ameli",
             "manuel": "Vérification manuelle"}
 
-# sans période demandée, un événement compte tant qu'il est valide (``categories.VALIDITE_JOURS``, v4.13 ; avant :
-# les RECENT_JOURS derniers jours) ; avec une période, tous les événements de la période
-RECENT_JOURS = max(v for v in categories.VALIDITE_JOURS.values())
+# sans période demandée, un événement compte tant qu'il est dans sa durée de conservation (``conservation.toml``,
+# v5.3 ; avant : ``categories.VALIDITE_JOURS``) ; avec une période, tous les événements de la période
+RECENT_JOURS = conservation.DUREE_MAX
 COLONNES_CHANGEMENTS = [
     "evenement", "sous_type", "priorite", "que_faire", "jour", "valide_jusqu_au", "fiabilite", "id_evenement",
     "praticien_concerne", "ancien_cabinet", "telephone_ancien_cabinet", "telephone_ancien_cabinet_info",
     "id_structure", "raison_sociale", "adresse", "code_postal", "commune", "praticiens", "nb_praticiens",
-    "telephone", "source_telephone", "telephone_info", "email", "source_email",
+    "telephone", "source_telephone", "telephone_info",
 ]
 # plan export terrain : contrôle des numéros (``controle_tel``, lot 3) aussi dans le fichier client ; colonnes de
 # téléphone écrites « 03 80 12 34 56 » avec l'option ``telephone_lisible`` du profil
@@ -128,8 +133,7 @@ DEFINITIONS = [
     ("est_groupe", "Cabinet de groupe, ou au moins 2 praticiens, ou plusieurs structures sur le même site."),
     ("Contacts", "Fournis quand ils existent, avec leur source. Une case vide signifie : aucune valeur "
                  "trouvée dans les sources officielles ; aucune valeur n'est devinée. Téléphones au format "
-                 "international (E.164), validés syntaxiquement (pas d'appel). E-mails : syntaxe et domaine "
-                 "(enregistrement MX) contrôlés ; adresses MSSanté exclues. Téléphones de l'annuaire santé "
+                 "international (E.164), validés syntaxiquement (pas d'appel). Aucun e-mail. Téléphones de l'annuaire santé "
                  "Ameli : praticien retrouvé par nom, prénom et code postal, adresse concordante avec le RPPS."),
     ("gestionnaire, telephone_gestionnaire", "Centres de santé seulement : organisme gestionnaire (entité "
                                              "juridique FINESS) et son standard. Ce n'est pas la ligne du centre ; "
@@ -250,7 +254,7 @@ _SOUS_TYPE_STATUT = {"nouveau": "nouvelle_adresse", "déménagé": "demenage"}
 def evenements_fichier(pr: Perimetre, periode: tuple[date, date] | None = None) -> list[dict]:
     """Événements de l'historique publié utiles au fichier client (catégories ``dans_fichier``), plus récents
     d'abord, chacun avec ``valide_jusqu_au``. Sans ``periode`` : ceux encore valides à la date de l'extraction
-    (durée par sous-type, ``categories.VALIDITE_JOURS``) ; avec : tous ceux de la période."""
+    (durée de conservation par sous-type, ``conservation.toml``) ; avec : tous ceux de la période."""
     from . import historique
 
     jour_ref = date.fromisoformat(pr.snapshot)
@@ -370,8 +374,8 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                s.complement_adresse, s.code_postal, s.commune, s.code_commune, s.departement,
                c.siret, c.source_siret, s.siret_rpps, s.finess_site,
                s.praticiens_liste AS praticiens, s.nb_praticiens, s.nb_decideurs, s.nb_salaries, s.specialites,
-               c.telephone, c.source_telephone, NULL::VARCHAR AS telephone_info, s.telephone_rpps, c.email, c.source_email, s.email_rpps,
-               c.email_mx_ok, c.date_verification_contact, c.confiance_contact,
+               c.telephone, c.source_telephone, NULL::VARCHAR AS telephone_info, s.telephone_rpps,
+               c.date_verification_contact, c.confiance_contact,
                cg.gestionnaire, coalesce(tg.e164, cg.telephone_gestionnaire) AS telephone_gestionnaire,
                {statut} AS statut,
                CASE WHEN a.apparu_le > DATE '{pr.archive_start}' THEN strftime(a.apparu_le, '%Y-%m-%d')
@@ -380,7 +384,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
                CASE WHEN s.detachee THEN '{source_detachee}' ELSE '{source}' END AS source_et_date,
                (s.code_secteur = 'SA08' OR s.nb_praticiens >= 2 OR g.nb_structures_site >= 2) AS est_groupe,
                s.est_centre, s.a_decideur_liberal,
-               c.telephone IS NOT NULL AS a_telephone, c.email IS NOT NULL AS a_email,
+               c.telephone IS NOT NULL AS a_telephone,
                g.nb_structures_site, z.distance_km, s.geocode_niveau IS NOT NULL AS geocode_ok, s.geocode_niveau
         FROM zone z
         JOIN structures s USING (id_structure)
@@ -390,7 +394,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         LEFT JOIN centre_gestionnaire cg USING (id_structure)
         LEFT JOIN tel_check tg ON tg.valeur = cg.telephone_gestionnaire AND tg.valide
         {diff_join}
-        WHERE NOT {opp.excluded_sql()} {where_periode}
+        WHERE NOT {opp.excluded_sql()} AND NOT {_DIFFUSION_SQL} {where_periode}
         ORDER BY s.departement, s.code_postal, s.commune, g.groupe_id, s.id_structure
     """)
     assert rel.columns == COLUMNS, rel.columns
@@ -400,6 +404,9 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
     idx = {c: i for i, c in enumerate(COLUMNS)}
     i_cat = idx["evenement"]
     ctl, structures = _controle(pr) if CONTROLE_TELEPHONES else (None, {})
+    mobiles = {sid for (sid,) in con.execute("SELECT id_structure FROM contacts WHERE mobile_retire").fetchall()}
+    tel_opposes = opp.telephones_opposes(con) if con.execute(
+        "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'opposition'").fetchall()[0][0] else set()
     rows = []
     for r in rel.fetchall():
         r = list(r)
@@ -414,7 +421,16 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
             c, st = categories.ETABLI, None
             prio = c.priorite
         ancien = anciens.get(e.get("id_ancien_cabinet")) if e else None
+        # v5.3 (R1.4) : mobile jamais livré, ni dans la valeur d'origine du RPPS, ni cité par le contrôle des numéros
+        if conformite.est_mobile(r[idx["telephone_rpps"]]):
+            r[idx["telephone_rpps"]] = None
         info, info_ancien = _alertes(ctl, structures, r, idx, praticiens, ancien) if ctl else (None, None)
+        if r[idx["id_structure"]] in mobiles:
+            info = MOBILE_NON_TRANSMIS
+        if tel_opposes and opp.cle_telephone(r[idx["telephone"]]) in tel_opposes:     # D5 : numéro sous opposition
+            r[idx["telephone"]], r[idx["a_telephone"]], info = None, False, TELEPHONE_OPPOSE
+        if tel_opposes and opp.cle_telephone(r[idx["telephone_rpps"]]) in tel_opposes:
+            r[idx["telephone_rpps"]] = None
         r[idx["telephone_info"]] = info
         r[i_cat:i_cat + 12] = [
             c.libelle, prio if prio is not None else "", c.que_faire,
@@ -444,6 +460,7 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         "retirees_opposition": con.execute(
             f"SELECT count(*) FROM zone z JOIN structures s USING (id_structure) "
             f"JOIN contacts c USING (id_structure) WHERE {opp.excluded_sql()}").fetchall()[0][0],
+        **_comptes_diffusion(con),
     }
     return rows, stats
 
@@ -454,7 +471,7 @@ def remplissage(rows: list[list]) -> list[list]:
     n = len(rows) or 1
     sites_total = len({r[idx["groupe_id"]] for r in rows}) or 1
     out = []
-    for champ, src in (("telephone", "source_telephone"), ("email", "source_email"), ("siret", "source_siret")):
+    for champ, src in (("telephone", "source_telephone"), ("siret", "source_siret")):
         avec = [r for r in rows if r[idx[champ]]]
         sites = {r[idx["groupe_id"]] for r in avec}
         out.append([champ, "toutes sources", len(avec), round(100 * len(avec) / n, 1),
@@ -520,6 +537,37 @@ def _empreinte_correction(siret: bool) -> tuple:
             mtime(DATA_DIR / "cache" / "recherche-entreprises"), mtime(DATA_DIR / "cache" / "mx.json"))
 
 
+# v5.3 (R1.3) : structure en diffusion partielle ou opposée à la diffusion commerciale (Sirene) : exclue de tout
+_DIFFUSION_SQL = ("EXISTS (SELECT 1 FROM diffusion_exclue x WHERE x.siret IN (c.siret, s.siret_rpps) "
+                  "AND x.motif IS NOT NULL)")
+
+
+def exclure_diffusion(pr: Perimetre) -> None:
+    """Table ``diffusion_exclue`` (siret, motif) des SIRET de la zone connus de Sirene (``diffusion.verifier``)."""
+    from . import diffusion
+
+    con = pr.con
+    sirets = [r[0] for r in con.execute(
+        "SELECT DISTINCT unnest([c.siret, s.siret_rpps]) FROM zone JOIN structures s USING (id_structure) "
+        "JOIN contacts c USING (id_structure)").fetchall()]
+    connus = diffusion.verifier(sirets)
+    con.execute("CREATE OR REPLACE TABLE diffusion_exclue (siret VARCHAR, motif VARCHAR)")
+    if connus:
+        con.executemany("INSERT INTO diffusion_exclue VALUES (?, ?)", list(connus.items()))
+
+
+def _comptes_diffusion(con) -> dict:
+    """Structures de la zone retirées par la diffusion Sirene, et celles dont la diffusion n'est pas vérifiée."""
+    if not con.execute("SELECT count(*) FROM duckdb_tables() WHERE table_name = 'diffusion_exclue'").fetchall()[0][0]:
+        return {"retirees_diffusion": 0, "diffusion_non_verifiee": None}
+    retirees, inconnues = con.execute(f"""
+        SELECT count(*) FILTER (WHERE {_DIFFUSION_SQL}),
+               count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM diffusion_exclue x
+                                                  WHERE x.siret IN (c.siret, s.siret_rpps)))
+        FROM zone z JOIN structures s USING (id_structure) JOIN contacts c USING (id_structure)""").fetchall()[0]
+    return {"retirees_diffusion": retirees, "diffusion_non_verifiee": inconnues}
+
+
 def compute(zone: Zone, *, periode: tuple[date, date] | None = None, opposition: Path | None = None,
             network: bool = True, siret: bool = True, pr: Perimetre | None = None, memoriser: bool = False):
     """Zone, correction, contacts, opposition : renvoie (périmètre, lignes, statistiques).
@@ -538,6 +586,7 @@ def compute(zone: Zone, *, periode: tuple[date, date] | None = None, opposition:
         pr.correction = None
     resolve(pr, COMPLET)
     n_opp = opp.load(pr.con, [opposition])
+    exclure_diffusion(pr)
     rows, stats = build_rows(pr, periode=periode)
     stats.update(opposition_lignes=n_opp, departements=depts)
     return pr, rows, stats
@@ -652,6 +701,10 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         ("Structures", str(stats["structures"])),
         ("Sites distincts", str(stats["sites"])),
         ("Opposition", f"{stats['retirees_opposition']} structure(s) retirée(s) (liste d'opposition appliquée)"),
+        *([("Diffusion Sirene", f"{stats['retirees_diffusion']} structure(s) retirée(s) : diffusion partielle ou "
+            "opposition à la diffusion commerciale au répertoire Sirene ; "
+            f"{stats['diffusion_non_verifiee']} structure(s) dont la diffusion n'a pas pu être vérifiée (SIRET "
+            "absent ou inconnu)")] if stats.get("diffusion_non_verifiee") is not None else []),
         ("Spécification", spec_version + (f", profil « {profil} »" if profil else "")),
         ("Remplissage", note_remplissage or "voir l'onglet « Remplissage » (par champ et par source)"),
         *(lisez_moi or []),
@@ -689,10 +742,16 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
 
 def build(zone: Zone, *, periode: tuple[date, date] | None = None, commande: str | None = None,
           opposition: Path | None = None, network: bool = True, siret: bool = True,
-          pr: Perimetre | None = None, out_dir: Path | None = None) -> tuple[Path, dict]:
+          pr: Perimetre | None = None, out_dir: Path | None = None, apercu: bool = False) -> tuple[Path, dict]:
+    """Fichier d'une zone. v5.3 (R1.1) : suspendu jusqu'à R4 ; ``apercu`` écrit la version de vérification
+    (``data/out/apercu-fichier/``, préfixe ``APERCU-``, « NE PAS ENVOYER »)."""
+    from . import conformite
+
+    if not apercu:
+        conformite.suspendre("le fichier client", conformite.SUSPENDU_R4)
     pr, rows, stats = compute(zone, periode=periode, opposition=opposition, network=network, siret=siret, pr=pr)
-    out = out_dir or DATA_DIR / "out" / "fichiers" / (commande or zone.slug) / pr.snapshot
-    write(out, f"cabinets-dentaires-{zone.slug}", rows, pr=pr, zone=zone, stats=stats, periode=periode,
-          commande=commande, siret=siret)
+    out = out_dir or DATA_DIR / "out" / "apercu-fichier" / (commande or zone.slug) / pr.snapshot
+    write(out, f"APERCU-cabinets-dentaires-{zone.slug}", rows, pr=pr, zone=zone, stats=stats, periode=periode,
+          commande=commande, siret=siret, avertissement=conformite.APERCU)
     log.info("Fichier : %d structures, %d sites distincts -> %s", stats["structures"], stats["sites"], out)
     return out, stats

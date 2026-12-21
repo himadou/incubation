@@ -62,7 +62,7 @@ def step_rates(pr: Perimetre, depts: list[str]) -> list[dict]:
     codes = ", ".join(f"'{d}'" for d in depts)
     out = []
     for etape in ETAPES:
-        resolve(pr, etape)
+        resolve(pr, etape, mobiles=True)      # mesures comparables à la phase A (v5.3 : mobiles non livrés)
         for sql in (f"SELECT s.departement AS dep, {agg} {base} WHERE s.departement IN ({codes}) GROUP BY 1",
                     f"SELECT 'France' AS dep, {agg} {base}"):
             res = con.execute(sql)
@@ -92,7 +92,7 @@ def bodacc_indicators(pr: Perimetre, depts: list[str], out_dir: Path) -> dict:
     """A3 bis : jointure SIREN, concordance avec la comparaison, délais, BODACC seul, échantillons."""
     con = pr.con
     bodacc.load_notices(con)
-    resolve(pr, ETAPES[-1])
+    resolve(pr, ETAPES[-1], mobiles=True)
     con.execute(f"""
         CREATE OR REPLACE TABLE _b AS
         SELECT id, dateparution, familleavis, cible, numerodepartement AS dep, commercant, ville,

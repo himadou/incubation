@@ -13,8 +13,10 @@ from prospection.diff import compare
 from prospection.ingest import bodacc, rpps
 from prospection.qualify import qualify
 
-HEADER = list(rpps.PERSONNE_ACTIVITE_COLUMNS)
-COL = {v: k for k, v in rpps.PERSONNE_ACTIVITE_COLUMNS.items()}
+# l'extraction réelle a aussi les colonnes que l'outil ne lit plus (v5.3 : e-mail) : elles restent dans le jeu de test
+TOUTES = {**rpps.PERSONNE_ACTIVITE_COLUMNS, **{v: k for k, v in rpps.NON_LUES.items()}}
+HEADER = list(TOUTES)
+COL = {v: k for k, v in TOUTES.items()}
 
 # Dijon et deux communes voisines ; Paris hors rayon
 COMMUNES = [
@@ -38,7 +40,7 @@ def act(rpps_id, site, commune="21231", cp="21000", *, mode="L", genre="GENR01",
 def write_snapshot(root: Path, day: str, rows: list[dict]) -> Path:
     folder = root / day
     folder.mkdir(parents=True)
-    lines = ["|".join(HEADER)] + ["|".join(r.get(rpps.PERSONNE_ACTIVITE_COLUMNS[h], "") for h in HEADER) for r in rows]
+    lines = ["|".join(HEADER)] + ["|".join(r.get(TOUTES[h], "") for h in HEADER) for r in rows]
     with gzip.open(folder / "personne-activite.txt.gz", "wt", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     return folder

@@ -386,8 +386,13 @@ de la commande</td>
 <tr class="even">
 <td><strong>Commandes</strong></td>
 <td>Devis PDF, statut
-(<code>brouillon → devis_envoye → payee → livree</code>), production du
-fichier (commandes payées seulement), journal des livraisons avec
+(<code>brouillon → devis_envoye → payee → livree</code>), fichier de
+contrôle (préfixe <code>APERCU-</code>, non inscrit au journal, jamais
+envoyé) ; depuis le dossier v5.3, la livraison est suspendue jusqu’à
+l’étape R4 de <code>plans/plan-conformite-rgpd-v5.md</code> (le fichier
+nomme encore des praticiens) : « Produire et livrer » est désactivé et
+<code>POST /v1/commandes/{id}/produire</code> répond 409 sans
+<code>essai=true</code> ; journal des livraisons avec
 téléchargements</td>
 </tr>
 <tr class="odd">
@@ -453,10 +458,12 @@ toutes les sorties.</p>
 <tbody>
 <tr class="odd">
 <td>Mouvements autour d’un labo</td>
-<td><code>uv run prospection historique-export --commune 61006 --rayon 40</code>
+<td><code>uv run prospection historique-export --commune 61006 --rayon 40 --version interne</code>
 (aussi <code>--france</code>, <code>--du</code>,
-<code>--version interne</code>, <code>--profil NOM</code>,
-<code>--colonnes-detail a,b</code>)</td>
+<code>--profil NOM</code>, <code>--colonnes-detail a,b</code> ; la
+version client est suspendue depuis le dossier v5.3 jusqu’à R4 : code de
+sortie 2, seul <code>--apercu</code> l’écrit, préfixée
+<code>APERCU-</code>, « NE PAS ENVOYER »)</td>
 <td><code>data/out/historique/</code> : XLSX (feuilles À faire, Détail,
 Guide, Lisez-moi ; Guide et Lisez-moi donnent la justesse mesurée de
 chaque fiabilité, <code>categories.JUSTESSE_MESUREE</code>)</td>
@@ -487,10 +494,13 @@ envoyé</td>
 </tr>
 <tr class="odd">
 <td>Fichier d’une zone</td>
-<td><code>uv run prospection fichier --depts 21</code> ou
-<code>--rayon 21000:40</code></td>
-<td><code>data/out/fichiers/&lt;commande ou zone&gt;/&lt;date d'extraction&gt;/</code>
-: CSV + XLSX (feuilles Lisez-moi, Cabinets, Remplissage)</td>
+<td><code>uv run prospection fichier --depts 21 --apercu</code> ou
+<code>--rayon 21000:40 --apercu</code></td>
+<td>Suspendu depuis le dossier v5.3 jusqu’à R4 (code de sortie 2 sans
+<code>--apercu</code>). <code>--apercu</code> :
+<code>data/out/apercu-fichier/&lt;commande ou zone&gt;/&lt;date d'extraction&gt;/</code>
+: CSV + XLSX préfixés <code>APERCU-</code> (feuilles Lisez-moi avec « NE
+PAS ENVOYER », Cabinets, Remplissage)</td>
 </tr>
 <tr class="even">
 <td>Aperçus des extraits (vérification, jamais envoyés)</td>
@@ -1399,7 +1409,12 @@ en deux branches quand le cabinet peut être un client du labo (« Si
 c’est votre client… Sinon… »).</p>
 <p><strong>Le classeur</strong> (<code>export_mouvements.py</code> ;
 bouton « Export XLSX », <code>GET /v1/evenements/export</code> ou
-<code>historique-export</code>) :</p>
+<code>historique-export</code>). Depuis le dossier v5.3 (R1.1,
+<code>conformite.py</code>), la version client nomme encore des
+praticiens et est suspendue jusqu’à R4 : l’API répond 409 sans
+<code>apercu=true</code>, la page et <code>--apercu</code> la produisent
+en aperçu de vérification (préfixe <code>APERCU-</code>, « NE PAS
+ENVOYER ») ; la version interne reste, pour l’auteur seul :</p>
 <ul>
 <li><strong>À faire</strong> : la vue courte. Départs d’abord, puis
 nouveaux lieux, installations et reprises, équipe et arrivées ; sans les
@@ -1711,34 +1726,45 @@ suspension)</td>
 <h2 id="sauvegarde-et-restauration">Sauvegarde et restauration</h2>
 <p>Seul <code>data/</code> est sauvegardé (le code est dans Git).
 <code>deploy/sauvegarde-simple.sh</code> met <code>data/</code> dans une
-archive <code>dentiste-data-AAAA-MM-JJ.tar.gz</code> et l’envoie sur
-<strong>Google Drive</strong> par <strong>rclone</strong> (remote
-<code>gdrive</code>, dossier <code>sauvegardes/dentiste-simple/</code>)
-; rclone vérifie la somme MD5 après l’envoi. Un seul fichier, donc peu
-de requêtes : le quota par minute de Google ne gêne plus. L’archive
-laisse de côté <code>data/cache/</code> (reconstruit à la demande) et
-les fichiers vivants <code>app.sqlite*</code> : la base est copiée par
-l’API de sauvegarde de SQLite (cohérente pendant que l’API et le worker
-écrivent) et rangée sous <code>data/app.sqlite</code> dans l’archive.
-Les 2 dernières archives restent sur Drive (chacune contient tout
+archive chiffrée <code>dentiste-data-AAAA-MM-JJ.tar.gz.gpg</code> et
+l’envoie sur <strong>Google Drive</strong> par <strong>rclone</strong>
+(remote <code>gdrive</code>, dossier
+<code>sauvegardes/dentiste-simple/</code>) ; rclone vérifie la somme MD5
+après l’envoi. Un seul fichier, donc peu de requêtes : le quota par
+minute de Google ne gêne plus. L’archive laisse de côté
+<code>data/cache/</code> (reconstruit à la demande) et les fichiers
+vivants <code>app.sqlite*</code> : la base est copiée par l’API de
+sauvegarde de SQLite (cohérente pendant que l’API et le worker écrivent)
+et rangée sous <code>data/app.sqlite</code> dans l’archive. Les 2
+dernières archives restent sur Drive (chacune contient tout
 <code>data/</code>) (<code>GARDER_DRIVE</code>) et la dernière dans
 <code>~/sauvegardes/dentiste-simple/</code> (<code>GARDER_LOCAL</code>).
-L’archive <strong>n’est pas chiffrée</strong> : elle contient des
-données de praticiens, de prospects et de clients, le compte Google doit
-donc rester privé.</p>
+Depuis le dossier v5.3 (décision D13, 21/12/2026), l’archive est
+<strong>chiffrée</strong> avec gpg (symétrique AES-256, dans un tube
+depuis tar : aucune archive en clair n’est écrite) ; la phrase de passe
+est <code>~/.config/prospection/cle-sauvegarde</code> (droits 600, hors
+de <code>data/</code>, donc jamais dans la sauvegarde). Sans elle, les
+archives sont illisibles : en garder une copie dans un gestionnaire de
+mots de passe. Le script refuse de tourner sans elle. Anciennes archives
+non chiffrées restées sur Drive :
+<code>deploy/sauvegarde-simple.sh anciennes</code> les liste,
+<code>purger-anciennes</code> les supprime (à la main, une fois).</p>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install rclone</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> config                       <span class="co"># nouveau remote « gdrive », type drive, portée drive.file (rclone ne voit que ses fichiers)</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span>         <span class="co"># une sauvegarde tout de suite</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span> liste   <span class="co"># archives présentes sur Drive</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deploy/prospection-sauvegarde.<span class="pp">*</span> ~/.config/systemd/user/ <span class="kw">&amp;&amp;</span> <span class="ex">systemctl</span> <span class="at">--user</span> daemon-reload</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> <span class="at">--user</span> enable <span class="at">--now</span> prospection-sauvegarde.timer      <span class="co"># chaque jour à 22 h 30, rattrapée si la machine était éteinte</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">install</span> <span class="at">-d</span> <span class="at">-m</span> 700 ~/.config/prospection <span class="kw">&amp;&amp;</span> <span class="kw">(</span><span class="bu">umask</span> 077<span class="kw">;</span> <span class="ex">openssl</span> rand <span class="at">-base64</span> 48 <span class="op">&gt;</span> ~/.config/prospection/cle-sauvegarde<span class="kw">)</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span>         <span class="co"># une sauvegarde tout de suite</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="ex">deploy/sauvegarde-simple.sh</span> liste   <span class="co"># archives présentes sur Drive</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deploy/prospection-sauvegarde.<span class="pp">*</span> ~/.config/systemd/user/ <span class="kw">&amp;&amp;</span> <span class="ex">systemctl</span> <span class="at">--user</span> daemon-reload</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> <span class="at">--user</span> enable <span class="at">--now</span> prospection-sauvegarde.timer      <span class="co"># chaque jour à 22 h 30, rattrapée si la machine était éteinte</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="ex">journalctl</span> <span class="at">--user</span> <span class="at">-u</span> prospection-sauvegarde <span class="at">-n</span> 50</span></code></pre></div>
 <p>Restaurer sur une autre machine : <code>git clone</code>, puis dans
 le dossier du projet télécharger l’archive (page Drive, ou
-<code>rclone copy gdrive:sauvegardes/dentiste-simple/dentiste-data-AAAA-MM-JJ.tar.gz .</code>),
-<code>tar -xzf dentiste-data-AAAA-MM-JJ.tar.gz</code> (recrée
-<code>data/</code>, base comprise), <code>uv sync</code>,
+<code>rclone copy gdrive:sauvegardes/dentiste-simple/dentiste-data-AAAA-MM-JJ.tar.gz.gpg .</code>),
+recopier la phrase de passe dans
+<code>~/.config/prospection/cle-sauvegarde</code>,
+<code>gpg --batch --decrypt --passphrase-file ~/.config/prospection/cle-sauvegarde dentiste-data-AAAA-MM-JJ.tar.gz.gpg | tar -xz</code>
+(recrée <code>data/</code>, base comprise), <code>uv sync</code>,
 <code>docker compose up -d --build</code>.</p>
 <p>Jusqu’au 10/12/2026 la sauvegarde passait par restic
 (<code>deploy/sauvegarde.sh</code>, <code>deploy/restaurer.sh</code>,

@@ -43,7 +43,7 @@ from typing import Iterable, Literal
 
 import duckdb
 
-from . import adresses, ban, categories, controle_tel, geo, historique, opposition, recoupement, sirene, telephones, vocabulaire
+from . import adresses, ban, categories, controle_tel, geo, historique, opposition, pseudonyme, recoupement, sirene, telephones, vocabulaire
 from .diff import NUMERO
 from .enrich.phones import national
 from .ingest import ameli
@@ -289,10 +289,15 @@ class _Opposition:
         con = duckdb.connect()
         try:
             opposition.load(con, chemins)
-            lignes = con.execute("SELECT rpps, id_structure, siret FROM opposition").fetchall()
+            lignes = con.execute("SELECT rpps_pseudo, id_structure, siret FROM opposition").fetchall()
         finally:
             con.close()
-        self.rpps = {r for r, _, _ in lignes if r}
+        # v5.3 (R1.8) : la liste garde des pseudonymes ; les numéros du périmètre sont pseudonymisés pour comparer
+        self.pseudos = {r for r, _, _ in lignes if r}
+        self.rpps: set[str] = set()
+        if self.pseudos:
+            numeros = {n for s in structures.values() for n in (*(s["rpps_praticiens"] or ()), *(s["rpps_decideurs"] or ()))}
+            self.rpps = {n for n in numeros if pseudonyme.de(n) in self.pseudos}
         sirets = {s for _, _, s in lignes if s}
         self.ids = {i for _, i, _ in lignes if i} | {
             i for i, s in structures.items() if (s["siret_rpps"] and s["siret_rpps"] in sirets)
@@ -304,6 +309,8 @@ class _Opposition:
                          if (s := structures.get(i)) and s["raison_sociale"] and s["adresse"]}
 
     def vise(self, e: dict, numeros: set[str], ids: set[str]) -> bool:
+        if self.pseudos and numeros - self.rpps and {pseudonyme.de(n) for n in numeros - self.rpps} & self.pseudos:
+            return True                       # praticien absent du périmètre courant (départ, ancienne structure)
         return bool(self.rpps & numeros or self.ids & ids or any(l in (e["detail"] or "") for l in self.libelles))
 
 

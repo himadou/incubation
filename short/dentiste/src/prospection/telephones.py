@@ -23,7 +23,7 @@ from . import DATA_DIR
 log = logging.getLogger(__name__)
 
 DOSSIER = "telephones-mouvements"
-VERSION = 3               # à augmenter quand le contenu calculé change : le cache est alors recalculé
+VERSION = 4               # à augmenter quand le contenu calculé change : le cache est alors recalculé
 SOURCE_RPPS = "RPPS"
 # méthode de ``correction.PRIORITE`` -> libellé court, pour compter et filtrer
 LIBELLES = {"origine": "RPPS", "propagation": "même site (RPPS)", "finess": "FINESS", "ameli": "annuaire santé Ameli",

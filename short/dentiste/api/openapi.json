@@ -1001,7 +1001,7 @@
           "historique"
         ],
         "summary": "Export Evenements",
-        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,\n« Détail », « Guide », « Lisez-moi », présentés selon le profil choisi (``profil`` ; vide : Terrain en version\nclient, Complet en version interne). Profil ou colonne inconnus : 422.",
+        "description": "Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,\n« Détail », « Guide », « Lisez-moi », présentés selon le profil choisi (``profil`` ; vide : Terrain en version\nclient, Complet en version interne). Profil ou colonne inconnus : 422. v5.3 : la version client est suspendue\njusqu'à R4 (409) ; ``apercu=true`` la produit pour vérification, marquée « NE PAS ENVOYER ».",
         "operationId": "export_evenements_v1_evenements_export_get",
         "parameters": [
           {
@@ -1305,6 +1305,18 @@
               "title": "Colonnes Detail"
             },
             "description": "idem pour « Détail »"
+          },
+          {
+            "name": "apercu",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "v5.3 : version client en aperçu de vérification, marqué « NE PAS ENVOYER » (la version client est suspendue jusqu'à R4)",
+              "default": false,
+              "title": "Apercu"
+            },
+            "description": "v5.3 : version client en aperçu de vérification, marqué « NE PAS ENVOYER » (la version client est suspendue jusqu'à R4)"
           }
         ],
         "responses": {
@@ -2377,7 +2389,7 @@
           "commandes"
         ],
         "summary": "Produire",
-        "description": "Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.\nRéservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle).",
+        "description": "Produit le fichier de la commande (tâche du worker) et l'inscrit au journal des livraisons.\nRéservé aux commandes payées, sauf ``essai=true`` (fichier de contrôle). v5.3 : la livraison est suspendue jusqu'à\nR4 (409) ; seul le fichier de contrôle, marqué « NE PAS ENVOYER », reste.",
         "operationId": "produire_v1_commandes__id___produire_post",
         "parameters": [
           {
@@ -2453,7 +2465,7 @@
           "oppositions"
         ],
         "summary": "Creer Opposition",
-        "description": "Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients.",
+        "description": "Une opposition est retirée de **tous** les fichiers produits ensuite, pour tous les clients. v5.3 (R1.8) : un\nnuméro RPPS est gardé sous son pseudonyme (la réponse le montre), jamais en clair ; un téléphone retire seulement\nce numéro.",
         "operationId": "creer_opposition_v1_oppositions_post",
         "requestBody": {
           "content": {
@@ -6706,7 +6718,8 @@
                 "type": "null"
               }
             ],
-            "title": "Avec Email"
+            "title": "Avec Email",
+            "description": "v5.3 : aucun e-mail livré ; « avec » ne garde aucune ligne"
           },
           "avec_siret": {
             "anyOf": [
@@ -8189,14 +8202,16 @@
             "enum": [
               "rpps",
               "id_structure",
-              "siret"
+              "siret",
+              "telephone"
             ],
             "title": "Type"
           },
           "valeur": {
             "type": "string",
             "minLength": 1,
-            "title": "Valeur"
+            "title": "Valeur",
+            "description": "rpps : le numéro reçu, gardé sous son pseudonyme (v5.3) ; telephone : ce numéro seul est retiré"
           },
           "source": {
             "type": "string",
@@ -8234,14 +8249,16 @@
             "enum": [
               "rpps",
               "id_structure",
-              "siret"
+              "siret",
+              "telephone"
             ],
             "title": "Type"
           },
           "valeur": {
             "type": "string",
             "minLength": 1,
-            "title": "Valeur"
+            "title": "Valeur",
+            "description": "rpps : le numéro reçu, gardé sous son pseudonyme (v5.3) ; telephone : ce numéro seul est retiré"
           },
           "source": {
             "type": "string",
@@ -9760,7 +9777,19 @@
               }
             ],
             "title": "Validite Jours",
-            "description": "durée pendant laquelle l'événement justifie un appel (hypothèse) ; vide : jamais dans le fichier client"
+            "description": "durée de conservation (v5.3, conservation.toml) : « valable jusqu'au » = jour + durée (hypothèse) ; vide : jamais livré"
+          },
+          "fenetre_jours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fenetre Jours",
+            "description": "fenêtre d'opportunité : « à contacter avant le » = jour + fenêtre (hypothèse) ; vide : jamais livré"
           }
         },
         "type": "object",

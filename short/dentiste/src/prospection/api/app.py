@@ -251,7 +251,12 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     def export_evenements(f: Annotated[export_mouvements.ConfigExport, Query()], c: sqlite3.Connection = Depends(con)):
         """Classeur XLSX des mouvements filtrés (mêmes filtres que GET /v1/mouvements, sans limite) : « À faire »,
         « Détail », « Guide », « Lisez-moi », présentés selon le profil choisi (``profil`` ; vide : Terrain en version
-        client, Complet en version interne). Profil ou colonne inconnus : 422."""
+        client, Complet en version interne). Profil ou colonne inconnus : 422. v5.3 : la version client est suspendue
+        jusqu'à R4 (409) ; ``apercu=true`` la produit pour vérification, marquée « NE PAS ENVOYER »."""
+        from .. import conformite
+
+        if f.version == "client" and not f.apercu:
+            raise HTTPException(409, f"Version client de l'export {conformite.SUSPENDU_R4}")
         try:
             profil = profils.trouver(c, f.nom_profil, version=f.version)
         except profils.ProfilInconnu as exc:

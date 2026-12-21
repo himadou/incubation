@@ -62,7 +62,6 @@ PERSONNE_ACTIVITE_COLUMNS = {
     "Code commune (coord. structure)": "code_commune",
     "Libellé commune (coord. structure)": "commune",
     "Téléphone (coord. structure)": "telephone",
-    "Adresse e-mail (coord. structure)": "email",
     "Code Département (structure)": "code_departement_ans",
     "Code secteur d'activité": "code_secteur",
     "Libellé secteur d'activité": "secteur",
@@ -71,6 +70,12 @@ PERSONNE_ACTIVITE_COLUMNS = {
     "Code genre activité": "code_genre_activite",
     "Libellé genre activité": "genre_activite",
 }
+
+
+# v5.3 (R1.5, 21/12/2026) : colonnes de l'extraction qui ne sont plus lues. Elles restent dans l'archive brute, jamais
+# réécrite, mais aucun traitement ne les sélectionne : la colonne de sortie existe, toujours vide. Les e-mails publiés
+# au RPPS ne sont plus stockés (les détenir rendrait l'information des praticiens par e-mail attendue).
+NON_LUES = {"email": "Adresse e-mail (coord. structure)"}
 
 
 def filtered_lines(path: Path, column: str, value: str) -> Iterator[bytes]:
@@ -193,7 +198,8 @@ def relation(
     missing = [c for c in columns if c not in header]
     if missing:
         raise KeyError(f"Colonnes absentes de {path.name} : {missing}")
-    select = ", ".join(f"{_quote_ident(src)} AS {dst}" for src, dst in columns.items())
+    select = ", ".join([*(f"{_quote_ident(src)} AS {dst}" for src, dst in columns.items()),
+                        *(f"NULL::VARCHAR AS {dst}" for dst in NON_LUES if columns is PERSONNE_ACTIVITE_COLUMNS)])
     sql = (
         f"SELECT {select} FROM read_csv({_sql_str(str(path))}, delim='|', header=true, "
         "all_varchar=true, quote='', escape='', strict_mode=false, null_padding=true)"

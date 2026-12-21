@@ -19,7 +19,6 @@ import duckdb
 
 from .dedup import group_sites, propagate_contacts
 from .enrich import ameli as ameli_enrich
-from .enrich import email as email_check
 from .enrich import ensure_table, phones, reset
 from .enrich import finess as finess_enrich
 from .enrich import manuel as manuel_enrich
@@ -85,14 +84,16 @@ def run(pr: Perimetre, *, departements: list[str] | None = None, network: bool =
         SELECT telephone_rpps FROM structures UNION SELECT valeur FROM enrichissement WHERE champ = 'telephone'
         UNION SELECT telephone_gestionnaire FROM centre_gestionnaire
     """)
-    email_check.check_table(con, """
-        SELECT email_rpps FROM structures UNION SELECT valeur FROM enrichissement WHERE champ = 'email'
-    """, network=network)
+    # v5.3 (R1.5) : plus d'e-mail ni de contrôle MX (enrich/email.py n'est plus appelé)
     return stats
 
 
-def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> str:
-    """Table ``table`` : une ligne par structure avec téléphone, e-mail, SIRET livrés et leurs sources."""
+def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts", *, mobiles: bool = False) -> str:
+    """Table ``table`` : une ligne par structure avec téléphone, e-mail, SIRET livrés et leurs sources.
+
+    v5.3 (R1.4, D5) : un numéro mobile n'est jamais livré, quelle que soit la source ; le meilleur numéro fixe restant
+    le remplace, sinon rien, et ``mobile_retire`` le dit (« numéro mobile non transmis »). ``mobiles`` : garder les
+    mobiles, pour les seules mesures (``mesure.py``) comparables à la phase A ; jamais pour une livraison."""
     con = pr.con
     ensure_table(con)
     methodes = ", ".join(f"'{m}'" for m in sorted(etape.methodes))
@@ -104,8 +105,8 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
     source_rpps = f"'RPPS – extraction du ' || strftime({jour_rpps}, '%d/%m/%Y')"
     tel_val = "t.e164" if etape.validation else "c.valeur"
     tel_ok = "coalesce(t.valide, false)" if etape.validation else "true"
-    mail_ok = "coalesce(e.valide, false)" if etape.validation else "true"
     siret_ok = "regexp_matches(c.valeur, '^[0-9]{14}$')" if etape.validation else "true"
+    sans_mobile = "true" if mobiles else "coalesce(t.type, '') <> 'mobile'"
     invalide = "false"
     if manuel_enrich.METHODE in etape.methodes:
         con.execute("CREATE TABLE IF NOT EXISTS manuel_invalides (id_structure VARCHAR, champ VARCHAR, cle VARCHAR)")
@@ -120,25 +121,23 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
                    'origine' AS methode, {jour_rpps} AS date_verification, 'A' AS confiance
             FROM structures WHERE telephone_rpps IS NOT NULL
             UNION ALL
-            SELECT id_structure, 'email', trim(email_rpps), {source_rpps}, 'origine', {jour_rpps}, 'A'
-            FROM structures WHERE email_rpps IS NOT NULL
-            UNION ALL
             SELECT id_structure, 'siret', replace(siret_rpps, ' ', ''), {source_rpps}, 'origine', {jour_rpps}, 'A'
             FROM structures WHERE siret_rpps IS NOT NULL
             UNION ALL
-            SELECT id_structure, champ, CASE champ WHEN 'email' THEN trim(valeur) ELSE valeur END, source,
-                   methode, date_verification, confiance
-            FROM enrichissement
+            SELECT id_structure, champ, valeur, source, methode, date_verification, confiance
+            FROM enrichissement WHERE champ <> 'email'      -- v5.3 (R1.5) : aucun e-mail livré
         ), ok AS (
             SELECT c.*,
                    CASE c.champ WHEN 'telephone' THEN {tel_val} ELSE c.valeur END AS livre,
-                   CASE c.champ WHEN 'email' THEN e.mx_ok END AS mx_ok,
+                   NULL::BOOLEAN AS mx_ok,
                    CASE c.methode {prio} ELSE 9 END AS priorite
             FROM cand c
             LEFT JOIN tel_check t ON c.champ = 'telephone' AND t.valeur = c.valeur
-            LEFT JOIN email_check e ON c.champ = 'email' AND e.valeur = c.valeur
             WHERE c.methode IN ({methodes}) AND NOT {invalide}
-              AND CASE c.champ WHEN 'telephone' THEN {tel_ok} WHEN 'email' THEN {mail_ok} ELSE {siret_ok} END
+              AND CASE c.champ WHEN 'telephone' THEN {tel_ok} AND {sans_mobile} ELSE {siret_ok} END
+        ), mobile AS (
+            SELECT DISTINCT c.id_structure FROM cand c JOIN tel_check t ON t.valeur = c.valeur
+            WHERE c.champ = 'telephone' AND t.type = 'mobile' AND c.methode IN ({methodes}) AND NOT {invalide}
         ), best AS (
             SELECT * FROM ok
             QUALIFY row_number() OVER (PARTITION BY id_structure, champ ORDER BY priorite, livre) = 1
@@ -151,8 +150,10 @@ def resolve(pr: Perimetre, etape: Etape = COMPLET, table: str = "contacts") -> s
                r.livre AS siret, r.source AS source_siret, r.methode AS methode_siret,
                CASE WHEN t.livre IS NULL AND m.livre IS NULL THEN NULL
                     ELSE least(coalesce(t.confiance, 'Z'), coalesce(m.confiance, 'Z')) END AS confiance_contact,
-               greatest(t.date_verification, m.date_verification) AS date_verification_contact
+               greatest(t.date_verification, m.date_verification) AS date_verification_contact,
+               {'false' if mobiles else 't.livre IS NULL AND mo.id_structure IS NOT NULL'} AS mobile_retire
         FROM structures s
+        LEFT JOIN mobile mo ON mo.id_structure = s.id_structure
         LEFT JOIN best t ON t.id_structure = s.id_structure AND t.champ = 'telephone'
         LEFT JOIN best m ON m.id_structure = s.id_structure AND m.champ = 'email'
         LEFT JOIN best r ON r.id_structure = s.id_structure AND r.champ = 'siret'

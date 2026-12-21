@@ -12,7 +12,8 @@ onMounted(charger)
 const TYPES = [
   { label: 'N° RPPS (praticien : toutes ses structures)', value: 'rpps' },
   { label: 'Identifiant de structure', value: 'id_structure' },
-  { label: 'SIRET', value: 'siret' }
+  { label: 'SIRET', value: 'siret' },
+  { label: 'Téléphone (ce numéro seul est retiré)', value: 'telephone' }
 ]
 const form = ref<OppositionEntree>({ type: 'rpps', valeur: '', source: '', notes: '' })
 async function ajouter() {
@@ -30,7 +31,7 @@ async function supprimer(o: Opposition) {
 
 const colonnes: TableColumn<Opposition>[] = [
   { accessorKey: 'type', header: 'Type' },
-  { accessorKey: 'valeur', header: 'Valeur' },
+  { accessorKey: 'valeur', header: 'Valeur (RPPS : pseudonyme)' },
   { accessorKey: 'source', header: 'Reçue par' },
   { accessorKey: 'recu_le', header: 'Le' },
   { accessorKey: 'notes', header: 'Notes' },
@@ -42,8 +43,8 @@ const colonnes: TableColumn<Opposition>[] = [
   <Panneau id="oppositions" titre="Oppositions">
     <UCard class="mb-6">
       <p class="text-sm text-muted mb-3">
-        Une opposition est retirée de tous les aperçus et de tous les fichiers produits ensuite, pour tous les clients
-        (en plus de la liste commune <code>data/opposition.csv</code>).
+        Une opposition est retirée de tous les aperçus et de tous les fichiers produits ensuite, pour tous les clients.
+        Un numéro RPPS est gardé sous son pseudonyme, jamais en clair : la colonne « Valeur » ne le montre plus.
       </p>
       <div class="flex flex-wrap items-end gap-3">
         <UFormField label="Type"><USelect v-model="form.type" :items="TYPES" class="w-80" /></UFormField>
@@ -54,6 +55,9 @@ const colonnes: TableColumn<Opposition>[] = [
       </div>
     </UCard>
     <UTable :data="oppositions" :columns="colonnes" empty="Aucune opposition saisie.">
+      <template #valeur-cell="{ row }">
+        <span :title="row.original.valeur">{{ row.original.type === 'rpps' ? `${row.original.valeur.slice(0, 12)}…` : row.original.valeur }}</span>
+      </template>
       <template #recu_le-cell="{ row }">{{ dateFr(row.original.recu_le) }}</template>
       <template #actions-cell="{ row }">
         <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" @click="supprimer(row.original)" />

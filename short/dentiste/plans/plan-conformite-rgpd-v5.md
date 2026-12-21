@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; prochain lot : R1.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 en cours (R1.1, R1.3 à R1.9 faits ; restent R1.2 et R1.10).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -146,6 +146,16 @@ Objectif : toute sortie destinée à un client passe par **une seule règle** de
   (fichier, export des mouvements en version client, portrait, rapport, newsletter, signaux), à la manière de
   `test_guide_sans_vocabulaire_interne`, et échoue sur une colonne ou un mot interdit, ou sur un nom de praticien du jeu
   de test.
+  **Fait le 21/12/2026.** `conformite.py` : `COLONNES_INTERDITES` (noms techniques des deux exports, avec le motif),
+  `VOCABULAIRE_BANNI` (`mots_bannis`, casse et apostrophe ignorées, « sûrement » permis), `est_mobile`
+  (libphonenumber), `problemes` / `controler` / `textes_xlsx`, registre `SORTIES` (contrôlée / suspendue).
+  `tests/test_conformite.py` vérifie chaque entrée du registre et échoue sur une sortie non vérifiée. Sorties
+  contrôlées : premier courriel, messages LinkedIn, dossier de présentation, résumé de zone, relances (courriel,
+  téléphone, SMS : la promesse d'extrait est retirée). Sorties **suspendues jusqu'à R4** (elles livrent encore des
+  noms et des cabinets individuels), aperçu seulement (`APERCU-`, « NE PAS ENVOYER ») : fichier client
+  (`segment.produire`, `fichier.build`, CLI `fichier --apercu`, route de production 409 sans `essai`, tâche de
+  livraison en échec, bouton « Produire et livrer » désactivé) et version client de l'export des mouvements
+  (`ConfigExport.apercu`, API 409, CLI `--apercu`, la page l'envoie d'office) ; la version interne reste.
 - **R1.2 Nature de chaque structure** (`rattachement.py`) : `livrable` = société d'exercice (SEL, SCP), SCM, centre de
   santé, ou cabinet de groupe rattaché à une société Sirene par la méthode stricte (D8) ; sinon `indice` (cabinet
   individuel, cabinet de groupe non rattaché). Archivage du stock Sirene mensuel (`archive --source sirene-stock`,
@@ -156,27 +166,67 @@ Objectif : toute sortie destinée à un client passe par **une seule règle** de
   `opposition_diffusion_commerciale` à chaque mise à jour (cache existant de `sirene.py` / `telephones.py`, puis stock
   mensuel). Statut « P » ou opposition : la structure est **exclue** de tous les livrables, pas seulement son SIRET.
   Compteur dans le tableau de remplissage.
+  **Fait le 21/12/2026 sur les caches ; le stock viendra avec R1.2.** `diffusion.py` (`verifier`) lit les réponses en
+  cache de l'API Recherche d'entreprises et les fiches Sirene des mouvements, puis `sirene_stock.diffusion()` quand le
+  stock sera archivé ; `fichier.exclure_diffusion` retire la structure (SIRET livré ou du RPPS) ; Lisez-moi « Diffusion
+  Sirene » : structures retirées et structures dont la diffusion n'est pas vérifiée. Constat sur les caches réels :
+  484 unités sur 2 387 connues s'opposent à la diffusion commerciale (souvent des sociétés d'exercice), 4
+  établissements en diffusion partielle ; l'API Recherche d'entreprises ne renvoie que des unités « O ».
 - **R1.4 Téléphones** : mobile jamais livré, quelle que soit la source (RPPS, Ameli, correction manuelle) ; texte
   « numéro mobile non transmis » ; retraits selon D5 ; numéro Ameli seulement si le praticien figure encore dans le
   dernier fichier Ameli (à vérifier dans `enrich/ameli.py`). `contacts-manuels.csv` n'est pas modifié : le filtre
   s'applique à la livraison.
+  **Fait le 21/12/2026 (sauf l'opposition par numéro, reportée à R1.8 : la base l'accepte mais
+  `store.exporter_oppositions` ne l'exporte pas).** `correction.resolve` écarte tout numéro mobile (libphonenumber),
+  quelle que soit la source, et prend le meilleur fixe restant ; `mobile_retire` donne « numéro mobile non transmis »
+  dans `telephone_info` ; la valeur d'origine `telephone_rpps` mobile est masquée à la livraison et le contrôle des
+  numéros ne la cite plus. `mesure.py` garde les mobiles (`mobiles=True`) pour rester comparable à la phase A ;
+  `telephones.VERSION` = 4. Numéro faux : la règle `invalider` de `contacts-manuels.csv` existait déjà. Ameli : la
+  correction lit déjà le dernier fichier archivé seulement (vérifié). Test : `test_mobile_jamais_livre`.
 - **R1.5 E-mails du RPPS** : ne plus les lire en dehors de l'archive brute (`ingest/rpps.py` ne sélectionne plus la
   colonne, `cle_contact` sans e-mail, colonnes `email*` retirées de `fichier.COLUMNS`, `enrich/email.py` n'est plus
   appelé). Le cache `data/cache/mx.json` est supprimé.
+  **Fait le 21/12/2026.** `ingest/rpps.NON_LUES` : la colonne n'est plus sélectionnée (sortie toujours vide, archive
+  brute intacte) ; `cle_contact` = téléphone seul ; plus de contrôle MX ; `email`, `source_email`, `email_rpps`,
+  `email_mx_ok`, `a_email` retirés de `fichier.COLUMNS` (`fichier.RETIREES` : une spécification enregistrée les perd
+  en silence ; filtre `avec_email` : « avec » ne garde rien) ; `data/cache/mx.json` supprimé. Les jours déjà
+  construits de `data/historique/` gardent `email_rpps` : ils seront reconstruits sans e-mail en R1.10.
 - **R1.6 Durées paramétrables** : `src/prospection/conservation.toml` = durée par type d'événement (180 / 120 / 90 jours),
   plafond de 365 jours imposé par le code, fenêtre d'opportunité (30 / 60 / 90 jours) ; utilisé par les signaux (R4),
   la période « apparu dans nos données » (au plus 12 mois) et le contenu du jeu de production (R15). Remplace `VALIDITE_JOURS`
   (D3).
+  **Fait le 21/12/2026.** `conservation.toml` + `conservation.py` (`valable_jusqu_au`, `a_contacter_avant`,
+  `encore_valable`, `controler_periode`) ; une durée hors de 1–365 jours est refusée au chargement ; `segment.Periode`
+  refuse plus de 12 mois ; `categories.VALIDITE_JOURS` supprimé (le sous-type donne `validite_jours` et
+  `fenetre_jours`, aussi dans l'API). Écart : « arrivée dans une équipe » passe de 90 à 120 jours (nouveau praticien).
 - **R1.7 Seuils d'anonymat** (`agregats.py`) : une fonction unique « compte publiable » (D4) et le regroupement commune
   → EPCI → département. Ajout du COG de l'Insee (commune → EPCI, canton) dans `data/ref/`, résolu par l'API
   data.gouv.fr comme les autres sources. Servira à R2, R4, R5 et R8.
+  **Fait le 21/12/2026.** `agregats.py` : `SEUIL` = 3, `SEUIL_CNAM` = 5, `compte_publiable`, `regrouper` (commune,
+  puis communes sous le seuil réunies par EPCI, puis département, « moins de 3 » en dernier ; cases sans
+  recouvrement). Écart : l'EPCI vient de geo.api.gouv.fr (même source que les communes, `data/ref/epci.json.gz`,
+  `geo.epci_de` ; arrondissements de Paris, Lyon, Marseille rattachés à leur commune) plutôt que du fichier COG brut ;
+  le canton n'est pas repris (D4 n'en a pas besoin).
 - **R1.8 Pseudonymisation et opposition** : `pseudonyme.py` = HMAC-SHA256 du numéro RPPS avec une clé secrète rangée
   hors de `data/` (par exemple `~/.config/prospection/cle-pseudonyme`, absente des sauvegardes de `data/`). En local,
   le numéro reste en clair ; il est pseudonymisé dans tout ce qui sort de la machine. Liste d'opposition unique et
   minimale (identifiant pseudonymisé, id_structure, SIRET, téléphone ; date ; source) : migration SQLite qui reprend
   `data/opposition.csv`, laquelle devient un export.
+  **Fait le 21/12/2026.** `pseudonyme.py` : HMAC-SHA256, clé `~/.config/prospection/cle-pseudonyme` (créée au premier
+  usage, droits 600 ; `PROSPECTION_CLE_PSEUDONYME`), `sql()` calcule le même pseudonyme dans DuckDB (`sha256` natif).
+  Liste unique = table `opposition` de la base : type `rpps` gardé sous son pseudonyme (les numéros en clair d'avant
+  sont pseudonymisés à l'ouverture), nouveau type `telephone` (le numéro seul est retiré, D5 ; « numéro retiré
+  (opposition) ») ; export `rpps_pseudo;id_structure;siret;telephone` ; `opposition.load` lit les colonnes par nom et
+  pseudonymise une colonne `rpps` en clair (liste d'un client). Écart : pas de migration du fichier `data/opposition.csv`,
+  absent des données réelles ; il reste lu s'il existe. Page Oppositions : type Téléphone, pseudonyme abrégé.
 - **R1.9 Sauvegardes chiffrées** (D13) : `deploy/sauvegarde-simple.sh` chiffre l'archive avant l'envoi. **Le test réel
   de l'envoi vers Google Drive sera lancé par vous** (la règle locale protège `rclone sync` dans ce script).
+  **Fait le 21/12/2026 (testé en local seulement).** gpg symétrique AES-256 dans un tube depuis tar (aucune archive en
+  clair), relecture par déchiffrement, archives `.tar.gz.gpg`, phrase de passe `~/.config/prospection/cle-sauvegarde`
+  (le script refuse de tourner sans elle ou si ses droits ne sont pas 600), copies locales en clair supprimées,
+  `anciennes` / `purger-anciennes` pour les archives non chiffrées restées sur Drive. Essai complet sur des dossiers
+  temporaires (destination rclone locale). **À faire par vous** : créer la phrase de passe et la ranger dans un
+  gestionnaire de mots de passe, puis lancer une sauvegarde réelle et `purger-anciennes`.
 - **R1.10 Archive pseudonymisée** (D12, si acceptée) : `archive_pseudo.py` produit `data/raw-pseudo/<source>/<date>/`
   (noms et prénoms retirés, RPPS remplacé par son pseudonyme, e-mails retirés) à partir de l'archive brute, sans jamais
   la réécrire ; `historique.construire` lit cette archive dérivée ; test : même nombre d'événements par type avant et

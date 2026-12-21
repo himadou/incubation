@@ -20,7 +20,7 @@ from typing import Annotated, Any, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import categories, fichier, profil_fichier
+from . import categories, conservation, fichier, profil_fichier
 from .geo import DEPARTEMENTS_LOCATIF, REGIONS
 
 VERSION = 4
@@ -33,7 +33,7 @@ TYPES_STRUCTURE = {
 STATUTS = {"nouveau": "nouveau", "demenage": "déménagé", "existant": "existant", "detachee": "détachée"}
 COLONNES_ESSENTIELLES = [
     "evenement", "priorite", "que_faire", "id_structure", "groupe_id", "type_structure", "raison_sociale", "enseigne", "adresse", "complement_adresse",
-    "code_postal", "commune", "departement", "siret", "praticiens", "nb_praticiens", "telephone", "email",
+    "code_postal", "commune", "departement", "siret", "praticiens", "nb_praticiens", "telephone",
     "statut", "apparu_le", "derniere_presence_rpps", "source_et_date", "distance_km",
 ]
 FORMATS = ("xlsx", "csv")
@@ -94,6 +94,7 @@ class Periode(_Base):
     def _ordre(self) -> "Periode":
         if self.au < self.du:
             raise ValueError("la date de fin précède la date de début")
+        conservation.controler_periode(self.du, self.au)
         return self
 
 
@@ -102,7 +103,7 @@ class Filtres(_Base):
     taille_min: int | None = Field(None, ge=1, description="nombre minimal de praticiens de la structure")
     statuts: list[Literal["nouveau", "demenage", "existant", "detachee"]] | None = None
     avec_telephone: bool | None = None
-    avec_email: bool | None = None
+    avec_email: bool | None = Field(None, description="v5.3 : aucun e-mail livré ; « avec » ne garde aucune ligne")
     avec_siret: bool | None = None
     exclure_specialites: list[str] | None = Field(None, examples=[["Orthopédie dento-faciale"]])
 
@@ -163,6 +164,7 @@ class SpecV1(_Base):
     @classmethod
     def _colonnes(cls, v):
         if isinstance(v, list):
+            v = [c for c in v if c not in fichier.RETIREES]
             inconnues = [c for c in v if c not in fichier.COLUMNS]
             if inconnues:
                 raise ValueError(f"colonnes inconnues : {', '.join(inconnues)}")
@@ -226,6 +228,7 @@ class SpecV3(SpecV2):
     @classmethod
     def _colonnes(cls, v):
         if isinstance(v, list):
+            v = [c for c in v if c not in fichier.RETIREES]
             if inconnues := [c for c in v if c not in profil_fichier.CONNUES]:
                 raise ValueError(f"colonnes inconnues : {', '.join(inconnues)}")
             if not v:
@@ -297,9 +300,10 @@ def _garder(spec: Spec, idx: dict[str, int]) -> Callable[[list], bool]:
             return False
         if statuts and r[idx["statut"]] not in statuts:
             return False
-        for champ, voulu in (("a_telephone", f.avec_telephone), ("a_email", f.avec_email)):
-            if voulu is not None and (r[idx[champ]] == "oui") != voulu:
-                return False
+        if f.avec_telephone is not None and (r[idx["a_telephone"]] == "oui") != f.avec_telephone:
+            return False
+        if f.avec_email:                                   # v5.3 (R1.5) : aucun e-mail livré
+            return False
         if f.avec_siret is not None and bool(r[idx["siret"]]) != f.avec_siret:
             return False
         ev = code_ev.get(r[idx["evenement"]], "etabli")
@@ -362,15 +366,22 @@ def resume_filtres(spec: Spec) -> str:
 
 
 def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, opposition=None,
-             network: bool = True, siret: bool = True):
-    """Écrit le fichier d'une spécification : (chemin du fichier principal, statistiques)."""
-    from . import DATA_DIR
+             network: bool = True, siret: bool = True, apercu: bool = False):
+    """Écrit le fichier d'une spécification : (chemin du fichier principal, statistiques).
 
+    v5.3 (R1.1) : le fichier livre encore des noms de praticiens et des cabinets individuels ; il est suspendu jusqu'à
+    R4. ``apercu`` : même contenu pour vérification, à part (``data/out/apercu-fichier/``), fichiers préfixés
+    ``APERCU-`` et mention « NE PAS ENVOYER »."""
+    from . import DATA_DIR, conformite
+
+    if not apercu:
+        conformite.suspendre("le fichier client", conformite.SUSPENDU_R4)
     zone = spec.zone_fichier()
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
     slug = {"region": f"region-{getattr(spec.zone, 'code', '')}", "national": "national"}.get(spec.zone.type, zone.slug)
-    out = out_dir or DATA_DIR / "out" / "fichiers" / (commande or slug) / pr.snapshot
-    xlsx = fichier.write(out, f"cabinets-dentaires-{slug}", rows, pr=pr, zone=zone, stats=stats,
+    out = out_dir or DATA_DIR / "out" / "apercu-fichier" / (commande or slug) / pr.snapshot
+    xlsx = fichier.write(out, f"APERCU-cabinets-dentaires-{slug}", rows, pr=pr, zone=zone, stats=stats,
+                         avertissement=conformite.APERCU,
                          periode=(spec.periode.du, spec.periode.au) if spec.periode else None, commande=commande,
                          siret=siret, colonnes=spec.colonnes_livrees(), spec_version=spec.libelle_version,
                          zone_libelle=spec.libelle_zone(), filtres=resume_filtres(spec) or None,

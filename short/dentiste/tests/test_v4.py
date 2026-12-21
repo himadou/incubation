@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 from test_pipeline import COMMUNES, act, write_snapshot
 
-from prospection import categories, completer, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, vente
+from prospection import categories, completer, contenus, correction, fichier, geo, historique, mesure, opposition, perimetre, segment, vente
 from prospection.dedup import group_sites, propagate_contacts
 from prospection.enrich import ameli as ameli_enrich
 from prospection.enrich import email, manuel, phones, siret
@@ -304,13 +304,90 @@ def test_sites_and_propagation(v4env):
     assert rows == [("S1B", "03 80 00 00 01", "propagation")]
 
 
+def test_emails_du_rpps_jamais_lus(v4env):
+    """v5.3 (R1.5) : l'extraction contient un e-mail (S2) ; aucun traitement ne le lit, rien ne le livre."""
+    brut = gzip.open(v4env / "raw" / "rpps" / "2026-12-01" / "personne-activite.txt.gz").read()
+    assert b"contact@cab.fr" in brut                     # présent dans l'extraction
+    pr = perimetre.prepare()
+    assert pr.con.execute("SELECT count(*) FROM structures WHERE email_rpps IS NOT NULL").fetchone()[0] == 0
+    correction.run(pr, network=False, siret=False)
+    correction.resolve(pr)
+    assert pr.con.execute("SELECT count(*) FROM contacts WHERE email IS NOT NULL").fetchone()[0] == 0
+    assert not {"email", "source_email", "email_rpps", "a_email"} & set(fichier.COLUMNS)
+    assert segment.SpecV1.model_validate({"zone": {"type": "departements", "codes": ["21"]},
+                                          "colonnes": ["telephone", "email"]}).colonnes == ["telephone"]
+
+
+def test_mobile_jamais_livre(v4env):
+    """v5.3 (R1.4, D5) : le numéro RPPS de S1 est un mobile ; ni lui ni sa propagation (S1B) ne sont livrés."""
+    import shutil
+
+    shutil.rmtree(v4env / "raw" / "rpps" / "2026-12-01")
+    write_snapshot(v4env / "raw" / "rpps", "2026-12-01",
+                   [r | {"telephone": "06 12 34 56 78"} if r["id_structure"] == "S1" else r for r in NEW])
+    pr = perimetre.prepare()
+    correction.run(pr, network=False, siret=False)
+    correction.resolve(pr)
+    livres = dict(pr.con.execute("SELECT id_structure, telephone FROM contacts").fetchall())
+    retires = {r[0] for r in pr.con.execute("SELECT id_structure FROM contacts WHERE mobile_retire").fetchall()}
+    assert livres["S1"] is None and livres["S1B"] is None and {"S1", "S1B"} <= retires
+    assert livres["S2B"] == "+33380111111" and "S2B" not in retires          # fixe (Ameli) : livré
+    correction.resolve(pr, mobiles=True)                                       # mesures seulement
+    assert dict(pr.con.execute("SELECT id_structure, telephone FROM contacts").fetchall())["S1"] == "+33612345678"
+    pr.con.close()
+    out, _ = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    ws = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")["Cabinets"]
+    hdr = [c.value for c in ws[1]]
+    rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert rows["S1"]["telephone"] is None and "numéro mobile non transmis" in rows["S1"]["telephone_info"]
+    assert "06 12" not in str(rows["S1"]) and "+3361" not in str(rows["S1"])
+
+
+def test_opposition_par_rpps_en_clair_et_par_numero(v4env):
+    """v5.3 (R1.8) : une liste au numéro RPPS en clair (liste d'un client) retire ses structures, comparée par
+    pseudonyme ; un numéro de téléphone opposé est retiré seul, la structure reste (D5)."""
+    (v4env / "opposition.csv").write_text("rpps;telephone\nD;\n;03 80 00 00 01\n", encoding="utf-8")
+    out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    ws = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")["Cabinets"]
+    hdr = [c.value for c in ws[1]]
+    rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
+    assert "S2B" not in rows                                       # praticien D : structure retirée
+    assert rows["S1"]["telephone"] is None and rows["S1"]["telephone_info"] == fichier.TELEPHONE_OPPOSE
+    assert rows["S1"]["telephone_rpps"] is None and rows["S1"]["a_telephone"] == "non"
+    assert rows["S1B"]["telephone"] is None                        # même numéro propagé : retiré aussi
+
+
+def test_diffusion_partielle_sirene_exclue(v4env, monkeypatch):
+    """v5.3 (R1.3) : S1 (SIRET au RPPS) est une unité en diffusion partielle dans Sirene : exclue, comptée ; la
+    structure n'est pas seulement privée de son SIRET."""
+    from prospection import diffusion
+
+    monkeypatch.setattr(diffusion, "DATA_DIR", v4env)
+    cache = v4env / "cache" / "recherche-entreprises"
+    cache.mkdir(parents=True)
+    (cache / "a.json").write_text(json.dumps({"results": [
+        {"siren": "111111111", "statut_diffusion": "P", "matching_etablissements": [{"siret": "11111111100011"}]},
+        {"siren": "222222222", "statut_diffusion": "O", "opposition_diffusion_commerciale": True}]}))
+    assert diffusion.verifier(["11111111100011", "22222222200010", "99999999900019"]) == {
+        "11111111100011": diffusion.MOTIF_PARTIELLE, "22222222200010": diffusion.MOTIF_OPPOSITION}
+    out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    ws = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
+    ids = {r[0] for r in ws["Cabinets"].iter_rows(min_row=2, values_only=True,
+                                                   min_col=fichier.COLUMNS.index("id_structure") + 1,
+                                                   max_col=fichier.COLUMNS.index("id_structure") + 1)}
+    assert "S1" not in ids and "S2B" in ids
+    assert stats["retirees_diffusion"] == 1 and stats["diffusion_non_verifiee"] >= 1
+    garde = {r[0]: r[1] for r in ws["Lisez-moi"].iter_rows(values_only=True)}
+    assert garde["Diffusion Sirene"].startswith("1 structure(s) retirée(s)")
+
+
 def test_fichier_end_to_end(v4env):
     opp_file = v4env / "opposition.csv"
     opp_file.write_text("rpps;id_structure;siret\n;S2;\n", encoding="utf-8")
-    out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out")
-    csv_text = (out / "cabinets-dentaires-dept-21.csv").read_text(encoding="utf-8-sig")
+    out, stats = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    csv_text = (out / "APERCU-cabinets-dentaires-dept-21.csv").read_text(encoding="utf-8-sig")
     assert "Source : RPPS" in csv_text
-    wb = load_workbook(out / "cabinets-dentaires-dept-21.xlsx")
+    wb = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
     assert wb.sheetnames == ["Guide", "Lisez-moi", "Cabinets", "Changements", "Remplissage"]   # D1 (v4.13)
     assert [c.value for c in wb["Changements"][1]] == fichier.COLONNES_CHANGEMENTS
     ws = wb["Cabinets"]
@@ -931,8 +1008,8 @@ def test_fichier_colonnes_evenement_et_changements(v4env, monkeypatch):
     monkeypatch.setattr(historique, "evenements", evenements)
     monkeypatch.setattr(historique, "structures", lambda ids: {
         "S1": {"raison_sociale": "CABINET UN", "adresse": "1 rue a", "code_postal": "21000", "telephone_rpps": None}})
-    out, _ = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out")
-    wb = load_workbook(out / "cabinets-dentaires-dept-21.xlsx")
+    out, _ = fichier.build(fichier.parse_zone("21"), network=False, out_dir=v4env / "out", apercu=True)
+    wb = load_workbook(out / "APERCU-cabinets-dentaires-dept-21.xlsx")
     hdr = [c.value for c in wb["Cabinets"][1]]
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in wb["Cabinets"].iter_rows(min_row=2, values_only=True)}
     s = rows["S2B"]
