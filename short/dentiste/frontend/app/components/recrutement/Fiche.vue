@@ -190,6 +190,17 @@ const lienAnnuaire = computed(() => `https://annuaire-entreprises.data.gouv.fr/e
       <p v-else class="text-muted">Aucun historique RPPS publié.</p>
     </section>
 
+    <section v-if="fiche.annonces_bodacc?.length">
+      <h3 class="font-semibold mb-2">Annonces BODACC</h3>
+      <ul class="space-y-1">
+        <li v-for="a in fiche.annonces_bodacc.slice(0, 20)" :key="a.id">
+          Annonce BODACC publiée le {{ dateFr(a.date) }}<span v-if="a.famille" class="text-muted"> · {{ a.famille }}</span>
+          <ULink v-if="a.lien" :href="a.lien" target="_blank" class="text-primary text-xs ml-1">voir l'annonce</ULink>
+        </li>
+      </ul>
+      <p class="text-xs text-dimmed mt-1">Source : BODACC (DILA), annonces des 24 derniers mois, jamais le texte de l'annonce.</p>
+    </section>
+
     <section v-if="fiche.changements.length">
       <h3 class="font-semibold mb-2">Changements entre imports</h3>
       <ul class="space-y-1">

@@ -76,17 +76,18 @@ def extrait(params: dict, progres: Progres) -> dict:
     return {"dossier": _relatif(out), "fichiers": _fichiers(out), "apercu": apercu}
 
 
-FACULTATIVES = {"contexte", "sirene-flux"}     # sans clé de l'API Sirene, le flux quotidien est seulement noté absent
+FACULTATIVES = {"contexte", "sirene-flux", "bodacc-labos"}     # sans clé de l'API Sirene, le flux quotidien est seulement noté absent
 
 
 def archive(params: dict, progres: Progres) -> dict:
     """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS (deux publications) et Ameli, comme ``deploy/worker.sh``,
-    puis les sources de contexte du rapport de zone (R5) et le flux quotidien Sirene (R6.1) : leur échec est noté sans faire échouer la tâche, pour que
+    puis les sources de contexte du rapport de zone (R5), le flux quotidien Sirene (R6.1) et les annonces BODACC des labos
+    (R6.4) : leur échec est noté sans faire échouer la tâche, pour que
     l'historique se construise quand même."""
     codes, erreurs = {}, {}
     for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []), ("finess", []),
                           ("finess-structures", []), ("ameli", []), ("contexte", []),
-                          ("sirene-flux", [])):
+                          ("sirene-flux", []), ("bodacc-labos", [])):
         progres(f"Archivage {source}")
         r = subprocess.run([sys.executable, "-c", "import sys; from prospection.cli import main; sys.exit(main())",
                             "archive", "--source", source, *extra], capture_output=True, text=True)

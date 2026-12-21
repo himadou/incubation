@@ -571,6 +571,19 @@ connus du RPPS, 72 fermés ; 1 déménagement confirmé par un lien (les autres 
 Cagnes-sur-Mer 40 km, 3 signaux dont 2 Sirene ; Paris 10 km, 12 dont 6 Sirene. Les dénominations de sociétés
 unipersonnelles nomment souvent leur praticien, comme pour le RPPS : même question pour l'avocat (RJ).
 
+**R6.4 fait le 22/12/2026** (`bodacc.archive_labos`, `bodacc.annonces_labos`, `labos.annonces_bodacc`,
+`prospection archive --source bodacc-labos`, aussi dans `--source all` et, en facultatif, dans la tâche d'archivage
+du worker). Les annonces d'un labo ne citent pas toujours « dentaire » : elles sont demandées par SIREN (lots de 100)
+pour les labos présents en société de la table `labo` (ni entrepreneur individuel, ni opposition commerciale), hors
+dépôts des comptes. Une annonce peut nommer un gérant ou un ancien propriétaire : seuls jour, numéro, famille et type
+d'annonce, département, greffe, SIREN, code postal, ville et lien sont archivés, jamais le texte (`CHAMPS_LABOS`).
+Rattrapage de 24 mois pour chaque SIREN vu pour la première fois (`rattrapage-<jour>/`), puis un dossier par jour de
+parution, archivé quatre jours plus tard et jamais réécrit. Mesure du 22/12/2026 : 3 548 labos en société ; 778
+annonces sur 24 mois touchant 565 labos (396 modifications, 261 procédures collectives, 72 ventes et cessions, 19
+créations, 19 immatriculations, 11 radiations), 32 à 50 par mois ; 354 d'entre elles manquaient à l'archive par mots
+clés. Fiche d'un labo sur la page Recrutement : « Annonce BODACC publiée le … », famille telle que le BODACC la nomme
+et lien vers l'annonce (D7). Les alertes concurrents de la zone viennent avec R7.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

@@ -9,6 +9,7 @@ hors dépôts des comptes. Ne jamais rediffuser les avis bruts ; supprimer les a
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 
 from .. import RAW_DIR
 from ..archive import ArchivedFile, archive_url
@@ -130,3 +131,142 @@ def load_notices(con, table: str = "bodacc") -> str:
         WHERE typeavis IS DISTINCT FROM 'annulation'
     """)
     return table
+
+
+# --- R6.4 : annonces des labos, par SIREN (dossier v5.3) -------------------------------------------------------------
+#
+# Les annonces d'un labo ne citent pas toujours « dentaire » : on les demande par SIREN (champ ``registre``), par lots,
+# pour les labos en société de la table ``labo`` (jamais les entrepreneurs individuels, personnes physiques). Une
+# annonce peut nommer un gérant ou un ancien propriétaire : seuls les champs de ``CHAMPS_LABOS`` sont demandés, jamais
+# ``commercant``, ``listepersonnes``, ``acte``, ``jugement``… Organisation de ``data/raw/bodacc-labos/`` :
+# - ``rattrapage-<J>/`` : SIREN vus pour la première fois le jour J, ``MOIS_RATTRAPAGE`` mois en arrière jusqu'au
+#   dernier jour stable (``sirens.json`` : liste et borne) ;
+# - ``<J>/`` : annonces parues le jour J pour tous les SIREN connus, archivé une fois le jour stable
+#   (``REFRESH_DAYS`` jours plus tard), jamais réécrit, vide compris.
+
+LABOS_DIR = RAW_DIR / "bodacc-labos"
+CHAMPS_LABOS = ("id", "dateparution", "numeroannonce", "typeavis", "typeavis_lib", "familleavis", "familleavis_lib",
+                "numerodepartement", "tribunal", "registre", "cp", "ville", "parutionavisprecedent", "url_complete")
+LOT_SIRENS = 100
+MOIS_RATTRAPAGE = 24
+PAUSE_LABOS_S = 0.5
+
+
+def _where_sirens(sirens: list[str], debut: date, fin: date) -> str:
+    liste = ", ".join(f'"{s}"' for s in sirens)
+    excluded = " AND ".join(f'familleavis != "{f}"' for f in EXCLUDED_FAMILIES)
+    return (f"registre in ({liste}) AND dateparution >= date'{debut.isoformat()}' "
+            f"AND dateparution <= date'{fin.isoformat()}' AND {excluded}")
+
+
+def _minimiser(a: dict) -> dict:
+    return {k: a.get(k) for k in CHAMPS_LABOS}
+
+
+def _annonces_sirens(sirens: list[str], debut: date, fin: date, *, http=None, pause: float = PAUSE_LABOS_S) -> list[dict]:
+    import json
+    import time
+
+    import httpx
+
+    from ..archive import USER_AGENT
+
+    client = http or httpx.Client(timeout=120, headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+    out: dict[str, dict] = {}
+    try:
+        for i in range(0, len(sirens), LOT_SIRENS):
+            r = client.get(EXPORT_URL, params={"where": _where_sirens(sirens[i:i + LOT_SIRENS], debut, fin),
+                                               "select": ", ".join(CHAMPS_LABOS)})
+            r.raise_for_status()
+            for ligne in r.text.splitlines():
+                if ligne.strip():
+                    a = _minimiser(json.loads(ligne))
+                    out[a["id"]] = a
+            if pause:
+                time.sleep(pause)
+    finally:
+        if http is None:
+            client.close()
+    return sorted(out.values(), key=lambda a: (a["dateparution"] or "", a["id"]))
+
+
+def _jsonl(rows: list[dict]):
+    import json
+
+    yield "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode()
+
+
+def _rattrapages(root: Path) -> list[dict]:
+    import json
+
+    return [json.loads((p / "sirens.json").read_text()) | {"dossier": p.name}
+            for p in sorted(root.glob("rattrapage-*")) if (p / "sirens.json").exists() and (p / "annonces.jsonl.gz").exists()]
+
+
+def _jours(root: Path) -> list[date]:
+    return sorted(date.fromisoformat(p.name) for p in root.glob("????-??-??") if (p / "annonces.jsonl.gz").exists())
+
+
+def archive_labos(sirens, *, today: date | None = None, http=None, pause: float = PAUSE_LABOS_S,
+                  mois: int = MOIS_RATTRAPAGE) -> list[ArchivedFile]:
+    """Archive les annonces des ``sirens`` (labos en société) : rattrapage des SIREN nouveaux, puis chaque jour
+    stable pas encore archivé. Idempotent."""
+    import json
+
+    from ..archive import archive_stream
+
+    today = today or date.today()
+    fin = today - timedelta(days=REFRESH_DAYS + 1)
+    root = LABOS_DIR
+    sirens = sorted({s for s in sirens if s})
+    done: list[ArchivedFile] = []
+    rattr = _rattrapages(root)
+    connus = {s for r in rattr for s in r["sirens"]}
+    nouveaux = [s for s in sirens if s not in connus]
+    if nouveaux:
+        debut = today - timedelta(days=round(mois * 30.44))
+        folder = root / f"rattrapage-{today.isoformat()}"
+        rows = _annonces_sirens(nouveaux, debut, fin, http=http, pause=pause)
+        done.append(archive_stream(folder, "annonces.jsonl", _jsonl(rows), source_url=EXPORT_URL,
+                                   upstream_id="annonces-commerciales:sirens", upstream_modified=fin.isoformat(),
+                                   subset=f"annonces de {len(nouveaux)} labos en société (SIREN), du {debut} au {fin},"
+                                          f" champs {', '.join(CHAMPS_LABOS)}"))
+        (folder / "sirens.json").write_text(json.dumps({"du": debut.isoformat(), "jusqu_au": fin.isoformat(),
+                                                        "sirens": nouveaux}))
+        rattr = _rattrapages(root)
+    if not rattr:
+        return done
+    tous = sorted({s for r in rattr for s in r["sirens"]})
+    jours = _jours(root)
+    depart = max([min(date.fromisoformat(r["jusqu_au"]) for r in rattr), *jours]) + timedelta(days=1)
+    if depart > fin:
+        return done
+    rows = _annonces_sirens(tous, depart, fin, http=http, pause=pause)
+    par_jour: dict[str, list[dict]] = {}
+    for a in rows:
+        par_jour.setdefault(a["dateparution"], []).append(a)
+    j = depart
+    while j <= fin:
+        done.append(archive_stream(root / j.isoformat(), "annonces.jsonl", _jsonl(par_jour.get(j.isoformat(), [])),
+                                   source_url=EXPORT_URL, upstream_id="annonces-commerciales:sirens",
+                                   upstream_modified=j.isoformat(),
+                                   subset=f"annonces parues ce jour de {len(tous)} labos en société (SIREN)"))
+        j += timedelta(days=1)
+    return done
+
+
+def annonces_labos(root: Path | None = None) -> list[dict]:
+    """Annonces archivées des labos (R6.4), dédoublonnées par id, hors annulations ; ``sirens`` : SIREN sans espace."""
+    import gzip
+    import json
+
+    base = root or LABOS_DIR
+    out: dict[str, dict] = {}
+    for f in sorted(base.glob("*/annonces.jsonl.gz")):
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            for ligne in fh:
+                if ligne.strip():
+                    a = json.loads(ligne)
+                    a["sirens"] = sorted({r.replace(" ", "") for r in a.get("registre") or []})
+                    out[a["id"]] = a
+    return [a for a in out.values() if a.get("typeavis") != "annulation"]

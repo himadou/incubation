@@ -796,6 +796,22 @@ fois terminé, jamais réécrit ; l’état civil des entrepreneurs
 individuels (nom, prénoms, sexe) n’est jamais gardé</td>
 </tr>
 <tr class="even">
+<td>Annonces BODACC des labos (v5.3, R6.4)</td>
+<td><code>uv run prospection archive --source bodacc-labos</code>
+(compris aussi dans <code>--source all</code> ; facultatif dans la tâche
+d’archivage du worker)</td>
+<td><code>data/raw/bodacc-labos/</code> : annonces BODACC (hors dépôts
+des comptes) des labos de la page Recrutement en société (jamais les
+entrepreneurs individuels ni les oppositions commerciales), demandées
+par SIREN ; 24 mois pour chaque nouveau SIREN
+(<code>rattrapage-&lt;jour&gt;/</code>), puis un dossier par jour de
+parution une fois stable, jamais réécrit ; seuls la date, le numéro, la
+famille et le type, le département, le greffe, le SIREN, le code postal,
+la ville et le lien sont gardés, jamais le texte de l’annonce (il peut
+nommer des personnes). Affichées sur la fiche du labo : « Annonce BODACC
+publiée le … » avec un lien</td>
+</tr>
+<tr class="odd">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -807,7 +823,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -816,7 +832,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -825,7 +841,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

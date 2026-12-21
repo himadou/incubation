@@ -1292,6 +1292,7 @@ def fiche(con: sqlite3.Connection, siren: str, *, r: Recherche | None = None, pl
         "etablissements_complets": bool(labo["etablissements_complets"]),
         "fetched_at": labo["fetched_at"],
         "etablissements": etabs, "signaux_saisis": signaux, "historique": historique, "changements": changements,
+        "annonces_bodacc": annonces_bodacc(siren),
         "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
         "zone_active": {**_info_zone(zone, r), **(zone.detail(labo["_zone"]) if zone else {"par_type": [], "communes": []})},
         "source": {"libelle": SOURCE_LIBELLE, "date": labo["fetched_at"][:10]},
@@ -1453,6 +1454,29 @@ def signaux(con: sqlite3.Connection, siren: str) -> list[dict]:
     _labo_recrutable(con, siren)
     return store.rows(con.execute("SELECT id, type, valeur, url_source, date, note, cree_le FROM labo_signal "
                                   "WHERE siren = ? ORDER BY date DESC, id DESC", (siren,)))
+
+
+BODACC_LIBELLE = "BODACC (DILA), annonces commerciales"
+
+
+def annonces_bodacc(siren: str, annonces: list[dict] | None = None) -> list[dict]:
+    """Annonces BODACC archivées d'un labo (R6.4), plus récentes d'abord : jour, famille telle que le BODACC la nomme
+    et lien vers l'annonce, jamais le texte (D7 : aucun qualificatif de notre part)."""
+    from .ingest import bodacc
+
+    liste = bodacc.annonces_labos() if annonces is None else annonces
+    out = [{"id": a["id"], "date": a["dateparution"], "famille": a.get("familleavis_lib") or a.get("familleavis"),
+            "type": a.get("typeavis_lib"), "lien": a.get("url_complete")}
+           for a in liste if siren in a.get("sirens", ())]
+    return sorted(out, key=lambda a: (a["date"] or "", a["id"]), reverse=True)
+
+
+def sirens_societes(con: sqlite3.Connection) -> list[str]:
+    """SIREN des labos présents en société (ni entrepreneur individuel, ni opposition commerciale) : ceux dont les
+    annonces BODACC sont archivées (R6.4)."""
+    return [r[0] for r in con.execute(
+        "SELECT siren FROM labo WHERE present = 1 AND NOT est_entrepreneur_individuel "
+        "AND NOT opposition_diffusion_commerciale ORDER BY siren")]
 
 
 def ajouter_signal(con: sqlite3.Connection, siren: str, *, type: str, source: str, date_: date | None = None,

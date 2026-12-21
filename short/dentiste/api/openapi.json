@@ -4667,6 +4667,64 @@
   },
   "components": {
     "schemas": {
+      "AnnonceBodaccLabo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "famille": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Famille"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "lien": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lien"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "AnnonceBodaccLabo",
+        "description": "Annonce BODACC d'un labo (R6.4) : jour, famille et type comme le BODACC les nomme, lien vers l'annonce."
+      },
       "Apercu": {
         "properties": {
           "extraction": {
@@ -7278,6 +7336,14 @@
             },
             "type": "array",
             "title": "Changements"
+          },
+          "annonces_bodacc": {
+            "items": {
+              "$ref": "#/components/schemas/AnnonceBodaccLabo"
+            },
+            "type": "array",
+            "title": "Annonces Bodacc",
+            "default": []
           },
           "reference": {
             "anyOf": [

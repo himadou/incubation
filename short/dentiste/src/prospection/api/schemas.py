@@ -921,6 +921,15 @@ class ChangementLabo(BaseModel):
     apres: str | None = None
 
 
+class AnnonceBodaccLabo(BaseModel):
+    """Annonce BODACC d'un labo (R6.4) : jour, famille et type comme le BODACC les nomme, lien vers l'annonce."""
+    id: str
+    date: str | None = None
+    famille: str | None = None
+    type: str | None = None
+    lien: str | None = None
+
+
 class FicheLabo(LaboResume):
     sigle: str | None = None
     naf: str | None = None
@@ -945,6 +954,7 @@ class FicheLabo(LaboResume):
     signaux_saisis: list[SignalLabo]
     historique: list[HistoriqueLabo]
     changements: list[ChangementLabo]
+    annonces_bodacc: list[AnnonceBodaccLabo] = []
     reference: PointReference | None = None
     zone_active: ZoneActiveLabo
     source: SourceLabos

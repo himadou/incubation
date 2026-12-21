@@ -764,6 +764,20 @@ rewritten; sole traders’ civil status (name, first names, sex) is never
 stored</td>
 </tr>
 <tr class="even">
+<td>BODACC notices of labs (v5.3, R6.4)</td>
+<td><code>uv run prospection archive --source bodacc-labos</code> (also
+part of <code>--source all</code>; optional in the worker’s archive
+task)</td>
+<td><code>data/raw/bodacc-labos/</code>: BODACC notices (except account
+filings) of the labs of the Recrutement page that are companies (never
+sole traders nor commercial opposition), asked by SIREN; 24 months for
+each new SIREN (<code>rattrapage-&lt;day&gt;/</code>), then one folder
+per publication day once stable, never rewritten; only date, number,
+family and type, département, registry, SIREN, postal code, town and
+link are kept, never the notice text (it can name people). Shown on the
+lab’s fiche as « Annonce BODACC publiée le … » with a link</td>
+</tr>
+<tr class="odd">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -775,7 +789,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -784,7 +798,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -793,7 +807,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

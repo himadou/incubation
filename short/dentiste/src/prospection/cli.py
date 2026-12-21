@@ -33,6 +33,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
         "sirene-stock": lambda: sirene_stock.archive(force=args.force),
         "contexte": lambda: contexte.archive(force=args.force),
         "sirene-flux": lambda: sirene_flux.archive(force=args.force),
+        "bodacc-labos": lambda: bodacc.archive_labos(_sirens_labos()),
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
         + bodacc.archive_months(args.bodacc_months, force=args.force),
     }
@@ -51,6 +52,16 @@ def cmd_archive(args: argparse.Namespace) -> int:
         for r in records:
             log.info("%s : %s archivé (%.1f Mo, amont %s)", source, r.name, r.bytes / 1e6, r.upstream_modified)
     return 1 if failed else 0
+
+
+def _sirens_labos() -> list[str]:
+    from . import labos, store
+
+    con = store.connect()
+    try:
+        return labos.sirens_societes(con)
+    finally:
+        con.close()
 
 
 def cmd_phase1(args: argparse.Namespace) -> int:
@@ -551,7 +562,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("archive", help="Archiver les extractions RPPS, FINESS, BODACC, Ameli et "
                        "les sources de contexte du rapport de zone (zonage ARS, CNAM, DREES)")
     p.add_argument("--source", choices=["all", "rpps", "finess", "finess-structures", "bodacc", "ameli", "sirene-stock",
-                                        "contexte", "sirene-flux"],
+                                        "contexte", "sirene-flux", "bodacc-labos"],
                    default="all")
     p.add_argument("--bodacc-days", type=int, default=7, help="jours de parution BODACC à couvrir")
     p.add_argument("--bodacc-months", type=int, default=24, help="mois d'historique BODACC à couvrir")

@@ -971,6 +971,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnnonceBodaccLabo
+         * @description Annonce BODACC d'un labo (R6.4) : jour, famille et type comme le BODACC les nomme, lien vers l'annonce.
+         */
+        AnnonceBodaccLabo: {
+            /** Id */
+            id: string;
+            /** Date */
+            date?: string | null;
+            /** Famille */
+            famille?: string | null;
+            /** Type */
+            type?: string | null;
+            /** Lien */
+            lien?: string | null;
+        };
         /** Apercu */
         Apercu: {
             /** Extraction */
@@ -1935,6 +1951,11 @@ export interface components {
             historique: components["schemas"]["HistoriqueLabo"][];
             /** Changements */
             changements: components["schemas"]["ChangementLabo"][];
+            /**
+             * Annonces Bodacc
+             * @default []
+             */
+            annonces_bodacc: components["schemas"]["AnnonceBodaccLabo"][];
             reference?: components["schemas"]["PointReference"] | null;
             zone_active: components["schemas"]["ZoneActiveLabo"];
             source: components["schemas"]["SourceLabos"];

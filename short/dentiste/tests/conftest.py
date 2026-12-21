@@ -63,6 +63,8 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     from prospection.ingest import sirene_flux
     monkeypatch.setattr(sirene_flux, "RAW_DIR", vide / "raw")        # flux Sirene réel (R6.1)
     monkeypatch.setattr(sirene_flux, "CLE", vide / "sans-cle")       # jamais la vraie clé de l'API Sirene
+    from prospection.ingest import bodacc
+    monkeypatch.setattr(bodacc, "LABOS_DIR", vide / "raw" / "bodacc-labos")   # annonces BODACC réelles des labos (R6.4)
     monkeypatch.delenv("PROSPECTION_CLE_API_SIRENE", raising=False)
 
 
