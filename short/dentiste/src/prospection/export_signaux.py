@@ -65,7 +65,10 @@ COLONNES = (
     # Complet seulement
     Colonne("evenement", "Événement détaillé", "L'événement avec la dénomination, l'adresse et la date du registre.",
             terrain=False, largeur=60),
-    Colonne("jour", "Vu au registre le", "Date de la publication du registre où le changement est apparu.", terrain=False),
+    Colonne("jour", "Vu au registre le", "Date de la publication du registre où le changement est apparu (Sirene : "
+                                         "date de création de l'établissement).", terrain=False),
+    Colonne("source", "Source du signal", "Registre RPPS, ou Sirene (Insee) pour une société créée avant d'apparaître "
+                                          "au registre.", terrain=False, largeur=16),
     Colonne("enseigne", "Enseigne", "Enseigne au registre, si elle diffère de la dénomination.", terrain=False),
     Colonne("complement_adresse", "Complément d'adresse", "Bâtiment, étage…", terrain=False),
     Colonne("code_postal", "Code postal", "Code postal de l'adresse.", terrain=False, largeur=9),
@@ -160,7 +163,11 @@ def guide() -> list[tuple[str, str]]:
         (signaux.NOUVEAU_SITE, "La structure ouvre un autre lieu d'exercice."),
         ("La structure compte désormais N praticiens", "Un praticien de plus est inscrit dans la structure ; N en ordre "
                                                        "de grandeur."),
-        (signaux.CENTRE_OUVERT, "Un centre de santé dentaire apparaît au registre."),
+        (signaux.CENTRE_OUVERT, "Un centre de santé dentaire apparaît au registre, ou un établissement dentaire d'une "
+                                "association, d'une mutuelle ou d'un organisme public est créé (Sirene)."),
+        (signaux.SOCIETE_CREEE, "Une société d'exercice dentaire est créée (base Sirene de l'Insee), avant qu'elle "
+                                "n'apparaisse au registre des professionnels de santé : pas encore de numéro, "
+                                "« à confirmer »."),
         *((f, f"{JUSTESSE[f]}.") for f in signaux.FIABILITES),
         ("Indices par commune", "Les installations, reprises et nouveaux lieux des cabinets individuels et des cabinets "
                                 "de groupe sans société retrouvée ne sont pas livrés un par un : ils sont comptés par "

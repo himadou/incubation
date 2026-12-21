@@ -553,6 +553,24 @@ SIREN (déménagements d'un établissement), 200 transferts de siège. Rapproche
 mouvement (l'Insee précède souvent le registre). Confirmation indépendante d'un déménagement : branchée dans la
 fiabilité avec R6.3. Le flux quotidien des liens existe dans l'API Sirene ; le fichier mensuel suffit pour l'instant.
 
+**R6.3 fait le 22/12/2026** (`signaux.depuis_sirene`, `signaux_sirene`, `lien_confirme`). Un établissement du flux
+Sirene créé dans la période par une personne morale, actif, diffusible, hors opposition (SIRET ou SIREN) et inconnu
+du RPPS (aucun signal ni structure courante de même SIRET) devient un signal : « Société d'exercice dentaire créée »
+(nouvelle unité légale, établissement siège créé à 31 jours près), « Nouveau site de la structure » (établissement
+d'une société existante) ou « Centre de santé dentaire ouvert » (association, mutuelle, organisme public :
+catégories 7, 8, 9). Fiabilité « à confirmer » tant que le RPPS ne l'a pas montré (**hypothèse** prudente, à mesurer
+quand ces structures apparaîtront au registre) ; pas de téléphone ; colonne « Source du signal » dans le profil
+Complet ; les entrepreneurs individuels ne donnent rien de plus (le RPPS les compte déjà dans les indices). Les
+signaux Sirene entrent dans l'export des signaux, le rapport mensuel (évolution, volume attendu) et l'API ; pas dans
+la feuille « Changements » du fichier de zone, qui suit les structures du RPPS. Un déménagement dont le SIRET succède
+à un lien de succession daté de 365 jours avant à 31 jours après passe à « confirmé par Sirene » (jamais une ligne
+« à vérifier »). Mesure du 22/12/2026 (historique RPPS depuis le 19/11/2026, flux Sirene depuis le 20/11/2026),
+France : **95 signaux au lieu de 29**, dont 66 du flux Sirene (47 sociétés créées, 15 nouveaux sites, 4 centres) ;
+écartés du flux : 1 331 entrepreneurs individuels, 99 diffusions partielles ou oppositions commerciales, 73 déjà
+connus du RPPS, 72 fermés ; 1 déménagement confirmé par un lien (les autres l'étaient déjà par l'avis Sirene). Zones :
+Cagnes-sur-Mer 40 km, 3 signaux dont 2 Sirene ; Paris 10 km, 12 dont 6 Sirene. Les dénominations de sociétés
+unipersonnelles nomment souvent leur praticien, comme pour le RPPS : même question pour l'avocat (RJ).
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

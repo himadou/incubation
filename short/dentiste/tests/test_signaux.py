@@ -177,3 +177,81 @@ def test_profil_enregistre_perd_ses_colonnes_interdites(tmp_path):
     relu = profils.trouver(con, "Ancien", export="fichier")
     assert [c.code for c in relu.cabinets] == ["id_structure", "telephone"]
     assert "praticien_concerne" in relu.avertissements[0]
+
+
+# --- R6.3 : flux Sirene et liens de succession ----------------------------------------------------------------------
+
+def S(siret, cree="2026-12-05", cj="5485", siege=True, ul_cree=None, etat="A", diff="O", cp="14700", code="14258"):
+    return {"siret": siret, "dateCreationEtablissement": cree, "etablissementSiege": siege,
+            "statutDiffusionEtablissement": diff,
+            "adresseEtablissement": {"numeroVoieEtablissement": "3", "typeVoieEtablissement": "RUE",
+                                     "libelleVoieEtablissement": "DE LA GARE", "codePostalEtablissement": cp,
+                                     "libelleCommuneEtablissement": "FALAISE", "codeCommuneEtablissement": code},
+            "periodesEtablissement": [{"dateFin": None, "etatAdministratifEtablissement": etat}],
+            "uniteLegale": {"categorieJuridiqueUniteLegale": cj, "denominationUniteLegale": f"SOCIETE {siret[:3]}",
+                            "dateCreationUniteLegale": ul_cree or cree, "statutDiffusionUniteLegale": "O"}}
+
+
+def test_signaux_du_flux_sirene():
+    etabs = [S("11111111100011"),                                    # nouvelle société
+             S("22222222200022", siege=False, ul_cree="2015-01-01"),   # nouvel établissement d'une société existante
+             S("33333333300033", cj="9220"),                           # association : centre de santé
+             S("44444444400044", cj="1000"),                           # entrepreneur individuel : rien
+             S("55555555500055", etat="F"), S("66666666600066", diff="P"),
+             S("77777777700077"), S("88888888800088"),                 # opposition, déjà connu du RPPS
+             S("99999999900099", cree="2027-01-04"),                   # création annoncée à venir
+             S("12121212100012", cree="2026-01-10")]                   # hors période
+    out, ec = signaux.depuis_sirene(etabs, le=LE, du=date(2026, 12, 1), au=LE, deja={"88888888800088"},
+                                    opposes={"777777777"})
+    par = {s["siret"]: s for s in out}
+    assert par["11111111100011"]["signal"] == signaux.SOCIETE_CREEE
+    assert par["22222222200022"]["signal"] == signaux.NOUVEAU_SITE
+    assert par["33333333300033"]["signal"] == signaux.CENTRE_OUVERT
+    assert set(par) == {"11111111100011", "22222222200022", "33333333300033"}
+    s = par["11111111100011"]
+    assert s["fiabilite"] == signaux.A_CONFIRMER and s["telephone"] is None and s["source"] == signaux.SOURCE_SIRENE
+    assert s["adresse"] == "3 RUE DE LA GARE" and s["departement"] == "14" and s["id_structure"] == ""
+    assert s["evenement"].endswith("(Sirene, établissement créé le 05/12/2026)")
+    assert s["a_contacter_avant"] == "2027-01-04"            # nouvelle structure : 30 jours
+    assert ec["Sirene : entrepreneur individuel (compté par le RPPS)"] == 1 and ec["opposition"] == 1
+    assert ec["Sirene : déjà connu du registre RPPS"] == 1 and ec["Sirene : établissement fermé"] == 1
+    assert ec["diffusion Sirene partielle ou opposition commerciale"] == 1
+    assert conformite.problemes([v for x in out for v in x.values() if isinstance(v, str)]) == []
+
+
+def test_lien_de_succession_confirme_un_demenagement():
+    assert signaux.lien_confirme(["2026-06-01"], "2026-12-01")
+    assert signaux.lien_confirme(["2026-12-20"], "2026-12-01")              # l'Insee peut suivre de peu
+    assert not signaux.lien_confirme(["2025-06-01"], "2026-12-01")          # trop ancien
+    assert not signaux.lien_confirme(["2027-02-01"], "2026-12-01")
+    rows = [M(1, "demenage", fiabilite="probable", siret="11122233300011"),
+            M(2, "demenage", fiabilite="a_verifier", siret="11122233300022"),
+            M(3, "demenage", fiabilite="probable", siret="11122233300033")]
+    liens = {"11122233300011": ["2026-09-01"], "11122233300022": ["2026-09-01"]}
+    r = signaux.construire(rows, natures={}, structures={}, le=LE, liens=liens)
+    par = {s["siret"]: s["fiabilite"] for s in r.signaux}
+    assert par == {"11122233300011": signaux.CONFIRME_SIRENE, "11122233300033": signaux.A_CONFIRMER}  # « à vérifier » : jamais
+
+
+def test_signaux_sirene_dans_la_zone(monkeypatch):
+    from test_mouvements import REF
+
+    from prospection import mouvements
+
+    monkeypatch.setattr(mouvements.geo, "communes", lambda: REF)
+    monkeypatch.setattr(mouvements.ameli, "snapshots", lambda: [])
+    mouvements._communes_version.cache_clear()
+    out, _ = signaux.depuis_sirene([S("11111111100011"), S("22222222200022", cp="21000", code="21231")], le=LE)
+    monkeypatch.setattr(mouvements, "communes", lambda: _Com(REF))
+    z = signaux.dans_zone(out, zone=mouvements.Zone("61006", 40))
+    assert [s["siret"] for s in z] == ["11111111100011"] and z[0]["distance_km"] is not None
+    assert [s["siret"] for s in signaux.dans_zone(out, departements=["21"])] == ["22222222200022"]
+
+
+class _Com:
+    def __init__(self, ref):
+        self.ref = ref
+
+    def point(self, code, cp):
+        v = self.ref.get(code)
+        return (v["lat"], v["lon"], "commune") if v else None

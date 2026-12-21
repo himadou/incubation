@@ -10,6 +10,14 @@ la détection et la classification ne changent pas.
 - **Indice par commune** : les installations, reprises et nouveaux lieux des structures ``indice`` (cabinets
   individuels, cabinets de groupe sans société retrouvée), comptés par commune et par mois, regroupés à l'EPCI puis au
   département sous le seuil (``agregats.regrouper``, R1.7).
+- **Signal Sirene** (R6.3) : un établissement 86.23Z / 86.23Y du flux quotidien Sirene (``ingest/sirene_flux.py``),
+  créé dans la période par une personne morale, actif, diffusible, hors opposition et inconnu du RPPS (aucun signal ni
+  structure courante de même SIRET) : « Société d'exercice dentaire créée » (nouvelle unité légale), « Nouveau site de
+  la structure » (nouvel établissement d'une société existante) ou « Centre de santé dentaire ouvert » (association,
+  mutuelle, organisme public). Fiabilité « à confirmer » tant que le RPPS ne l'a pas montré (**hypothèse** prudente) ;
+  pas de téléphone. Un entrepreneur individuel ne donne rien de plus : le RPPS le compte déjà dans les indices.
+- **Lien de succession** (R6.3) : un déménagement dont le SIRET succède à un lien Sirene daté de ``LIEN_AVANT_JOURS``
+  avant à ``LIEN_APRES_JOURS`` après passe à « confirmé par Sirene » (jamais une ligne « à vérifier »).
 - **Rien** pour les départs, les changements de coordonnées (veille clients seulement), l'administratif, les arrivées à
   confirmer (D9).
 
@@ -41,6 +49,10 @@ NOUVELLE_ADRESSE = "Structure inscrite à une nouvelle adresse"
 NOUVEAU_SITE = "Nouveau site de la structure"
 AGRANDIE = "La structure compte désormais {n} praticiens"
 CENTRE_OUVERT = "Centre de santé dentaire ouvert"
+SOCIETE_CREEE = "Société d'exercice dentaire créée"           # R6.3 : flux Sirene seulement
+SOURCE_RPPS, SOURCE_SIRENE = "registre RPPS", "Sirene (Insee)"
+# R6.3 : un lien de succession Sirene confirme un déménagement s'il est daté de 365 jours avant à 31 jours après
+LIEN_AVANT_JOURS, LIEN_APRES_JOURS = 365, 31
 
 # sous-type -> libellé du signal ; tout autre sous-type ne donne aucun signal
 LIBELLES = {"nouvelle_adresse": NOUVELLE_STRUCTURE, "adresse_occupee": NOUVELLE_STRUCTURE,
@@ -103,13 +115,16 @@ class Resultat:
 
 
 def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structures: dict[str, dict],
-               diffusion: dict[str, str | None] | None = None, le: date | None = None) -> Resultat:
+               diffusion: dict[str, str | None] | None = None, le: date | None = None,
+               liens: dict[str, list[str]] | None = None) -> Resultat:
     """Signaux et indices à partir des lignes de ``mouvements.lister`` (version client).
 
     ``natures`` : {id_structure : livrable / indice} (``rattachement``) ; ``structures`` : {id_structure :
     {nb_praticiens, siret, finess, first_seen, code_secteur}} de l'historique courant ; ``diffusion`` : {siret : motif}
-    (``diffusion.verifier``) ; ``le`` : jour de lecture (durée de conservation)."""
+    (``diffusion.verifier``) ; ``le`` : jour de lecture (durée de conservation) ; ``liens`` : {siret successeur :
+    dates des liens de succession Sirene} (``liens_successeurs``)."""
     le = le or date.today()
+    liens = liens or {}
     diffusion = diffusion or {}
     r = Resultat()
     comptes: dict[str, Counter] = defaultdict(Counter)
@@ -164,6 +179,9 @@ def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structure
         tel = m.get("telephone")
         if tel and conformite.est_mobile(tel):
             tel = None
+        if st == "demenage" and siret and fiab != CONFIRME_SIRENE and lien_confirme(liens.get(siret, ()), m["jour"]):
+            fiab = CONFIRME_SIRENE
+            r.ecartes["déménagement confirmé par un lien de succession Sirene (information)"] += 1
         r.signaux.append({
             "id_signal": hashlib.md5(cle.encode()).hexdigest()[:16], "jour": str(m["jour"])[:10], "signal": libelle,
             "evenement": libelle_neutre(libelle, m), "type_structure": m.get("type_structure"),
@@ -178,7 +196,7 @@ def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structure
             "valable_jusqu_au": conservation.valable_jusqu_au(m["jour"], st),
             "que_faire": QUE_FAIRE[libelle if libelle in QUE_FAIRE else AGRANDIE],
             "siret": siret, "finess": info.get("finess"), "premiere_apparition": info.get("first_seen"),
-            "sous_type": st, "id_structure": m["id_structure"],
+            "sous_type": st, "id_structure": m["id_structure"], "source": SOURCE_RPPS,
         })
     for mois, c in sorted(comptes.items(), reverse=True):
         r.indices[mois] = agregats.regrouper(c)
@@ -192,7 +210,156 @@ QUE_FAIRE = {
     NOUVEAU_SITE: "Appeler le cabinet : un nouveau site demande souvent un labo de proximité.",
     AGRANDIE: "Appeler le cabinet : une équipe qui s'agrandit augmente son volume de prothèses.",
     CENTRE_OUVERT: "Appeler le standard du centre et demander le responsable des achats prothèse.",
+    SOCIETE_CREEE: "Passer à l'adresse ou chercher le numéro du cabinet : une société qui s'installe choisit ses "
+                   "fournisseurs.",
 }
+
+
+# --- R6.3 : flux Sirene et liens de succession ------------------------------------------------------------------
+
+def lien_confirme(dates: Iterable[str], jour) -> bool:
+    """Un lien de succession daté de ``LIEN_AVANT_JOURS`` avant à ``LIEN_APRES_JOURS`` après ``jour`` ?"""
+    j = jour if isinstance(jour, date) else date.fromisoformat(str(jour)[:10])
+    return any(-LIEN_APRES_JOURS <= (j - date.fromisoformat(d[:10])).days <= LIEN_AVANT_JOURS for d in dates if d)
+
+
+def liens_successeurs() -> dict[str, list[str]]:
+    """{siret successeur : dates des liens} du dernier stock Sirene archivé qui en a (R6.2) ; {} sinon."""
+    from .ingest import sirene_stock
+
+    out: dict[str, list[str]] = defaultdict(list)
+    for x in sirene_stock.liens():
+        if x["successeur"] and x["date"]:
+            out[x["successeur"]].append(x["date"])
+    return dict(out)
+
+
+def _periode_courante(e: dict) -> dict:
+    ps = e.get("periodesEtablissement") or [{}]
+    return next((p for p in ps if not p.get("dateFin")), ps[0])
+
+
+def _adresse_sirene(a: dict) -> str | None:
+    rue = " ".join(x for x in (a.get("numeroVoieEtablissement"), a.get("indiceRepetitionEtablissement"),
+                               a.get("typeVoieEtablissement"), a.get("libelleVoieEtablissement")) if x)
+    return rue or None
+
+
+def depuis_sirene(etablissements: Iterable[dict], *, le: date, du: date | None = None, au: date | None = None,
+                  deja: set[str] = frozenset(), opposes: set[str] = frozenset(),
+                  diffusion: dict[str, str | None] | None = None) -> tuple[list[dict], Counter]:
+    """Signaux des établissements du flux Sirene (voir le module). ``deja`` : SIRET déjà connus du RPPS (signaux ou
+    structures courantes) ; ``opposes`` : SIRET et SIREN en opposition ; ``diffusion`` : {siret : motif}."""
+    diffusion = diffusion or {}
+    out, ecartes = [], Counter()
+    for e in etablissements:
+        siret, ul = e.get("siret") or "", e.get("uniteLegale") or {}
+        cj = str(ul.get("categorieJuridiqueUniteLegale") or "")
+        cree = (e.get("dateCreationEtablissement") or "")[:10]
+        p = _periode_courante(e)
+        if not cree or cree > le.isoformat() or (du and cree < du.isoformat()) or (au and cree > au.isoformat()):
+            continue                                            # hors période (ou création annoncée à venir)
+        if cj == "1000":
+            ecartes["Sirene : entrepreneur individuel (compté par le RPPS)"] += 1
+            continue
+        if p.get("etatAdministratifEtablissement") != "A":
+            ecartes["Sirene : établissement fermé"] += 1
+            continue
+        if (e.get("statutDiffusionEtablissement") != "O" or ul.get("statutDiffusionUniteLegale") not in (None, "O")
+                or diffusion.get(siret)):
+            ecartes["diffusion Sirene partielle ou opposition commerciale"] += 1
+            continue
+        if siret in opposes or siret[:9] in opposes:
+            ecartes["opposition"] += 1
+            continue
+        if siret in deja:
+            ecartes["Sirene : déjà connu du registre RPPS"] += 1
+            continue
+        ul_cree = (ul.get("dateCreationUniteLegale") or "")[:10]
+        if cj[:1] in ("7", "8", "9"):
+            libelle, st, type_ = CENTRE_OUVERT, "nouvelle_adresse", "centre de santé"
+        elif e.get("etablissementSiege") and ul_cree and abs(
+                (date.fromisoformat(cree) - date.fromisoformat(ul_cree)).days) <= 31:
+            libelle, st, type_ = SOCIETE_CREEE, "nouvelle_adresse", "société d'exercice"
+        else:
+            libelle, st, type_ = NOUVEAU_SITE, "deuxieme_site", "société d'exercice"
+        if not conservation.encore_valable(cree, st, le):
+            ecartes["durée de conservation dépassée"] += 1
+            continue
+        a = e.get("adresseEtablissement") or {}
+        nom = ul.get("denominationUniteLegale") or ul.get("denominationUsuelle1UniteLegale")
+        enseigne = p.get("enseigne1Etablissement") or p.get("denominationUsuelleEtablissement")
+        cp, commune, code = a.get("codePostalEtablissement"), a.get("libelleCommuneEtablissement"), \
+            a.get("codeCommuneEtablissement")
+        adresse = _adresse_sirene(a)
+        lieu = ", ".join(x for x in (adresse, " ".join(x for x in (cp, commune) if x)) if x)
+        cle = f"sirene:{siret}|{libelle}|{cree}"
+        out.append({
+            "id_signal": hashlib.md5(cle.encode()).hexdigest()[:16], "jour": cree, "signal": libelle,
+            "evenement": f"{libelle} : {', '.join(x for x in (nom or enseigne, lieu) if x)} (Sirene, établissement "
+                         f"créé le {_date_fr(cree)})",
+            "type_structure": type_, "structure": nom or enseigne, "enseigne": enseigne, "adresse": adresse,
+            "complement_adresse": a.get("complementAdresseEtablissement"), "code_postal": cp, "commune": commune,
+            "code_commune": code, "departement": geo.departement(code, cp), "distance_km": None,
+            "telephone": None, "telephone_source": None, "telephone_info": None, "nb_praticiens": None,
+            "fiabilite": A_CONFIRMER, "a_contacter_avant": conservation.a_contacter_avant(cree, st),
+            "valable_jusqu_au": conservation.valable_jusqu_au(cree, st), "que_faire": QUE_FAIRE[libelle],
+            "siret": siret, "finess": None, "premiere_apparition": None, "sous_type": st, "id_structure": "",
+            "source": SOURCE_SIRENE,
+        })
+    return out, ecartes
+
+
+def sirets_opposes(oppositions=()) -> set[str]:
+    """SIRET (et SIREN) de la liste commune et des listes ``oppositions``."""
+    import duckdb
+
+    from . import opposition
+
+    con = duckdb.connect()
+    try:
+        opposition.load(con, oppositions)
+        return {r[0] for r in con.execute("SELECT siret FROM opposition WHERE siret IS NOT NULL").fetchall()}
+    finally:
+        con.close()
+
+
+def dans_zone(signaux_: list[dict], *, zone=None, departements: list[str] | None = None) -> list[dict]:
+    """Signaux Sirene de la zone (centre de commune dans le rayon, avec la distance) ou des départements."""
+    if departements:
+        deps = set(departements)
+        return [x for x in signaux_ if x["departement"] in deps]
+    if zone is None:
+        return list(signaux_)
+    from . import mouvements
+
+    com = mouvements.communes()
+    centre = zone.centre(com)
+    out = []
+    for x in signaux_:
+        pt = com.point(x["code_commune"], x["code_postal"])
+        if pt:
+            d = geo.haversine_km(centre["lat"], centre["lon"], pt[0], pt[1])
+            if d <= zone.rayon_km:
+                out.append({**x, "distance_km": round(d, 1)})
+    return out
+
+
+def signaux_sirene(*, rows: list[dict], infos: dict[str, dict], le: date, du: date | None = None,
+                   au: date | None = None, zone=None, departements: list[str] | None = None, oppositions=(),
+                   deja_signales: Iterable[str] = ()) -> tuple[list[dict], Counter]:
+    """Signaux du flux Sirene archivé pour une zone et une période, hors SIRET déjà connus du RPPS."""
+    from . import diffusion
+    from .ingest import sirene_flux
+
+    etabs = sirene_flux.lire()
+    if not etabs:
+        return [], Counter()
+    deja = ({x for x in deja_signales if x} | {m.get("siret") for m in rows if m.get("siret")}
+            | {i["siret"] for i in infos.values() if i.get("siret")})
+    out, ec = depuis_sirene(etabs, le=le, du=du, au=au, deja=deja, opposes=sirets_opposes(oppositions),
+                            diffusion=diffusion.verifier([e.get("siret") for e in etabs]))
+    return dans_zone(out, zone=zone, departements=departements), ec
 
 
 def infos_structures() -> dict[str, dict]:
@@ -235,4 +402,11 @@ def lister(*, zone=None, du: date | None = None, au: date | None = None, departe
                              oppositions=oppositions)["mouvements"]
     infos = infos_structures()
     sirets = [m.get("siret") or (infos.get(m["id_structure"]) or {}).get("siret") for m in rows]
-    return construire(rows, natures=natures(), structures=infos, diffusion=diffusion.verifier(sirets), le=le)
+    le = le or date.today()
+    r = construire(rows, natures=natures(), structures=infos, diffusion=diffusion.verifier(sirets), le=le,
+                   liens=liens_successeurs())
+    extra, ec = signaux_sirene(rows=rows, infos=infos, le=le, du=du, au=au, zone=zone, departements=departements,
+                               oppositions=oppositions, deja_signales=[x["siret"] for x in r.signaux])
+    r.signaux.extend(extra)
+    r.ecartes.update(ec)
+    return r

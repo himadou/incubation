@@ -34,7 +34,8 @@ JOURS_PAR_MOIS = 30.4375
 ANNEES_TENDANCE = 5
 EVENEMENTS = {signaux.NOUVELLE_STRUCTURE: "Nouvelles structures", signaux.NOUVEAU_TITULAIRE: "Nouveaux titulaires",
               signaux.NOUVELLE_ADRESSE: "Nouvelles adresses", signaux.NOUVEAU_SITE: "Nouveaux sites",
-              "agrandie": "Équipes agrandies", signaux.CENTRE_OUVERT: "Centres de santé ouverts"}
+              "agrandie": "Équipes agrandies", signaux.CENTRE_OUVERT: "Centres de santé ouverts",
+              signaux.SOCIETE_CREEE: "Sociétés d'exercice créées (Sirene)"}
 ORDRE_ZONAGE = tuple(contexte.NIVEAUX_ZONAGE.values())
 
 
@@ -77,21 +78,31 @@ def _evenement(libelle: str) -> str:
     return libelle if libelle in EVENEMENTS else "agrandie"
 
 
-def _par_mois(rows: list[dict], debut: date, fin: date) -> dict[str, signaux.Resultat]:
-    """Signaux et indices de chaque mois de ``debut`` à ``fin``, conservation lue à la fin du mois."""
+def _par_mois(rows: list[dict], debut: date, fin: date, z: portrait.ZonePortrait | None = None,
+              oppositions=()) -> dict[str, signaux.Resultat]:
+    """Signaux (RPPS et flux Sirene, R6.3) et indices de chaque mois de ``debut`` à ``fin``, conservation lue à la
+    fin du mois."""
     from . import diffusion
 
     infos = signaux.infos_structures()
     natures = signaux.natures()
+    liens = signaux.liens_successeurs()
     sirets = [m.get("siret") or (infos.get(m["id_structure"]) or {}).get("siret") for m in rows]
     diff = diffusion.verifier(sirets)
+    arg = {} if z is None else ({"departements": list(z.departements)} if z.departements
+                                else {"zone": mouvements.Zone(z.code_commune, z.rayon_km)})
     out = {}
     m = _premier(debut)
     while m <= fin:
         cle = m.strftime("%Y-%m")
+        le = min(_fin_mois(m), fin)
         du_mois = [r for r in rows if str(r["jour"])[:7] == cle]
-        out[cle] = signaux.construire(du_mois, natures=natures, structures=infos, diffusion=diff,
-                                      le=min(_fin_mois(m), fin))
+        r = signaux.construire(du_mois, natures=natures, structures=infos, diffusion=diff, le=le, liens=liens)
+        extra, ec = signaux.signaux_sirene(rows=rows, infos=infos, le=le, du=m, au=le, oppositions=oppositions,
+                                           deja_signales=[x["siret"] for x in r.signaux], **arg)
+        r.signaux.extend(extra)
+        r.ecartes.update(ec)
+        out[cle] = r
         m = _mois_avant(m, -1)
     return out
 
@@ -226,7 +237,7 @@ def calculer(z: portrait.ZonePortrait, mois: str | None = None, *, telephone: bo
     mois = mois or mois_par_defaut(couvert)
     du, au, complet = bornes(mois, couvert)
     debut = max(_mois_avant(du, MOIS_EVOLUTION - 1), date.fromisoformat(couvert[0]))
-    par_mois = _par_mois(_lignes(z, debut, au, oppositions), debut, au)
+    par_mois = _par_mois(_lignes(z, debut, au, oppositions), debut, au, z, oppositions)
     r = par_mois[mois]
     indices = r.indices.get(mois, [])
     p = portrait.calculer(z, telephone=telephone)
@@ -244,7 +255,7 @@ def calculer(z: portrait.ZonePortrait, mois: str | None = None, *, telephone: bo
     if calibrage and z.code_commune:
         # tout l'historique, pas seulement le mois du rapport : le volume attendu est une moyenne
         debut, fin = date.fromisoformat(couvert[0]), date.fromisoformat(couvert[1])
-        france = _par_mois(_lignes(None, debut, fin, oppositions), debut, fin)
+        france = _par_mois(_lignes(None, debut, fin, oppositions), debut, fin, None, oppositions)
         out["rayon"] = calibrer(z.code_commune, z.rayon_km, france, (fin - debut).days + 1)
     return out
 
