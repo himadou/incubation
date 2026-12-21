@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import PROJECT_ROOT, RAW_DIR
 from .archive import disk_free_gb
-from .ingest import ameli, bodacc, finess, rpps
+from .ingest import ameli, bodacc, finess, rpps, sirene_stock
 
 log = logging.getLogger("prospection")
 MIN_FREE_GB = 5.0
@@ -30,10 +30,12 @@ def cmd_archive(args: argparse.Namespace) -> int:
         "finess": lambda: finess.archive(force=args.force),
         "finess-structures": lambda: finess.archive_structures(force=args.force),
         "ameli": lambda: ameli.archive(force=args.force),
+        "sirene-stock": lambda: sirene_stock.archive(force=args.force),
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
         + bodacc.archive_months(args.bodacc_months, force=args.force),
     }
-    sources = list(jobs) if args.source == "all" else [args.source]
+    # le stock Sirene (≈ 3 Go à télécharger chaque mois) ne part que sur demande explicite
+    sources = [s for s in jobs if s != "sirene-stock"] if args.source == "all" else [args.source]
     failed = False
     for source in sources:
         try:
@@ -261,6 +263,19 @@ def cmd_ban(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rattachement(args: argparse.Namespace) -> int:
+    from . import rattachement
+
+    r = rattachement.executer(args.jour, reseau=args.reseau)
+    log.info("Rattachement (RPPS %s, Sirene %s) : %s cabinets de groupe, A %s, B %s (douteux %s), C %s, N %s ; "
+             "méthode stricte %s", r["jour"], r["stock"], r["groupes"], r["A"], r["B"], r["douteux"], r["C"], r["N"],
+             r["strict"])
+    log.info("Rapport : %s", r["rapport"])
+    if r["verification"]:
+        log.info("À vérifier à la main : %s", " + ".join(r["verification"]))
+    return 0
+
+
 def cmd_sirene(args: argparse.Namespace) -> int:
     from . import sirene, taches
 
@@ -422,7 +437,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("archive", help="Archiver les extractions RPPS, FINESS, BODACC et Ameli")
-    p.add_argument("--source", choices=["all", "rpps", "finess", "finess-structures", "bodacc", "ameli"], default="all")
+    p.add_argument("--source", choices=["all", "rpps", "finess", "finess-structures", "bodacc", "ameli", "sirene-stock"],
+                   default="all")
     p.add_argument("--bodacc-days", type=int, default=7, help="jours de parution BODACC à couvrir")
     p.add_argument("--bodacc-months", type=int, default=24, help="mois d'historique BODACC à couvrir")
     p.add_argument("--with-diplomes", action="store_true", help="archiver aussi le fichier diplômes (280 Mo)")
@@ -590,6 +606,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("ban", help="géocode (BAN) les adresses utiles aux mouvements ; adresses seules envoyées")
     p.set_defaults(func=cmd_ban)
+
+    p = sub.add_parser("rattachement", help="nature des structures, cabinets de groupe rattachés à une société Sirene "
+                       "(stock archivé) ; rapport (comptes) et classeur de vérification")
+    p.add_argument("--jour", help="jour de l'historique (défaut : le dernier)")
+    p.add_argument("--reseau", action="store_true", help="complète d'abord le cache BAN (adresses seulement)")
+    p.set_defaults(func=cmd_rattachement)
 
     p = sub.add_parser("sirene", help="cherche dans Sirene les établissements des mouvements ; SIRET seul envoyé")
     p.set_defaults(func=cmd_sirene)

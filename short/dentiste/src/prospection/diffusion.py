@@ -7,7 +7,8 @@ connaît de Sirene :
 
 - les réponses en cache de l'API Recherche d'entreprises (``data/cache/recherche-entreprises/``, recherche des SIRET
   manquants) et les fiches Sirene des mouvements (``data/cache/sirene-mouvements/``) ;
-- le stock Sirene mensuel archivé, quand il existe (R1.2 : ``archive --source sirene-stock``).
+- le stock Sirene mensuel archivé (R1.2 : ``archive --source sirene-stock``) : diffusion partielle des unités et
+  des établissements dentaires et des SCM.
 
 Une structure dont le SIRET est inconnu de ces sources n'est pas exclue : le tableau de remplissage le compte
 (« diffusion non vérifiée »). L'API Recherche d'entreprises ne renvoie que des unités diffusibles (constat du
@@ -31,7 +32,8 @@ MOTIF_OPPOSITION = "opposition à la diffusion commerciale (Sirene)"
 
 
 def _empreinte() -> tuple:
-    out = []
+    from .ingest import sirene_stock
+    out = [sirene_stock.date_stock()]
     for nom in CACHES:
         d = DATA_DIR / "cache" / nom
         out.append(d.stat().st_mtime if d.exists() else 0.0)
@@ -64,17 +66,17 @@ def _index(_cle: tuple) -> tuple[dict[str, str | None], dict[str, str | None]]:
     for nom in CACHES:
         for p in sorted((DATA_DIR / "cache" / nom).glob("*.json")):
             _lire(p, siren, siret)
-    for unite, motif in stock().items():
+    unites, etabs = stock()
+    for unite, motif in unites.items():
         siren[unite] = motif or siren.get(unite)
+    for s, motif in etabs.items():
+        siret[s] = motif or siret.get(s)
     return siren, siret
 
 
-def stock() -> dict[str, str | None]:
-    """{siren : motif ou None} du dernier stock Sirene archivé (R1.2) ; vide tant qu'il n'est pas archivé."""
-    try:
-        from . import sirene_stock
-    except ImportError:
-        return {}
+def stock() -> tuple[dict[str, str | None], dict[str, str | None]]:
+    """({siren : motif}, {siret : motif}) du dernier stock Sirene archivé (R1.2) ; vides tant qu'il n'y en a pas."""
+    from .ingest import sirene_stock
     return sirene_stock.diffusion()
 
 

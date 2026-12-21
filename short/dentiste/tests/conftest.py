@@ -41,6 +41,12 @@ def cle_pseudonyme_de_test(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
-    """``diffusion.py`` lit les caches Sirene réels : jamais dans un test (un test qui en a besoin pose les siens)."""
-    from prospection import diffusion
-    monkeypatch.setattr(diffusion, "DATA_DIR", tmp_path_factory.getbasetemp() / "sans-donnees")
+    """``diffusion.py``, ``sirene_stock`` et ``rattachement`` lisent les données Sirene réelles : jamais dans un test (un test qui en a besoin pose les siens)."""
+    from prospection import diffusion, rattachement
+    from prospection.ingest import sirene_stock
+    vide = tmp_path_factory.getbasetemp() / "sans-donnees"
+    monkeypatch.setattr(diffusion, "DATA_DIR", vide)
+    monkeypatch.setattr(sirene_stock, "RAW_DIR", vide / "raw")
+    monkeypatch.setattr(sirene_stock, "DATA_DIR", vide)
+    monkeypatch.setattr(rattachement, "CACHE", vide / "cache" / "rattachement")
+    monkeypatch.setattr(rattachement, "DOSSIER", vide / "out" / "analyse-groupes")

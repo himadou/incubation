@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 en cours (R1.1, R1.3 à R1.9 faits ; restent R1.2 et R1.10).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -91,7 +91,7 @@ l'avocat.
 | **D9** | « Salarié, n'exerce plus, lieu inconnu : supprimé partout » — y compris dans la vue interne de l'auteur ? | Retiré de tous les livrables et de la vue par défaut de la page Historique. Le calcul reste, parce qu'il évite de fausses installations, et la vue Interne le montre pour vérifier |
 | **D10** | Outils nominatifs de l'auteur : extrait de 20 lignes, « extrait » LinkedIn, dossier labo, courriels d'évaluation 2 à 6 | Les arrêter tout de suite (R0.2). L'évaluation par les labos devient l'**audit du fichier clients** (R3) ; le premier contact devient le portrait chiffré (R2) |
 | **D11** | Le document veut une page publique, un formulaire d'opposition, un essai accepté en ligne et une inscription à la newsletter, alors que `CLAUDE.md` interdit toute mise en ligne avant le GO | Exception pour **une seule page statique** (bon usage des données et formulaire d'opposition), publiée après relecture de l'avocat et avant le premier signal livré. Essai de 30 jours : licence signée en PDF. Newsletter : outil d'envoi hébergé dans l'UE (formulaire et double confirmation chez l'outil) |
-| **D12** | Archive locale conservée sans limite (votre décision) ; le document recommande une copie pseudonymisée et une date | Construire une **archive dérivée pseudonymisée** (`data/raw-pseudo/`) et faire lire l'historique dessus ; l'archive brute n'est plus lue par aucun traitement. Date de suppression de l'archive nominative : **à fixer par vous** avant R15. Conséquence : la vue Interne n'affiche plus de noms, et les jeux de vérification nominatifs ne peuvent plus être régénérés. (A) |
+| **D12** | Archive locale conservée sans limite (votre décision) ; le document recommande une copie pseudonymisée et une date | Construire une **archive dérivée pseudonymisée** (`data/raw-pseudo/`) et faire lire l'historique dessus ; l'archive brute n'est plus lue par aucun traitement. Date de suppression de l'archive nominative : **à fixer par vous** avant R15. Conséquence : la vue Interne n'affiche plus de noms, et les jeux de vérification nominatifs ne peuvent plus être régénérés. (A) **Modifiée le 21/12/2026** : pas d'archive dérivée ; le traitement garde les noms, retirés seulement du fichier Excel final (voir R1.10). |
 | **D13** | Sauvegardes non chiffrées sur Google Drive | Chiffrer l'archive de sauvegarde (age ou gpg) avant l'envoi ; clé hors de `data/` et hors de la sauvegarde. Google est cité dans le registre des traitements |
 | **D14** | Le fichier de zone ne contient plus de cabinets individuels : ils passent en indice par commune. Le labo perd leurs téléphones | Confirmer : c'est le principal changement de valeur pour un prospecteur terrain. Question à poser pendant les 30 conversations |
 | **D15** | Accès aux sources : le flux quotidien Sirene demande une clé de l'API Sirene (portail Insee) ; le RNE demande un compte INPI | Commencer par le **stock Sirene mensuel** (fichier public, sans compte) pour R1.2 ; flux quotidien et RNE en R6, après création des comptes par vous |
@@ -162,6 +162,18 @@ Objectif : toute sortie destinée à un client passe par **une seule règle** de
   limité aux NAF 86.23Z / 86.23Y et aux formes juridiques utiles) ; reproduction de l'analyse du 20/12/2026 (mêmes
   chiffres à ±1 % sur la même extraction) ; XLSX pré-rempli et guide HTML pour les 40 rapprochements à vérifier à la
   main.
+
+  **Fait le 21/12/2026.** `ingest/sirene_stock.py` (`archive --source sirene-stock`, hors `--source all` : ≈ 3 Go
+  téléchargés, 15 Mo archivés : établissements 86.23Z / 86.23Y et tous ceux des SCM, avec leurs unités légales) ;
+  `rattachement.py` (`prospection rattachement [--jour] [--reseau]`) reprend la méthode du script du 20/12/2026
+  (retrouvé dans le journal de session). Sur l'extraction du 20/12/2026 et le stock du 01/12/2026 : **mêmes chiffres
+  exactement** (A 73, B 1 377 dont 1 159 douteux, C 1 398, N 5 164 ; méthode stricte 291 ; contrôle sur les sociétés
+  d'exercice 9 668 / 11 329 ; même tirage des 40). Seule la partie « signaux » diffère légèrement (55 installations et
+  reprises au lieu de 54) : elle lit les mouvements du jour. Sorties : `data/out/analyse-groupes/rapport-rattachement.md`
+  (comptes, le calcul s'arrête si un nom de praticien y figure), `verification-rattachements.xlsx` + `.html` (jamais
+  réécrit une fois un verdict saisi ; remplace `verification-locale.xlsx`, même tirage, encore vide),
+  `data/cache/rattachement/<jour>.json` (`nature` livrable / indice, rattachements A et B). `ban.completer` reprend
+  désormais après une erreur passagère et garde les réponses reçues. **À faire par vous** : les 40 verdicts (D8).
 - **R1.3 Diffusion partielle Sirene** : pour chaque structure livrable, contrôler `statut_diffusion` et
   `opposition_diffusion_commerciale` à chaque mise à jour (cache existant de `sirene.py` / `telephones.py`, puis stock
   mensuel). Statut « P » ou opposition : la structure est **exclue** de tous les livrables, pas seulement son SIRET.
@@ -231,6 +243,16 @@ Objectif : toute sortie destinée à un client passe par **une seule règle** de
   (noms et prénoms retirés, RPPS remplacé par son pseudonyme, e-mails retirés) à partir de l'archive brute, sans jamais
   la réécrire ; `historique.construire` lit cette archive dérivée ; test : même nombre d'événements par type avant et
   après sur la même période. La suppression de l'archive nominative attend la date que vous fixerez.
+
+  **Remplacé le 21/12/2026 par votre décision (D12 modifiée).** Question posée : les noms servent au second avis
+  Ameli (rapprochement par prénom + nom, Ameli n'a pas de numéro RPPS), aux arrivées vues dans Ameli et à la classe A du
+  rattachement (R1.2). Votre réponse : garder le traitement comme avant, avec les noms, et les retirer seulement du
+  fichier Excel final. Pas d'archive `data/raw-pseudo/` ; l'historique continue de lire l'archive brute. Ce qui garantit
+  l'absence de noms dans ce qui sort : R1.1 (colonnes interdites, contrôle des noms de praticiens du jeu de test dans
+  chaque sortie client du registre `conformite.SORTIES`, test `test_chaque_sortie_client_est_verifiee`) et la
+  suspension des sorties nominatives jusqu'à R4. Restent nominatifs, pour vous seul : la version interne de l'export,
+  la page Historique (vue Interne), les aperçus `APERCU-` (« NE PAS ENVOYER ») et les classeurs de vérification. Risque
+  résiduel : l'archive brute et l'historique gardent les noms sans limite de durée (même constat que D12).
 
 Fin de R1 : le test de R1.1 passe sur toutes les sorties existantes, ou bien la sortie concernée est désactivée.
 

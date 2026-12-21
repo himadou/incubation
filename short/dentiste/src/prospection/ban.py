@@ -169,16 +169,41 @@ def completer(paires: Iterable[tuple[str | None, str | None]]) -> dict[str, int]
     n = {"demandees": len(voulues), "deja": len(deja), "trouvees": 0, "introuvables": 0}
     if not voulues:
         return n
-    with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
-        for k, (adresse, cp) in voulues.items():
-            debut = time.monotonic()
-            connu[k] = _interroger(client, adresse, cp)
-            n["trouvees" if connu[k] else "introuvables"] += 1
-            time.sleep(max(0.0, 1 / PAR_SECONDE - (time.monotonic() - debut)))
+    try:
+        with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
+            for k, (adresse, cp) in voulues.items():
+                debut = time.monotonic()
+                connu[k] = _essayer(client, adresse, cp)
+                n["trouvees" if connu[k] else "introuvables"] += 1
+                time.sleep(max(0.0, 1 / PAR_SECONDE - (time.monotonic() - debut)))
+    finally:                                       # une coupure ne perd pas les réponses déjà reçues
+        _ecrire(connu)
+    return n
+
+
+def _essayer(client, adresse: str, cp: str, essais: int = 6) -> Resultat | None:
+    """``_interroger`` avec nouvel essai sur erreur passagère (5xx, 429, réseau) ; 400 = adresse illisible."""
+    import httpx
+
+    for essai in range(essais):
+        try:
+            return _interroger(client, adresse, cp)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 400:
+                return None
+            if exc.response.status_code < 500 and exc.response.status_code != 429 or essai == essais - 1:
+                raise
+        except httpx.TransportError:
+            if essai == essais - 1:
+                raise
+        time.sleep(min(60, 2 ** essai))
+    return None
+
+
+def _ecrire(connu: dict) -> None:
     f = fichier()
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps({k: asdict(v) if v else None for k, v in connu.items()}, ensure_ascii=False, indent=0),
                    encoding="utf-8")
     tmp.replace(f)
-    return n

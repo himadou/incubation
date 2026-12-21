@@ -648,6 +648,27 @@ than 18 months a « probable » move (<code>regle_classement</code>
 <code>siret</code> (on request)</td>
 </tr>
 <tr class="even">
+<td>Sirene stock (v5.3, R1.2)</td>
+<td><code>uv run prospection archive --source sirene-stock</code></td>
+<td><code>data/raw/sirene-stock/&lt;date&gt;/</code>: the Insee monthly
+stock (≈ 3 GB downloaded, never part of <code>--source all</code>), kept
+only for establishments in 86.23Z / 86.23Y and every establishment of an
+SCM, with their legal units; used for the Sirene partial-diffusion check
+and the attachment of group practices</td>
+</tr>
+<tr class="odd">
+<td>Group practices (v5.3, R1.2)</td>
+<td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
+<td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
+(counts only), <code>verification-rattachements.xlsx</code> +
+<code>.html</code> (20 A and 20 B pairs to check by hand, never
+rewritten once a verdict is filled),
+<code>data/cache/rattachement/&lt;day&gt;.json</code>
+(<code>livrable</code> / <code>indice</code> per structure; strict
+method D8 = A or B and not doubtful). <code>--reseau</code> fills the
+BAN cache first (addresses only)</td>
+</tr>
+<tr class="even">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address

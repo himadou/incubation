@@ -674,6 +674,28 @@ adresse depuis plus de 2 ans devient une correction d’adresse
 <code>siret</code> (sur demande)</td>
 </tr>
 <tr class="even">
+<td>Stock Sirene (v5.3, R1.2)</td>
+<td><code>uv run prospection archive --source sirene-stock</code></td>
+<td><code>data/raw/sirene-stock/&lt;date&gt;/</code> : le stock mensuel
+de l’Insee (≈ 3 Go téléchargés, jamais compris dans
+<code>--source all</code>), gardé seulement pour les établissements en
+86.23Z / 86.23Y et tous ceux d’une SCM, avec leurs unités légales ; sert
+au contrôle de diffusion partielle et au rattachement des cabinets de
+groupe</td>
+</tr>
+<tr class="odd">
+<td>Cabinets de groupe (v5.3, R1.2)</td>
+<td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
+<td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
+(comptes seulement), <code>verification-rattachements.xlsx</code> +
+<code>.html</code> (20 rapprochements A et 20 B à vérifier à la main,
+jamais réécrit une fois un verdict saisi),
+<code>data/cache/rattachement/&lt;jour&gt;.json</code>
+(<code>livrable</code> / <code>indice</code> par structure ; méthode
+stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
+d’abord le cache BAN (adresses seulement)</td>
+</tr>
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
