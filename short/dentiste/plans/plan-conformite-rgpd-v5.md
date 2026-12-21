@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lot R2 fait le 21/12/2026.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -267,6 +267,25 @@ Fin de R1 : le test de R1.1 passe sur toutes les sorties existantes, ou bien la 
 - `presentation.py` joint le portrait à la place de l'export Terrain. Le premier courriel (`courriel.premier_courriel`)
   garde vos modèles, sans les courriels d'évaluation.
 - Test : aucun compte inférieur au seuil dans le PDF ni dans la réponse de l'API.
+
+**Fait le 21/12/2026.** `portrait.py` (`calculer`, `ecrire_pdf`, gabarit `templates/portrait.html.j2`), CLI `prospection
+portrait --code-postal | --commune | --depts [--rayon]`, `GET /v1/portrait` (remplace `GET /v1/mouvements/resume`) et
+carte « Portrait de la zone » de la page Historique (`historique/Portrait.vue`), `2-portrait-de-zone.pdf` dans le
+dossier de présentation. Écarts et ajouts :
+
+- **Soustraction** : un compte masqué se retrouvait par différence avec le total (Paris 10 km : installations « moins
+  de 3 » en novembre, 3 en décembre, total 4). Règle ajoutée, `agregats.total_sur` : un total n'est publié que si
+  toutes ses parties le sont, sinon « non publié » ; pas de total par ligne dans le tableau mois × type.
+- **Premier courriel et LinkedIn** au même seuil : « moins de 3 nouveaux cabinets ouverts », total « plusieurs »,
+  « à moins de N km » à partir de 3 changements (`courriel.MIN_PROCHE`), communes citées à partir de 3. Le modèle de
+  l'auteur est gardé ; les tests du courriel suivent ces règles.
+- **Couverture dégradée** mesurée par région à chaque calcul : signaux positifs pour 1 000 structures, région signalée
+  sous la moitié du taux national (`SEUIL_DEGRADE`, hypothèse). Le 21/12/2026 : Centre-Val de Loire, Corse, Guyane,
+  La Réunion, Mayotte, Nouvelle-Aquitaine, Pays de la Loire (Bretagne n'y est pas, contrairement au document).
+- **Téléphone** : Côte-d'Or 65 % des sites distincts (106 / 163) contre 85,7 % en Phase A : les mobiles ne sont plus
+  livrés (R1.4). Paris 10 km : 80 %.
+- Le zonage par rayon se fait entre centres de communes (comme les mouvements), pas depuis le code postal comme le
+  fichier client.
 
 ### R3 — Audit du fichier clients et moteur de veille clients (point 3)
 

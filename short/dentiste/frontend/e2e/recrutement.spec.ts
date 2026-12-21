@@ -119,7 +119,7 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   // Historique : vue « Mouvements » par défaut, zone d'Argentan et 40 km ; l'export suit la zone, le tri et les filtres
   await page.goto('/historique')
   // résumé de la zone : ce qui bouge et où, sans fiabilité ; le courriel se copie depuis la carte
-  await expect(page.getByText(/Résumé de la zone, du/)).toBeVisible({ timeout: 90_000 })   // premier calcul sur l'archive réelle
+  await expect(page.getByText(/Portrait de la zone, du/)).toBeVisible({ timeout: 90_000 })   // premier calcul sur l'archive réelle
   const voir = page.getByRole('button', { name: 'Voir les messages' })
   if (await voir.isVisible()) {
     await voir.click()

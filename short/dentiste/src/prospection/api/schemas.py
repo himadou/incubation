@@ -316,19 +316,71 @@ class Mouvements(BaseModel):
     mouvements: list[Mouvement]
 
 
-class RequeteResumeZone(BaseModel):
+class RequetePortrait(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code_commune: str = Field(pattern=r"^[0-9][0-9AB][0-9]{3}$", description="commune du labo (code INSEE)")
-    rayon_km: float = Field(40, gt=0, le=300, description="rayon à vol d'oiseau")
+    rayon_km: float = Field(40, gt=0, le=300, description="rayon à vol d'oiseau, entre centres de communes")
     code_postal: str | None = Field(None, pattern=r"^\d{5}$", description="code postal du labo, cité dans le courriel ; "
                                     "vide : celui de la commune si elle n'en a qu'un")
 
 
-class NombreCategorie(BaseModel):
-    categorie: str
-    libelle: str = Field(description="en clair, accordé au nombre (« 2 déménagements ou nouveaux lieux d'exercice »)")
-    nombre: int
+class Case(BaseModel):
+    """Un compte publié : ``nombre`` vaut None sous le seuil (« moins de 3 ») ou pour un total qui permettrait de
+    retrouver une petite case par soustraction (« non publié »)."""
+    nombre: int | None
+    libelle: str
+
+
+class CaseNommee(Case):
+    code: str
+    nom: str
+
+
+class MoisSignaux(BaseModel):
+    mois: str = Field(description="AAAA-MM")
+    nom: str = Field(description="« déc. 2026 »")
+    cases: list[Case] = Field(description="une case par type de signal, dans l'ordre de ``signaux.categories``")
+
+
+class SignauxPortrait(BaseModel):
+    categories: list[CaseNommee] = Field(description="total de l'année par type de signal positif")
+    total: Case
+    mois: list[MoisSignaux]
+
+
+class TelephonePortrait(BaseModel):
+    sites: Case = Field(description="lieux d'exercice distincts")
+    avec_telephone: Case = Field(description="lieux avec un numéro livré (fixe ; jamais un mobile)")
+    pct: float | None
+
+
+class RegionCouverture(BaseModel):
+    nom: str
+    taux_pour_mille: float = Field(description="signaux positifs pour 1 000 structures, sur la période suivie")
+    degradee: bool
+
+
+class CouverturePortrait(BaseModel):
+    seuil_degrade: float = Field(description="hypothèse : région signalée sous cette part du taux national")
+    france_pour_mille: float
+    regions_zone: list[RegionCouverture]
+    regions_degradees: list[str]
+
+
+class PortraitZone(BaseModel):
+    """Portrait chiffré d'une zone (``portrait.py``, R2) : comptes seulement, aucune case de 1 ou 2."""
+    zone: str
+    extraction: str
+    du: str
+    au: str
+    seuil: int
+    structures: list[CaseNommee]
+    total_structures: Case
+    odf: Case = Field(description="structures où exerce un orthodontiste (qualification ODF)")
+    signaux: SignauxPortrait
+    telephone: TelephonePortrait | None
+    couverture: CouverturePortrait
 
 
 class NombreCommune(BaseModel):
@@ -347,20 +399,15 @@ class TextesLinkedin(BaseModel):
     relance: str = Field(description="relance unique")
 
 
-class ResumeZone(BaseModel):
-    """Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans
-    fiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection
-    presentation``."""
-    zone: str = Field(description="« dans un rayon de 40 km autour de … »")
-    du: str | None = Field(description="première extraction suivie (AAAA-MM-JJ)")
-    au: str | None = Field(description="dernière extraction suivie")
-    total: int = Field(description="lignes « À faire » de la zone")
-    par_categorie: list[NombreCategorie]
-    communes: list[NombreCommune] = Field(description="communes d'au moins 2 changements, les plus actives d'abord")
-    faible: bool = Field(description="moins de seuil_faible lignes : accroche faible, élargir le rayon")
+class PortraitLabo(BaseModel):
+    """Portrait de la zone d'un labo et textes du premier contact (page Historique) : comptes seulement, au seuil de 3,
+    sans fiabilité, téléphone ni donnée personnelle. Mêmes chiffres que ``prospection presentation``."""
+    portrait: PortraitZone
+    communes: list[NombreCommune] = Field(description="communes d'au moins 3 changements, les plus actives d'abord")
+    faible: bool = Field(description="moins de seuil_faible changements : accroche faible, élargir le rayon")
     seuil_faible: int
-    courriel: Courriel | None = Field(description="premier courriel, à copier ; None sans ligne")
-    linkedin: TextesLinkedin | None = Field(description="la même chose pour LinkedIn ; None sans ligne")
+    courriel: Courriel | None = Field(description="premier courriel, à copier ; None sans changement")
+    linkedin: TextesLinkedin | None = Field(description="la même chose pour LinkedIn ; None sans changement")
 
 
 class SourceContact(BaseModel):

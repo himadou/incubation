@@ -5,6 +5,8 @@ interdite, ni mot banni, ni nom de praticien du jeu de test ; une sortie « susp
 qu'un aperçu marqué « NE PAS ENVOYER ». Une sortie ajoutée au registre sans vérification fait échouer le test.
 """
 
+import shutil
+import subprocess
 from datetime import date
 
 import pytest
@@ -78,7 +80,12 @@ def _sortie_linkedin(tmp_path, monkeypatch):
 def _sortie_presentation(tmp_path, monkeypatch):
     batir(tmp_path, monkeypatch, suite(6))
     d = presentation.preparer("14258", 40, out_dir=tmp_path / "presentation")
-    return [p.read_text() for p in d.iterdir() if p.name != "LISEZMOI.html"]   # LISEZMOI : pour l'auteur seul
+    textes = [p.read_text() for p in d.iterdir() if p.suffix == ".txt"]       # LISEZMOI : pour l'auteur seul
+    pdf = d / "2-portrait-de-zone.pdf"
+    assert pdf.read_bytes().startswith(b"%PDF")
+    if shutil.which("pdftotext"):
+        textes.append(subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True, check=True).stdout)
+    return textes
 
 
 def _sortie_resume_zone(tmp_path, monkeypatch):
@@ -95,6 +102,15 @@ def _sortie_resume_zone(tmp_path, monkeypatch):
             for x in v:
                 yield from textes(x)
     return list(textes(r))
+
+
+def _sortie_portrait(tmp_path, monkeypatch):
+    from prospection import portrait
+    batir(tmp_path, monkeypatch, suite(6))
+    p = portrait.calculer(portrait.ZonePortrait("14258", 40))
+    pdf = portrait.ecrire_pdf(p, tmp_path / "portrait.pdf")
+    assert pdf.exists()
+    return [portrait.html(p)]
 
 
 def _sortie_relances(tmp_path, monkeypatch):
@@ -148,6 +164,7 @@ VERIFICATIONS = {
     "linkedin": _sortie_linkedin,
     "presentation": _sortie_presentation,
     "resume_zone": _sortie_resume_zone,
+    "portrait": _sortie_portrait,
     "relances": _sortie_relances,
     "extrait_gratuit": _suspendu_extrait_gratuit,
     "fichier_client": _suspendu_fichier_client,

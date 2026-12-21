@@ -8,16 +8,23 @@ dentaires ont bougé », car on compte une ligne par praticien (Argentan : 5 lig
 
 Écart v5.3 (R0.2, 21/12/2026) : le modèle proposait de répondre « exemple » pour recevoir le détail des changements
 (cabinet, téléphone). Ce détail nomme des praticiens et ne sort plus de l'outil : le labo répond « oui » pour un échange
-de 20 minutes."""
+de 20 minutes.
+
+Seuil v5.3 (R2, 21/12/2026) : un compte de 1 ou 2 s'écrit « moins de 3 » (``agregats.SEUIL``) ; le total ne s'écrit en
+chiffres que si chaque compte de la liste est publiable, sinon « plusieurs » (« moins de 3 » s'il est lui-même
+sous le seuil) (pas de soustraction possible) ; « à moins
+de N km » demande au moins 3 changements (``MIN_PROCHE``)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
 
+from . import agregats
+
 RAYON_ZONE = 40
 RAYONS_PROCHES = (5, 10, 15)    # le premier qui contient au moins ``MIN_PROCHE`` changements
-MIN_PROCHE = 2
+MIN_PROCHE = agregats.SEUIL
 COMPTEURS = (                   # champ, singulier, pluriel ; dans l'ordre de la liste
     ("nb_ouvertures", "nouveau cabinet ouvert", "nouveaux cabinets ouverts"),
     ("nb_reprises", "cabinet repris", "cabinets repris"),
@@ -44,7 +51,12 @@ def _proches(distances: Iterable[float] | None, rayon_zone: float) -> tuple[int,
     return None
 
 
-def _changements(n: int | None, repere: str) -> str:
+def _nombre(n: int | None) -> int | str | None:
+    """Le compte, ou « moins de 3 » sous le seuil ; None reste None (repère à remplir)."""
+    return None if n is None else agregats.compte_publiable(n)
+
+
+def _changements(n: int | str | None, repere: str) -> str:
     return f"{_ou_repere(repere, n)} changement{'' if n == 1 else 's'} dans les cabinets dentaires"
 
 
@@ -65,6 +77,10 @@ def premier_courriel(donnees: dict, signature: str) -> dict[str, str]:
     cp = _ou_repere("code_postal", d("code_postal"))
     nombres = [d(champ) for champ, _, _ in COMPTEURS]
     total = None if None in nombres else sum(nombres)
+    if total is not None and not agregats.publiable(total):
+        total = agregats.MOINS.format(seuil=agregats.SEUIL)
+    elif total is not None and not all(agregats.publiable(n) for n in nombres):
+        total = "plusieurs"
     total_zone = _ou_repere("total_zone", total)
 
     if d("distances_km") is None:
@@ -79,8 +95,8 @@ def premier_courriel(donnees: dict, signature: str) -> dict[str, str]:
     else:
         objet, dont = f"{_changements(total, 'total_zone')} autour de {cp} en {_duree(du, au)}", ""
 
-    liste = "\n".join(f"- {_ou_repere(champ, n)} {un if n == 1 else plusieurs}"
-                      for (champ, un, plusieurs), n in zip(COMPTEURS, nombres) if n != 0)
+    liste = "\n".join(f"- {_ou_repere(champ, _nombre(n))} {plusieurs}"  # 1 n'est jamais publié
+                      for (champ, _un, plusieurs), n in zip(COMPTEURS, nombres) if n != 0)
     corps = f"""Bonjour {_ou_repere("prenom", d("prenom"))},
 
 Du {_ou_repere("date_debut", du and f"{du:%d/%m}")} au {_ou_repere("date_fin", au and f"{au:%d/%m}")}, le registre public des dentistes (RPPS) montre {total_zone} changement{"" if total == 1 else "s"} dans un rayon de {rayon_zone:g} km autour de {cp}{dont} :

@@ -322,6 +322,22 @@ def cmd_presentation(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_portrait(args: argparse.Namespace) -> int:
+    from . import fichier, portrait, presentation
+
+    try:
+        if args.depts:
+            z = portrait.ZonePortrait(departements=tuple(fichier.parse_zone(args.depts).departements))
+        else:
+            z = portrait.ZonePortrait(args.commune or presentation.commune_du_code_postal(args.code_postal), args.rayon)
+        p = portrait.calculer(z)
+    except ValueError as e:
+        log.error("%s", e)
+        return 2
+    log.info("Portrait de zone (comptes seulement, seuil %d) : %s", p["seuil"], portrait.ecrire_pdf(p))
+    return 0
+
+
 def cmd_fiche_offre(args: argparse.Namespace) -> int:
     from . import vente
 
@@ -557,12 +573,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--colonnes-detail", help="idem pour « Détail »")
     p.set_defaults(func=cmd_historique_export)
 
-    p = sub.add_parser("presentation", help="dossier de présentation de l'export de l'historique pour un labo")
+    p = sub.add_parser("presentation", help="dossier de présentation pour un labo : premier contact et portrait de zone")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--commune", help="code INSEE de la commune du labo (ex. 92050)")
     g.add_argument("--code-postal", help="code postal du labo (une seule commune ; sinon --commune)")
     p.add_argument("--rayon", type=float, default=40, help="rayon en km (défaut 40)")
     p.set_defaults(func=cmd_presentation)
+
+    p = sub.add_parser("portrait", help="portrait chiffré d'une zone en PDF (v5.3, R2) : comptes seulement, seuil 3")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--commune", help="code INSEE de la commune du labo (ex. 92050)")
+    g.add_argument("--code-postal", help="code postal du labo (une seule commune ; sinon --commune)")
+    g.add_argument("--depts", help="départements, ex. 21,71")
+    p.add_argument("--rayon", type=float, default=40, help="rayon en km autour de la commune (défaut 40)")
+    p.set_defaults(func=cmd_portrait)
 
     p = sub.add_parser("a-completer", help="Sites encore sans téléphone, à vérifier à la main (contacts-manuels.csv)")
     g = p.add_mutually_exclusive_group(required=True)

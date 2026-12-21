@@ -35,6 +35,21 @@ def compte_publiable(n: int, seuil: int = SEUIL) -> int | str:
     return n if publiable(n, seuil) else MOINS.format(seuil=seuil)
 
 
+NON_PUBLIE = "non publié"
+
+
+def total_sur(parties: Iterable[int], total: int | None = None) -> dict:
+    """{nombre, libelle} d'un total dont les ``parties`` sont publiées à côté : publié seulement si toutes les parties
+    le sont (sinon une partie sous le seuil se retrouverait par soustraction) ; « non publié » autrement."""
+    parties = list(parties)
+    n = sum(parties) if total is None else total
+    if all(publiable(x) for x in parties) and publiable(n):
+        return {"nombre": n, "libelle": f"{n:,}".replace(",", " ")}
+    if not publiable(n):
+        return {"nombre": None, "libelle": MOINS.format(seuil=SEUIL)}
+    return {"nombre": None, "libelle": NON_PUBLIE}
+
+
 @dataclass(frozen=True)
 class Case:
     """Une case publiée : niveau (``commune``, ``epci``, ``departement``), code, nom, nombre (None sous le seuil)."""

@@ -240,7 +240,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/mouvements/resume": {
+    "/v1/portrait": {
         parameters: {
             query?: never;
             header?: never;
@@ -248,10 +248,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Resume Zone
-         * @description Synthèse de la zone d'un labo et texte du premier courriel (rien n'est envoyé).
+         * Portrait Zone
+         * @description Portrait chiffré de la zone d'un labo (R2) et textes du premier contact (rien n'est envoyé). Comptes seulement :
+         *     aucune case de 1 ou 2, aucun total qui permettrait d'en retrouver une. Sans réseau ; le premier appel corrige
+         *     les contacts de tout le périmètre (quelques dizaines de secondes), les suivants réutilisent la correction.
          */
-        get: operations["resume_zone_v1_mouvements_resume_get"];
+        get: operations["portrait_zone_v1_portrait_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -918,6 +920,28 @@ export interface components {
             fichiers: string[];
         };
         /**
+         * Case
+         * @description Un compte publié : ``nombre`` vaut None sous le seuil (« moins de 3 ») ou pour un total qui permettrait de
+         *     retrouver une petite case par soustraction (« non publié »).
+         */
+        Case: {
+            /** Nombre */
+            nombre: number | null;
+            /** Libelle */
+            libelle: string;
+        };
+        /** CaseNommee */
+        CaseNommee: {
+            /** Nombre */
+            nombre: number | null;
+            /** Libelle */
+            libelle: string;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+        };
+        /**
          * CategorieLabo
          * @description Catégorie d'événement pour un labo (``categories.py``) : définition et exemple inventé.
          */
@@ -1307,6 +1331,20 @@ export interface components {
             manquees: string[];
             /** Mesuree Le */
             mesuree_le?: string | null;
+        };
+        /** CouverturePortrait */
+        CouverturePortrait: {
+            /**
+             * Seuil Degrade
+             * @description hypothèse : région signalée sous cette part du taux national
+             */
+            seuil_degrade: number;
+            /** France Pour Mille */
+            france_pour_mille: number;
+            /** Regions Zone */
+            regions_zone: components["schemas"]["RegionCouverture"][];
+            /** Regions Degradees */
+            regions_degradees: string[];
         };
         /** CritereScore */
         CritereScore: {
@@ -2003,6 +2041,24 @@ export interface components {
             /** Frequence */
             frequence?: ("quotidienne" | "hebdomadaire" | "mensuelle") | null;
         };
+        /** MoisSignaux */
+        MoisSignaux: {
+            /**
+             * Mois
+             * @description AAAA-MM
+             */
+            mois: string;
+            /**
+             * Nom
+             * @description « déc. 2026 »
+             */
+            nom: string;
+            /**
+             * Cases
+             * @description une case par type de signal, dans l'ordre de ``signaux.categories``
+             */
+            cases: components["schemas"]["Case"][];
+        };
         /**
          * Mouvement
          * @description Événement rendu lisible pour un labo (``mouvements.py``).
@@ -2212,18 +2268,6 @@ export interface components {
             /** Mouvements */
             mouvements: components["schemas"]["Mouvement"][];
         };
-        /** NombreCategorie */
-        NombreCategorie: {
-            /** Categorie */
-            categorie: string;
-            /**
-             * Libelle
-             * @description en clair, accordé au nombre (« 2 déménagements ou nouveaux lieux d'exercice »)
-             */
-            libelle: string;
-            /** Nombre */
-            nombre: number;
-        };
         /** NombreCommune */
         NombreCommune: {
             /** Nom */
@@ -2341,6 +2385,54 @@ export interface components {
             rayon_km: number;
             /** Id Structure */
             id_structure?: string | null;
+        };
+        /**
+         * PortraitLabo
+         * @description Portrait de la zone d'un labo et textes du premier contact (page Historique) : comptes seulement, au seuil de 3,
+         *     sans fiabilité, téléphone ni donnée personnelle. Mêmes chiffres que ``prospection presentation``.
+         */
+        PortraitLabo: {
+            portrait: components["schemas"]["PortraitZone"];
+            /**
+             * Communes
+             * @description communes d'au moins 3 changements, les plus actives d'abord
+             */
+            communes: components["schemas"]["NombreCommune"][];
+            /**
+             * Faible
+             * @description moins de seuil_faible changements : accroche faible, élargir le rayon
+             */
+            faible: boolean;
+            /** Seuil Faible */
+            seuil_faible: number;
+            /** @description premier courriel, à copier ; None sans changement */
+            courriel: components["schemas"]["Courriel"] | null;
+            /** @description la même chose pour LinkedIn ; None sans changement */
+            linkedin: components["schemas"]["TextesLinkedin"] | null;
+        };
+        /**
+         * PortraitZone
+         * @description Portrait chiffré d'une zone (``portrait.py``, R2) : comptes seulement, aucune case de 1 ou 2.
+         */
+        PortraitZone: {
+            /** Zone */
+            zone: string;
+            /** Extraction */
+            extraction: string;
+            /** Du */
+            du: string;
+            /** Au */
+            au: string;
+            /** Seuil */
+            seuil: number;
+            /** Structures */
+            structures: components["schemas"]["CaseNommee"][];
+            total_structures: components["schemas"]["Case"];
+            /** @description structures où exerce un orthodontiste (qualification ODF) */
+            odf: components["schemas"]["Case"];
+            signaux: components["schemas"]["SignauxPortrait"];
+            telephone: components["schemas"]["TelephonePortrait"] | null;
+            couverture: components["schemas"]["CouverturePortrait"];
         };
         /** Prereglage */
         Prereglage: {
@@ -2765,6 +2857,18 @@ export interface components {
             /** Departements */
             departements: string[];
         };
+        /** RegionCouverture */
+        RegionCouverture: {
+            /** Nom */
+            nom: string;
+            /**
+             * Taux Pour Mille
+             * @description signaux positifs pour 1 000 structures, sur la période suivie
+             */
+            taux_pour_mille: number;
+            /** Degradee */
+            degradee: boolean;
+        };
         /** Remplissage */
         Remplissage: {
             /** Sites */
@@ -2773,52 +2877,6 @@ export interface components {
             pct_sites: number;
             /** Par Source */
             par_source: components["schemas"]["SourceContact"][];
-        };
-        /**
-         * ResumeZone
-         * @description Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans
-         *     fiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection
-         *     presentation``.
-         */
-        ResumeZone: {
-            /**
-             * Zone
-             * @description « dans un rayon de 40 km autour de … »
-             */
-            zone: string;
-            /**
-             * Du
-             * @description première extraction suivie (AAAA-MM-JJ)
-             */
-            du: string | null;
-            /**
-             * Au
-             * @description dernière extraction suivie
-             */
-            au: string | null;
-            /**
-             * Total
-             * @description lignes « À faire » de la zone
-             */
-            total: number;
-            /** Par Categorie */
-            par_categorie: components["schemas"]["NombreCategorie"][];
-            /**
-             * Communes
-             * @description communes d'au moins 2 changements, les plus actives d'abord
-             */
-            communes: components["schemas"]["NombreCommune"][];
-            /**
-             * Faible
-             * @description moins de seuil_faible lignes : accroche faible, élargir le rayon
-             */
-            faible: boolean;
-            /** Seuil Faible */
-            seuil_faible: number;
-            /** @description premier courriel, à copier ; None sans ligne */
-            courriel: components["schemas"]["Courriel"] | null;
-            /** @description la même chose pour LinkedIn ; None sans ligne */
-            linkedin: components["schemas"]["TextesLinkedin"] | null;
         };
         /** SegmentSynthese */
         SegmentSynthese: {
@@ -2874,6 +2932,17 @@ export interface components {
             note: string;
             /** Cree Le */
             cree_le: string;
+        };
+        /** SignauxPortrait */
+        SignauxPortrait: {
+            /**
+             * Categories
+             * @description total de l'année par type de signal positif
+             */
+            categories: components["schemas"]["CaseNommee"][];
+            total: components["schemas"]["Case"];
+            /** Mois */
+            mois: components["schemas"]["MoisSignaux"][];
         };
         /** Source */
         Source: {
@@ -3093,6 +3162,15 @@ export interface components {
             libelle: string;
             /** Tranches */
             tranches: string[];
+        };
+        /** TelephonePortrait */
+        TelephonePortrait: {
+            /** @description lieux d'exercice distincts */
+            sites: components["schemas"]["Case"];
+            /** @description lieux avec un numéro livré (fixe ; jamais un mobile) */
+            avec_telephone: components["schemas"]["Case"];
+            /** Pct */
+            pct: number | null;
         };
         /** TextesLinkedin */
         TextesLinkedin: {
@@ -3725,12 +3803,12 @@ export interface operations {
             };
         };
     };
-    resume_zone_v1_mouvements_resume_get: {
+    portrait_zone_v1_portrait_get: {
         parameters: {
             query: {
                 /** @description commune du labo (code INSEE) */
                 code_commune: string;
-                /** @description rayon à vol d'oiseau */
+                /** @description rayon à vol d'oiseau, entre centres de communes */
                 rayon_km?: number;
                 /** @description code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un */
                 code_postal?: string | null;
@@ -3747,7 +3825,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResumeZone"];
+                    "application/json": components["schemas"]["PortraitLabo"];
                 };
             };
             /** @description Validation Error */

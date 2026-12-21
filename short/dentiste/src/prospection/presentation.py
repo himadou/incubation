@@ -8,6 +8,8 @@ Dans ``data/out/presentation/<date>-<zone>/`` :
   ``data/vendeur.toml``, à défaut les coordonnées de ``[vendeur]`` ;
 - ``1-linkedin.txt`` : la version LinkedIn du premier contact, sur le même portrait : note d'invitation (≤ 200
   caractères, limite sans abonnement), message après acceptation, relance unique ;
+- ``2-portrait-de-zone.pdf`` (R2, 21/12/2026) : le portrait chiffré de la zone (``portrait.py``), une page, comptes
+  seulement au seuil de 3 ; il remplace l'ancien exemple de fichier ;
 - ``LISEZMOI.html`` : pour l'auteur seul, l'ordre d'emploi et les vérifications avant tout envoi.
 
 v5.3 (R0.2, 21/12/2026, ``plans/plan-conformite-rgpd-v5.md``) : aucun nom de praticien ne sort de l'outil. Le dossier
@@ -25,7 +27,7 @@ from datetime import date
 from html import escape
 from pathlib import Path
 
-from . import DATA_DIR, courriel, export_mouvements, geo, historique, mouvements
+from . import DATA_DIR, agregats, courriel, export_mouvements, geo, historique, mouvements
 from .export import date_courte
 from .linkedin import REFUS, _commune
 from .vente import vendeur
@@ -40,7 +42,7 @@ DIT = {"installation": ("nouveau cabinet ouvert", "nouveaux cabinets ouverts"),
        "depart": ("départ (retraite, fermeture, changement de cabinet)", "départs (retraite, fermeture, changement de cabinet)")}
 COMPTEURS = {"installation": "nb_ouvertures", "reprise": "nb_reprises", "nouveau_lieu": "nb_demenagements",
              "equipe": "nb_equipes", "depart": "nb_departs"}      # champs de ``courriel.premier_courriel``
-NB_COMMUNES = 4                 # communes citées : celles d'au moins 2 changements
+NB_COMMUNES = 4                 # communes citées : celles d'au moins agregats.SEUIL changements (v5.3)
 MIN_LIGNES = 8                  # en dessous, l'accroche est faible : élargir le rayon (hypothèse)
 
 
@@ -83,7 +85,7 @@ def portrait(code_commune: str, rayon_km: float, code_postal: str | None = None)
     distances = [m["_distance_km"] for m in lignes if m["_distance_km"] is not None]
     return {"zone": zone, "code_postal": code_postal, "distances": distances if distances or not lignes else None,
             "lignes": len(lignes), "par_categorie": Counter(m["categorie"] for m in lignes),
-            "communes": [(c, n) for c, n in communes.most_common(NB_COMMUNES) if n >= 2],
+            "communes": [(c, n) for c, n in communes.most_common(NB_COMMUNES) if n >= agregats.SEUIL],
             "du": couvert[0] if couvert else (jours[0] if jours else None),
             "au": couvert[1] if couvert else (jours[-1] if jours else None), "config": config}
 
@@ -92,8 +94,19 @@ def _liste(p: dict) -> list[str]:
     out = []
     for c in ORDRE:
         if n := p["par_categorie"].get(c):
-            out.append(f"{_n(n)} {DIT[c][n > 1]}")
+            out.append(f"{_compte(n)} {DIT[c][1]}")         # 1 n'est jamais publié : toujours le pluriel
     return out
+
+
+def _compte(n: int) -> str:
+    """Le compte, ou « moins de 3 » (v5.3, seuil ``agregats.SEUIL``)."""
+    return _n(n) if agregats.publiable(n) else agregats.MOINS.format(seuil=agregats.SEUIL)
+
+
+def _total(p: dict) -> str:
+    """Le nombre de changements, ou « plusieurs » s'il permettrait de retrouver un petit compte par soustraction."""
+    t = agregats.total_sur(list(p["par_categorie"].values()), p["lignes"])
+    return t["libelle"] if t["nombre"] is not None else "plusieurs"
 
 
 def courriel_zone(p: dict) -> dict[str, str]:
@@ -123,11 +136,11 @@ def _pres(p: dict) -> str:
 def invitation_linkedin(p: dict) -> str:
     """Note d'invitation : une accroche chiffrée, sans rien demander d'autre qu'une mise en relation."""
     du = date_courte(p["du"])
-    n = p["lignes"]
+    t = _total(p)
     variantes = [
-        f"Bonjour {PRENOM}, {_n(n)} changement{'s' if n > 1 else ''} dans les cabinets dentaires {_pres(p)} depuis "
+        f"Bonjour {PRENOM}, {t} changements dans les cabinets dentaires {_pres(p)} depuis "
         f"le {du} (ouvertures, reprises, départs…). Je cherche quelques labos pour juger ce suivi. On échange ?",
-        f"Bonjour {PRENOM}, {_n(n)} changement{'s' if n > 1 else ''} dans les cabinets dentaires {_pres(p)} depuis "
+        f"Bonjour {PRENOM}, {t} changements dans les cabinets dentaires {_pres(p)} depuis "
         f"le {du}. Je cherche quelques labos pour juger ce suivi. On échange ?",
         f"Bonjour {PRENOM}, je suis les ouvertures, reprises et départs de cabinets dentaires autour des labos. "
         "Je cherche quelques labos pour juger ce suivi sur leur zone. On échange ?"]
@@ -150,8 +163,7 @@ def message_linkedin(p: dict) -> str:
 
 
 def relance_linkedin(p: dict) -> str:
-    n = p["lignes"]
-    return (f"Bonjour {PRENOM}, une seule relance de ma part : {_n(n)} changement{'s' if n > 1 else ''} dans les "
+    return (f"Bonjour {PRENOM}, une seule relance de ma part : {_total(p)} changements dans les "
             f"cabinets dentaires {_pres(p)} depuis le {date_courte(p['du'])}. Si 20 minutes d'échange sur ce suivi "
             "vous intéressent, répondez « oui ». Sinon, pas de souci : je ne vous recontacterai pas.")
 
@@ -163,13 +175,15 @@ def textes_linkedin(p: dict) -> str:
             "=== 3. Relance unique (une semaine sans réponse) ===\n" + relance_linkedin(p) + "\n")
 
 
-def resume(code_commune: str, rayon_km: float, code_postal: str | None = None) -> dict:
-    """Synthèse de la zone d'un labo pour la page Historique : ce qui bouge, où, sur quelle période, et le texte du
-    premier courriel. Pour éveiller la curiosité : ni fiabilité ni téléphones, aucune donnée personnelle."""
+def resume(code_commune: str, rayon_km: float, code_postal: str | None = None, *, pr=None,
+           memoriser: bool = False) -> dict:
+    """Portrait chiffré de la zone d'un labo (``portrait.py``, R2) et textes du premier contact, pour la page Historique
+    et l'API. Comptes seulement, au seuil de ``agregats`` ; ni fiabilité ni téléphone ni donnée personnelle."""
+    from . import portrait as portrait_zone
+
     p = portrait(code_commune, rayon_km, code_postal)
-    return {"zone": p["zone"], "du": p["du"], "au": p["au"], "total": p["lignes"],
-            "par_categorie": [{"categorie": c, "libelle": DIT[c][n > 1], "nombre": n}
-                              for c in ORDRE if (n := p["par_categorie"].get(c))],
+    return {"portrait": portrait_zone.calculer(portrait_zone.ZonePortrait(code_commune, rayon_km), pr=pr,
+                                               memoriser=memoriser),
             "communes": [{"nom": nom, "nombre": n} for nom, n in p["communes"]],
             "faible": p["lignes"] < MIN_LIGNES, "seuil_faible": MIN_LIGNES,
             "courriel": courriel_zone(p) if p["lignes"] else None,
@@ -220,7 +234,8 @@ courriel).</li>
 ANCIENS = ("2-fiche-mouvements.pdf", "2-fiche-mouvements.html", "4-message-envoi.txt", "5-relance.txt", "6-merci.txt")
 
 
-def preparer(code_commune: str, rayon_km: float, *, code_postal: str | None = None, out_dir: Path | None = None) -> Path:
+def preparer(code_commune: str, rayon_km: float, *, code_postal: str | None = None, out_dir: Path | None = None,
+             avec_portrait: bool = True) -> Path:
     p = portrait(code_commune, rayon_km, code_postal)
     if not p["lignes"]:
         raise ValueError(f"aucun changement dans {p['zone']} : rien à présenter")
@@ -237,5 +252,12 @@ def preparer(code_commune: str, rayon_km: float, *, code_postal: str | None = No
     (dossier / "1-linkedin.txt").write_text(textes_linkedin(p), encoding="utf-8")
     fichiers = {"1-premier-message.txt": "premier contact : des comptes seulement, aucune donnée personnelle",
                 "1-linkedin.txt": "la même chose pour LinkedIn : note d'invitation, message après acceptation, relance"}
+    if avec_portrait:
+        from . import portrait as portrait_zone
+
+        pz = portrait_zone.calculer(portrait_zone.ZonePortrait(code_commune, rayon_km))
+        portrait_zone.ecrire_pdf(pz, dossier / "2-portrait-de-zone.pdf")
+        fichiers["2-portrait-de-zone.pdf"] = ("portrait chiffré de la zone (une page, comptes seulement) : à joindre "
+                                              "à la réponse d'un labo qui dit « oui », ou à apporter à l'échange")
     (dossier / "LISEZMOI.html").write_text(_lisezmoi(p, fichiers), encoding="utf-8")
     return dossier

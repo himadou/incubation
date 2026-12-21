@@ -50,3 +50,12 @@ def sans_caches_sirene_reels(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(sirene_stock, "DATA_DIR", vide)
     monkeypatch.setattr(rattachement, "CACHE", vide / "cache" / "rattachement")
     monkeypatch.setattr(rattachement, "DOSSIER", vide / "out" / "analyse-groupes")
+
+
+@pytest.fixture(autouse=True)
+def portrait_sans_perimetre_reel(monkeypatch):
+    """La couverture téléphonique du portrait passe par ``fichier.compute`` (archive RPPS réelle) : remplacée par des
+    comptes fixes ; ``tests/test_portrait.py`` teste la vraie fonction sur les données fictives de ``test_v4``."""
+    from prospection import portrait
+    monkeypatch.setattr(portrait, "_telephone", lambda *a, **k: {
+        "sites": portrait.case(10), "avec_telephone": portrait.case(8), "pct": 80.0})

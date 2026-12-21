@@ -916,14 +916,14 @@
         }
       }
     },
-    "/v1/mouvements/resume": {
+    "/v1/portrait": {
       "get": {
         "tags": [
           "historique"
         ],
-        "summary": "Resume Zone",
-        "description": "Synthèse de la zone d'un labo et texte du premier courriel (rien n'est envoyé).",
-        "operationId": "resume_zone_v1_mouvements_resume_get",
+        "summary": "Portrait Zone",
+        "description": "Portrait chiffré de la zone d'un labo (R2) et textes du premier contact (rien n'est envoyé). Comptes seulement :\naucune case de 1 ou 2, aucun total qui permettrait d'en retrouver une. Sans réseau ; le premier appel corrige\nles contacts de tout le périmètre (quelques dizaines de secondes), les suivants réutilisent la correction.",
+        "operationId": "portrait_zone_v1_portrait_get",
         "parameters": [
           {
             "name": "code_commune",
@@ -945,11 +945,11 @@
               "type": "number",
               "maximum": 300,
               "exclusiveMinimum": 0,
-              "description": "rayon à vol d'oiseau",
+              "description": "rayon à vol d'oiseau, entre centres de communes",
               "default": 40,
               "title": "Rayon Km"
             },
-            "description": "rayon à vol d'oiseau"
+            "description": "rayon à vol d'oiseau, entre centres de communes"
           },
           {
             "name": "code_postal",
@@ -977,7 +977,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResumeZone"
+                  "$ref": "#/components/schemas/PortraitLabo"
                 }
               }
             }
@@ -4371,6 +4371,67 @@
         ],
         "title": "BilanImport"
       },
+      "Case": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "libelle"
+        ],
+        "title": "Case",
+        "description": "Un compte publié : ``nombre`` vaut None sous le seuil (« moins de 3 ») ou pour un total qui permettrait de\nretrouver une petite case par soustraction (« non publié »)."
+      },
+      "CaseNommee": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "libelle",
+          "code",
+          "nom"
+        ],
+        "title": "CaseNommee"
+      },
       "CategorieLabo": {
         "properties": {
           "code": {
@@ -5321,6 +5382,41 @@
         ],
         "title": "Couverture",
         "description": "Publications RPPS archivées sur publications réelles (historique d'activité data.gouv.fr)."
+      },
+      "CouverturePortrait": {
+        "properties": {
+          "seuil_degrade": {
+            "type": "number",
+            "title": "Seuil Degrade",
+            "description": "hypothèse : région signalée sous cette part du taux national"
+          },
+          "france_pour_mille": {
+            "type": "number",
+            "title": "France Pour Mille"
+          },
+          "regions_zone": {
+            "items": {
+              "$ref": "#/components/schemas/RegionCouverture"
+            },
+            "type": "array",
+            "title": "Regions Zone"
+          },
+          "regions_degradees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions Degradees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seuil_degrade",
+          "france_pour_mille",
+          "regions_zone",
+          "regions_degradees"
+        ],
+        "title": "CouverturePortrait"
       },
       "CritereScore": {
         "properties": {
@@ -7558,6 +7654,35 @@
         "type": "object",
         "title": "Mode"
       },
+      "MoisSignaux": {
+        "properties": {
+          "mois": {
+            "type": "string",
+            "title": "Mois",
+            "description": "AAAA-MM"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom",
+            "description": "« déc. 2026 »"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/Case"
+            },
+            "type": "array",
+            "title": "Cases",
+            "description": "une case par type de signal, dans l'ordre de ``signaux.categories``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mois",
+          "nom",
+          "cases"
+        ],
+        "title": "MoisSignaux"
+      },
       "Mouvement": {
         "properties": {
           "jour": {
@@ -8127,30 +8252,6 @@
         ],
         "title": "Mouvements"
       },
-      "NombreCategorie": {
-        "properties": {
-          "categorie": {
-            "type": "string",
-            "title": "Categorie"
-          },
-          "libelle": {
-            "type": "string",
-            "title": "Libelle",
-            "description": "en clair, accordé au nombre (« 2 déménagements ou nouveaux lieux d'exercice »)"
-          },
-          "nombre": {
-            "type": "integer",
-            "title": "Nombre"
-          }
-        },
-        "type": "object",
-        "required": [
-          "categorie",
-          "libelle",
-          "nombre"
-        ],
-        "title": "NombreCategorie"
-      },
       "NombreCommune": {
         "properties": {
           "nom": {
@@ -8361,6 +8462,133 @@
           "rayon_km"
         ],
         "title": "PointReference"
+      },
+      "PortraitLabo": {
+        "properties": {
+          "portrait": {
+            "$ref": "#/components/schemas/PortraitZone"
+          },
+          "communes": {
+            "items": {
+              "$ref": "#/components/schemas/NombreCommune"
+            },
+            "type": "array",
+            "title": "Communes",
+            "description": "communes d'au moins 3 changements, les plus actives d'abord"
+          },
+          "faible": {
+            "type": "boolean",
+            "title": "Faible",
+            "description": "moins de seuil_faible changements : accroche faible, élargir le rayon"
+          },
+          "seuil_faible": {
+            "type": "integer",
+            "title": "Seuil Faible"
+          },
+          "courriel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Courriel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "premier courriel, à copier ; None sans changement"
+          },
+          "linkedin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextesLinkedin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "la même chose pour LinkedIn ; None sans changement"
+          }
+        },
+        "type": "object",
+        "required": [
+          "portrait",
+          "communes",
+          "faible",
+          "seuil_faible",
+          "courriel",
+          "linkedin"
+        ],
+        "title": "PortraitLabo",
+        "description": "Portrait de la zone d'un labo et textes du premier contact (page Historique) : comptes seulement, au seuil de 3,\nsans fiabilité, téléphone ni donnée personnelle. Mêmes chiffres que ``prospection presentation``."
+      },
+      "PortraitZone": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "extraction": {
+            "type": "string",
+            "title": "Extraction"
+          },
+          "du": {
+            "type": "string",
+            "title": "Du"
+          },
+          "au": {
+            "type": "string",
+            "title": "Au"
+          },
+          "seuil": {
+            "type": "integer",
+            "title": "Seuil"
+          },
+          "structures": {
+            "items": {
+              "$ref": "#/components/schemas/CaseNommee"
+            },
+            "type": "array",
+            "title": "Structures"
+          },
+          "total_structures": {
+            "$ref": "#/components/schemas/Case"
+          },
+          "odf": {
+            "$ref": "#/components/schemas/Case",
+            "description": "structures où exerce un orthodontiste (qualification ODF)"
+          },
+          "signaux": {
+            "$ref": "#/components/schemas/SignauxPortrait"
+          },
+          "telephone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelephonePortrait"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "couverture": {
+            "$ref": "#/components/schemas/CouverturePortrait"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "extraction",
+          "du",
+          "au",
+          "seuil",
+          "structures",
+          "total_structures",
+          "odf",
+          "signaux",
+          "telephone",
+          "couverture"
+        ],
+        "title": "PortraitZone",
+        "description": "Portrait chiffré d'une zone (``portrait.py``, R2) : comptes seulement, aucune case de 1 ou 2."
       },
       "Prereglage": {
         "properties": {
@@ -9403,6 +9631,30 @@
         ],
         "title": "Region"
       },
+      "RegionCouverture": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "taux_pour_mille": {
+            "type": "number",
+            "title": "Taux Pour Mille",
+            "description": "signaux positifs pour 1 000 structures, sur la période suivie"
+          },
+          "degradee": {
+            "type": "boolean",
+            "title": "Degradee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "taux_pour_mille",
+          "degradee"
+        ],
+        "title": "RegionCouverture"
+      },
       "Remplissage": {
         "properties": {
           "sites": {
@@ -9428,105 +9680,6 @@
           "par_source"
         ],
         "title": "Remplissage"
-      },
-      "ResumeZone": {
-        "properties": {
-          "zone": {
-            "type": "string",
-            "title": "Zone",
-            "description": "« dans un rayon de 40 km autour de … »"
-          },
-          "du": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Du",
-            "description": "première extraction suivie (AAAA-MM-JJ)"
-          },
-          "au": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Au",
-            "description": "dernière extraction suivie"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "lignes « À faire » de la zone"
-          },
-          "par_categorie": {
-            "items": {
-              "$ref": "#/components/schemas/NombreCategorie"
-            },
-            "type": "array",
-            "title": "Par Categorie"
-          },
-          "communes": {
-            "items": {
-              "$ref": "#/components/schemas/NombreCommune"
-            },
-            "type": "array",
-            "title": "Communes",
-            "description": "communes d'au moins 2 changements, les plus actives d'abord"
-          },
-          "faible": {
-            "type": "boolean",
-            "title": "Faible",
-            "description": "moins de seuil_faible lignes : accroche faible, élargir le rayon"
-          },
-          "seuil_faible": {
-            "type": "integer",
-            "title": "Seuil Faible"
-          },
-          "courriel": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Courriel"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "premier courriel, à copier ; None sans ligne"
-          },
-          "linkedin": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TextesLinkedin"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "la même chose pour LinkedIn ; None sans ligne"
-          }
-        },
-        "type": "object",
-        "required": [
-          "zone",
-          "du",
-          "au",
-          "total",
-          "par_categorie",
-          "communes",
-          "faible",
-          "seuil_faible",
-          "courriel",
-          "linkedin"
-        ],
-        "title": "ResumeZone",
-        "description": "Synthèse de la zone d'un labo, toute la période suivie, événements par défaut : ce qui bouge et où, sans\nfiabilité ni téléphone ni donnée personnelle. Mêmes chiffres que le premier courriel de ``prospection\npresentation``."
       },
       "SegmentSynthese": {
         "properties": {
@@ -9649,6 +9802,35 @@
           "cree_le"
         ],
         "title": "SignalLabo"
+      },
+      "SignauxPortrait": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CaseNommee"
+            },
+            "type": "array",
+            "title": "Categories",
+            "description": "total de l'année par type de signal positif"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Case"
+          },
+          "mois": {
+            "items": {
+              "$ref": "#/components/schemas/MoisSignaux"
+            },
+            "type": "array",
+            "title": "Mois"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "total",
+          "mois"
+        ],
+        "title": "SignauxPortrait"
       },
       "Source": {
         "properties": {
@@ -10188,6 +10370,36 @@
           "tranches"
         ],
         "title": "Taille"
+      },
+      "TelephonePortrait": {
+        "properties": {
+          "sites": {
+            "$ref": "#/components/schemas/Case",
+            "description": "lieux d'exercice distincts"
+          },
+          "avec_telephone": {
+            "$ref": "#/components/schemas/Case",
+            "description": "lieux avec un numéro livré (fixe ; jamais un mobile)"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sites",
+          "avec_telephone",
+          "pct"
+        ],
+        "title": "TelephonePortrait"
       },
       "TextesLinkedin": {
         "properties": {

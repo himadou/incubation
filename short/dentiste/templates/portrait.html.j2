@@ -1,0 +1,43 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+body { font-size: 9.8pt; } h1 { font-size: 15pt; margin-bottom: 2mm; } h2 { margin: 5mm 0 1.5mm; }
+p { margin-bottom: 2mm; } td.n, th.n { text-align: right; } .note { font-size: 8.5pt; color: #444; }
+.alerte { background: #fff6d6; border-left: 3px solid #c9a227; padding: 1.5mm 3mm; }</style></head><body>
+<h1>Les cabinets dentaires de votre zone, en chiffres</h1>
+<p><strong>{{ p.zone }}</strong> · registre public des dentistes (RPPS) du {{ date_fr(du) }} au {{ date_fr(au) }}</p>
+
+<h2>Les structures</h2>
+<table>
+{% for s in p.structures %}<tr><th style="width:60%">{{ s.nom }}</th><td class="n">{{ s.libelle }}</td></tr>
+{% endfor %}<tr><th>Total</th><td class="n"><strong>{{ p.total_structures.libelle }}</strong></td></tr>
+<tr><th>Dont structures où exerce un orthodontiste (ODF)</th><td class="n">{{ p.odf.libelle }}</td></tr>
+</table>
+
+<h2>Ce qui a bougé</h2>
+{% if p.signaux.mois %}
+<table>
+<tr><th>Mois</th>{% for c in p.signaux.categories %}<th class="n">{{ c.nom }}</th>{% endfor %}</tr>
+{% for m in p.signaux.mois %}<tr><td>{{ m.nom }}</td>{% for x in m.cases %}<td class="n">{{ x.libelle }}</td>{% endfor %}</tr>
+{% endfor %}<tr><th>Total</th>{% for c in p.signaux.categories %}<th class="n">{{ c.libelle }}</th>{% endfor %}</tr>
+</table>
+{% else %}<p>Aucun changement sur la période.</p>{% endif %}
+<p class="note">Installations : nouveaux cabinets. Reprises : cabinet repris ou dentiste devenu titulaire. Nouveaux lieux :
+déménagement ou lieu d'exercice supplémentaire. Équipes : un dentiste rejoint un cabinet existant.</p>
+
+{% if p.telephone %}
+<h2>Joignables par téléphone</h2>
+<p>{{ p.telephone.avec_telephone.libelle }} lieux d'exercice sur {{ p.telephone.sites.libelle }} ont un numéro
+publié{% if p.telephone.pct is not none %} ({{ ('%.0f' % p.telephone.pct) }} %){% endif %} (numéros fixes seulement).</p>
+{% endif %}
+
+{% set degradees = p.couverture.regions_zone | selectattr('degradee') | list %}
+{% if degradees %}
+<p class="alerte"><strong>Couverture à surveiller :</strong> {{ degradees | map(attribute='nom') | join(', ') }}
+{{ 'montre' if degradees|length == 1 else 'montrent' }} peu de changements dans le registre par rapport au reste de la France,
+probablement un retard de saisie. Les chiffres ci-dessus sont sans doute en dessous de la réalité.</p>
+{% endif %}
+
+<p class="note">Comptes seulement : aucun nom, aucune adresse. Une case de 1 ou 2 s'écrit « moins de {{ p.seuil }} » ; un total qui
+permettrait de la retrouver par soustraction n'est pas publié.
+Sources : RPPS – Annuaire Santé (ANS), extraction du {{ date_fr(au) }} ; téléphones : RPPS, FINESS, annuaire santé
+Ameli (CNAM) ; base Sirene (Insee).</p>
+</body></html>

@@ -237,13 +237,17 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return mouvements.lister(**f.arguments(), version="interne", limite=f.limite,
                                  oppositions=[cache.oppositions(app.state.db_path)])
 
-    @app.get("/v1/mouvements/resume", response_model=s.ResumeZone, tags=["historique"])
-    def resume_zone(r: Annotated[s.RequeteResumeZone, Query()]):
-        """Synthèse de la zone d'un labo et texte du premier courriel (rien n'est envoyé)."""
+    @app.get("/v1/portrait", response_model=s.PortraitLabo, tags=["historique"])
+    def portrait_zone(r: Annotated[s.RequetePortrait, Query()]):
+        """Portrait chiffré de la zone d'un labo (R2) et textes du premier contact (rien n'est envoyé). Comptes seulement :
+        aucune case de 1 ou 2, aucun total qui permettrait d'en retrouver une. Sans réseau ; le premier appel corrige
+        les contacts de tout le périmètre (quelques dizaines de secondes), les suivants réutilisent la correction."""
         from .. import presentation
 
         try:
-            return presentation.resume(r.code_commune, r.rayon_km, r.code_postal)
+            with cache.VERROU:
+                return presentation.resume(r.code_commune, r.rayon_km, r.code_postal, pr=cache.perimetre(),
+                                           memoriser=True)
         except ValueError as e:          # commune inconnue
             raise HTTPException(422, str(e)) from e
 

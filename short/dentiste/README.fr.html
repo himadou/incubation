@@ -483,16 +483,27 @@ l’archive ; cherche 3 labos testeurs ; demande de répondre « oui » pour
 un échange de 20 minutes ; « STOP » pour refuser ; une valeur inconnue
 garde un repère du type <code>{prenom}</code>, à remplir à la main ;
 signature : <code>[prospection] signature</code> de
-<code>data/vendeur.toml</code>) et un <code>LISEZMOI.html</code> pour
-l’auteur. Depuis le dossier v5.3 (21/12/2026), plus d’exemple de
-fichier, de fiche d’une page ni de courriel d’évaluation : aucun nom de
-praticien ne sort de l’outil
-(<code>plans/plan-conformite-rgpd-v5.md</code>, R0.2) ; les fichiers
-d’un dossier plus ancien du même jour sont retirés. Moins de 8
+<code>data/vendeur.toml</code>) <code>2-portrait-de-zone.pdf</code>
+(plan R2 : le portrait de zone d’une page, comptes seulement, aucune
+case de 1 ou 2) et un <code>LISEZMOI.html</code> pour l’auteur. Depuis
+le dossier v5.3 (21/12/2026), plus d’exemple de fichier, de fiche d’une
+page ni de courriel d’évaluation : aucun nom de praticien ne sort de
+l’outil (<code>plans/plan-conformite-rgpd-v5.md</code>, R0.2) ; les
+fichiers d’un dossier plus ancien du même jour sont retirés. Moins de 8
 changements : alerte « accroche faible » (élargir le rayon). Rien n’est
 envoyé</td>
 </tr>
 <tr class="odd">
+<td>Portrait de zone (v5.3, R2)</td>
+<td><code>uv run prospection portrait --code-postal 21000 [--rayon 40]</code>
+(ou <code>--commune INSEE</code>, ou <code>--depts 21,71</code>)</td>
+<td><code>data/out/portrait/&lt;date&gt;-&lt;zone&gt;.pdf</code> : une
+page, comptes seulement (structures par nature, ODF, signaux positifs de
+l’année par mois, couverture téléphonique en sites distincts, couverture
+du registre dégradée) ; aucune case de 1 ou 2, aucun total qui
+permettrait d’en retrouver une</td>
+</tr>
+<tr class="even">
 <td>Fichier d’une zone</td>
 <td><code>uv run prospection fichier --depts 21 --apercu</code> ou
 <code>--rayon 21000:40 --apercu</code></td>
@@ -502,7 +513,7 @@ envoyé</td>
 : CSV + XLSX préfixés <code>APERCU-</code> (feuilles Lisez-moi avec « NE
 PAS ENVOYER », Cabinets, Remplissage)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Aperçus des extraits (vérification, jamais envoyés)</td>
 <td><code>uv run prospection apercu-extraits [--prospect ID] [--sans-reseau]</code></td>
 <td><code>data/out/apercu-extrait/prospect-&lt;id&gt;-&lt;zone&gt;/&lt;date&gt;/</code>
@@ -510,7 +521,7 @@ PAS ENVOYER », Cabinets, Remplissage)</td>
 l’extrait à envoyer, marqués « NE PAS ENVOYER » ; les prospects qui ont
 refusé d’être recontactés sont ignorés</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Extrait gratuit de 20 lignes</td>
 <td><code>uv run prospection gratuit --dept 21 --apercu</code> (ou
 <code>--rayon</code>)</td>
@@ -520,24 +531,24 @@ refusé d’être recontactés sont ignorés</td>
 <code>data/out/apercu-extrait/&lt;zone&gt;/&lt;date&gt;/</code> (préfixe
 <code>APERCU-</code>, « NE PAS ENVOYER »)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Contenus C1–C3</td>
 <td><code>uv run prospection contenus</code></td>
 <td><code>data/out/contenus/&lt;date&gt;/</code> : 3 courriers (PDF +
 DOCX), tableau de suivi, kit</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Devis</td>
 <td><code>uv run prospection devis-fichier &lt;client.toml&gt; --numero D2026-001 --depts 21 [--abonnement]</code></td>
 <td><code>&lt;dossier du client&gt;/devis/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Tableur de suivi des conversations (export)</td>
 <td><code>uv run prospection suivi-conversations</code>
 (<code>--vierge</code> pour un tableur vide de 30 lignes)</td>
 <td><code>data/out/conversations/suivi-conversations-&lt;date&gt;.xlsx</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Messages LinkedIn</td>
 <td><code>uv run prospection messages-linkedin data/linkedin/prospects.csv [--rayon 40]</code>
 (modèle dans <code>templates/prospects-linkedin.example.csv</code> ;
@@ -548,45 +559,45 @@ la zone du prospect, sans donnée personnelle, puis la demande d’un
 échange de 20 minutes, réponse « oui » (plus d’extrait depuis le dossier
 v5.3) ; une relance)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Relances par courriel</td>
 <td><code>uv run prospection relances-courriel</code> (lit la base ;
 <code>--suivi fichier.xlsx</code> pour lire un tableur)</td>
 <td><code>data/out/relances/&lt;date&gt;/</code> : un brouillon
 <code>.eml</code> par courriel + récapitulatif CSV/Markdown</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Relances téléphoniques</td>
 <td><code>uv run prospection relances-telephone</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-telephone.md</code> +
 CSV : phrase d’ouverture, réponses, messagerie, ce qu’il faut noter</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Relances SMS (après une conversation seulement, mobiles
 seulement)</td>
 <td><code>uv run prospection relances-sms</code></td>
 <td><code>data/out/relances/&lt;date&gt;/relances-sms.md</code> + CSV
 (longueur, encodage, segments)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Fiche d’offre (1 page)</td>
 <td><code>uv run prospection fiche-offre</code></td>
 <td><code>data/out/fiche-offre.pdf</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Sites encore sans téléphone (vérification manuelle)</td>
 <td><code>uv run prospection a-completer --national \| --depts 21 [--centres]</code></td>
 <td><code>data/out/a-completer/&lt;date&gt;/a-completer-&lt;zone&gt;.xlsx</code>
 (+ CSV)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Mesure de la phase A</td>
 <td><code>uv run prospection mesure --depts 21,23,69</code></td>
 <td><code>plans/phaseA-mesures.md</code> (comptages seulement) +
 <code>data/out/mesure/&lt;date&gt;/</code> (échantillons à vérifier à la
 main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Justesse des mouvements (plan v2, C1)</td>
 <td><code>uv run prospection evaluer-mouvements [--preparer] [--departs] [--neufs] [--figer NOM] [--bilan]</code></td>
 <td><code>plans/mesure-mouvements.md</code> (comptages seulement :
@@ -612,7 +623,7 @@ ensemble ; <code>--bilan</code> écrit aussi
 avant / après sur les mêmes extractions, lignes joignables, ce qui reste
 ambigu)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Ameli comme second avis (plan v2, C3)</td>
 <td><code>uv run prospection mesure-ameli [--arrivees]</code></td>
 <td><code>plans/mesure-ameli.md</code> (comptages seulement : quelle
@@ -635,7 +646,7 @@ montre à la même adresse s’affiche en « Arrivée vue aussi dans Ameli »
 (Équipe qui s’agrandit, « à vérifier ») ; les autres restent
 masquées</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>BAN pour les mouvements (plan v2, C5)</td>
 <td><code>uv run prospection ban</code></td>
 <td><code>data/cache/ban/geocodage.json</code> : géocode, par le service
@@ -650,7 +661,7 @@ en mètres, information seulement. Le worker la lance après chaque
 reconstruction de l’historique (tâche <code>ban</code>, suite de
 <code>historique</code>)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Sirene pour les mouvements (après le plan v2)</td>
 <td><code>uv run prospection sirene</code></td>
 <td><code>data/cache/sirene-mouvements/</code> : l’établissement Sirene
@@ -673,7 +684,7 @@ adresse depuis plus de 2 ans devient une correction d’adresse
 à vérifier ». Colonnes <code>sirene</code> (fin de « Détail ») et
 <code>siret</code> (sur demande)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Stock Sirene (v5.3, R1.2)</td>
 <td><code>uv run prospection archive --source sirene-stock</code></td>
 <td><code>data/raw/sirene-stock/&lt;date&gt;/</code> : le stock mensuel
@@ -683,7 +694,7 @@ de l’Insee (≈ 3 Go téléchargés, jamais compris dans
 au contrôle de diffusion partielle et au rattachement des cabinets de
 groupe</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -695,7 +706,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -704,7 +715,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -713,7 +724,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>
@@ -1555,23 +1566,37 @@ périmètre, ≈ 2 s ; Dijon, 30 km : 169 lignes, 98 avec un numéro, 2
 portables et 1 numéro partagé signalés). Les tests ne lisent jamais
 l’archive Ameli réelle (<code>controle_tel.dernier_ameli</code> vidé
 dans <code>tests/conftest.py</code>).</p>
-<p><strong>Résumé de la zone.</strong> Une commune choisie, la vue «
-Mouvements » affiche au-dessus du tableau une carte « Résumé de la zone
-» : le nombre de changements sur toute la période suivie, par événement,
-et les communes où il se passe le plus de choses (événements par défaut,
-indépendamment des autres filtres de la page). Elle sert à éveiller la
-curiosité : ni fiabilité, ni téléphone, ni nom. Ses chiffres sont ceux
-du premier courriel de <code>prospection presentation</code>, dont
-l’objet et le texte s’affichent et se copient depuis la carte (« Copier
-l’objet », « Copier le courriel » ; remplacer <code>{prenom}</code> et
-<code>{source_adresse}</code> avant l’envoi ; « à moins de 5 / 10 / 15
-km de votre labo » est mesuré entre centres de communes, pas depuis
-l’adresse du labo), avec la version LinkedIn (note d’invitation de 200
-caractères au plus, message après acceptation qui demande un échange de
-20 minutes (réponse « oui »), relance unique ; « Voir les messages ») ;
-sous 8 changements, elle avertit « Accroche faible ». API :
-<code>GET /v1/mouvements/resume?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
-(<code>presentation.resume</code>).</p>
+<p><strong>Portrait de la zone</strong> (dossier v5.3, plan R2,
+21/12/2026 ; il remplace l’ancien résumé de zone). Une commune choisie,
+la vue « Mouvements » affiche au-dessus du tableau une carte « Portrait
+de la zone », en comptes seulement : les structures de la dernière
+extraction par nature (cabinets individuels, cabinets de groupe,
+sociétés d’exercice, centres de santé) et celles où exerce un
+orthodontiste (ODF) ; les signaux positifs des 12 derniers mois
+(installations, reprises, nouveaux lieux, équipes) par mois ; la
+couverture téléphonique en <strong>sites distincts</strong> après
+correction gratuite (numéros fixes seulement, jamais un mobile) ; un
+avertissement quand la région de la zone a une couverture du registre
+dégradée (signaux par structure sous <code>portrait.SEUIL_DEGRADE</code>
+= la moitié du taux national, hypothèse mesurée à chaque calcul, jamais
+une liste écrite en dur). <strong>Aucun compte de 1 ou 2 n’est
+publié</strong> (« moins de 3 », <code>agregats.SEUIL</code>), et un
+total qui permettrait de retrouver une telle case par soustraction dit «
+non publié » (<code>agregats.total_sur</code>). Le premier courriel et
+les textes LinkedIn suivent le même seuil (« moins de 3 nouveaux
+cabinets ouverts », total « plusieurs », « à moins de N km » à partir de
+3 changements) et s’affichent et se copient depuis la carte (remplacer
+<code>{prenom}</code> et <code>{source_adresse}</code> avant l’envoi ;
+distances entre centres de communes) ; sous 8 changements, elle avertit
+« Accroche faible ». API :
+<code>GET /v1/portrait?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
+(<code>presentation.resume</code> + <code>portrait.calculer</code> ; le
+premier appel corrige les contacts de tout le périmètre, ≈ 30 s, puis ≈
+3 s). PDF d’une page :
+<code>uv run prospection portrait --code-postal CP | --commune INSEE [--rayon KM] | --depts 21,71</code>
+→ <code>data/out/portrait/</code> ;
+<code>prospection presentation</code> le joint au dossier sous
+<code>2-portrait-de-zone.pdf</code>.</p>
 <p>API : <code>GET /v1/mouvements</code> et
 <code>GET /v1/evenements/export</code> prennent les mêmes filtres : ceux
 de <code>/v1/evenements</code>, plus <code>code_commune</code> (code
