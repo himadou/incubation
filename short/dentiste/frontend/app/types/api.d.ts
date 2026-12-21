@@ -262,6 +262,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rapport-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rapport Zone
+         * @description Dépose la tâche du rapport de zone mensuel (R5), en aperçu : PDF et classeur en comptes seulement, à
+         *     télécharger par ``GET /v1/sorties/…`` (résultat de la tâche : ``pdf``, ``xlsx``). Zone invalide : 422.
+         */
+        post: operations["rapport_zone__v1_rapport_zone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/signaux": {
         parameters: {
             query?: never;
@@ -3057,6 +3078,39 @@ export interface components {
             /** Par Source */
             par_source: components["schemas"]["SourceContact"][];
         };
+        /**
+         * RequeteRapportZone
+         * @description Rapport de zone mensuel (R5), en aperçu : comptes seulement, aucune livraison. Les rapports livrés partent des
+         *     abonnements, par le worker, au début du mois.
+         */
+        RequeteRapportZone: {
+            /**
+             * Commune
+             * @description centre de la zone (code INSEE)
+             */
+            commune?: string | null;
+            /**
+             * Code Postal
+             * @description sans commune : code postal d'une seule commune
+             */
+            code_postal?: string | null;
+            /**
+             * Rayon Km
+             * @description rayon à vol d'oiseau, entre centres de communes
+             * @default 40
+             */
+            rayon_km: number;
+            /**
+             * Departements
+             * @description départements, à la place d'une commune
+             */
+            departements?: string[] | null;
+            /**
+             * Mois
+             * @description AAAA-MM ; défaut : le dernier mois terminé que l'historique couvre
+             */
+            mois?: string | null;
+        };
         /** SegmentSynthese */
         SegmentSynthese: {
             /** Segment */
@@ -4097,6 +4151,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortraitLabo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rapport_zone__v1_rapport_zone_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequeteRapportZone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tache"];
                 };
             };
             /** @description Validation Error */

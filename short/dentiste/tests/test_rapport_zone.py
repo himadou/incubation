@@ -243,3 +243,81 @@ def test_rapport_produit_et_livre(tmp_path, monkeypatch, sources, tout_livrable)
         assert con.execute("SELECT count(*) FROM envoi").fetchone()[0] == 1
     finally:
         con.close()
+
+
+def test_zones_des_taches_et_des_abonnements(monkeypatch):
+    from test_mouvements import REF
+
+    monkeypatch.setattr(rapport_zone.geo, "communes", lambda: REF)
+    assert rapport_zone.zone_de(departements=["21", " 71"]) == portrait.ZonePortrait(departements=("21", "71"))
+    assert rapport_zone.zone_de(commune="14258", rayon_km=30) == portrait.ZonePortrait("14258", 30)
+    assert rapport_zone.zone_de(code_postal="14700") == portrait.ZonePortrait("14258", 40)
+    with pytest.raises(ValueError, match="inconnue"):
+        rapport_zone.zone_de(commune="99999")
+    with pytest.raises(ValueError):
+        rapport_zone.zone_de()
+    spec = {"zone": {"type": "rayon", "code_postal": "14700", "km": 25}}
+    assert rapport_zone.zone_de_spec(spec) == portrait.ZonePortrait("14258", 25)
+    assert rapport_zone.zone_de_spec({"zone": {"type": "region", "code": "27"}}).departements[:2] == ("21", "25")
+    with pytest.raises(ValueError, match="nationale"):
+        rapport_zone.zone_de_spec({"zone": {"type": "national"}})
+
+
+def _abonner(con, client, spec, *, actif=1, debut="2026-12-01", fin=None):
+    import json
+
+    cid = con.execute("INSERT INTO client (nom, cree_le) VALUES (?, '2026-12-01')", (client,)).lastrowid
+    return con.execute("INSERT INTO abonnement (client_id, spec, mode, actif, debut, fin) VALUES (?, ?, 'abonnement', "
+                       "?, ?, ?)", (cid, json.dumps(spec), actif, debut, fin)).lastrowid
+
+
+def test_taches_mensuelles(tmp_path, monkeypatch, sources, tout_livrable):
+    import prospection
+    from prospection import export_signaux, store, taches
+
+    batir(tmp_path, monkeypatch, suite(6))
+    db = tmp_path / "app.sqlite"
+    monkeypatch.setattr(store, "CHEMIN", db)
+    monkeypatch.setattr(prospection, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(taches, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(export_signaux, "DATA_DIR", tmp_path)
+    con = store.connect(db)
+    spec = {"zone": {"type": "departements", "codes": ["14"]}}
+    actif = _abonner(con, "Labo A", spec)
+    _abonner(con, "Labo B", spec, actif=0)                     # arrêté
+    _abonner(con, "Labo C", spec, debut="2027-06-01")           # pas commencé
+    _abonner(con, "Labo D", spec, fin="2026-11-30")             # fini
+    assert [a["client"] for a in rapport_zone.abonnements_actifs(con, date(2026, 12, 21))] == ["Labo A"]
+    assert "rapports_mensuels" in taches.SUITES["historique"]
+    # une fois par mois : le mois traité est noté, un second passage ne dépose rien
+    r = taches.rapports_mensuels({}, lambda _: None)
+    assert r == {"mois": "2026-11", "deposes": 1}
+    assert taches.rapports_mensuels({}, lambda _: None)["deposes"] == 0
+    t = con.execute("SELECT type, params FROM tache").fetchall()
+    assert [(x["type"], x["params"]) for x in t] == [("rapport_zone", f'{{"abonnement_id": {actif}, "mois": "2026-11"}}')]
+    # la tâche livre le rapport au client de l'abonnement, signaux du mois au journal
+    o = taches.rapport_zone({"abonnement_id": actif, "mois": "2026-11"}, lambda _: None)
+    assert o["client"] == "Labo A" and o["pdf"].startswith("out/rapports/labo-a/2026-11/") and o["envoi_id"]
+    assert con.execute("SELECT destinataire FROM envoi").fetchone()[0] == "Labo A"
+    # aperçu par zone, sans abonnement ; abonnement inactif refusé
+    a = taches.rapport_zone({"departements": ["14"], "mois": "2026-11"}, lambda _: None)
+    assert a["pdf"].startswith("out/rapports/apercu/") and a["envoi_id"] is None and a["client"] is None
+    with pytest.raises(taches.ParametreInvalide):
+        taches.rapport_zone({"abonnement_id": actif + 1}, lambda _: None)
+    con.close()
+
+
+def test_route_du_rapport(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from prospection.api import create_app
+    from test_mouvements import REF
+
+    monkeypatch.setattr(rapport_zone.geo, "communes", lambda: REF)
+    c = TestClient(create_app(tmp_path / "app.sqlite"))
+    r = c.post("/v1/rapport-zone", json={"commune": "14258", "rayon_km": 30, "mois": "2026-11"})
+    assert r.status_code == 202 and r.json()["type"] == "rapport_zone"
+    assert r.json()["params"] == {"commune": "14258", "rayon_km": 30, "mois": "2026-11"}
+    assert c.post("/v1/rapport-zone", json={"commune": "99999"}).status_code == 422
+    assert c.post("/v1/rapport-zone", json={}).status_code == 422
+    assert c.post("/v1/rapport-zone", json={"commune": "14258", "mois": "2026-13"}).status_code == 422

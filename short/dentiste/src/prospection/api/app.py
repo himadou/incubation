@@ -252,6 +252,20 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         except ValueError as e:          # commune inconnue
             raise HTTPException(422, str(e)) from e
 
+    @app.post("/v1/rapport-zone", response_model=s.Tache, status_code=202, tags=["historique"])
+    def rapport_zone_(r: s.RequeteRapportZone, c: sqlite3.Connection = Depends(con)):
+        """Dépose la tâche du rapport de zone mensuel (R5), en aperçu : PDF et classeur en comptes seulement, à
+        télécharger par ``GET /v1/sorties/…`` (résultat de la tâche : ``pdf``, ``xlsx``). Zone invalide : 422."""
+        from .. import rapport_zone
+
+        params = r.model_dump(exclude_none=True)
+        try:
+            rapport_zone.zone_de(commune=r.commune, code_postal=r.code_postal, rayon_km=r.rayon_km,
+                                 departements=r.departements)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return store.tache(c, store.ajouter_tache(c, "rapport_zone", params))
+
     @app.get("/v1/signaux", response_model=s.Signaux, tags=["historique"])
     def liste_signaux(r: Annotated[s.RequeteSignaux, Query()]):
         """Signaux de structures et indices par commune (v5.3, R4) : aucun nom de praticien ; lignes « à vérifier »,

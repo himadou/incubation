@@ -29,6 +29,24 @@ const textes = computed(() => {
   ]
 })
 
+// rapport de zone mensuel (R5) en aperçu : tâche du worker, puis liens vers le PDF et le classeur
+type Tache = components['schemas']['Tache']
+const rapport = ref<Tache>()
+const fichiersRapport = computed(() => {
+  const x = rapport.value?.statut === 'termine' ? rapport.value.resultat as { pdf?: string, xlsx?: string, mois?: string } | null : null
+  return x?.pdf ? x : undefined
+})
+async function produireRapport() {
+  const { code_commune, rayon_km } = props.zone
+  if (!code_commune) return
+  const t = await appel(api.POST('/v1/rapport-zone', { body: { commune: code_commune, rayon_km } }))
+  if (!t) return
+  rapport.value = t
+  const fin = await suivreTache(t.id, x => (rapport.value = x))
+  if (fin?.statut === 'termine') notifier({ title: 'Rapport de zone prêt', color: 'success' })
+  else if (fin?.statut === 'echec') notifier({ title: 'Rapport de zone : échec', description: fin.erreur ?? '', color: 'error' })
+}
+
 let minuteur: ReturnType<typeof setTimeout> | undefined
 async function charger() {
   const { code_commune, rayon_km, code_postal } = props.zone
@@ -45,6 +63,7 @@ async function charger() {
 }
 // le curseur du rayon change vite : une seule requête quand il s'arrête
 watch(() => [props.zone.code_commune, props.zone.rayon_km, props.zone.code_postal], () => {
+  rapport.value = undefined
   clearTimeout(minuteur)
   minuteur = setTimeout(charger, 300)
 })
@@ -59,6 +78,17 @@ onBeforeUnmount(() => clearTimeout(minuteur))
         <div>
           <p class="text-sm text-muted">Portrait de la zone, du {{ dateFr(p.du) }} au {{ dateFr(p.au) }}</p>
           <p class="text-lg font-semibold">{{ p.total_structures.libelle }} structures · {{ p.zone }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            size="xs" variant="outline" icon="i-lucide-file-text" label="Rapport du mois"
+            :loading="rapport?.statut === 'en_attente' || rapport?.statut === 'en_cours'"
+            @click="produireRapport"
+          />
+          <template v-if="fichiersRapport">
+            <UButton size="xs" variant="link" icon="i-lucide-download" :href="lienSortie(fichiersRapport.pdf!)" target="_blank" :label="`PDF ${fichiersRapport.mois}`" />
+            <UButton v-if="fichiersRapport.xlsx" size="xs" variant="link" icon="i-lucide-download" :href="lienSortie(fichiersRapport.xlsx)" target="_blank" label="Classeur" />
+          </template>
         </div>
         <div v-if="r.courriel" class="flex flex-wrap gap-2">
           <UButton
@@ -123,6 +153,7 @@ onBeforeUnmount(() => clearTimeout(minuteur))
       <p class="text-xs text-muted">
         Comptes seulement : une case de 1 ou 2 s'écrit « moins de {{ p.seuil }} », un total qui permettrait de la retrouver
         n'est pas publié. PDF : <code>uv run prospection portrait --commune {{ zone.code_commune }} --rayon {{ zone.rayon_km }}</code>.
+        « Rapport du mois » : aperçu du rapport mensuel en comptes seulement (le worker doit tourner ; jusqu'à une minute).
       </p>
       <p v-if="texteVisible" class="text-xs text-muted">
         Avant d'envoyer, remplacez les repères entre accolades. Les distances sont mesurées entre centres de communes, pas

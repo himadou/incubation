@@ -210,6 +210,71 @@ def sirene(params: dict, progres: Progres) -> dict:
     return s.completer(m["siret"] for m in lignes if m.get("siret"))
 
 
+def rapport_zone(params: dict, progres: Progres) -> dict:
+    """Rapport de zone mensuel (R5). ``params`` : zone (``commune`` + ``rayon_km``, ``code_postal`` ou
+    ``departements``) et ``mois`` facultatif : aperçu en comptes seulement ; ou ``abonnement_id`` : rapport livré au
+    client de l'abonnement, avec les signaux du mois inscrits au journal des livraisons."""
+    import json
+    from datetime import date
+
+    from . import rapport_zone as rz
+    from . import store
+
+    con = store.connect()
+    try:
+        abo = None
+        if params.get("abonnement_id"):
+            abo = next((a for a in rz.abonnements_actifs(con, date.today()) if a["id"] == params["abonnement_id"]),
+                       None)
+            if abo is None:
+                raise ParametreInvalide(f"abonnement {params['abonnement_id']} introuvable ou inactif")
+        try:
+            z = rz.zone_de_spec(json.loads(abo["spec"])) if abo else rz.zone_de(
+                commune=params.get("commune"), code_postal=params.get("code_postal"),
+                rayon_km=params.get("rayon_km"), departements=params.get("departements"))
+        except ValueError as exc:
+            raise ParametreInvalide(str(exc)) from exc
+        progres(f"Rapport de zone{' pour ' + abo['client'] if abo else ''}")
+        opp = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base.csv")
+        o = rz.produire(z, params.get("mois"), client=abo["client"] if abo else None,
+                        commande=abo["commande"] if abo else None, con=con if abo else None,
+                        client_id=abo["client_id"] if abo else None, commande_id=abo["commande_id"] if abo else None,
+                        oppositions=[opp])
+    finally:
+        con.close()
+    r = o["rapport"]
+    return {"zone": r["zone"], "mois": r["mois"], "pdf": _relatif(o["pdf"]), "xlsx": _relatif(o["xlsx"]),
+            "signaux": _relatif(o["signaux"]) if o["signaux"] else None, "envoi_id": o["envoi_id"],
+            "nb_signaux": r["signaux"]["total"], "client": abo["client"] if abo else None}
+
+
+def rapports_mensuels(params: dict, progres: Progres) -> dict:
+    """Suite de ``historique`` : une fois par mois (le dernier mois terminé que l'historique couvre), dépose un
+    ``rapport_zone`` pour chaque abonnement en cours. Le mois traité est noté dans ``etat`` (``rapports_mensuels``)."""
+    from datetime import date
+
+    from . import historique as h
+    from . import rapport_zone as rz
+    from . import store
+
+    couvert = h.couverture()
+    if not couvert:
+        return {"mois": None, "deposes": 0}
+    mois = rz.mois_par_defaut(couvert)
+    con = store.connect()
+    try:
+        fait = store.get_etat(con, "rapports_mensuels")
+        if fait and fait[0].get("mois") == mois and not params.get("force"):
+            return {"mois": mois, "deposes": 0, "deja_fait": True}
+        progres(f"Rapports de zone de {mois}")
+        ids = [store.ajouter_tache(con, "rapport_zone", {"abonnement_id": a["id"], "mois": mois})
+               for a in rz.abonnements_actifs(con, date.today())]
+        store.set_etat(con, "rapports_mensuels", {"mois": mois, "taches": ids})
+    finally:
+        con.close()
+    return {"mois": mois, "deposes": len(ids)}
+
+
 TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "ping": ping,
     "extrait": extrait,
@@ -219,6 +284,8 @@ TYPES: dict[str, Callable[[dict, Progres], Any]] = {
     "labos_import": labos_import,
     "ban": ban,
     "sirene": sirene,
+    "rapport_zone": rapport_zone,
+    "rapports_mensuels": rapports_mensuels,
 }
 # Après une tâche réussie, le worker dépose ces tâches de suite.
-SUITES: dict[str, list[str]] = {"archive": ["historique"], "historique": ["ban", "sirene"]}
+SUITES: dict[str, list[str]] = {"archive": ["historique"], "historique": ["ban", "sirene", "rapports_mensuels"]}

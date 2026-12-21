@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026 ; lots R4 et R5 faits le 21/12/2026 (relecture de fin de R4 attendue).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -470,6 +470,15 @@ laisse aucune livraison au journal. Le rapport lui-même n'est pas inscrit au jo
 livrée. La mention de licence ODbL de la CNAM figure dans les sources du PDF et du classeur. Aperçu réel :
 `data/out/rapports/apercu/2026-12/rapport-zone-40-km-autour-de-cagnes-sur-mer-2026-12.pdf` (3 pages ; téléphone
 fixe publié pour 569 des 763 lieux d'exercice de la zone, 74,6 %). Reste R5.4.
+
+**R5.4 fait le 21/12/2026 ; R5 terminé.** Tâches du worker `rapport_zone` (aperçu d'une zone, ou livraison au client
+d'un abonnement) et `rapports_mensuels`, suite de chaque `historique` : une fois par mois (état `rapports_mensuels` de
+la base), une tâche `rapport_zone` par abonnement en cours de la table `abonnement` (actif, commencé, pas fini ; zone
+lue dans sa spécification de segment : départements, région, rayon autour d'un code postal ; une zone nationale n'a pas
+de rapport). La table `abonnement` existe depuis le plan v5 mais rien ne la remplit encore : aujourd'hui, la tâche
+mensuelle ne dépose rien. CLI `prospection rapport-zone`, route `POST /v1/rapport-zone` (aperçu seulement : les
+rapports livrés partent des abonnements), bouton « Rapport du mois » sur la carte du portrait de la page Historique.
+À faire hors R5 : créer un abonnement depuis une commande payée (interface), quand la porte 1 sera passée.
 
 ### RJ — Dossier juridique (hors code, en parallèle)
 

@@ -415,6 +415,19 @@ class RequetePortrait(BaseModel):
                                     "vide : celui de la commune si elle n'en a qu'un")
 
 
+class RequeteRapportZone(BaseModel):
+    """Rapport de zone mensuel (R5), en aperçu : comptes seulement, aucune livraison. Les rapports livrés partent des
+    abonnements, par le worker, au début du mois."""
+    model_config = ConfigDict(extra="forbid")
+
+    commune: str | None = Field(None, pattern=r"^[0-9][0-9AB][0-9]{3}$", description="centre de la zone (code INSEE)")
+    code_postal: str | None = Field(None, pattern=r"^\d{5}$", description="sans commune : code postal d'une seule commune")
+    rayon_km: float = Field(40, gt=0, le=300, description="rayon à vol d'oiseau, entre centres de communes")
+    departements: list[str] | None = Field(None, description="départements, à la place d'une commune")
+    mois: str | None = Field(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+                             description="AAAA-MM ; défaut : le dernier mois terminé que l'historique couvre")
+
+
 class Case(BaseModel):
     """Un compte publié : ``nombre`` vaut None sous le seuil (« moins de 3 ») ou pour un total qui permettrait de
     retrouver une petite case par soustraction (« non publié »)."""

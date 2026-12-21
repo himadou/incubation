@@ -367,6 +367,34 @@ def cmd_portrait(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rapport_zone(args: argparse.Namespace) -> int:
+    from contextlib import closing
+
+    from . import DATA_DIR, conformite, rapport_zone, store
+
+    try:
+        z = rapport_zone.zone_de(commune=args.commune, code_postal=args.code_postal, rayon_km=args.rayon,
+                                 departements=args.depts.split(",") if args.depts else None)
+        if args.client:
+            with closing(store.connect()) as con:
+                opp = store.exporter_oppositions(con, DATA_DIR / "cache" / "opposition-base-cli.csv")
+                o = rapport_zone.produire(z, args.mois, client=args.client, commande=args.commande, con=con,
+                                          oppositions=[opp])
+        else:
+            o = rapport_zone.produire(z, args.mois)
+    except (ValueError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    r = o["rapport"]
+    log.info("Rapport de zone %s, %s : %d signal(s) de structure", r["zone"], r["nom_mois"], r["signaux"]["total"])
+    for f in (o["pdf"], o["xlsx"], o["signaux"]):
+        if f:
+            log.info("  %s", f)
+    if o["envoi_id"]:
+        log.info("Signaux inscrits au journal des livraisons (envoi %s)", o["envoi_id"])
+    return 0
+
+
 def cmd_sous_traitance(args: argparse.Namespace) -> int:
     from . import sous_traitance as st
 
@@ -656,6 +684,18 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--depts", help="départements, ex. 21,71")
     p.add_argument("--rayon", type=float, default=40, help="rayon en km autour de la commune (défaut 40)")
     p.set_defaults(func=cmd_portrait)
+
+    p = sub.add_parser("rapport-zone", help="rapport de zone mensuel en PDF et XLSX (v5.3, R5) : comptes seulement ; "
+                                            "avec --client, les signaux du mois livrés à côté et inscrits au journal")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--commune", help="code INSEE du centre de la zone (ex. 06027)")
+    g.add_argument("--code-postal", help="code postal (une seule commune ; sinon --commune)")
+    g.add_argument("--depts", help="départements, ex. 21,71")
+    p.add_argument("--rayon", type=float, default=40, help="rayon en km autour de la commune (défaut 40)")
+    p.add_argument("--mois", help="mois AAAA-MM (défaut : le dernier mois terminé que l'historique couvre)")
+    p.add_argument("--client", help="client destinataire : livraison (page de bon usage exigée, journal)")
+    p.add_argument("--commande", help="identifiant de la commande ou de l'abonnement")
+    p.set_defaults(func=cmd_rapport_zone)
 
     p = sub.add_parser("signaux", help="export client des signaux de structures et des indices par commune (v5.3, R4)")
     p.add_argument("--commune", help="code INSEE du centre de la zone")

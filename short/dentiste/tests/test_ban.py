@@ -96,7 +96,7 @@ def test_type_de_voie_corrige_dans_les_mouvements(tmp_path, monkeypatch, poser):
 def test_tache_du_worker_apres_l_historique(monkeypatch):
     """Le worker géocode les nouveaux mouvements après chaque reconstruction de l'historique."""
     from prospection import taches
-    assert taches.SUITES["historique"] == ["ban", "sirene"]
+    assert taches.SUITES["historique"] == ["ban", "sirene", "rapports_mensuels"]
     monkeypatch.setattr(mouvements, "lister", lambda **k: {"mouvements": [
         {"regle_classement": "autre_voie", "adresse": "1 rue C", "code_postal": "14700", "commune": None,
          "commune_source": None}]})

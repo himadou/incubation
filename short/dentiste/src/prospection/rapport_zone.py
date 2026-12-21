@@ -450,3 +450,46 @@ def produire(z: portrait.ZonePortrait, mois: str | None = None, *, client: str |
             config, con, oppositions=oppositions, le=le, client_id=client_id, commande_id=commande_id,
             path=base / f"signaux-{_nom(r['zone'])}-{r['mois']}.xlsx")
     return out
+
+
+# --- zones des tâches et des abonnements (R5.4) -------------------------------------------------------------------
+
+def zone_de(*, commune: str | None = None, code_postal: str | None = None, rayon_km: float | None = None,
+            departements=None) -> portrait.ZonePortrait:
+    """Zone d'une tâche, de la CLI ou de l'API : départements, ou commune (sinon le code postal d'une seule commune)
+    et rayon."""
+    if departements:
+        deps = [departements] if isinstance(departements, str) else list(departements)
+        return portrait.ZonePortrait(departements=tuple(d.strip().upper() for d in deps if d.strip()))
+    if not commune and code_postal:
+        from .presentation import commune_du_code_postal
+
+        commune = commune_du_code_postal(code_postal)
+    if commune and commune not in geo.communes():
+        raise ValueError(f"commune inconnue : {commune} (code INSEE attendu)")
+    return portrait.ZonePortrait(commune, rayon_km or mouvements.RAYON_DEFAUT)
+
+
+def zone_de_spec(spec: dict) -> portrait.ZonePortrait:
+    """Zone d'un abonnement à partir de sa spécification de segment (départements, région, rayon autour d'un code
+    postal) ; une zone nationale n'a pas de rapport de zone."""
+    from . import segment
+
+    z = segment.charger(spec).zone
+    if z.type == "departements":
+        return portrait.ZonePortrait(departements=tuple(z.codes))
+    if z.type == "region":
+        return portrait.ZonePortrait(departements=tuple(geo.REGIONS[z.code][1]))
+    if z.type == "rayon":
+        return zone_de(code_postal=z.code_postal, rayon_km=z.km)
+    raise ValueError("zone nationale : pas de rapport de zone")
+
+
+def abonnements_actifs(con, le: date) -> list[dict]:
+    """Abonnements en cours le jour ``le`` (actifs, commencés, pas finis), avec leur client et leur commande."""
+    rows = con.execute(
+        "SELECT a.id, a.spec, a.client_id, a.commande_id, cl.nom AS client, c.numero AS commande FROM abonnement a "
+        "JOIN client cl ON cl.id = a.client_id LEFT JOIN commande c ON c.id = a.commande_id "
+        "WHERE a.actif = 1 AND a.debut <= ? AND (a.fin IS NULL OR a.fin = '' OR a.fin >= ?) ORDER BY a.id",
+        (le.isoformat(), le.isoformat())).fetchall()
+    return [dict(r) for r in rows]

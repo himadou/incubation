@@ -995,6 +995,48 @@
         }
       }
     },
+    "/v1/rapport-zone": {
+      "post": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Rapport Zone ",
+        "description": "Dépose la tâche du rapport de zone mensuel (R5), en aperçu : PDF et classeur en comptes seulement, à\ntélécharger par ``GET /v1/sorties/…`` (résultat de la tâche : ``pdf``, ``xlsx``). Zone invalide : 422.",
+        "operationId": "rapport_zone__v1_rapport_zone_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequeteRapportZone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tache"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/signaux": {
       "get": {
         "tags": [
@@ -10297,6 +10339,76 @@
           "par_source"
         ],
         "title": "Remplissage"
+      },
+      "RequeteRapportZone": {
+        "properties": {
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9][0-9AB][0-9]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune",
+            "description": "centre de la zone (code INSEE)"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{5}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal",
+            "description": "sans commune : code postal d'une seule commune"
+          },
+          "rayon_km": {
+            "type": "number",
+            "maximum": 300.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Rayon Km",
+            "description": "rayon à vol d'oiseau, entre centres de communes",
+            "default": 40
+          },
+          "departements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departements",
+            "description": "départements, à la place d'une commune"
+          },
+          "mois": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mois",
+            "description": "AAAA-MM ; défaut : le dernier mois terminé que l'historique couvre"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RequeteRapportZone",
+        "description": "Rapport de zone mensuel (R5), en aperçu : comptes seulement, aucune livraison. Les rapports livrés partent des\nabonnements, par le worker, au début du mois."
       },
       "SegmentSynthese": {
         "properties": {
