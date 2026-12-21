@@ -4,7 +4,11 @@
 d'événement. Une valeur inconnue garde son repère (« {prenom} »), à remplir à la main avant l'envoi.
 
 Écart avec le modèle (auteur, 18/12/2026) : l'objet dit « N changements dans les cabinets dentaires » et non « N cabinets
-dentaires ont bougé », car on compte une ligne par praticien (Argentan : 5 lignes, un seul cabinet)."""
+dentaires ont bougé », car on compte une ligne par praticien (Argentan : 5 lignes, un seul cabinet).
+
+Écart v5.3 (R0.2, 21/12/2026) : le modèle proposait de répondre « exemple » pour recevoir le détail des changements
+(cabinet, téléphone). Ce détail nomme des praticiens et ne sort plus de l'outil : le labo répond « oui » pour un échange
+de 20 minutes."""
 
 from __future__ import annotations
 
@@ -87,7 +91,7 @@ C'est souvent à ces moments-là qu'un dentiste choisit ou change de labo.
 
 Je prépare un service qui repère ces changements chaque mois pour les labos de prothèse. Avant de le lancer, je cherche 3 labos dans votre zone pour le tester.
 
-Si ça vous intéresse, répondez simplement « exemple » : je vous envoie le détail de {"ce changement" if total == 1 else f"ces {total_zone} changements"} (cabinet, type de changement, téléphone quand il existe). C'est gratuit. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
+Si ça vous intéresse, répondez simplement « oui » : je vous appelle 20 minutes, au moment qui vous arrange, pour vous présenter le service. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
 
 Cordialement,
 

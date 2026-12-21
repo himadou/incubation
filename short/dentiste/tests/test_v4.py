@@ -374,8 +374,13 @@ def test_parse_zone_and_periode_errors():
 
 
 def test_gratuit_extrait(v4env, monkeypatch):
-    out = vente.gratuit(fichier.parse_zone("21"), network=False, siret=False, out_dir=v4env / "gratuit", docx=False)
-    wb = load_workbook(out / "extrait-gratuit-dept-21.xlsx")
+    from prospection import conformite
+
+    with pytest.raises(conformite.SortieSuspendue, match="v5.3"):                # R0.2 : l'envoi est suspendu
+        vente.gratuit(fichier.parse_zone("21"), network=False, siret=False, out_dir=v4env / "gratuit", docx=False)
+    out = vente.gratuit(fichier.parse_zone("21"), network=False, siret=False, out_dir=v4env / "gratuit", docx=False,
+                        apercu=True)
+    wb = load_workbook(out / "APERCU-extrait-gratuit-dept-21.xlsx")
     entete, *rows = list(wb["Cabinets"].iter_rows(values_only=True))
     assert 0 < len(rows) <= vente.EXTRAIT_LIGNES
     assert rows[0][entete.index("statut")] in ("nouveau", "déménagé")
@@ -388,7 +393,6 @@ def test_gratuit_extrait(v4env, monkeypatch):
     garde = dict(wb["Lisez-moi"].iter_rows(values_only=True))
     assert "toute la zone" in garde["Remplissage"] and "pas représentatives" in garde["Remplissage"]
     assert "Colonnes *_rpps" not in garde and "confiance_contact" not in garde and "statut" in garde
-    assert (out / "C1-courrier-nouvel-installe.pdf").exists() and (out / "C2-tableau-de-suivi.xlsx").exists()
 
 
 def test_mesure_note_et_bodacc(v4env):
@@ -460,16 +464,16 @@ def test_messages_linkedin(v4env):
         for interdit in ("gratuit", "offert", "garanti"):
             assert interdit not in r["message"].lower(), (p, interdit)
     assert "voici ce qu'elles montrent en Côte-d'Or" in by["Lou"]["message"] and "tournées" in by["Lou"]["message"]
-    for r in (by["Camille"], by["Lou"], by["Noa"], by["Eli"]):                # valeur d'abord, extrait sur réponse
+    for r in (by["Camille"], by["Lou"], by["Noa"], by["Eli"]):                # valeur d'abord, puis l'échange
         m = r["message"]
-        assert "chirurgiens-dentistes" in m and "répondez simplement « extrait »" in m
-        assert m.index("chirurgiens-dentistes") < m.index("« extrait »") < m.index("20 minutes")
-        assert "« extrait »" in r["relance"]
+        assert "chirurgiens-dentistes" in m and "Répondez simplement « oui »" in m and "extrait" not in m
+        assert m.index("chirurgiens-dentistes") < m.index("20 minutes") < m.index("« oui »")
+        assert "« oui »" in r["relance"] and "extrait" not in r["relance"]
     assert "en Côte-d'Or" in by["Lou"]["invitation"]
     labo = next(r for r in by.values() if r["segment"] == "labo")
     assert "comment votre laboratoire trouve" in labo["invitation"] and "nouveaux cabinets" in labo["message"]
     from prospection.linkedin import relance
-    assert "répondez « extrait »" in relance("agence", {"prenom": "Morgan"}, "en Côte-d'Or")
+    assert "répondez « oui »" in relance("agence", {"prenom": "Morgan"}, "en Côte-d'Or")
     assert "mission" in by["Noa"]["message"] and "30 km" in by["Noa"]["message"]
     assert "plusieurs clients" in by["Eli"]["message"] and "en Côte-d'Or et à Paris" in by["Eli"]["message"]
     assert "dépasse les limites" not in by["Eli"]["message"]                  # zone choisie par départements

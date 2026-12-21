@@ -14,9 +14,10 @@ les contacts ; aucune promesse de résultat ; un moyen simple de refuser.
 Valeur d'abord (v4.3) : le message après acceptation donne un **portrait chiffré de la zone** du
 prospect (sites, praticiens, répartition par département, cabinets à plusieurs praticiens, centres
 de santé, communes les plus denses, cabinets apparus) avant de demander quoi que ce soit. Aucune
-donnée personnelle : que des comptes et des noms de communes. L'extrait de 20 lignes, qui contient
-des noms de praticiens, est envoyé **seulement sur réponse** (« extrait »), jamais à froid (prudence,
-à faire valider par un avocat). Les 20 minutes d'échange viennent après.
+donnée personnelle : que des comptes et des noms de communes.
+
+v5.3 (R0.2, 21/12/2026) : plus d'extrait de 20 lignes, qui contenait des noms de praticiens. Le message demande
+directement les 20 minutes d'échange ; le prospect répond « oui ».
 """
 
 from __future__ import annotations
@@ -158,9 +159,6 @@ def invitation(seg: str, p: dict, z: ChiffresZone, court: str) -> str:
 
 
 MIN_PART_DEPARTEMENT = 0.10     # un département n'est cité que s'il pèse au moins 10 % des sites
-EXTRAIT = ("Si la liste vous intéresse, répondez simplement « extrait » : je vous envoie 20 lignes de votre "
-           "zone (adresse, type de cabinet, praticiens, SIRET, téléphone et e-mail quand ils existent, avec leur "
-           "source), sans engagement.")
 
 
 def _commune(nom: str) -> str:
@@ -192,7 +190,7 @@ def portrait(z: ChiffresZone, long: str, archive_start: str, snapshot: str, *, r
 
 
 def _demande(seg: str) -> str:
-    """La question, posée après l'extrait : 20 minutes seulement si l'extrait leur a paru utile."""
+    """La question, juste après le portrait : 20 minutes d'échange, réponse « oui »."""
     sujet = {
         "labo": "comment vous trouvez vos nouveaux cabinets",
         "agent": "comment vous repérez les nouveaux cabinets et préparez vos tournées",
@@ -201,21 +199,22 @@ def _demande(seg: str) -> str:
         "agence": "comment votre agence constitue ses listes de cabinets pour ses clients du dentaire, et si un "
                   "fichier utilisable pour plusieurs clients aurait sa place chez vous",
     }[seg]
-    return f"Et si, après l'avoir regardée, 20 minutes d'échange vous semblent utiles, j'aimerais comprendre {sujet}."
+    return (f"Si ce suivi vous parle, j'aimerais comprendre {sujet} : 20 minutes d'échange, au moment qui vous "
+            "arrange. Répondez simplement « oui ».")
 
 
 def message(seg: str, p: dict, z: ChiffresZone, long: str, archive_start: str, snapshot: str = "", *,
             rayon: bool = True) -> str:
-    return (f"Merci {p['prenom']} d'avoir accepté. Je prépare un fichier des cabinets dentaires mis à jour "
-            "chaque jour à partir des données officielles. "
-            f"{portrait(z, long, archive_start, snapshot or archive_start, rayon=rayon)}\n\n{EXTRAIT}\n\n{_demande(seg)}\n\n"
+    return (f"Merci {p['prenom']} d'avoir accepté. Je prépare un suivi des cabinets dentaires de votre zone, mis à "
+            "jour à partir des données officielles. "
+            f"{portrait(z, long, archive_start, snapshot or archive_start, rayon=rayon)}\n\n{_demande(seg)}\n\n"
             f"{SOURCE} {REFUS}")
 
 
 def relance(seg: str, p: dict, long: str) -> str:
-    return (f"Bonjour {p['prenom']}, une seule relance de ma part : si vous voulez voir la liste des cabinets "
-            f"dentaires {long}, répondez « extrait » et je vous envoie 20 lignes, sans engagement. Sinon, pas de "
-            "souci, je ne vous recontacterai pas.")
+    return (f"Bonjour {p['prenom']}, une seule relance de ma part : si 20 minutes d'échange sur le suivi des "
+            f"cabinets dentaires {long} vous intéressent, répondez « oui ». Sinon, pas de souci, je ne vous "
+            "recontacterai pas.")
 
 
 # --- lecture, génération ------------------------------------------------------------------------
@@ -285,8 +284,8 @@ def build(prospects: Path, *, rayon_km: float = RAYON_DEFAUT, pr: Perimetre | No
             f"Profil : {p.get('profil_linkedin') or '—'} · zone : {zone.libelle} · {row['sites']} sites · "
             f"{row['apparus_depuis_archive']} apparus depuis le {date_courte(pr.archive_start)} · téléphone sur "
             f"{row['pct_sites_telephone']} des sites (préparation, ne pas annoncer en premier){licence}\n\n"
-            "Quand le prospect répond « extrait » : `uv run prospection gratuit` sur sa zone, envoyer les 20 "
-            "lignes, puis noter `prochaine_action` = envoyer extrait dans le suivi.\n\n"
+            "Quand le prospect répond « oui » : proposer deux créneaux de 20 minutes, puis noter "
+            "`prochaine_action` = appel dans le suivi. Aucun fichier de cabinets n'est envoyé (v5.3).\n\n"
             f"**Invitation ({len(inv)} caractères)**\n\n{inv}\n\n"
             f"**Après acceptation**\n\n{row['message']}\n\n**Relance (J+7, une seule)**\n\n{row['relance']}\n"
         )

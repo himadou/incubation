@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : à relire, rien n'est commencé.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 en cours.** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -72,12 +72,13 @@ Le schéma de la feuille de route n'est pas dans le fichier Markdown : il n'en r
 | Sorties nominatives de l'auteur | Extrait gratuit de 20 lignes (`vente.py`), « extrait » sur demande (`linkedin.py`), dossier labo avec export Terrain et 5 lignes nommées à juger (`presentation.py`, `plan-evaluation-labos.md`, envois prévus à partir du 05/01/2027) | R0.2 : à arrêter avant le 05/01/2027 |
 | Fichiers nominatifs déjà produits | `data/out/` (exports, dossiers labo, échantillons de mesure), `data/eval/` (jeux de vérification), sauvegardes Google Drive non chiffrées | R0.4 et R1.9 |
 
-## 3. Décisions à prendre
+## 3. Décisions (prises le 21/12/2026)
 
-Le document se contredit sur plusieurs points ; d'autres ne sont pas tranchés. La colonne « Proposition » s'applique si
-vous répondez « d'accord ». Les décisions marquées (A) sont aussi à soumettre à l'avocat.
+Le document se contredit sur plusieurs points ; d'autres n'étaient pas tranchés. **L'auteur a accepté D1 à D16 telles
+que proposées le 21/12/2026** : la colonne « Décision » s'applique. Les décisions marquées (A) sont aussi à soumettre à
+l'avocat.
 
-| | Question | Proposition |
+| | Question | Décision |
 |---|---|---|
 | **D1** | Le document porte à la fois les numéros v5.0, v5.1, v5.2 et v5.3 | `projet.md` passe en **v5.3**. Une seule liste « Ce qui change par rapport à la v4.16 » |
 | **D2** | Correspondance entre l'ancienne et la nouvelle fiabilité | « sûr » confirmé par Sirene → **confirmé par Sirene** ; « sûr » lu tel quel → **lu au registre** ; « probable » → **à confirmer** ; « à vérifier » → **jamais livré**. Calcul inchangé (`categories.fiabilite`) ; `JUSTESSE_MESUREE` est réécrit avec ces libellés |
@@ -100,17 +101,33 @@ vous répondez « d'accord ». Les décisions marquées (A) sont aussi à soumet
 
 ### R0 — Décisions, arrêt des sorties nominatives, dossier
 
-- **R0.1** Recueillir vos réponses aux décisions D1–D16 et les reporter dans ce plan.
+- **R0.1** Recueillir vos réponses aux décisions D1–D16 et les reporter dans ce plan. **Fait le 21/12/2026** (toutes
+  acceptées telles que proposées).
 - **R0.2** Arrêter les sorties nominatives de l'auteur, sans supprimer le code (D10) : `presentation.py` ne joint plus
   l'export Terrain et n'écrit plus les courriels 2 à 6 ; `vente.py gratuit` et la réponse « extrait » de `linkedin.py`
   sont désactivés avec un message qui renvoie au portrait (R2). Marquer `plan-evaluation-labos.md` « suspendu (v5.3) ».
   **Avant le 05/01/2027.** Test : aucun fichier produit par `presentation` ne contient de nom tiré de `act.nom`.
+  **Fait le 21/12/2026.** Nouveau module `conformite.py` (motif commun `SUSPENDU`, `SortieSuspendue`). Écarts avec le
+  texte ci-dessus : les courriels d'évaluation et le choix des 5 lignes sont **retirés** de `presentation.py` (ils
+  restent dans l'historique git, commit b99da2d), ainsi que la fiche d'une page, qui décrivait le fichier nominatif et
+  l'offre v4.16 avec le mot « sûr » ; le dossier ne contient plus que `1-premier-message.txt`, `1-linkedin.txt` et
+  `LISEZMOI.html`, et retire les fichiers d'avant la v5.3 du même jour. Le portrait (R2) n'existant pas encore, la
+  demande devient un **échange de 20 minutes** (réponse « oui ») dans le premier courriel (`courriel.py`, écart noté
+  avec votre modèle), dans les textes LinkedIn du dossier et de la page Historique, et dans `linkedin.py`.
+  `vente.gratuit`, la commande `gratuit` (code de sortie 2), la tâche `extrait` et `POST /v1/prospects/{id}/extrait`
+  (409) refusent l'envoi ; seul l'aperçu marqué « NE PAS ENVOYER » reste. Page Prospects : action « Envoyer
+  l'extrait » retirée. `plan-evaluation-labos.md` marqué suspendu. Vérifié : 312 tests, `pnpm typecheck`.
 - **R0.3** `projet.md` passe en v5.3, selon les conventions de `CLAUDE.md` : section 0 « Ce qui change par rapport à la
   v4.16 », avec les contradictions explicites (D7 de la v4.16 inversée, v4.13 D6 désormais résolue dans le sens du
   document, D5) ; sections 3.1 à 3.15 réécrites ; nouveaux points en section 7 (seuils, 86.23Y, chiffres secondaires) ;
   sources en section 8. Puis `pandoc` et mise à jour de `CLAUDE.md` et des deux README.
 - **R0.4** Inventaire des fichiers nominatifs existants (`data/out/`, `data/eval/`, `data/clients/`, sauvegardes) en
-  XLSX, avec une proposition de sort pour chacun. Rien n'est supprimé sans votre accord.
+  XLSX, avec une proposition de sort pour chacun. Rien n'est supprimé sans votre accord. **Fait le 21/12/2026** :
+  `data/out/conformite/inventaire-nominatif.xlsx` (237 lignes, colonne « votre décision » à listes fermées ; une case
+  vide vaut accord), guide `LISEZMOI-inventaire.html`, script `inventaire.py` à côté (hors du dépôt, comme `data/`).
+  Sorts proposés : 142 supprimer (sorties d'avant la v5.3), 51 garder, 13 garder 12 mois, 7 supprimer après usage,
+  21 à revoir, 3 chiffrer (sauvegardes). Détection : colonnes de nom, RPPS, e-mail, décideurs, ou « Dr » / « (RPPS n) »
+  dans un texte ; PDF et DOCX non lus (« à vérifier »).
 
 ### R1 — Mise en conformité du pipeline (point 1)
 

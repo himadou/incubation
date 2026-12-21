@@ -445,6 +445,7 @@ export interface paths {
          * @description Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse
          *     « extrait ») : jamais à froid (dossier v4.3). ``apercu=true`` : même contenu pour le vérifier avant
          *     tout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER ».
+         *     v5.3 (R0.2) : l'envoi est suspendu (409) ; seul l'aperçu reste possible.
          */
         post: operations["extrait_prospect_v1_prospects__id___extrait_post"];
         delete?: never;

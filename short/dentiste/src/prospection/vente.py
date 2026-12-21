@@ -61,8 +61,14 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
     ``apercu`` : même contenu, pour vérifier avant tout envoi, mais à part (``data/out/apercu-extrait/``),
     fichiers préfixés ``APERCU-`` et mention « NE PAS ENVOYER » en tête de la page de garde et du CSV,
     pour qu'un aperçu ne parte jamais par erreur. ``sous_dossier`` remplace le nom de zone dans le chemin.
+
+    v5.3 (R0.2, 21/12/2026) : l'extrait contient des noms de praticiens ; seul l'aperçu, qui ne part pas, reste
+    possible.
     """
-    from . import contenus, fichier
+    from . import conformite, fichier
+
+    if not apercu:
+        conformite.suspendre("l'extrait gratuit de 20 lignes")
 
     pr, tout, stats = fichier.compute(zone, network=network, siret=siret)
     idx = {c: i for i, c in enumerate(fichier.COLUMNS)}
@@ -91,9 +97,6 @@ def gratuit(zone, *, network: bool = True, siret: bool = True, out_dir: Path | N
                   lisez_moi=[("Colonnes", f"{len(colonnes)} colonnes dans cet extrait ; le fichier complet en a "
                               f"{len(fichier.COLUMNS)} (valeurs RPPS d'origine, identifiants, indicateurs, "
                               "organisme gestionnaire des centres de santé, source de chaque champ).")])
-    if not apercu:                      # l'aperçu sert à vérifier l'extrait ; courrier et suivi ne changent pas
-        contenus.write_courriers(out, modeles=["nouvel_installe"], docx=docx)
-        contenus.write_suivi(out / "C2-tableau-de-suivi.xlsx")
     return out
 
 

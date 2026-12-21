@@ -81,23 +81,20 @@ async function voirMessages(p: Prospect) {
   messagesChargement.value = false
 }
 
-// --- extrait sur demande ------------------------------------------------------------------------------
+// --- aperçu de l'extrait ------------------------------------------------------------------------------
+// v5.3 (R0.2) : l'envoi de l'extrait est suspendu (noms de praticiens). Reste l'aperçu, pour vérifier le contenu :
+// produit à part, marqué « NE PAS ENVOYER ».
 const extraitPour = ref<Prospect>()
 const extraitOuvert = ref(false)
-const confirme = ref(false)
-// aperçu : vérifier l'extrait avant tout message ou réponse ; produit à part, marqué « NE PAS ENVOYER »
-const apercu = ref(false)
 const tache = ref<Tache>()
-function demanderExtrait(p: Prospect, modeApercu = false) {
+function demanderExtrait(p: Prospect) {
   extraitPour.value = p
-  apercu.value = modeApercu
-  confirme.value = false
   tache.value = undefined
   extraitOuvert.value = true
 }
 async function lancerExtrait() {
   const t = await appel(api.POST('/v1/prospects/{id_}/extrait', {
-    params: { path: { id_: extraitPour.value!.id }, query: { apercu: apercu.value } }
+    params: { path: { id_: extraitPour.value!.id }, query: { apercu: true } }
   }))
   if (!t) return
   tache.value = t
@@ -141,8 +138,7 @@ function actions(p: Prospect) {
       onSelect: () => window.open(lienLinkedin(p), '_blank', 'noopener')
     },
     { label: 'Messages LinkedIn', icon: 'i-lucide-linkedin', disabled: !!p.opposition, onSelect: () => voirMessages(p) },
-    { label: 'Aperçu de l\'extrait (vérification, ne pas envoyer)', icon: 'i-lucide-eye', disabled: !!p.opposition, onSelect: () => demanderExtrait(p, true) },
-    { label: 'Envoyer l\'extrait (a répondu « extrait »)', icon: 'i-lucide-file-down', disabled: !!p.opposition, onSelect: () => demanderExtrait(p) },
+    { label: 'Aperçu de l\'extrait (vérification, ne pas envoyer)', icon: 'i-lucide-eye', disabled: !!p.opposition, onSelect: () => demanderExtrait(p) },
     { label: 'Nouvelle conversation', icon: 'i-lucide-message-square-plus', onSelect: () => conversation(p) },
     ...(p.siren ? [{ label: 'Fiche du labo (Recrutement)', icon: 'i-lucide-radar', onSelect: () => router.push({ path: '/recrutement', query: { labo: p.siren } }) }] : [])
   ], [
@@ -251,29 +247,25 @@ function actions(p: Prospect) {
       </template>
     </UModal>
 
-    <UModal v-model:open="extraitOuvert" :title="apercu ? 'Aperçu de l\'extrait (ne pas envoyer)' : 'Extrait de 20 lignes'">
+    <UModal v-model:open="extraitOuvert" title="Aperçu de l'extrait (ne pas envoyer)">
       <template #body>
         <div class="space-y-3">
           <p class="text-sm">
             {{ extraitPour?.entreprise || extraitPour?.prenom }} – zone {{ extraitPour ? zoneProspect(extraitPour) : '' }}
           </p>
           <UAlert
-            v-if="apercu" color="warning" variant="subtle" icon="i-lucide-eye"
+            color="warning" variant="subtle" icon="i-lucide-eye"
             title="Pour vérifier le contenu seulement : ne pas envoyer."
-            description="Fichiers à part (apercu-extrait), préfixés APERCU- et marqués « NE PAS ENVOYER ». Après sa réponse « extrait », utiliser « Envoyer l'extrait » : même contenu, sans cette mention."
+            description="Fichiers à part (apercu-extrait), préfixés APERCU- et marqués « NE PAS ENVOYER ». Depuis la v5.3, l'extrait contient des noms de praticiens et ne part plus vers un labo."
           />
-          <UCheckbox v-else v-model="confirme" label="Le prospect a répondu « extrait » : il a demandé l'extrait (jamais d'envoi à froid)." />
-          <UButton
-            icon="i-lucide-play" :label="apercu ? 'Préparer l\'aperçu' : 'Préparer l\'extrait'"
-            :disabled="(!apercu && !confirme) || !!tache" @click="lancerExtrait"
-          />
+          <UButton icon="i-lucide-play" label="Préparer l'aperçu" :disabled="!!tache" @click="lancerExtrait" />
           <div v-if="tache" class="rounded-md bg-elevated p-3 text-sm">
             <p>{{ tache.statut }} · <span class="text-muted">{{ tache.progression }}</span></p>
             <p v-if="tache.erreur" class="text-error">{{ tache.erreur }}</p>
             <ULink v-for="f in fichiersExtrait" :key="f" :href="lienSortie(f)" target="_blank" class="block text-primary">{{ f.split('/').pop() }}</ULink>
           </div>
           <p class="text-xs text-muted">
-            Quelques minutes la première fois (recherche des SIRET).<template v-if="!apercu"> Après l'envoi, noter « envoyer extrait » dans la conversation.</template>
+            Quelques minutes la première fois (recherche des SIRET).
           </p>
         </div>
       </template>

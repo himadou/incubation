@@ -109,16 +109,20 @@ def test_tache_extrait_produit_les_fichiers(v4env, db, monkeypatch):  # noqa: F8
     monkeypatch.setattr(store, "CHEMIN", db)
     con = store.connect(db)
     t = store.ajouter_tache(con, "extrait", {"depts": "21", "reseau": False, "siret": False})
+    a = store.ajouter_tache(con, "extrait", {"depts": "21", "reseau": False, "siret": False, "apercu": True})
     worker.run(une_fois=True, archiver=False)
-    r = store.tache(con, t)
+    worker.run(une_fois=True, archiver=False)
+    r = store.tache(con, t)                                    # v5.3 (R0.2) : l'envoi est suspendu
+    assert r["statut"] == "echec" and "v5.3" in r["erreur"]
+    r = store.tache(con, a)
     assert r["statut"] == "termine", r["erreur"]
-    assert r["resultat"]["dossier"] == "out/gratuit/dept-21/2026-12-01"
-    assert any(f.endswith(".xlsx") and "extrait-gratuit" in f for f in r["resultat"]["fichiers"])
+    assert r["resultat"]["dossier"] == "out/apercu-extrait/dept-21/2026-12-01"
+    assert any(f.endswith(".xlsx") and "APERCU-extrait-gratuit" in f for f in r["resultat"]["fichiers"])
 
 
 def test_apercu_extrait_a_part_et_marque(v4env, db, monkeypatch):  # noqa: F811
-    """L'aperçu (vérification avant tout envoi) a le même contenu que l'extrait, mais à part,
-    préfixé APERCU- et marqué « NE PAS ENVOYER » ; l'extrait à envoyer reste sans mention."""
+    """L'aperçu (vérification) est à part, préfixé APERCU- et marqué « NE PAS ENVOYER » ; l'extrait à envoyer est
+    suspendu depuis la v5.3 (R0.2)."""
     from openpyxl import load_workbook
 
     from prospection import cli
@@ -127,19 +131,18 @@ def test_apercu_extrait_a_part_et_marque(v4env, db, monkeypatch):  # noqa: F811
     monkeypatch.setattr(taches, "DATA_DIR", v4env)
     monkeypatch.setattr(store, "CHEMIN", db)
     base = {"depts": "21", "reseau": False, "siret": False}
+    from prospection import conformite
+
     a = taches.extrait({**base, "apercu": True, "prospect_id": 7}, lambda _: None)
-    e = taches.extrait(base, lambda _: None)
+    with pytest.raises(conformite.SortieSuspendue):
+        taches.extrait(base, lambda _: None)
     assert a["apercu"] and a["dossier"] == "out/apercu-extrait/prospect-7-dept-21/2026-12-01"
     assert [f.split("/")[-1] for f in a["fichiers"]] == ["APERCU-extrait-gratuit-dept-21.csv",
                                                          "APERCU-extrait-gratuit-dept-21.xlsx"]
-    assert not e["apercu"] and e["dossier"] == "out/gratuit/dept-21/2026-12-01"
     wa = load_workbook(v4env / a["dossier"] / "APERCU-extrait-gratuit-dept-21.xlsx")
-    we = load_workbook(v4env / e["dossier"] / "extrait-gratuit-dept-21.xlsx")
-    garde_a, garde_e = dict(wa["Lisez-moi"].iter_rows(values_only=True)), dict(we["Lisez-moi"].iter_rows(values_only=True))
-    assert "NE PAS ENVOYER" in garde_a["ATTENTION"] and "ATTENTION" not in garde_e
-    assert "NE PAS ENVOYER" in garde_a["Fichier"] and "NE PAS ENVOYER" not in garde_e["Fichier"]
-    lignes = lambda wb, f: [list(r) for r in wb[f].iter_rows(values_only=True)]  # noqa: E731
-    assert lignes(wa, "Cabinets") == lignes(we, "Cabinets") and lignes(wa, "Remplissage") == lignes(we, "Remplissage")
+    garde_a = dict(wa["Lisez-moi"].iter_rows(values_only=True))
+    assert "NE PAS ENVOYER" in garde_a["ATTENTION"] and "NE PAS ENVOYER" in garde_a["Fichier"]
+    assert cli.main(["gratuit", "--dept", "21", "--sans-reseau", "--sans-siret"]) == 2      # suspendu
     csv_a = (v4env / a["dossier"] / "APERCU-extrait-gratuit-dept-21.csv").read_text(encoding="utf-8-sig")
     assert csv_a.startswith("# Aperçu interne pour vérification : NE PAS ENVOYER")
     # CLI : un aperçu par prospect de la base, les refus d'être recontacté sont ignorés
@@ -785,12 +788,12 @@ def test_prospect_messages_et_extrait(v4env, client, db):  # noqa: F811
                                              "zone": "21"}).json()["id"]
     m = client.post(f"/v1/prospects/{pid}/messages").json()
     assert m["sites"] > 0 and "Dominique" in m["invitation"] and m["extraction"] == "2026-12-01"
-    assert "extrait" in m["message"] and m["remarque"] == ""
+    assert "« oui »" in m["message"] and "extrait" not in m["message"] and m["remarque"] == ""
     sans_prenom = client.post("/v1/prospects", json={"segment": "labo", "entreprise": "Labo X",
                                                      "code_postal": "21000"}).json()["id"]
     assert "[Prénom]" in client.post(f"/v1/prospects/{sans_prenom}/messages").json()["invitation"]
-    t = client.post(f"/v1/prospects/{pid}/extrait").json()
-    assert t["type"] == "extrait" and t["params"]["depts"] == "21" and "apercu" not in t["params"]
+    r = client.post(f"/v1/prospects/{pid}/extrait")                     # v5.3 (R0.2) : envoi suspendu
+    assert r.status_code == 409 and "v5.3" in r.text
     a = client.post(f"/v1/prospects/{pid}/extrait", params={"apercu": "true"}).json()
     assert a["params"] == {"depts": "21", "docx": False, "apercu": True, "prospect_id": pid}
 

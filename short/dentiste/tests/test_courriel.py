@@ -23,7 +23,7 @@ C'est souvent à ces moments-là qu'un dentiste choisit ou change de labo.
 
 Je prépare un service qui repère ces changements chaque mois pour les labos de prothèse. Avant de le lancer, je cherche 3 labos dans votre zone pour le tester.
 
-Si ça vous intéresse, répondez simplement « exemple » : je vous envoie le détail de ces 11 changements (cabinet, type de changement, téléphone quand il existe). C'est gratuit. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
+Si ça vous intéresse, répondez simplement « oui » : je vous appelle 20 minutes, au moment qui vous arrange, pour vous présenter le service. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
 
 Cordialement,
 
@@ -58,7 +58,7 @@ def test_compteur_a_un_au_singulier(champ, ligne):
 def test_compteur_inconnu():
     _, corps = ecrire(nb_reprises=None)
     assert "- {nb_reprises} cabinets repris" in corps.splitlines()
-    assert "montre {total_zone} changements" in corps and "ces {total_zone} changements" in corps
+    assert "montre {total_zone} changements" in corps
 
 
 def test_distances_inconnues():
@@ -94,4 +94,4 @@ def test_valeurs_inconnues_gardent_leur_repere():
 def test_un_seul_changement():
     objet, corps = ecrire(nb_ouvertures=1, nb_reprises=0, nb_demenagements=0, nb_equipes=0, nb_departs=0, distances_km=[3])
     assert objet.startswith("1 changement dans les cabinets dentaires autour") and "montre 1 changement dans" in corps
-    assert "le détail de ce changement (" in corps
+    assert "« oui »" in corps and "détail" not in corps        # v5.3 : plus de détail nominatif proposé

@@ -147,10 +147,15 @@ def messages(id_: int, c: sqlite3.Connection = Depends(con)):
 def extrait_prospect(id_: int, apercu: bool = False, c: sqlite3.Connection = Depends(con)):
     """Extrait de 20 lignes de la zone du prospect, à envoyer **seulement s'il l'a demandé** (réponse
     « extrait ») : jamais à froid (dossier v4.3). ``apercu=true`` : même contenu pour le vérifier avant
-    tout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER »."""
+    tout message ou réponse, produit à part (``apercu-extrait/``) et marqué « NE PAS ENVOYER ».
+    v5.3 (R0.2) : l'envoi est suspendu (409) ; seul l'aperçu reste possible."""
     from .. import taches
 
+    from .. import conformite
+
     p = _ligne(c, "prospect", id_)
+    if not apercu:
+        raise HTTPException(409, f"Envoi de l'extrait {conformite.SUSPENDU}")
     if p["opposition"]:
         raise HTTPException(409, "Ce prospect a refusé d'être recontacté")
     params = {**taches.zone_prospect(p), "docx": False}

@@ -93,11 +93,15 @@ def cmd_apercu_extraits(args: argparse.Namespace) -> int:
 
 
 def cmd_gratuit(args: argparse.Namespace) -> int:
-    from . import fichier, vente
+    from . import conformite, fichier, vente
 
+    if not args.apercu:
+        log.error("Extrait gratuit %s. Pour vérifier le contenu sans l'envoyer : --apercu", conformite.SUSPENDU)
+        return 2
     zone = fichier.parse_zone(args.dept or args.depts, args.rayon)
-    out = vente.gratuit(zone, network=not args.sans_reseau, siret=not args.sans_siret, docx=not args.no_docx)
-    log.info("Extrait gratuit : %s", out)
+    out = vente.gratuit(zone, network=not args.sans_reseau, siret=not args.sans_siret, docx=not args.no_docx,
+                        apercu=True)
+    log.info("Aperçu de l'extrait (ne pas envoyer) : %s", out)
     return 0
 
 
@@ -427,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-docx", action="store_true", help="ne pas générer les versions DOCX (LibreOffice)")
     p.set_defaults(func=cmd_pack)
 
-    p = sub.add_parser("gratuit", help="Extrait gratuit : 20 lignes de la zone + courrier modèle + suivi vide")
+    p = sub.add_parser("gratuit", help="Extrait gratuit de 20 lignes : suspendu (v5.3), seul --apercu reste")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--dept", help="un département (ex. 21)")
     g.add_argument("--depts", help="départements séparés par des virgules")
@@ -435,6 +439,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sans-reseau", action="store_true", help="aucun appel réseau (caches seulement)")
     p.add_argument("--sans-siret", action="store_true", help="ne pas chercher les SIRET manquants")
     p.add_argument("--no-docx", action="store_true", help="ne pas générer la version DOCX du courrier")
+    p.add_argument("--apercu", action="store_true", help="aperçu de vérification, marqué « NE PAS ENVOYER »")
     p.set_defaults(func=cmd_gratuit)
 
     p = sub.add_parser("apercu-extraits",

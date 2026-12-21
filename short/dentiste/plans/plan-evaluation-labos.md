@@ -1,5 +1,10 @@
 # Plan : une évaluation en une réponse de courriel (19/12/2026)
 
+**Suspendu le 21/12/2026 (v5.3, `plans/plan-conformite-rgpd-v5.md`, R0.2 et D10)** : les 5 changements à juger
+nomment des praticiens, et aucun nom ne sort plus de l'outil. Le code des courriels 2 à 6 est retiré de
+`presentation.py` (historique git, commit b99da2d). L'évaluation par les labos devient l'audit de leur fichier clients
+(R3 du plan v5.3).
+
 **E2 fait le 19/12/2026** (`presentation.py`). Ce plan simplifie `docs/evaluation-labos.md` (18/12/2026) et part du premier courriel déjà prêt (`src/prospection/courriel.py`).
 
 ## 1. Le principe
