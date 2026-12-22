@@ -387,6 +387,32 @@ def cmd_signaux(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_newsletter(args: argparse.Namespace) -> int:
+    from contextlib import closing
+    from pathlib import Path
+
+    from . import conformite, newsletter, store
+
+    try:
+        if args.flash:
+            if not args.texte:
+                log.error("un flash a un texte : --texte FICHIER")
+                return 2
+            o = newsletter.flash(args.flash, Path(args.texte).read_text(encoding="utf-8"))
+            log.info("Flash (brouillon, rien n'est envoyé) : %s", o["html"])
+            return 0
+        with closing(store.connect()) as con:
+            o = newsletter.produire(args.mois, con=con)
+    except (ValueError, OSError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    n = o["newsletter"]
+    log.info("Newsletter de %s (brouillon, rien n'est envoyé) : %s", n["nom_mois"], o["html"])
+    if not n["textes"]["complet"]:
+        log.info("Textes à rédiger dans %s : voir %s", n["textes"]["fichier"], o["lisezmoi"])
+    return 0
+
+
 def cmd_concurrents(args: argparse.Namespace) -> int:
     from datetime import date as _date
 
@@ -781,6 +807,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--client", help="destinataire (filigrane) : la livraison est inscrite au journal")
     p.add_argument("--commande", help="identifiant de commande")
     p.set_defaults(func=cmd_signaux)
+
+    p = sub.add_parser("newsletter", help="brouillon de la newsletter mensuelle ou d'un flash (v5.3, R8) -> "
+                                          "data/out/newsletter/ ; rien n'est envoyé")
+    p.add_argument("--mois", help="AAAA-MM (défaut : dernier mois couvert par l'historique)")
+    p.add_argument("--flash", metavar="TITRE", help="un flash au lieu de la newsletter")
+    p.add_argument("--texte", metavar="FICHIER", help="texte du flash (paragraphes séparés par une ligne vide)")
+    p.set_defaults(func=cmd_newsletter)
 
     p = sub.add_parser("concurrents", help="alertes concurrents d'une zone : labos en société fermés, annonces BODACC, "
                                            "labos en nom propre en indices (v5.3, R7)")

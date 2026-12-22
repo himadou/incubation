@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if flash %}{{ flash.titre }}{% else %}Pilotage de zone : {{ n.nom_mois }}{% endif %}</title>
+</head>
+{# Courriel : tableaux, styles en ligne, ni image, ni pixel, ni lien suivi (R8). #}
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;border-radius:6px;">
+<tr><td style="padding:24px 28px 8px 28px;">
+{% if flash %}
+  <p style="margin:0;font-size:12px;color:#71717a;">Flash du {{ flash.date }}</p>
+  <h1 style="margin:6px 0 12px 0;font-size:22px;">{{ flash.titre }}</h1>
+  {% for p in flash.paragraphes %}<p style="margin:0 0 12px 0;font-size:15px;line-height:1.5;">{{ p }}</p>
+  {% endfor %}
+{% else %}
+  <p style="margin:0;font-size:12px;color:#71717a;">Newsletter mensuelle des labos de prothèse dentaire</p>
+  <h1 style="margin:6px 0 12px 0;font-size:22px;">Pilotage de zone : {{ n.nom_mois }}</h1>
+  <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;">{{ n.textes.edito }}</p>
+
+  <h2 style="margin:20px 0 8px 0;font-size:17px;">En France ce mois-ci</h2>
+  <p style="margin:0 0 8px 0;font-size:15px;line-height:1.5;">
+    <strong>{{ n.france.signaux }}</strong> signaux de structures (sociétés d'exercice, centres de santé, cabinets de groupe){% if n.france.signaux_avant is not none %}, contre {{ n.france.signaux_avant }} en {{ n.nom_precedent }}{% endif %},
+    dont {{ n.france.signaux_sirene }} sociétés repérées dans Sirene avant le registre ;
+    {% if n.france.installations.nombre is not none %}<strong>{{ n.france.installations.libelle }}</strong> installations, reprises ou nouveaux lieux de cabinets individuels ;{% else %}des installations, reprises ou nouveaux lieux de cabinets individuels dans le baromètre régional ci-dessous ;{% endif %}
+    <strong>{{ n.france.labos_crees.libelle }}</strong> établissements de labos créés et <strong>{{ n.france.labos_fermes.libelle }}</strong> fermés.
+  </p>
+  {% if not n.mois_complet %}<p style="margin:0 0 8px 0;font-size:12px;color:#71717a;">Mois partiel : du {{ n.du | date_fr }} au {{ n.au | date_fr }}.</p>{% endif %}
+
+  <h2 style="margin:20px 0 8px 0;font-size:17px;">Baromètre régional</h2>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
+    <tr style="background:#f4f4f5;">
+      <th align="left" style="padding:6px;">Région</th>
+      <th align="right" style="padding:6px;">Signaux de structures</th>
+      <th align="right" style="padding:6px;">Cabinets individuels</th>
+      <th align="right" style="padding:6px;">Labos créés</th>
+      <th align="right" style="padding:6px;">Labos fermés</th>
+    </tr>
+    {% for r in n.regions %}
+    <tr style="border-top:1px solid #e4e4e7;">
+      <td style="padding:6px;">{{ r.nom }}</td>
+      <td align="right" style="padding:6px;">{{ r.signaux }}{% if r.signaux_avant is not none %} <span style="color:#71717a;">({{ r.signaux_avant }})</span>{% endif %}</td>
+      <td align="right" style="padding:6px;">{{ r.installations.libelle }}</td>
+      <td align="right" style="padding:6px;">{{ r.labos_crees.libelle }}</td>
+      <td align="right" style="padding:6px;">{{ r.labos_fermes.libelle }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin:6px 0 0 0;font-size:12px;color:#71717a;">{% if n.precedent %}Entre parenthèses : {{ n.nom_precedent }}. {% endif %}Cabinets individuels : installations, reprises et nouveaux lieux, comptés à la région seulement ; « moins de {{ n.seuil }} » sous le seuil.</p>
+
+  <h2 style="margin:20px 0 8px 0;font-size:17px;">Votre département</h2>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:12px;">
+    <tr style="background:#f4f4f5;">
+      <th align="left" style="padding:4px 6px;">Département</th>
+      <th align="right" style="padding:4px 6px;">Signaux de structures</th>
+      <th align="right" style="padding:4px 6px;">Labos créés</th>
+      <th align="right" style="padding:4px 6px;">Labos fermés</th>
+    </tr>
+    {% for d in n.departements %}
+    <tr style="border-top:1px solid #f4f4f5;">
+      <td style="padding:3px 6px;">{{ d.code }} {{ d.nom }}</td>
+      <td align="right" style="padding:3px 6px;">{{ d.signaux }}</td>
+      <td align="right" style="padding:3px 6px;">{{ d.labos_crees.libelle }}</td>
+      <td align="right" style="padding:3px 6px;">{{ d.labos_fermes.libelle }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin:6px 0 0 0;font-size:12px;color:#71717a;">Départements sans signal de structure ni mouvement de labo ce mois-ci : absents du tableau. Labos : établissements de labos de prothèse dentaire (Sirene).</p>
+
+  <h2 style="margin:20px 0 8px 0;font-size:17px;">Veille réglementaire</h2>
+  {% if n.textes.veille %}
+    {% for v in n.textes.veille %}
+    <p style="margin:0 0 10px 0;font-size:15px;line-height:1.5;"><strong>{{ v.titre }}</strong>{% if v.texte %} : {{ v.texte }}{% endif %}{% if v.source %} <span style="font-size:12px;color:#71717a;">(source : {{ v.source }})</span>{% endif %}</p>
+    {% endfor %}
+  {% else %}<p style="margin:0 0 10px 0;font-size:15px;">{{ a_rediger }}</p>{% endif %}
+
+  <h2 style="margin:20px 0 8px 0;font-size:17px;">Conseil pratique</h2>
+  <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;">{{ n.textes.conseil }}</p>
+
+  <p style="margin:16px 0 0 0;font-size:12px;color:#71717a;">Sources : {{ n.sources }}. Chiffres agrégés : aucun praticien ni labo n'est nommé.</p>
+{% endif %}
+</td></tr>
+<tr><td style="padding:12px 28px 24px 28px;font-size:12px;color:#71717a;border-top:1px solid #e4e4e7;">
+  Vous recevez ce message parce que vous vous êtes inscrit à la newsletter. Pour ne plus la recevoir : lien de désinscription ci-dessous (ajouté par l'outil d'envoi).
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

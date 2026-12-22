@@ -192,6 +192,26 @@ def _sortie_alertes_concurrents(tmp_path, monkeypatch):
     return textes
 
 
+def _sortie_newsletter(tmp_path, monkeypatch):
+    """Newsletter et flash : chiffres agrégés seulement ; aucun labo ni praticien nommé, aucune commune."""
+    from test_concurrents import construire_monde
+    from test_mouvements import batir, suite
+
+    from prospection import newsletter
+
+    batir(tmp_path, monkeypatch, suite(6))
+    con = construire_monde(tmp_path, monkeypatch)
+    try:
+        o = newsletter.produire("2026-11", con=con, dossier_textes=tmp_path / "textes", sortie=tmp_path / "out")
+    finally:
+        con.close()
+    f = newsletter.flash("Flash fictif", "Un texte.", sortie=tmp_path / "out")
+    textes = [o[k].read_text(encoding="utf-8") for k in ("html", "txt")] + [f["html"].read_text(encoding="utf-8")]
+    assert not any(m in t for m in ("FICTIF", "LABO DENTAIRE DU CALVADOS", "DUPONT", "Falaise", "Argentan")
+                   for t in textes)
+    return textes
+
+
 def _sortie_relances(tmp_path, monkeypatch):
     from prospection import appels, sms
 
@@ -252,6 +272,7 @@ def _suspendu_export_mouvements_client(tmp_path, monkeypatch):
 
 
 VERIFICATIONS = {
+    "newsletter": _sortie_newsletter,
     "premier_courriel": _sortie_premier_courriel,
     "linkedin": _sortie_linkedin,
     "presentation": _sortie_presentation,

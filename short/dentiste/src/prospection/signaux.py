@@ -112,6 +112,8 @@ class Resultat:
     signaux: list[dict] = field(default_factory=list)
     indices: dict[str, list[agregats.Case]] = field(default_factory=dict)       # mois AAAA-MM -> cases
     ecartes: Counter = field(default_factory=Counter)                           # motif -> nombre (comptes seulement)
+    # comptes bruts des indices, avant le seuil : interne seulement (agrégats de la newsletter, R8), jamais livré
+    comptes_indices: dict[str, Counter] = field(default_factory=dict)            # mois -> {commune : nombre}
 
 
 def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structures: dict[str, dict],
@@ -200,6 +202,7 @@ def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structure
         })
     for mois, c in sorted(comptes.items(), reverse=True):
         r.indices[mois] = agregats.regrouper(c)
+        r.comptes_indices[mois] = Counter(c)
     return r
 
 

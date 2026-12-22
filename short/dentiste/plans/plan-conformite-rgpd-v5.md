@@ -651,6 +651,25 @@ carte OpenStreetMap chargés par le navigateur (seules les coordonnées des tuil
 Usage interne : la carte livrée au client viendra avec l'application de production (R15). Paris 20 km : 390 labos,
 15 alertes ; France : 2 822 labos, 107 alertes, 7 labos fermés ajoutés.
 
+**R8 fait le 22/12/2026** (`newsletter.py`, gabarits `templates/newsletter.html.j2` et `newsletter.txt.j2`, commande
+`prospection newsletter [--mois AAAA-MM] | --flash TITRE --texte FICHIER`, sortie `newsletter` dans
+`conformite.SORTIES`). Un **brouillon** par mois dans `data/out/newsletter/<mois>/` : HTML de courriel (tableaux, styles
+en ligne, ni image, ni pixel, ni lien suivi), version texte et un Lisez-moi de ce qui reste à faire avant l'envoi ;
+rien n'est envoyé par l'outil. Contenu, en chiffres seulement (aucun nom de labo ni de praticien, aucune commune) :
+signaux de structures du mois (registre et Sirene) avec le mois précédent, installations, reprises et nouveaux lieux
+des cabinets individuels **à la région seulement** (au département, sous le seuil de 3, ils rendaient le total
+régional « non publié » dans 7 régions sur 18), établissements de labos dentaires créés et fermés (flux Sirene des
+labos : labos certains ou probables de la page Recrutement, plus les sociétés pas encore importées au nom dentaire ;
+un entrepreneur individuel pas encore importé n'est pas compté, son nom n'est pas archivé ; diffusion partielle
+jamais comptée), au seuil de 3 ; tableau par département pour les structures et les labos. Édito, conseil pratique et
+veille réglementaire : textes de l'auteur dans `data/newsletter/<mois>.toml`, sinon « À rédiger » (la veille datée
+et sourcée viendra de R9). Flash : un titre et un texte de l'auteur, même mise en page, même contrôle. Marchés
+publics avec R13. L'outil d'envoi (hébergé dans l'UE, double confirmation, désinscription, suivi désactivé) reste à
+choisir par vous ; aucun labo de la page Recrutement n'est inscrit d'office. Mesure : décembre 2026 (1er au 21) 31
+signaux de structures (39 du 19 au 30 novembre), cabinets individuels chiffrés dans 9 régions sur 18 (total France
+« non publié » : une région au moins sous le seuil), 3 établissements de labos créés et 12 fermés ; du 19 au 30
+novembre, 13 créés et 10 fermés.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

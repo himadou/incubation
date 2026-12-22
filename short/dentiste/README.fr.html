@@ -1798,6 +1798,32 @@ Classeur (Lisez-moi, Alertes, Indices par commune, Guide) contrôlé par
 <code>client</code> : livraison inscrite au journal ligne par ligne). Le
 rapport de zone mensuel ajoute une section « Concurrents » avec les
 comptes du mois.</p>
+<p><strong>Newsletter mensuelle et flashs</strong> (dossier v5.3, plan
+R8, 22/12/2026).
+<code>uv run prospection newsletter [--mois AAAA-MM]</code> écrit un
+<strong>brouillon</strong> dans
+<code>data/out/newsletter/&lt;mois&gt;/</code> : un HTML de courriel
+(tableaux, styles en ligne, ni image, ni pixel de suivi, ni lien suivi),
+une version texte et un LISEZMOI de ce qui reste à faire avant l’envoi.
+L’outil n’envoie rien : vous collez le brouillon dans un outil d’envoi
+hébergé dans l’UE, où les lecteurs s’inscrivent eux-mêmes avec double
+confirmation (suivi des ouvertures et des clics désactivé) ; les labos
+de la page Recrutement sont invités, jamais inscrits d’office. Contenu,
+en chiffres seulement (aucun nom de labo ni de praticien, aucune
+commune) : signaux de structures du mois (registre et Sirene) avec le
+mois précédent, par région et par département ; installations, reprises
+et nouveaux lieux des cabinets individuels à la région seulement (seuil
+de 3, « moins de 3 » ; total France seulement si chaque région est
+publiée) ; établissements de labos dentaires créés et fermés (flux
+quotidien Sirene des labos), au seuil de 3. Vos textes (édito, conseil
+pratique, veille réglementaire) vont dans
+<code>data/newsletter/&lt;mois&gt;.toml</code> (<code>edito</code>,
+<code>conseil</code>, <code>[[veille]]</code> avec <code>titre</code>,
+<code>texte</code>, <code>source</code>), sinon le brouillon affiche « À
+rédiger ». Un flash :
+<code>uv run prospection newsletter --flash "Titre" --texte flash.txt</code>
+(paragraphes séparés par une ligne vide) →
+<code>data/out/newsletter/flashs/</code>.</p>
 <p><strong>Signaux de structures</strong> (dossier v5.3, plan R4,
 21/12/2026 ; ils remplacent la version client du classeur de
 l’historique). <code>signaux.py</code> lit les lignes client de

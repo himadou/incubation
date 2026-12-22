@@ -1709,6 +1709,30 @@ opposition. An alert stays valid 90 days (hypothesis). Workbook
 (JSON) and <code>GET /v1/concurrents/export</code> (with
 <code>client</code>: a delivery logged line by line). The monthly zone
 report adds a « Concurrents » section with the month’s counts.</p>
+<p><strong>Monthly newsletter and flashes</strong> (dossier v5.3, plan
+R8, 22/12/2026).
+<code>uv run prospection newsletter [--mois AAAA-MM]</code> writes a
+<strong>draft</strong> into
+<code>data/out/newsletter/&lt;month&gt;/</code>: an e-mail HTML (tables,
+inline styles, no image, no tracking pixel, no tracked link), a text
+version and a LISEZMOI listing what is left before sending. Nothing is
+sent by the tool: you paste the draft into an EU-hosted sending tool
+where readers subscribe themselves with double opt-in (open and click
+tracking switched off); labs of the Recrutement page are invited, never
+added. Content, counts only (no lab or practitioner name, no commune):
+structure signals of the month (registry and Sirene) with the previous
+month, by region and département; installations, takeovers and new
+places of individual practices by region only (threshold 3, « moins de 3
+»; the France total only when every region is published); dental lab
+establishments created and closed (Sirene daily flow of labs), threshold
+3. Your texts (editorial, practical tip, regulatory watch) go in
+<code>data/newsletter/&lt;month&gt;.toml</code> (<code>edito</code>,
+<code>conseil</code>, <code>[[veille]]</code> with <code>titre</code>,
+<code>texte</code>, <code>source</code>), otherwise the draft shows « À
+rédiger ». A flash:
+<code>uv run prospection newsletter --flash "Title" --texte flash.txt</code>
+(paragraphs separated by a blank line) →
+<code>data/out/newsletter/flashs/</code>.</p>
 <p><strong>Structure signals</strong> (dossier v5.3, plan R4,
 21/12/2026; they replace the client version of the history workbook).
 <code>signaux.py</code> reads the client rows of

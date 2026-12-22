@@ -161,6 +161,8 @@ SORTIES: dict[str, tuple[str, str]] = {
                                 "pour un client, signaux du mois par export_signaux.livrer, R5)"),
     "alertes_concurrents": (CONTROLEE, "concurrents.exporter : alertes concurrents de la zone (labos en société fermés, "
                                        "annonces BODACC au libellé neutre ; labos en nom propre en indices ; R7.2)"),
+    "newsletter": (CONTROLEE, "newsletter.produire / flash : brouillons de la newsletter mensuelle et des flashs (chiffres "
+                              "agrégés, aucun nom ni commune ; envoi par l'auteur depuis un outil hébergé dans l'UE ; R8)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
     "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
                                  "seuls les noms fournis par le labo y figurent (D6)"),
