@@ -255,3 +255,35 @@ class _Com:
     def point(self, code, cp):
         v = self.ref.get(code)
         return (v["lat"], v["lon"], "commune") if v else None
+
+
+def test_telephone_des_signaux_sirene_a_la_meme_adresse():
+    """Option B : un seul fixe Ameli au même numéro de voie et code postal ; jamais un mobile ni un numéro opposé."""
+    from prospection import telephone_adresse as ta
+
+    idx = ta.construire_index([
+        ("3 RUE DE LA GARE", "14700", "02 31 90 00 01"),            # un seul fixe : livré
+        ("3 R DE LA GARE", "14700", "0231900001"),                 # même numéro écrit autrement
+        ("5 RUE DE LA GARE", "14700", "02 31 90 00 05"),            # autre numéro de voie
+        ("8 AVENUE FOCH", "14700", "02 31 90 00 08"), ("8 AV FOCH", "14700", "02 31 90 00 09"),   # deux fixes
+        ("9 RUE HAUTE", "14700", "06 12 34 56 78"),                 # mobile seul
+        ("3 RUE DE LA GARE", "21000", "03 80 00 00 03"),            # autre code postal
+    ])
+    assert ta.trouver("3 RUE DE LA GARE", "14700", idx) == ("02 31 90 00 01", ta.TROUVE)
+    assert ta.trouver("8 AVENUE FOCH", "14700", idx)[0] is None
+    assert ta.trouver("9 RUE HAUTE", "14700", idx) == (None, "seulement des numéros mobiles à l'adresse")
+    assert ta.trouver("4 RUE DE LA GARE", "14700", idx) == (None, "aucune fiche Ameli à l'adresse")
+    assert ta.trouver("RUE DE LA GARE", "14700", idx) == (None, "adresse sans numéro de voie")
+    assert ta.trouver("3 RUE DE LA GARE", "14700", idx, {"231900001"}) == (None, "numéro sous opposition")
+
+    out, _ = signaux.depuis_sirene([S("11111111100011"), S("22222222200022", cp="21000", code="21231")], le=LE)
+    rpps = {"source": signaux.SOURCE_RPPS, "adresse": "3 RUE DE LA GARE", "code_postal": "14700", "telephone": None}
+    motifs = ta.completer(out + [rpps], index=idx)
+    par = {s["siret"]: s for s in out}
+    assert par["11111111100011"]["telephone"] == "02 31 90 00 01"
+    assert par["11111111100011"]["telephone_source"] == ta.SOURCE
+    assert par["22222222200022"]["telephone"] == "03 80 00 00 03"
+    assert rpps["telephone"] is None                                 # seulement les signaux Sirene
+    assert motifs[f"Sirene : téléphone Ameli, {ta.TROUVE} (information)"] == 2
+    assert not ta.completer(out, index={})                           # sans fichier Ameli : rien
+    assert conformite.problemes([v for x in out for v in x.values() if isinstance(v, str)]) == []

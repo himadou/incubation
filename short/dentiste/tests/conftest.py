@@ -33,6 +33,8 @@ def sans_ameli_controle(monkeypatch):
     """Le contrôle des numéros (``controle_tel``) ne lit jamais l'archive Ameli réelle ; un test pose ses fiches."""
     from prospection import controle_tel
     monkeypatch.setattr(controle_tel, "dernier_ameli", lambda: None)
+    from prospection import telephone_adresse
+    monkeypatch.setattr(telephone_adresse, "dernier", lambda: None)   # téléphones des signaux Sirene (option B)
 
 
 @pytest.fixture(autouse=True)

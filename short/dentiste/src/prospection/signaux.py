@@ -15,7 +15,7 @@ la détection et la classification ne changent pas.
   structure courante de même SIRET) : « Société d'exercice dentaire créée » (nouvelle unité légale), « Nouveau site de
   la structure » (nouvel établissement d'une société existante) ou « Centre de santé dentaire ouvert » (association,
   mutuelle, organisme public). Fiabilité « à confirmer » tant que le RPPS ne l'a pas montré (**hypothèse** prudente) ;
-  pas de téléphone. Un entrepreneur individuel ne donne rien de plus : le RPPS le compte déjà dans les indices.
+  téléphone seulement si l'annuaire Ameli donne un seul fixe à la même adresse (``telephone_adresse.py``). Un entrepreneur individuel ne donne rien de plus : le RPPS le compte déjà dans les indices.
 - **Lien de succession** (R6.3) : un déménagement dont le SIRET succède à un lien Sirene daté de ``LIEN_AVANT_JOURS``
   avant à ``LIEN_APRES_JOURS`` après passe à « confirmé par Sirene » (jamais une ligne « à vérifier »).
 - **Rien** pour les départs, les changements de coordonnées (veille clients seulement), l'administratif, les arrivées à
@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Iterable
 
-from . import agregats, conformite, conservation, geo
+from . import agregats, conformite, conservation, geo, telephone_adresse
 
 LIVRABLE, INDICE = "livrable", "indice"
 # secteur RPPS -> nature quand le rattachement du jour ne connaît pas la structure (apparue après son calcul)
@@ -313,8 +313,8 @@ def depuis_sirene(etablissements: Iterable[dict], *, le: date, du: date | None =
     return out, ecartes
 
 
-def sirets_opposes(oppositions=()) -> set[str]:
-    """SIRET (et SIREN) de la liste commune et des listes ``oppositions``."""
+def oppositions_sirene(oppositions=()) -> tuple[set[str], set[str]]:
+    """(SIRET et SIREN, clés de téléphone) de la liste commune et des listes ``oppositions``."""
     import duckdb
 
     from . import opposition
@@ -322,9 +322,15 @@ def sirets_opposes(oppositions=()) -> set[str]:
     con = duckdb.connect()
     try:
         opposition.load(con, oppositions)
-        return {r[0] for r in con.execute("SELECT siret FROM opposition WHERE siret IS NOT NULL").fetchall()}
+        sirets = {r[0] for r in con.execute("SELECT siret FROM opposition WHERE siret IS NOT NULL").fetchall()}
+        return sirets, opposition.telephones_opposes(con)
     finally:
         con.close()
+
+
+def sirets_opposes(oppositions=()) -> set[str]:
+    """SIRET (et SIREN) de la liste commune et des listes ``oppositions``."""
+    return oppositions_sirene(oppositions)[0]
 
 
 def dans_zone(signaux_: list[dict], *, zone=None, departements: list[str] | None = None) -> list[dict]:
@@ -360,9 +366,12 @@ def signaux_sirene(*, rows: list[dict], infos: dict[str, dict], le: date, du: da
         return [], Counter()
     deja = ({x for x in deja_signales if x} | {m.get("siret") for m in rows if m.get("siret")}
             | {i["siret"] for i in infos.values() if i.get("siret")})
-    out, ec = depuis_sirene(etabs, le=le, du=du, au=au, deja=deja, opposes=sirets_opposes(oppositions),
+    sirets, tels = oppositions_sirene(oppositions)
+    out, ec = depuis_sirene(etabs, le=le, du=du, au=au, deja=deja, opposes=sirets,
                             diffusion=diffusion.verifier([e.get("siret") for e in etabs]))
-    return dans_zone(out, zone=zone, departements=departements), ec
+    out = dans_zone(out, zone=zone, departements=departements)
+    ec.update(telephone_adresse.completer(out, opposes=tels))    # option B : fixe Ameli à la même adresse
+    return out, ec
 
 
 def infos_structures() -> dict[str, dict]:

@@ -1784,13 +1784,18 @@ flow</strong> adds signals for establishments created by a company and
 still unknown to the registry: « Société d’exercice dentaire créée »
 (new company), « Nouveau site de la structure » (new establishment of an
 existing company), « Centre de santé dentaire ouvert » (association,
-mutual, public body); always « à confirmer », no phone, column « Source
-du signal » in Complet; sole traders give nothing more, closed,
-partially diffused or opposed establishments are set aside. A registry
-move whose SIRET succeeds a Sirene succession link dated up to 365 days
-before (or 31 after) becomes « confirmé par Sirene ». Workbook
-(<code>export_signaux.py</code>): sheets Lisez-moi (sources and dates,
-client and order when given, the client’s obligations from
+mutual, public body); always « à confirmer », column « Source du signal
+» in Complet; phone only when the latest Ameli file (dentists and health
+centres) gives a single landline at the same street number and postal
+code (<code>telephone_adresse.py</code>, 22/12/2026; source « Annuaire
+santé Ameli (même adresse) », a note says it may be another practice in
+the same building; several landlines, mobiles only or an opted-out
+number give none; no name is read or delivered); sole traders give
+nothing more, closed, partially diffused or opposed establishments are
+set aside. A registry move whose SIRET succeeds a Sirene succession link
+dated up to 365 days before (or 31 after) becomes « confirmé par Sirene
+». Workbook (<code>export_signaux.py</code>): sheets Lisez-moi (sources
+and dates, client and order when given, the client’s obligations from
 <code>obligations.py</code>: information at first contact with the
 mention model to read or write as is, opt-outs within 72 h, human calls
 only within the calling hours (8 am–8 pm Monday to Friday, 9 am–8 pm

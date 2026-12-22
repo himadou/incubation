@@ -708,6 +708,17 @@ du prospect. **Mesure du 22/12/2026, signaux encore valables** : Paris 20 km 19 
 Dijon 40 km 1 (0). Hors de Paris, la démonstration montre surtout des sociétés repérées dans Sirene, sans
 téléphone : c'est la première chose que les conversations vont juger.
 
+**Téléphone des signaux Sirene (option B de l'auteur, 22/12/2026).** `telephone_adresse.py` : pour un signal Sirene
+sans numéro, le dernier fichier Ameli archivé (dentistes et centres de santé) est lu au même code postal et au même
+numéro de voie (nom de voie proche, `siret.address_match`) ; le numéro est livré seulement s'il y a **un seul fixe**
+(**hypothèse** prudente), jamais un mobile ni un numéro en opposition, aucun nom lu ni livré ; source « Annuaire santé
+Ameli (même adresse) », `telephone_info` prévient que ce peut être un autre cabinet du même immeuble ; fiabilité
+inchangée. Appelé par `signaux.signaux_sirene` après le filtre de zone ; motifs comptés « Sirene : téléphone Ameli, … ».
+France (Ameli du 21/12/2026, 121 signaux Sirene) : 52 avec un seul fixe, 5 plusieurs fixes, 3 seulement des mobiles,
+61 sans fiche à l'adresse. Zones de démonstration après l'option B (signaux, dont avec téléphone) : Paris 20 km 19 (6) ;
+Marseille 30 km 5 (2) ; Cagnes-sur-Mer 40 km 3 (1) ; Toulouse 40 km 3 (2) ; Lyon 30 km 2 (0) ; Bordeaux 40 km 2 (0) ;
+Dijon 40 km 1 (0). Le gain est réel mais petit : le nombre de signaux par zone reste la limite.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication
