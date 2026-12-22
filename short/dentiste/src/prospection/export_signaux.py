@@ -44,7 +44,10 @@ class Colonne:
 COLONNES = (
     Colonne("structure", "Structure", "Dénomination publiée de la structure (registre, ou Sirene telle que publiée).",
             largeur=34),
-    Colonne("type_structure", "Type", "Centre de santé, société d'exercice ou cabinet de groupe rattaché à sa société."),
+    Colonne("type_structure", "Type", "Centre de santé, société d'exercice, cabinet de groupe ou cabinet individuel."),
+    Colonne("praticiens", "Praticiens du cabinet", "Nom d'exercice des praticiens inscrits au registre public "
+            "(cabinets individuels, de groupe et sociétés d'exercice ; jamais pour un centre de santé). Aucun numéro "
+            "RPPS, aucun e-mail.", largeur=30),
     Colonne("adresse", "Adresse", "Adresse de la structure au registre.", largeur=30),
     Colonne("commune", "Commune", "Commune de l'adresse."),
     Colonne("distance_km", "Distance (km)", "À vol d'oiseau, entre centres de communes.", largeur=10, zone=True),
@@ -126,7 +129,11 @@ class ConfigSignaux(BaseModel):
     def codes(self) -> list[str]:
         voulues = set(self.colonnes) | set(OBLIGATOIRES) if self.colonnes is not None else set(PROFILS[self.profil])
         ordre = PROFILS["Complet"] if self.colonnes is not None else PROFILS[self.profil]
-        return [c for c in ordre if c in voulues and (self.zone or not PAR_CODE[c].zone)]
+        from . import obligations
+
+        nommer = obligations.individuels_livres()        # D18 : noms seulement une fois la page d'information publiée
+        return [c for c in ordre if c in voulues and (self.zone or not PAR_CODE[c].zone)
+                and (nommer or c != "praticiens")]
 
 
 def referentiel() -> list[dict]:
@@ -152,10 +159,15 @@ def mention_sources(extraction: str | None, ameli: str | None) -> str:
 
 
 def guide() -> list[tuple[str, str]]:
+    from . import obligations
+
+    d18 = obligations.individuels_livres()
     return [
         ("Signaux", "Un signal décrit ce que montre le registre public des professionnels de santé au sujet d'une "
-                    "structure, avec sa date et sa source. Il ne nomme jamais un praticien : appelez le cabinet et "
-                    "demandez le titulaire."),
+                    "structure, avec sa date et sa source. " + (
+                        "« Praticiens du cabinet » donne le nom d'exercice publié des praticiens (jamais pour un centre "
+                        "de santé) ; aucun numéro RPPS, e-mail ni mobile." if d18 else
+                        "Il ne nomme jamais un praticien : appelez le cabinet et demandez le titulaire.")),
         (signaux.NOUVELLE_STRUCTURE, "Une structure (société d'exercice, cabinet de groupe rattaché à sa société) "
                                      "apparaît au registre."),
         (signaux.NOUVEAU_TITULAIRE, "La structure a un nouveau titulaire (reprise ou passage au statut de titulaire)."),
@@ -172,7 +184,9 @@ def guide() -> list[tuple[str, str]]:
         ("Indices par commune", "Les installations, reprises et nouveaux lieux des cabinets individuels et des cabinets "
                                 "de groupe sans société retrouvée ne sont pas livrés un par un : ils sont comptés par "
                                 "commune et par mois. Sous 3, la commune est regroupée avec les autres de son "
-                                "intercommunalité, puis de son département ; « moins de 3 » sinon."),
+                                "intercommunalité, puis de son département ; « moins de 3 » sinon.") if not d18 else
+        ("Cabinets individuels", "Les cabinets individuels et de groupe sont livrés un par un, avec le nom d'exercice "
+                                 "de leurs praticiens, l'adresse et le téléphone fixe du cabinet tels que publiés."),
         ("Pas de signal", "Départs, changements de coordonnées, changements d'écriture et arrivées non confirmées ne "
                           "donnent aucun signal."),
     ]
@@ -255,7 +269,10 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
     wb.active = wb.index(wb.create_sheet())
     add_cover_sheet(wb, "Lisez-moi", [
         ("Signaux de structures dentaires", "Ce que montre le registre public des professionnels de santé au sujet des "
-                                            "structures de votre zone. Aucun praticien n'est nommé."),
+                                            "structures de votre zone. " + (
+                                                "Pour un cabinet, le nom d'exercice publié de ses praticiens ; aucun "
+                                                "numéro RPPS, e-mail ni mobile." if obligations.individuels_livres()
+                                                else "Aucun praticien n'est nommé.")),
         *([("Destinataire", config.client + (f", commande {config.commande}" if config.commande else ""))]
           if config.client else []),
         ("Zone", _zone(zone, config.departement)),

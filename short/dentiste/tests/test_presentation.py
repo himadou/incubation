@@ -20,7 +20,7 @@ def test_dossier_de_presentation(tmp_path, monkeypatch):
     assert "Bonjour {prenom}," in premier and "{source_adresse}" in premier and "{total" not in premier
     assert premier.startswith("Objet : ") and "« STOP »" in premier and "Je prépare un service" in premier
     assert not re.search(r"\bDr\b|FICTIF|DURAND|ROUX|PETIT|\b0\d{9}\b|\b1\d{10}\b", premier)   # aucun nom ni numéro
-    assert "aucun nom de praticien" in (d / "LISEZMOI.html").read_text()
+    assert "page d'information publiée (D18)" in (d / "LISEZMOI.html").read_text()
     p = presentation.portrait("14258", 40)
     inv = presentation.invitation_linkedin(p)
     assert len(inv) <= presentation.LIMITE_INVITATION and inv.startswith("Bonjour [Prénom]")

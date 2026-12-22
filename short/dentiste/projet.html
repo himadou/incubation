@@ -230,8 +230,8 @@
 </head>
 <body>
 <h1
-id="pilotage-commercial-de-zone-pour-laboratoires-de-prothèse-dentaire-version-v5.5-22122026">Pilotage
-commercial de zone pour laboratoires de prothèse dentaire — Version v5.5
+id="pilotage-commercial-de-zone-pour-laboratoires-de-prothèse-dentaire-version-v5.6-22122026">Pilotage
+commercial de zone pour laboratoires de prothèse dentaire — Version v5.6
 (22/12/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
@@ -243,14 +243,30 @@ de livraison de la v5.3 ; seuls une page publique statique et le
 paiement réel sont mis en ligne, l’application en ligne et les comptes
 clients restent après le GO). <strong>Entrée :</strong> ROME J1410 –
 Prothèses dentaires · RNCP42629 – Prothésiste dentaire numérique (niveau
-6). <strong>Cette version v5.5</strong> remplace la v5.4 (même jour) :
-elle <strong>mesure la veille clients</strong> (environ 2 à 3
-changements par mois pour 100 cabinets clients dans les grandes villes,
-2,1 en France, sur un seul mois) et <strong>rouvre le
-positionnement</strong> : avec quelques signaux par zone, le petit labo
-à 29 € ne suffit pas ; les segments prioritaires deviennent, en
-<strong>hypothèse</strong> à tester, les <strong>réseaux et grands
-labos</strong> (volume national) et les <strong>acheteurs de
+6). <strong>Cette version v5.6</strong> remplace la v5.5 (même jour) :
+décision <strong>D18</strong> de l’auteur : les <strong>cabinets
+individuels et de groupe</strong> sont livrés un par un avec leurs
+<strong>données élémentaires</strong> (nom d’exercice des praticiens,
+adresse et téléphone fixe du cabinet), sur la base de l’intérêt légitime
+que la CNIL décrit pour les annuaires de professionnels construits à
+partir de données ouvertes (recommandations de juin 2024) ; numéro RPPS,
+e-mails, mobiles et parcours restent exclus ; prévue une fois la page
+d’information publiée, D18 est finalement activée tout de suite en
+production locale (décision de l’auteur, même jour, point 7). Construit
+dans la foulée : fichier de zone et tournées dans le dossier de
+démonstration, part du labo par commune et cabinets non clients dans
+l’audit, planificateur de tournées. Effet mesuré : fichier de zone
+complet (Paris 20 km : 4 156 structures, 79,7 % des sites avec
+téléphone), signaux en France 52 → 120 par mois.
+<strong>Contredit</strong> la règle « aucun nom de praticien » de la
+v5.3 (section 0, « Ce qui change par rapport à la v5.5 »). La v5.5
+remplaçait la v5.4 (même jour) : elle <strong>mesure la veille
+clients</strong> (environ 2 à 3 changements par mois pour 100 cabinets
+clients dans les grandes villes, 2,1 en France, sur un seul mois) et
+<strong>rouvre le positionnement</strong> : avec quelques signaux par
+zone, le petit labo à 29 € ne suffit pas ; les segments prioritaires
+deviennent, en <strong>hypothèse</strong> à tester, les <strong>réseaux
+et grands labos</strong> (volume national) et les <strong>acheteurs de
 labos</strong> (fonds et groupes qui consolident un secteur passé
 d’environ 3 800 à 3 000 labos), puis les études d’implantation en
 chiffres et les fournisseurs ; les règles de livraison de la v5.3 ne
@@ -521,6 +537,111 @@ la décision, l’abonnement ne reposant plus sur les seuls signaux</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v5.5">Ce qui change par rapport à
+la v5.5</h3>
+<p>Source : décision D18 de l’auteur du 22/12/2026
+(<code>plans/plan-d18-cabinets-individuels.md</code>) ; recherche du
+même jour sur la doctrine de la CNIL et les décisions publiées (section
+8, « v5.6 ») ; mesures du même jour sur l’historique courant. Ce n’est
+pas un avis juridique : depuis D17, aucun avocat n’est consulté.</p>
+<ol type="1">
+<li><strong>Décision D18 : les cabinets individuels sont
+livrés.</strong> Les cabinets individuels et les cabinets de groupe sans
+société retrouvée sortent un par un, comme les sociétés et les centres,
+avec leurs <strong>données élémentaires</strong> : nom d’exercice des
+praticiens, profession, dénomination, adresse et téléphone fixe du
+cabinet, tels que publiés par le RPPS et l’annuaire Ameli. Restent
+exclus : numéro RPPS, e-mails, numéros mobiles, spécialités
+individuelles, parcours d’une personne, textes libres du registre, avis,
+profils, recoupements avec le web ; aucun nom pour un centre de santé.
+<strong>Contredit</strong> la règle de la v5.3 (« aucun nom de praticien
+», « installations individuelles en indice par commune ») et le point 2
+de « Ce qui change par rapport à la v5.3 » : la règle v5.3 reste
+appliquée tant que la condition du point 3 n’est pas remplie.</li>
+<li><strong>Fondement retenu (non validé juridiquement, risque
+accepté).</strong> Recommandations de la CNIL aux réutilisateurs de
+données publiées sur Internet (juin 2024).
+<ul>
+<li>Fiche « annuaires de professionnels », qui cite l’Annuaire Santé et
+le RPPS : un annuaire limité aux données élémentaires publiées en
+données ouvertes « peut se fonder sur la base légale de l’intérêt
+légitime », sans consentement, même avec une finalité commerciale ;
+risque jugé « très limité ».</li>
+<li>Fiche « fichiers destinés à la prospection » : courrier, appel
+humain et prospection d’entreprise à entreprise reposent sur l’intérêt
+légitime, transmission à des tiers comprise ; exemple d’un démarchage
+attendu : « prospection par une entreprise pharmaceutique des médecins
+référencés dans l’Annuaire Santé ».</li>
+<li>Arrêt de la CJUE du 04/10/2024, C-621/22 : un intérêt commercial
+peut être un intérêt légitime.</li>
+<li>Limites tirées des décisions : l’opposition s’applique quelle que
+soit la source (CNIL, Juricom, 2014, 10 000 €) ; une information
+individuelle est due quand l’annuaire est enrichi de façon intrusive
+(Conseil d’État, 12/03/2014, n° 353193) ; ne pas reprendre ce que la
+personne a masqué (CNIL, KASPR, 2024, 240 000 €).</li>
+<li>Aucune décision de justice trouvée sur un cas identique au
+nôtre.</li>
+</ul></li>
+<li><strong>Condition : information publique avant la première livraison
+nominative.</strong> Faute d’e-mails, l’information individuelle est
+remplacée par une page publique complète (art. 14.5.b), distincte des
+CGV, et par la déclaration de la réutilisation sur data.gouv.fr. L’outil
+produit les deux (<code>prospection page-information</code>) ; D18
+s’active quand l’adresse de la page est renseignée. Cela
+<strong>rétablit</strong> le préalable de la page que le point 8 de « Ce
+qui change par rapport à la v5.4 » avait reporté, mais pour les seuls
+cabinets nommés.</li>
+<li><strong>Risque résiduel principal, non tranché</strong> : nos
+événements (installé, déménagé, nouveau titulaire) sont
+<strong>déduits</strong> en comparant les extractions. La CNIL pourrait
+y voir un « enrichissement » qui exigerait une information individuelle.
+S’y ajoutent la portée de la section 5 de la Charte RPPS (« rediffusion
+»), déjà acceptée (D17), et l’opposition d’un praticien ou de son
+ordre.</li>
+<li><strong>Effet mesuré</strong> (22/12/2026) :
+<ul>
+<li><strong>Vision totale de la zone</strong> : le fichier de zone passe
+d’environ la moitié des cabinets (36 à 56 % visibles un par un selon la
+zone) à tous. Paris 20 km : 4 156 structures, 3 411 sites, 79,7 % avec
+téléphone ; Cagnes-sur-Mer 40 km : 983 structures, 764 sites, 74,5 % ;
+Dijon 40 km : 200 structures, 150 sites, 66,0 %. Unité : sites
+distincts, téléphone livré.</li>
+<li><strong>Signaux</strong> encore valables, France, du 20/11 au
+19/12/2026 : 52 → <strong>120</strong> (47 avec téléphone). Par zone au
+22/12/2026 : Paris 20 km 20 → 26 ; Marseille 30 km 5 → 8 ;
+Cagnes-sur-Mer 40 km 3 → 14 ; Toulouse 40 km 3 → 5 ; Lyon 30 km 2 → 2 ;
+Bordeaux 40 km 2 → 3 ; Dijon 40 km 1 → 2. Le gain est réel mais limité
+par un historique d’un seul mois.</li>
+</ul></li>
+<li><strong>Ce que l’information améliore, construit le
+22/12/2026</strong>
+(<code>plans/plan-d18-cabinets-individuels.md</code>, lots D18.6–D18.8)
+:
+<ul>
+<li>le dossier de démonstration d’un prospect contient le fichier de
+zone complet et un exemple de tournées (Cagnes-sur-Mer 40 km : 973
+structures, 14 signaux, 7 alertes concurrents) ;</li>
+<li>l’audit du fichier clients donne la part du labo par commune
+(clients retrouvés / cabinets du registre) et la liste des cabinets non
+clients des mêmes codes postaux ;</li>
+<li>le planificateur de tournées (formule Pro) découpe la zone en
+tournées de visite (Dijon 15 km, tous les cabinets : 147 visites en 16
+tournées de 10 ; distance estimée entre centres de communes,
+<strong>hypothèse</strong> d’ordre de grandeur) ;</li>
+<li>le commercial sait qui appeler.</li>
+</ul>
+Rapport de zone, portrait, newsletter et alertes concurrents restent en
+chiffres ou sur des sociétés. Mobiles et e-mails toujours exclus.</li>
+<li><strong>Activation locale sans la page (décision de l’auteur,
+22/12/2026 au soir).</strong> Tout reste en local et sert de production
+locale « sans restriction » : D18 est activé tout de suite
+(<code>[bon_usage] cabinets_individuels = true</code>), sans attendre la
+publication de la page. <strong>Contredit</strong> le point 3 :
+l’information publique prévue par l’art. 14.5.b manque tant que la page
+n’est pas en ligne, et le contact d’opposition des livrables est le
+courriel du vendeur. Risque accepté, non validé juridiquement ; la page
+et la déclaration restent à publier.</li>
+</ol>
 <h3 id="ce-qui-change-par-rapport-à-la-v5.4">Ce qui change par rapport à
 la v5.4</h3>
 <p>Source : mesure de l’auteur du 22/12/2026 sur l’historique courant
@@ -2852,8 +2973,11 @@ structure »</td>
 <td>Installation, reprise ou nouveau lieu d’un cabinet individuel, ou
 d’un cabinet de groupe sans société retrouvée</td>
 <td>« N installations individuelles ce mois à [commune] », regroupé à
-l’intercommunalité puis au département sous le seuil</td>
-<td>Indice par commune</td>
+l’intercommunalité puis au département sous le seuil ; <strong>v5.6
+(D18)</strong> : livré un par un avec le nom d’exercice des praticiens,
+l’adresse et le téléphone fixe du cabinet, une fois la page
+d’information publiée</td>
+<td>Indice par commune ; signaux en v5.6</td>
 </tr>
 <tr class="odd">
 <td>Arrivée dans une équipe à confirmer</td>
@@ -4528,6 +4652,8 @@ d’euros) ? Combien de réseaux et d’acheteurs actifs en France ?</li>
 <li><strong>v5.5 : veille clients sur 12 mois</strong> (un seul mois
 mesuré : 2,1 changements pour 100 cabinets en France) et justesse des
 alertes.</li>
+<li><strong>v5.6 : réaction des praticiens à D18</strong> (oppositions,
+plaintes) et usage par les labos des noms d’exercice.</li>
 </ol>
 <hr />
 <h2 id="liste-des-idées-visitées-à-copier-coller">4. Liste des idées
@@ -4887,6 +5013,13 @@ portent sur tout le périmètre) ; part des installations livrables en
 entier une fois Sirene et le RNE intégrés ; 40 rapprochements de
 cabinets de groupe à vérifier à la main ; rayons « 25 km à Lyon, 70 km
 dans la Creuse ».</li>
+<li><strong>v5.6, à vérifier :</strong> absence de décision de justice
+sur un annuaire de dentistes vendu à des fournisseurs (aucune trouvée) ;
+qualification des événements déduits (« enrichissement » ou non) ; page
+de la CNIL sur la sanction KASPR non lue (accès refusé), contenu cité
+d’après le titre ; montant et date de la sanction Juricom (source
+secondaire) ; réactions des praticiens et de leur ordre après
+publication.</li>
 <li><strong>v5.5, à vérifier :</strong> nombre de labos (environ 3 000
 aujourd’hui, 3 800 il y a quinze ans) et valorisation de Minlay (CFNEWS,
 source secondaire, dates d’articles incertaines) ; nombre de centres
@@ -5031,6 +5164,24 @@ d’hébergement.</li>
 <hr />
 <h2 id="sources">8. Sources</h2>
 <ul>
+<li><strong>v5.6 – Cabinets individuels (D18, consultés le
+22/12/2026)</strong> : <a
+href="https://www.cnil.fr/sites/cnil/files/2024-06/recommandations_reutilisateurs_donnees_publiees_sur_internet.pdf">CNIL
+– recommandations aux réutilisateurs de données publiées sur Internet
+(juin 2024)</a> · <a
+href="https://www.cnil.fr/fr/reutilisation-de-donnees-par-des-annuaires-en-ligne-quels-droits-pour-les-professionnels-concernes">CNIL
+– annuaires en ligne, droits des professionnels (12/06/2024)</a> · <a
+href="https://www.cnil.fr/fr/reutilisation-de-vos-donnees-publiees-sur-internet-des-fins-commerciales-quels-sont-vos-droits">CNIL
+– réutilisation de données publiées à des fins commerciales</a> · <a
+href="https://www.cnil.fr/fr/sanction-de-900-000-euros-societe-solocal-marketing-services">CNIL
+– sanction Solocal Marketing Services (SAN-2025-001)</a> · <a
+href="https://www.cnil.fr/fr/aspiration-de-donnees-sanction-de-240-000-euros-lencontre-de-la-societe-kaspr">CNIL
+– sanction KASPR</a> · <a
+href="https://next.ink/news/86398-la-cnil-inflige-amende-10-000-euros-a-annuaire-en-ligne.htm">Next
+– sanction d’un annuaire en ligne (Juricom)</a> · <a
+href="https://www.bailii.org/eu/cases/EUECJ/2024/C62122.html">CJUE,
+C-621/22 KNLTB</a> · Conseil d’État, 12/03/2014, n° 353193 (cité par la
+CNIL) · <code>plans/plan-d18-cabinets-individuels.md</code></li>
 <li><strong>v5.5 – Marché et positionnement (consultés le
 22/12/2026)</strong> : <a
 href="https://www.cfnews.net/Acces-libre/Minlay-moule-dans-un-LBO-bis-408361">CFNEWS

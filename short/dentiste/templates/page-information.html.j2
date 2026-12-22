@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réglementation et bon usage des données</title>
+<style>
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #1a1a1a; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 2rem; }
+table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+.encadre { background: #f4f6f8; border-left: 4px solid #3b6ea5; padding: .8rem 1rem; }
+small { color: #555; }
+</style>
+</head>
+<body>
+<h1>Réglementation et bon usage des données</h1>
+<p><small>Mise à jour le {{ le_fr }}.</small></p>
+
+<div class="encadre">
+<p><strong>Vous êtes chirurgien-dentiste et ne souhaitez pas figurer dans ce service ?</strong>
+Écrivez à <a href="mailto:{{ courriel }}">{{ courriel or "[courriel]" }}</a> en indiquant l'adresse de votre cabinet.
+Vous êtes retiré sous 48 heures de tous nos fichiers, et votre opposition est transmise aux laboratoires qui ont déjà
+reçu vos coordonnées.</p>
+</div>
+
+<h2>Qui sommes-nous</h2>
+<p>{{ vendeur.get("nom") or "[Nom]" }}{% if vendeur.get("adresse") %}, {{ vendeur.get("adresse") }} {{ vendeur.get("code_postal", "") }} {{ vendeur.get("commune", "") }}{% endif %}.
+Contact : <a href="mailto:{{ courriel }}">{{ courriel or "[courriel]" }}</a>. Responsable du traitement décrit ici.</p>
+
+<h2>Ce que nous faisons</h2>
+<p>Un service de veille commerciale pour les laboratoires de prothèse dentaire. À partir de données publiques, il
+indique chaque mois aux laboratoires abonnés les cabinets dentaires de leur zone qui s'installent, déménagent ou
+changent de titulaire, et tient à jour la liste des cabinets de leur zone. Les laboratoires s'en servent pour présenter
+leurs services de prothèse aux cabinets, par téléphone, courrier ou visite.</p>
+
+<h2>Les données utilisées</h2>
+<table>
+<tr><th>Ce que nous diffusons aux laboratoires</th><th>Ce que nous ne diffusons jamais</th></tr>
+<tr><td>Nom d'exercice des praticiens d'un cabinet, profession ; dénomination, adresse et téléphone fixe du cabinet ;
+SIRET de la structure ; date et nature des changements publiés (installation, déménagement, nouveau titulaire).</td>
+<td>Numéro RPPS, adresse électronique, numéro mobile, données de santé, avis ou notes, profils ou centres d'intérêt,
+informations sur la vie privée. Aucun croisement avec des réseaux sociaux ou des sites web.</td></tr>
+</table>
+<p>Sources (données ouvertes, réutilisées telles que publiées, avec leur date de mise à jour) :</p>
+<ul>
+{% for titre, producteur, lien in sources %}<li><a href="{{ lien }}">{{ titre }}</a> ({{ producteur }})</li>
+{% endfor %}</ul>
+
+<h2>Pourquoi nous pouvons le faire</h2>
+<p>Base légale : notre intérêt légitime (article 6.1.f du RGPD) et celui des laboratoires à faire connaître leurs
+services aux cabinets dentaires, en lien direct avec l'activité professionnelle des praticiens. Les données sont
+publiées en données ouvertes pour être réutilisées ; nous nous limitons aux données élémentaires du lieu d'exercice,
+comme le décrit la CNIL pour les annuaires de professionnels construits à partir de données ouvertes
+(<a href="https://www.cnil.fr/fr/recommandations-reutilisateurs-donnees-internet">recommandations aux réutilisateurs
+de données publiées sur Internet</a>). Nous ne disposons pas de l'adresse électronique des praticiens : cette page
+tient lieu d'information (article 14.5.b du RGPD).</p>
+
+<h2>À qui les données sont transmises</h2>
+<p>Aux laboratoires de prothèse dentaire abonnés, sous licence, pour leur seul usage interne. Ils s'engagent à :
+dire d'où viennent les coordonnées au premier contact et que le cabinet peut refuser d'être recontacté ; ne plus
+contacter un cabinet qui s'y oppose et nous transmettre l'opposition sous {{ delai_opposition }} heures ; appeler
+seulement par une personne (jamais par automate), de {{ plages }} ; ne pas revendre, publier ni croiser les données.
+Chaque livraison est inscrite à un journal, pour que toute opposition atteigne les laboratoires concernés.</p>
+
+<h2>Combien de temps</h2>
+<p>Un changement (installation, déménagement…) est diffusé pendant sa durée de validité, au plus {{ plafond_jours }}
+jours ; la liste des cabinets d'une zone est recalculée à chaque mise à jour des sources. Aucune décision automatisée
+n'est prise à votre égard.</p>
+
+<h2>Vos droits</h2>
+<p>Vous pouvez vous opposer à figurer dans le service, demander l'accès à vos données, leur rectification ou leur
+effacement, en écrivant à <a href="mailto:{{ courriel }}">{{ courriel or "[courriel]" }}</a>. Une donnée erronée à la
+source se corrige aussi auprès de l'organisme qui la publie (RPPS : votre ordre ; Ameli : votre caisse). Vous pouvez
+adresser une réclamation à la <a href="https://www.cnil.fr/fr/plaintes">CNIL</a>.</p>
+</body>
+</html>

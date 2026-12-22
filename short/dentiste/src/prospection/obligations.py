@@ -7,6 +7,14 @@ lien vers la page « Réglementation et bon usage des données ».
 Phase de test (D17, 22/12/2026) : la page n'est plus un préalable. Son adresse se règle dans ``data/vendeur.toml``
 (``[bon_usage] url``) ; tant qu'elle est vide, la livraison part quand même et le contact d'opposition est le courriel
 du vendeur (``[vendeur] email``) : ``contact()``. Avant D17, une livraison sans page était refusée (D11).
+
+Décision D18 (22/12/2026, dossier v5.6) : les cabinets individuels et de groupe sont livrés avec leurs données
+élémentaires (nom d'exercice des praticiens, adresse et téléphone fixe du cabinet), sur la base de l'intérêt légitime
+décrite par la CNIL pour les annuaires construits à partir de données ouvertes. Condition : l'information publique
+(page publiée, ``page_information``) existe ; ``individuels_livres()`` est vrai quand ``[bon_usage] url`` est
+renseignée. Usage local (décision de l'auteur, même jour) : ``[bon_usage] cabinets_individuels = true`` l'active sans
+page publiée ; le contact d'opposition des livrables est alors le courriel du vendeur. Sinon, les livrables restent
+ceux de la v5.3 (cabinets individuels en indices par commune).
 """
 
 from __future__ import annotations
@@ -25,6 +33,14 @@ def url_page() -> str:
     from .vente import vendeur
 
     return str((vendeur().get("bon_usage") or {}).get("url") or "").strip()
+
+
+def individuels_livres() -> bool:
+    """D18 : cabinets individuels et de groupe livrés avec leurs données élémentaires, une fois la page d'information
+    publiée (son adresse renseignée) ou, en usage local, avec ``[bon_usage] cabinets_individuels = true``."""
+    from .vente import vendeur
+
+    return bool(url_page()) or bool((vendeur().get("bon_usage") or {}).get("cabinets_individuels"))
 
 
 def courriel_vendeur() -> str:

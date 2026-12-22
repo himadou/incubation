@@ -4,14 +4,16 @@ p { margin-bottom: 2mm; } .prix { font-weight: bold; font-size: 12pt; } .bientot
 td, th { vertical-align: top; } .chiffres td { font-size: 11pt; }</style></head><body>
 <h1>Pilotage commercial de zone pour votre laboratoire</h1>
 <p>Chaque mois, ce qui change dans votre zone : nouvelles structures dentaires à démarcher, concurrents qui ferment,
-état de vos clients. Tiré chaque jour des registres publics (RPPS, Sirene, BODACC, Ameli), sans aucun nom de praticien.</p>
+état de vos clients. Tiré chaque jour des registres publics (RPPS, Sirene, BODACC, Ameli){% if d18|default(false) %}, avec tous les cabinets de
+la zone, individuels compris (nom d'exercice, adresse et téléphone fixe du cabinet){% else %}, sans aucun nom de praticien{% endif %}.</p>
 
 {% if zone %}
 <h2>Votre zone : {{ zone.nom }}</h2>
 <table class="chiffres">
 <tr><th style="width:62%">Signaux de structures encore valables (ouvertures, nouveaux titulaires, nouvelles adresses…)</th><td><strong>{{ zone.signaux }}</strong></td></tr>
 <tr><th>dont avec le téléphone du cabinet</th><td><strong>{{ zone.avec_telephone }}</strong></td></tr>
-<tr><th>Installations individuelles (indice par commune)</th><td><strong>{{ zone.indices }}</strong></td></tr>
+{% if not d18|default(false) %}<tr><th>Installations individuelles (indice par commune)</th><td><strong>{{ zone.indices }}</strong></td></tr>{% endif %}
+{% if zone.get("cabinets") %}<tr><th>Cabinets dentaires de la zone, tous types (fichier de zone)</th><td><strong>{{ zone.cabinets }}</strong></td></tr>{% endif %}
 <tr><th>Alertes concurrents encore valables (labos fermés, annonces BODACC)</th><td><strong>{{ zone.alertes }}</strong></td></tr>
 </table>
 <p style="font-size:8.5pt;color:#71717a;">Chiffres du {{ zone.le }} ; le détail est dans les fichiers joints.</p>
@@ -48,8 +50,11 @@ td, th { vertical-align: top; } .chiffres td { font-size: 11pt; }</style></head>
 </ul>
 
 <h2>Ce que nous ne faisons pas</h2>
-<p>Nous ne livrons aucun nom de praticien, aucun numéro mobile, et nous n'appelons ni n'écrivons à personne à votre
-place. Vous prospectez des structures (sociétés, centres, cabinets) sur leur ligne professionnelle.</p>
+{% if d18|default(false) %}<p>Nous ne livrons ni numéro RPPS, ni e-mail, ni numéro mobile, ni avis ou profil ; seulement les données
+publiées du lieu d'exercice. Nous n'appelons ni n'écrivons à personne à votre place. Un praticien qui s'oppose est
+retiré de tous les fichiers, chez tous nos clients.</p>
+{% else %}<p>Nous ne livrons aucun nom de praticien, aucun numéro mobile, et nous n'appelons ni n'écrivons à personne à votre
+place. Vous prospectez des structures (sociétés, centres, cabinets) sur leur ligne professionnelle.</p>{% endif %}
 
 <p style="margin-top:5mm;"><strong>{{ vendeur.get("nom", "") }}</strong>{% if vendeur.get("email") %} · {{ vendeur.email }}{% endif %}{% if vendeur.get("telephone") %} · {{ vendeur.telephone }}{% endif %}</p>
 </body></html>

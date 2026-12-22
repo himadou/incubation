@@ -16,6 +16,10 @@ R1.1 : **une seule règle** pour tout ce qui part chez un client.
   vérifie chacune : une sortie « contrôlée » passe les règles, une sortie « suspendue » refuse de produire autre chose
   qu'un aperçu. Une nouvelle sortie client s'inscrit ici, sinon le test échoue.
 
+D18 (22/12/2026, dossier v5.6) : une fois la page d'information publiée, les cabinets individuels et de groupe sont
+livrés avec le nom d'exercice de leurs praticiens (``AUTORISEES_D18``) ; numéro RPPS, e-mails, mobiles, parcours et
+ancien cabinet restent interdits.
+
 Depuis R4 : le fichier de zone ne livre que les structures livrables (R4.6), par une commande inscrite au journal
 (R4.7) ; la version client de l'export des mouvements est remplacée par les signaux de structures. Depuis D17 (phase de test)
 la page de bon usage n'est plus exigée : sans elle, le courriel du vendeur sert de contact (``obligations.contact``).
@@ -84,9 +88,17 @@ COLONNES_INTERDITES: dict[str, str] = {
 }
 
 
+# D18 (22/12/2026) : noms d'exercice des praticiens d'un cabinet, livrés une fois la page d'information publiée
+AUTORISEES_D18 = ("praticiens",)
+
+
 def colonnes_interdites(codes: Iterable[str]) -> list[str]:
-    """Colonnes de ``codes`` qu'aucun livrable ne contient, avec leur motif (« rpps : nom ou numéro d'un praticien »)."""
-    return [f"{c} : {COLONNES_INTERDITES[c]}" for c in codes if c in COLONNES_INTERDITES]
+    """Colonnes de ``codes`` qu'aucun livrable ne contient, avec leur motif (« rpps : nom ou numéro d'un praticien »).
+    Avec D18 (``obligations.individuels_livres``), « praticiens » est permise."""
+    from . import obligations
+
+    ok = set(AUTORISEES_D18) if obligations.individuels_livres() else set()
+    return [f"{c} : {COLONNES_INTERDITES[c]}" for c in codes if c in COLONNES_INTERDITES and c not in ok]
 
 
 # --- vocabulaire -----------------------------------------------------------------------------------------------------
@@ -165,9 +177,14 @@ SORTIES: dict[str, tuple[str, str]] = {
                          "zone (comptes seulement ; D17)"),
     "newsletter": (CONTROLEE, "newsletter.produire / flash : brouillons de la newsletter mensuelle et des flashs (chiffres "
                               "agrégés, aucun nom ni commune ; envoi par l'auteur depuis un outil hébergé dans l'UE ; R8)"),
+    "tournees": (CONTROLEE, "tournees.produire : planificateur de tournées de visite d'une zone (cabinets du fichier de zone, "
+                            "mêmes règles ; D18.8, Pro ; CLI tournees)"),
+    "page_information": (CONTROLEE, "information.produire : page publique « Réglementation et bon usage des données » et "
+                                    "déclaration data.gouv.fr (D18 ; publiée par l'auteur, jamais par l'outil)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
     "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
-                                 "seuls les noms fournis par le labo y figurent (D6)"),
+                                 "seuls les noms fournis par le labo y figurent (D6) ; avec D18, part par commune et cabinets "
+                                 "non clients (données élémentaires publiées)"),
     "extrait_gratuit": (SUSPENDUE, "vente.gratuit : extrait de 20 lignes (aperçu seulement, R0.2)"),
     "fichier_client": (CONTROLEE, "segment.produire : fichier d'une commande (structures livrables, filigrane du client, "
                                   "journal ligne par ligne, R4.6 et R4.7)"),

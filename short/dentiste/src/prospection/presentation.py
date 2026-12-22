@@ -205,9 +205,10 @@ code{{background:#f1f1f1;padding:0 .25em}}.alerte{{background:#fff6d6;padding:.6
 <p>Pour vous seul. Rien n'a été envoyé : tout se copie à la main, depuis votre messagerie, en texte simple, sans pièce
 jointe ni suivi d'ouverture, quelques envois par jour.</p>
 {faible}
-<div class="alerte"><p><strong>Depuis la v5.3 (21/12/2026) :</strong> aucun nom de praticien ne part vers un labo.
-N'envoyez ni export de l'historique, ni capture de la page Historique, ni liste de cabinets, même sur demande. Pendant
-l'échange, parlez du service et de la zone en chiffres seulement.</p></div>
+<div class="alerte"><p><strong>Règles de livraison :</strong> n'envoyez ni export de l'historique, ni capture de la page
+Historique, même sur demande : seuls les livrables de l'outil partent (signaux, fichier de zone, rapport), inscrits au
+journal. Les noms d'exercice des cabinets n'y figurent qu'une fois la page d'information publiée (D18) ; avant, parlez
+de la zone en chiffres seulement.</p></div>
 <h2>Contenu</h2><table><tr><th>Fichier</th><th>À quoi il sert</th></tr>{lignes}</table>
 <h2>Dans quel ordre</h2>
 <ol><li>Par LinkedIn plutôt que par courriel : <code>1-linkedin.txt</code> (invitation, puis le message une fois

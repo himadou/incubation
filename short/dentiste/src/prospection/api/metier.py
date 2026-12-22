@@ -67,8 +67,8 @@ def referentiels():
         "types_structure": [{"valeur": k, "libelle": segment.TYPES_STRUCTURE[k]} for k in segment.TYPES_STRUCTURE_V5],
         "statuts": [{"valeur": k, "libelle": fichier.STATUT_CLIENT.get(segment.STATUTS[k], segment.STATUTS[k])}
                     for k in segment.STATUTS_V5],
-        "colonnes": fichier.COLONNES_CLIENT,
-        "colonnes_essentielles": [c for c in segment.COLONNES_ESSENTIELLES if c in fichier.COLONNES_CLIENT],
+        "colonnes": fichier.colonnes_client(),
+        "colonnes_essentielles": [c for c in segment.COLONNES_ESSENTIELLES if c in fichier.colonnes_client()],
         "types_evenement": list(historique.TYPES_EVENEMENT),
         "categories_evenement": [{**c.dict(), "par_defaut": c.code in categories.CODES_PAR_DEFAUT}
                                  for c in (*categories.CATEGORIES, categories.ADMINISTRATIF)],

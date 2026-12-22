@@ -396,7 +396,7 @@ def test_fichier_end_to_end(v4env, tout_livrable):
     assert [c.value for c in wb["Changements"][1]] == [t for _, t in fichier.CHANGEMENTS_CLIENT]      # v5.3 : signaux
     ws = wb["Cabinets"]
     hdr = [c.value for c in ws[1]]
-    assert hdr == fichier.COLONNES_CLIENT                                   # v5.3 (R4.6)
+    assert hdr == fichier.colonnes_client()                                   # v5.3 (R4.6)
     rows = {r[hdr.index("id_structure")]: dict(zip(hdr, r)) for r in ws.iter_rows(min_row=2, values_only=True)}
     # catégorie pour un labo : sans historique publié, d'après le statut (nouveau = Installation)
     guide = [l[0] for l in wb["Guide"].iter_rows(min_row=2, values_only=True)]

@@ -1716,6 +1716,31 @@ opposition. An alert stays valid 90 days (hypothesis). Workbook
 (JSON) and <code>GET /v1/concurrents/export</code> (with
 <code>client</code>: a delivery logged line by line). The monthly zone
 report adds a « Concurrents » section with the month’s counts.</p>
+<p><strong>Individual practices (decision D18, dossier v5.6,
+22/12/2026).</strong> Once the public information page is published and
+its address is set in <code>data/vendeur.toml</code>
+(<code>[bon_usage] url</code>), individual and group practices are
+delivered one by one with their elementary data: practitioners’ exercise
+names (column « Praticiens du cabinet », never for a health centre),
+practice address and landline. RPPS numbers, e-mails, mobiles and career
+details are never delivered.
+<code>[bon_usage] cabinets_individuels = true</code> enables the same
+without the page (author’s decision of 22/12/2026: local production; the
+opt-out contact is then the seller e-mail); without either, every
+deliverable follows the v5.3 rules (individual practices as commune
+indices). With D18 the demo pack also holds the full zone file
+(<code>7-fichier-de-zone.xlsx</code>) and visit rounds
+(<code>8-tournees.xlsx</code>), and the client-file audit adds « Part
+par commune » and « Cabinets non clients ». Visit rounds on their own:
+<code>uv run prospection tournees --code-postal 21000 --rayon 15 [--tous] [--visites 8] [--client X --commande Y]</code>
+→ <code>data/out/tournees/</code> (practices grouped by commune,
+communes from near to far, rounds of 8 visits by default, sorted by
+street; distance estimated between commune centres; follow-up columns;
+with a client, logged). <code>uv run prospection page-information</code>
+writes the page (one HTML file to publish on any static host), the
+data.gouv.fr reuse declaration text and the steps into
+<code>data/out/page-information/</code>. Plan:
+<code>plans/plan-d18-cabinets-individuels.md</code>.</p>
 <p><strong>Demo pack for a prospect</strong> (dossier v5.4, decision
 D17, 22/12/2026).
 <code>uv run prospection demo --commune 06027 [--rayon 40] --prospect "Labo X"</code>

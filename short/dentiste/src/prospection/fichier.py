@@ -595,7 +595,19 @@ def compute(zone: Zone, *, periode: tuple[date, date] | None = None, opposition:
 # colonnes qu'un fichier client peut contenir : jamais une colonne interdite (``conformite.COLONNES_INTERDITES``), ni le
 # numéro brut du registre (il peut être un mobile ; ``telephone`` est la valeur livrée)
 RETIREES_CLIENT = ("telephone_rpps", "nb_decideurs", "nb_salaries")      # petits comptes de personnes
-COLONNES_CLIENT = [c for c in COLUMNS if c not in conformite.COLONNES_INTERDITES and c not in RETIREES_CLIENT]
+COLONNES_CLIENT = [c for c in COLUMNS if (c not in conformite.COLONNES_INTERDITES or c in conformite.AUTORISEES_D18)
+                   and c not in RETIREES_CLIENT]        # « praticiens » : seulement avec D18 (``write`` la retire sinon)
+
+
+def colonnes_client() -> list[str]:
+    """``COLONNES_CLIENT`` du moment : « praticiens » seulement avec D18 (page d'information publiée)."""
+    from . import obligations
+
+    if obligations.individuels_livres():
+        return list(COLONNES_CLIENT)
+    return [c for c in COLONNES_CLIENT if c not in conformite.AUTORISEES_D18]
+
+
 STATUT_CLIENT = {"déménagé": "nouvelle adresse de la structure"}
 FIABILITE_CLIENT = {"sûr": "lu au registre", "probable": "à confirmer"}          # D2 ; « à vérifier » : jamais livré
 _EVENEMENT = ("evenement", "priorite", "que_faire", "sous_type", "id_evenement", "fiabilite", "valide_jusqu_au")
@@ -633,6 +645,9 @@ def livrer(pr: Perimetre, rows: list[list], *, periode: tuple[date, date] | None
 
     from . import signaux
 
+    from . import obligations
+
+    nommer = obligations.individuels_livres()
     natures = signaux.natures() if natures is None else natures
     res = signaux_zone(rows, periode=periode, natures=natures, le=le) if avec_indices else None
     par_structure = {s["id_structure"]: s for s in sorted(res.signaux if res else [], key=lambda s: s["jour"])}
@@ -645,9 +660,11 @@ def livrer(pr: Perimetre, rows: list[list], *, periode: tuple[date, date] | None
             ecartes["en indice par commune"] += 1
             continue
         if r[i["statut"]] == "détachée":
-            ecartes["structure détachée"] += 1
+            ecartes["structure retirée du registre"] += 1        # « détachée » : mot banni des livrables
             continue
         r = list(r)
+        if not nommer or signaux.secteur(r[i["type_structure"]]) not in signaux.SECTEURS_NOMMES:
+            r[i["praticiens"]] = None                       # D18 : jamais sans page, jamais pour un centre de santé
         r[i["statut"]] = STATUT_CLIENT.get(r[i["statut"]], r[i["statut"]])
         r[i["nb_praticiens"]] = signaux.ordre_de_grandeur(r[i["nb_praticiens"]])       # 1, 2 à 3, 4 à 9, 10 et plus
         if r[i["fiabilite"]] == categories.FIABILITES["a_verifier"][0]:
@@ -791,6 +808,7 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     ``client`` (v5.3, R4.6) : ``rows`` sort de ``livrer`` ; colonnes limitées à ``COLONNES_CLIENT``, feuille
     « Indices par commune » (``indices``), obligations du client au Lisez-moi, « Changements » sans colonne interdite
     ni événement à vérifier ; le classeur passe par ``conformite.controler`` (supprimé s'il est refusé)."""
+    from . import obligations
     from .enrich.phones import national
     from .profil_fichier import CHOIX, SUIVI
     libelles = libelles or {}
@@ -798,6 +816,8 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
     spec_version = spec_version or SPEC_VERSION
     zone_txt = zone_libelle or zone.libelle
     cols = colonnes or (COLONNES_CLIENT if client else COLUMNS)
+    if client and not obligations.individuels_livres():         # D18 : noms d'exercice seulement avec la page publiée
+        cols = [c for c in cols if c not in conformite.AUTORISEES_D18]
     if client and (interdites := [c for c in cols if c not in COLONNES_CLIENT and c not in SUIVI]):
         raise conformite.LivraisonRefusee(f"colonnes jamais livrées à un client : {', '.join(interdites)}")
     pos = [COLUMNS.index(c) if c in COLUMNS else None for c in cols]        # suivi : vide
@@ -850,9 +870,12 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
              "remplir par vous ; elles sont vides à chaque livraison. Gardez vos notes et retrouvez une ligne d'une "
              "livraison à l'autre par la colonne id_structure" + (" (masquée : clic droit sur les en-têtes, « "
              "Afficher »)" if id_masque else "") + ".")] if any(c in SUIVI for c in cols) else []),
-        *([("Structures livrées", "sociétés d'exercice, centres de santé et cabinets de groupe rattachés à leur "
+        *([("Structures livrées", ("toutes les structures de la zone : sociétés d'exercice, centres de santé, cabinets "
+             "de groupe et cabinets individuels, avec le nom d'exercice des praticiens d'un cabinet (jamais pour un "
+             "centre de santé)" if obligations.individuels_livres() else
+             "sociétés d'exercice, centres de santé et cabinets de groupe rattachés à leur "
              "société ; les cabinets individuels et les cabinets de groupe sans société retrouvée sont comptés dans "
-             "« Indices par commune »" + (" (" + " ; ".join(f"{k} : {v}" for k, v in ecartes.items()) + ")"
+             "« Indices par commune »") + (" (" + " ; ".join(f"{k} : {v}" for k, v in ecartes.items()) + ")"
                                          if ecartes else ""))] if client else []),
         *[(k, v.replace("au format international (E.164)", "au format national (« 03 80 12 34 56 »)")
            if telephone_lisible else v) for k, v in definitions(cols, libelles, client=client)],

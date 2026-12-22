@@ -278,10 +278,15 @@ class SpecV5(SpecV4):
 
     def colonnes_livrees(self) -> list[str]:
         if self.colonnes == "standard":
-            return list(fichier.COLONNES_CLIENT)
+            return fichier.colonnes_client()
         if self.colonnes == "essentielles":
-            return [c for c in COLONNES_ESSENTIELLES if c in fichier.COLONNES_CLIENT]
-        return super().colonnes_livrees()
+            return [c for c in COLONNES_ESSENTIELLES if c in fichier.colonnes_client()]
+        from . import conformite, obligations
+
+        cols = super().colonnes_livrees()
+        if not obligations.individuels_livres():                    # D18 : noms seulement avec la page publiée
+            cols = [c for c in cols if c not in conformite.AUTORISEES_D18]
+        return cols
 
 
 def _vers_v5(d: dict) -> dict:

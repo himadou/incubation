@@ -273,7 +273,7 @@ def test_segment_filtres_et_colonnes(v4env, monkeypatch):  # noqa: F811
 
     wb = load_workbook(principal, read_only=True)
     entete = next(wb["Cabinets"].iter_rows(values_only=True))
-    assert list(entete) == [c for c in segment.COLONNES_ESSENTIELLES if c in fichier.COLONNES_CLIENT]
+    assert list(entete) == [c for c in segment.COLONNES_ESSENTIELLES if c in fichier.colonnes_client()]
     garde = {r[0]: r[1] for r in wb["Lisez-moi"].iter_rows(values_only=True)}
     assert garde["Spécification"] == "segment v5" and garde["Commande"] == "C-TEST"
     assert "centre de santé" in garde["Filtres"]

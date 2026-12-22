@@ -110,7 +110,8 @@ def test_export_terrain_et_complet(tmp_path, ref_geo):  # noqa: F811
     assert wb.sheetnames == ["Lisez-moi", "Signaux", "Indices par commune", "Guide"]
     ws = wb["Signaux"]
     entetes = [c.value for c in ws[1]]
-    assert entetes == [es.PAR_CODE[c].libelle for c in es.PROFILS["Terrain"] if not es.PAR_CODE[c].zone]
+    assert entetes == [es.PAR_CODE[c].libelle for c in es.PROFILS["Terrain"]
+                       if not es.PAR_CODE[c].zone and c not in conformite.AUTORISEES_D18]   # D18 : sans page, pas de noms
     assert "SIRET" not in entetes and ws.max_row == 3
     i = entetes.index("Résultat")
     assert ws.data_validations.dataValidation and ws.cell(2, i + 1).value is None
@@ -127,7 +128,7 @@ def test_export_terrain_et_complet(tmp_path, ref_geo):  # noqa: F811
     assert "SIRET" in entetes and "Événement détaillé" in entetes and entetes[-1] == "id_signal"
     assert wb.properties.description == "Licence : Labo X, commande C-1"
     textes = conformite.textes_xlsx(c)
-    assert conformite.problemes(textes, colonnes=es.PROFILS["Complet"], noms=["FICTIF", "10000000001"]) == []
+    assert conformite.problemes(textes, colonnes=es.ConfigSignaux(profil="Complet").codes(), noms=["FICTIF", "10000000001"]) == []
 
 
 def test_colonnes_choisies_gardent_les_obligatoires():
@@ -137,7 +138,7 @@ def test_colonnes_choisies_gardent_les_obligatoires():
     assert set(cfg.codes()) == {"telephone", *es.OBLIGATOIRES}
     with pytest.raises(ValueError, match="inconnue"):
         es.ConfigSignaux(colonnes=["rpps"])
-    assert not conformite.colonnes_interdites(es.PAR_CODE)                          # aucune colonne interdite au tableau
+    assert not conformite.colonnes_interdites(c for c in es.PAR_CODE if c not in conformite.AUTORISEES_D18)                          # aucune colonne interdite au tableau
 
 
 def test_export_refuse_si_le_controle_echoue(tmp_path, ref_geo):  # noqa: F811

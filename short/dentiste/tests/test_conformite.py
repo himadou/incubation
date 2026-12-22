@@ -282,7 +282,25 @@ def _suspendu_export_mouvements_client(tmp_path, monkeypatch):
     assert export_mouvements.exporter(export_mouvements.ConfigExport(version="interne")).exists()
 
 
+def _sortie_page_information(tmp_path, monkeypatch):
+    """Page publique d'information (D18) et déclaration data.gouv.fr."""
+    from prospection import information
+
+    o = information.produire(sortie=tmp_path / "page")
+    return [(o["dossier"] / f).read_text(encoding="utf-8") for f in o["fichiers"]]
+
+
+def _sortie_tournees(tmp_path, monkeypatch):
+    """D18.8 : tournées de visite sur l'archive fictive (règles v5.3 : aucun nom)."""
+    from test_tournees import produire_essai
+
+    o = produire_essai(tmp_path, monkeypatch, client="Labo X")
+    return conformite.textes_xlsx(o["classeur"])
+
+
 VERIFICATIONS = {
+    "tournees": _sortie_tournees,
+    "page_information": _sortie_page_information,
     "offre": _sortie_offre,
     "newsletter": _sortie_newsletter,
     "premier_courriel": _sortie_premier_courriel,

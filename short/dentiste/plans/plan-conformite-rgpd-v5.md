@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026, D17 le 22/12/2026 (porte 1 levée, lot V : vente manuelle) ; lots R6 à R8 faits le 22/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026 ; lots R4 et R5 faits le 21/12/2026 (relecture de fin de R4 attendue).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026, D17 le 22/12/2026 (porte 1 levée, lot V : vente manuelle), D18 le même jour (cabinets individuels livrés avec leurs données élémentaires, `plan-d18-cabinets-individuels.md`) ; lots R6 à R8 faits le 22/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026 ; lots R4 et R5 faits le 21/12/2026 (relecture de fin de R4 attendue).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -100,6 +100,7 @@ l'avocat.
 | **D16** | Jeux de vérification nominatifs (`data/eval/`) et sorties dans `data/out/` | Garder `data/eval/` 12 mois en interne pour les 100 vérifications par type, puis ne garder que les résultats chiffrés. Supprimer les exports et dossiers nominatifs de `data/out/` après le passage à la v5.3 (liste soumise avant suppression) |
 
 | **D17** (22/12/2026) | La porte 1 (réponse écrite de l'ANS, avis d'un avocat ou de la CNIL) bloque toute vente alors que tout est prêt ; les autres réutilisateurs du RPPS déclarés sur data.gouv.fr publient sans un tel préalable | **Lever la porte 1** : vente manuelle de livrables réels tout de suite (option 1 : l'auteur livre depuis l'outil local ; en ligne, seulement la page publique, les mentions légales, les CGV et le paiement) ; **règles de livraison de la v5.3 gardées** ; courrier à l'ANS et questions à l'avocat **abandonnés** ; risque juridique accepté par l'auteur, non validé. L'application en ligne et les comptes clients restent après le GO |
+| **D18** (22/12/2026) | Avec les seules structures, la vision de la zone reste partielle (36 à 56 % des cabinets visibles un par un) ; la CNIL (recommandations aux réutilisateurs, juin 2024) admet l'intérêt légitime pour un annuaire de professionnels limité aux données élémentaires publiées en données ouvertes, et pour la prospection par courrier, appel humain ou d'entreprise à entreprise | **Livrer les cabinets individuels et de groupe** avec nom d'exercice, adresse et téléphone fixe du cabinet ; numéro RPPS, e-mails, mobiles, parcours toujours interdits, aucun nom pour un centre de santé ; activé seulement une fois la page d'information publiée (`obligations.individuels_livres`) et la réutilisation déclarée. Détail : `plans/plan-d18-cabinets-individuels.md` |
 
 ## 4. Phase A — avant les préventes
 

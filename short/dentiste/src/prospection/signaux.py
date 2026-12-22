@@ -20,6 +20,10 @@ la détection et la classification ne changent pas.
   avant à ``LIEN_APRES_JOURS`` après passe à « confirmé par Sirene » (jamais une ligne « à vérifier »).
 - **Rien** pour les départs, les changements de coordonnées (veille clients seulement), l'administratif, les arrivées à
   confirmer (D9).
+- **D18** (22/12/2026, dossier v5.6) : une fois la page d'information publiée (``obligations.individuels_livres``),
+  toutes les structures sont livrables (``natures`` renvoie ``TOUT_LIVRABLE``) et ``praticiens`` donne le nom
+  d'exercice des praticiens du cabinet (cabinets individuels, de groupe, sociétés d'exercice ; jamais pour un centre
+  de santé) ; jamais de numéro RPPS, d'e-mail ni de mobile. Sans page : règles de la v5.3 ci-dessus.
 
 Fiabilité livrée (D2) : « confirmé par Sirene », « lu au registre », « à confirmer » ; « à vérifier » n'est jamais
 livré. Dates (D3) : « à contacter avant le » = jour + fenêtre d'opportunité, « valable jusqu'au » = jour + durée de
@@ -125,9 +129,12 @@ def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structure
     {nb_praticiens, siret, finess, first_seen, code_secteur}} de l'historique courant ; ``diffusion`` : {siret : motif}
     (``diffusion.verifier``) ; ``le`` : jour de lecture (durée de conservation) ; ``liens`` : {siret successeur :
     dates des liens de succession Sirene} (``liens_successeurs``)."""
+    from . import obligations
+
     le = le or date.today()
     liens = liens or {}
     diffusion = diffusion or {}
+    nommer = obligations.individuels_livres()          # D18
     r = Resultat()
     comptes: dict[str, Counter] = defaultdict(Counter)
     vus: set[str] = set()
@@ -200,6 +207,9 @@ def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structure
             "siret": siret, "finess": info.get("finess"), "premiere_apparition": info.get("first_seen"),
             "sous_type": st, "id_structure": m["id_structure"], "source": SOURCE_RPPS,
         })
+        if nommer:                                   # D18 : clé présente seulement quand les noms peuvent sortir
+            r.signaux[-1]["praticiens"] = (info.get("praticiens") if secteur(m.get("type_structure")) in SECTEURS_NOMMES
+                                           else None)
     for mois, c in sorted(comptes.items(), reverse=True):
         r.indices[mois] = agregats.regrouper(c)
         r.comptes_indices[mois] = Counter(c)
@@ -375,7 +385,8 @@ def signaux_sirene(*, rows: list[dict], infos: dict[str, dict], le: date, du: da
 
 
 def infos_structures() -> dict[str, dict]:
-    """{id_structure : {nb_praticiens, siret, finess, first_seen, code_secteur}} de l'historique courant."""
+    """{id_structure : {nb_praticiens, siret, finess, first_seen, code_secteur, praticiens}} de l'historique courant
+    (``praticiens`` : noms d'exercice « Prénom NOM » séparés par des virgules, lus seulement pour D18)."""
     import duckdb
 
     from . import historique
@@ -387,19 +398,42 @@ def infos_structures() -> dict[str, dict]:
     try:
         cols = {c[0] for c in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{d / 'structure.parquet'}')").fetchall()}
         sel = ", ".join(c if c in cols else f"NULL AS {c}" for c in
-                        ("id_structure", "nb_praticiens", "siret_rpps", "finess_site", "first_seen", "code_secteur"))
+                        ("id_structure", "nb_praticiens", "siret_rpps", "finess_site", "first_seen", "code_secteur",
+                         "praticiens_liste"))
         rows = con.execute(f"SELECT {sel} FROM read_parquet('{d / 'structure.parquet'}')").fetchall()
     finally:
         con.close()
     return {r[0]: {"nb_praticiens": r[1], "siret": (r[2] or "").replace(" ", "") or None, "finess": r[3],
-                   "first_seen": str(r[4]) if r[4] else None, "code_secteur": r[5]} for r in rows}
+                   "first_seen": str(r[4]) if r[4] else None, "code_secteur": r[5],
+                   "praticiens": noms_exercice(r[6])} for r in rows}
+
+
+def noms_exercice(liste) -> str | None:
+    """« Prénom NOM, Prénom NOM » à partir de ``praticiens_liste`` (liste de {nom, prenom}) ; None si vide."""
+    from .fichier import _nom
+
+    noms = sorted({_nom(p) for p in (liste or []) if isinstance(p, dict) and p.get("nom")})
+    return ", ".join(noms) or None
+
+
+class _ToutLivrable(dict):
+    """D18 : toute structure est livrable."""
+
+    def get(self, cle, defaut=None):
+        return LIVRABLE
+
+
+TOUT_LIVRABLE = _ToutLivrable()
+SECTEURS_NOMMES = ("SA07", "SA08", "SA09")     # D18 : noms d'exercice livrés ; jamais pour un centre de santé (SA05)
 
 
 def natures() -> dict[str, str]:
     """Nature de chaque structure d'après le dernier rattachement enregistré ({} s'il n'y en a pas : le secteur décide,
-    et un cabinet de groupe reste alors en indice)."""
-    from . import rattachement
+    et un cabinet de groupe reste alors en indice). D18 : ``TOUT_LIVRABLE`` une fois la page d'information publiée."""
+    from . import obligations, rattachement
 
+    if obligations.individuels_livres():
+        return TOUT_LIVRABLE
     data = rattachement.charger()
     return data["nature"] if data else {}
 

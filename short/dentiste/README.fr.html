@@ -1805,6 +1805,33 @@ Classeur (Lisez-moi, Alertes, Indices par commune, Guide) contrôlé par
 <code>client</code> : livraison inscrite au journal ligne par ligne). Le
 rapport de zone mensuel ajoute une section « Concurrents » avec les
 comptes du mois.</p>
+<p><strong>Cabinets individuels (décision D18, dossier v5.6,
+22/12/2026).</strong> Une fois la page d’information publique en ligne
+et son adresse renseignée dans <code>data/vendeur.toml</code>
+(<code>[bon_usage] url</code>), les cabinets individuels et de groupe
+sont livrés un par un avec leurs données élémentaires : nom d’exercice
+des praticiens (colonne « Praticiens du cabinet », jamais pour un centre
+de santé), adresse et téléphone fixe du cabinet. Numéros RPPS, e-mails,
+mobiles et parcours ne sont jamais livrés.
+<code>[bon_usage] cabinets_individuels = true</code> l’active sans la
+page (décision de l’auteur du 22/12/2026 : production locale ; le
+contact d’opposition est alors le courriel du vendeur) ; sans l’un ni
+l’autre, tous les livrables suivent les règles de la v5.3 (cabinets
+individuels en indices par commune). Avec D18, le dossier de
+démonstration contient aussi le fichier de zone complet
+(<code>7-fichier-de-zone.xlsx</code>) et des tournées de visite
+(<code>8-tournees.xlsx</code>), et l’audit du fichier clients ajoute «
+Part par commune » et « Cabinets non clients ». Tournées seules :
+<code>uv run prospection tournees --code-postal 21000 --rayon 15 [--tous] [--visites 8] [--client X --commande Y]</code>
+→ <code>data/out/tournees/</code> (cabinets regroupés par commune,
+communes de proche en proche, tournées de 8 visites par défaut, triées
+par rue ; distance estimée entre centres de communes ; colonnes de suivi
+; avec un client, inscrit au journal).
+<code>uv run prospection page-information</code> écrit dans
+<code>data/out/page-information/</code> la page (un seul fichier HTML à
+publier sur n’importe quel hébergement statique), le texte de
+déclaration de réutilisation pour data.gouv.fr et les étapes. Plan :
+<code>plans/plan-d18-cabinets-individuels.md</code>.</p>
 <p><strong>Dossier de démonstration pour un prospect</strong> (dossier
 v5.4, décision D17, 22/12/2026).
 <code>uv run prospection demo --commune 06027 [--rayon 40] --prospect "Labo X"</code>

@@ -240,6 +240,7 @@ class Structure:
     telephone: str | None
     source_telephone: str | None
     praticiens: list[tuple[str, str]] = field(default_factory=list)      # (rpps, « PRENOM NOM » normalisé)
+    noms: str | None = None              # noms d'exercice publiés (« Prénom NOM, … ») : livrés seulement avec D18
 
 
 class Registre:
@@ -280,7 +281,7 @@ def charger_registre(departements: list[str], *, pr=None) -> Registre:
         sid = r[i["id_structure"]]
         structures[sid] = Structure(sid, r[i["type_structure"]], r[i["raison_sociale"]], r[i["enseigne"]],
                                     r[i["adresse"]], r[i["code_postal"]], r[i["commune"]], r[i["telephone"]],
-                                    r[i["source_telephone"]])
+                                    r[i["source_telephone"]], noms=r[i["praticiens"]] or None)
     if structures:
         pr.con.execute("CREATE OR REPLACE TEMP TABLE _st_ids (id VARCHAR)")
         pr.con.executemany("INSERT INTO _st_ids VALUES (?)", [(x,) for x in structures])
@@ -420,16 +421,51 @@ def auditer(client: str, *, registre: Registre | None = None, pr=None, aujourd_h
                       "adresse": s.adresse if s else None, "code_postal": s.code_postal if s else None,
                       "telephone": s.telephone if s else None})
     xlsx = e.chemin(f"audit-{jour}.xlsx")
-    _classeur_audit(xlsx, resultats, reg.extraction)
+    from . import obligations
+
+    zone = penetration(resultats, reg) if obligations.individuels_livres() else None      # D18.7
+    _classeur_audit(xlsx, resultats, reg.extraction, zone=zone)
     e.chemin("guide-audit.html").write_text(GUIDE_AUDIT.format(extraction=reg.extraction or "?"), encoding="utf-8")
     e.chemin("suivi.json").write_text(json.dumps({"calcule_le": jour, "extraction": reg.extraction, "lignes": suivi},
                                                  ensure_ascii=False), encoding="utf-8")
     par_statut = {st: sum(r.statut == st for _, r, _ in resultats) for st in STATUTS}
     return {"lignes": len(resultats), "par_statut": par_statut,
-            "retrouves": sum(par_statut[s] for s in TROUVES), "classeur": xlsx, "guide": e.chemin("guide-audit.html")}
+            "retrouves": sum(par_statut[s] for s in TROUVES), "classeur": xlsx, "guide": e.chemin("guide-audit.html"),
+            "non_clients": len(zone["non_clients"]) if zone else None}
 
 
-def _classeur_audit(path: Path, resultats, extraction: str | None) -> None:
+ENTETES_PART = ["Code postal", "Commune", "Cabinets au registre", "Vos clients", "Part de vos clients (%)"]
+ENTETES_NON_CLIENTS = ["Structure", "Type", "Praticiens du cabinet", "Adresse", "Code postal", "Commune",
+                       "Téléphone du cabinet", "Source du numéro"]
+
+
+def penetration(resultats, reg: Registre) -> dict:
+    """D18.7 : dans les codes postaux où le labo a des clients retrouvés, la part de ses clients parmi les cabinets du
+    registre, et la liste des cabinets non clients (données élémentaires publiées ; aucun nom pour un centre de santé,
+    jamais de mobile). ``resultats`` : [(ligne, Rapprochement, constats)]."""
+    from . import conformite
+
+    clients = {r.structure.id_structure for _, r, _ in resultats if r.structure and r.statut in TROUVES}
+    cps = sorted({reg.structures[s].code_postal for s in clients if reg.structures[s].code_postal})
+    part, non_clients = [], []
+    for cp in cps:
+        par_commune: dict[str, list[Structure]] = defaultdict(list)
+        for s in reg.par_cp.get(cp, []):
+            par_commune[s.commune or ""].append(s)
+        for commune, ss in sorted(par_commune.items()):
+            n_cl = sum(s.id_structure in clients for s in ss)
+            part.append([cp, commune or None, len(ss), n_cl, round(100 * n_cl / len(ss)) if ss else None])
+            for s in sorted(ss, key=lambda x: (x.adresse or "", x.id_structure)):
+                if s.id_structure in clients:
+                    continue
+                tel = s.telephone if s.telephone and not conformite.est_mobile(s.telephone) else None
+                non_clients.append([s.raison_sociale or s.enseigne, s.type_structure,
+                                    None if s.type_structure == "centre de santé" else s.noms, s.adresse,
+                                    s.code_postal, s.commune, tel, s.source_telephone if tel else None])
+    return {"part": part, "non_clients": non_clients}
+
+
+def _classeur_audit(path: Path, resultats, extraction: str | None, zone: dict | None = None) -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     from openpyxl.worksheet.datavalidation import DataValidation
@@ -461,12 +497,29 @@ def _classeur_audit(path: Path, resultats, extraction: str | None) -> None:
                             "espace séparé et est supprimée après la livraison, sauf abonnement à la veille."),
                   ("Ce que contient ce fichier", "Pour chaque ligne de votre liste : le rapprochement avec le registre, "
                                                  "l'adresse et le téléphone publiés, et ce qui diffère de vos données. "
-                                                 "Aucun nom ne vient du registre : seuls les noms que vous avez fournis "
-                                                 "y figurent."),
+                                                 + ("« Part par commune » et « Cabinets non clients » : dans les codes "
+                                                    "postaux de vos clients, les cabinets du registre (nom d'exercice, "
+                                                    "adresse et téléphone fixe publiés) que vous ne servez pas encore."
+                                                    if zone is not None else
+                                                    "Aucun nom ne vient du registre : seuls les noms que vous avez "
+                                                    "fournis y figurent.")),
                   ("Verdict", "Facultatif : « exact », « faux » ou « je ne sais pas », pour nous aider à améliorer le "
                               "rapprochement.")):
         info.append(list(ligne))
     info.column_dimensions["A"].width, info.column_dimensions["B"].width = 26, 110
+    if zone is not None:
+        for titre, entetes, lignes, largeurs in (
+                ("Part par commune", ENTETES_PART, zone["part"], (11, 26, 18, 12, 20)),
+                ("Cabinets non clients", ENTETES_NON_CLIENTS, zone["non_clients"], (36, 18, 30, 32, 10, 22, 15, 24))):
+            ws2 = wb.create_sheet(titre)
+            ws2.append(entetes)
+            for ligne in lignes:
+                ws2.append(ligne)
+            for c in ws2[1]:
+                c.font = Font(bold=True)
+            for lettre, w in zip("ABCDEFGH", largeurs):
+                ws2.column_dimensions[lettre].width = w
+            ws2.freeze_panes = "A2"
     wb.save(path)
 
 

@@ -370,8 +370,8 @@ def cmd_demo(args: argparse.Namespace) -> int:
         return 2
     c = o["chiffres"]
     log.info("Dossier de démonstration (rien n'est envoyé) : %s", o["dossier"])
-    log.info("%s : %d signaux (%d avec téléphone), %d alertes concurrents", c["nom"], c["signaux"], c["avec_telephone"],
-             c["alertes"])
+    log.info("%s : %d signaux (%d avec téléphone), %d alertes concurrents, %s structures au fichier de zone", c["nom"],
+             c["signaux"], c["avec_telephone"], c["alertes"], c["cabinets"] if c["cabinets"] is not None else "—")
     return 0
 
 
@@ -400,6 +400,43 @@ def cmd_signaux(args: argparse.Namespace) -> int:
         log.error("%s", e)
         return 2
     log.info("Signaux (profil %s) : %s", cfg.profil, p)
+    return 0
+
+
+def cmd_tournees(args: argparse.Namespace) -> int:
+    from . import conformite, presentation, store, tournees
+
+    try:
+        commune = args.commune or presentation.commune_du_code_postal(args.code_postal)
+        cfg = tournees.ConfigTournees(commune, args.rayon, visites_par_tournee=args.visites,
+                                      cible="tous" if args.tous else "prioritaires", client=args.client,
+                                      commande=args.commande)
+        con = store.connect() if args.client else None
+        try:
+            o = tournees.produire(cfg, con=con)
+        finally:
+            if con is not None:
+                con.close()
+    except (ValueError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    log.info("%s : %d visites en %d tournée(s) (%d autres cabinets) -> %s", o["zone"], o["visites"], o["tournees"],
+             o["hors_plan"], o["classeur"])
+    return 0
+
+
+def cmd_page_information(args: argparse.Namespace) -> int:
+    from . import conformite, information, obligations
+
+    try:
+        o = information.produire()
+    except (OSError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    log.info("Page d'information et déclaration data.gouv.fr (rien n'est publié) : %s", o["dossier"])
+    if not obligations.url_page():
+        log.info("Après publication, mettre l'adresse dans data/vendeur.toml [bon_usage] url : cela active D18 "
+                 "(cabinets individuels et de groupe livrés avec le nom d'exercice de leurs praticiens)")
     return 0
 
 
@@ -832,6 +869,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rayon", type=float, default=40)
     p.add_argument("--prospect", help="nom du labo (journal des livraisons ; défaut : « Démonstration <zone> »)")
     p.set_defaults(func=cmd_demo)
+
+    p = sub.add_parser("tournees", help="tournées de visite d'une zone (D18.8, Pro) -> data/out/tournees/")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--commune", help="code INSEE de la commune de départ")
+    g.add_argument("--code-postal")
+    p.add_argument("--rayon", type=float, default=20)
+    p.add_argument("--visites", type=int, default=8, help="visites par tournée (défaut 8, hypothèse)")
+    p.add_argument("--tous", action="store_true", help="tous les cabinets de la zone (défaut : ceux qui ont un événement)")
+    p.add_argument("--client", help="destinataire : livraison inscrite au journal")
+    p.add_argument("--commande")
+    p.set_defaults(func=cmd_tournees)
+
+    p = sub.add_parser("page-information", help="page publique « Réglementation et bon usage des données » et "
+                                                "déclaration data.gouv.fr (D18) -> data/out/page-information/")
+    p.set_defaults(func=cmd_page_information)
 
     p = sub.add_parser("newsletter", help="brouillon de la newsletter mensuelle ou d'un flash (v5.3, R8) -> "
                                           "data/out/newsletter/ ; rien n'est envoyé")
