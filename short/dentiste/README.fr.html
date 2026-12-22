@@ -825,6 +825,16 @@ worker. Depuis R6.5, l’ancienne extraction géolocalisée FINESS n’est
 plus lue (pas de secours) ni archivée par <code>--source all</code></td>
 </tr>
 <tr class="even">
+<td>Signaux par mois (v5.3, R6.6)</td>
+<td><code>uv run prospection mesure-signaux [--du 2026-11-20 --au 2026-12-19]</code></td>
+<td><code>plans/mesure-signaux.md</code> (comptes seulement) : la base
+v4 (mouvements positifs hors « à vérifier », tous cabinets) face à ce
+que la v5.3 livre sur le même mois (signaux de structures du registre
+par fiabilité livrée, signaux du flux Sirene, indices par commune),
+motifs d’écart, médiane par département, hypothèse Sirene sur 12
+mois</td>
+</tr>
+<tr class="odd">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -836,7 +846,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -845,7 +855,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -854,7 +864,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>

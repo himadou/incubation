@@ -593,6 +593,18 @@ DREES 400) ; `GET /v1/sources/fraicheur`, commande `prospection fraicheur [--str
 Historique pour une source archivée par le worker en retard ou absente, avertissement au journal de la tâche
 d'archivage (`sources_en_retard`). Au 22/12/2026 : toutes les sources à jour.
 
+**R6.6 fait le 22/12/2026, R6 terminé sauf le RNE** (`mesure_signaux.py`, `prospection mesure-signaux [--du --au]`
+→ `plans/mesure-signaux.md`, comptes seulement). France, du 20/11 au 19/12/2026 : la base v4 (mouvements positifs
+hors « à vérifier », tous cabinets) donne 161 (les 164 de la v5.3, recomptés avec le code actuel) ; la v5.3 livre
+**93 signaux de structures**, dont **21 confirmés par Sirene ou lus au registre** (RPPS 28 : 12 confirmés, 9 lus,
+7 à confirmer ; flux Sirene 65, tous à confirmer), plus 8 cases d'indices publiées (25 événements) et 31 non
+publiées ; médiane de 0 signal par département, 53 départements sur 101 sans signal. L'estimation « environ 280
+signaux fiables par mois » n'est **pas atteinte** dans l'unité livrée : la v4 comptait des praticiens, la v5.3 des
+structures ; le RNE, les marchés publics (R10) et FINESS n'ajoutent rien aujourd'hui. **Hypothèse** sur 12 mois :
+environ 85 signaux Sirene par mois en moyenne (créations de sociétés : médiane 90, 69 le mois mesuré). À reporter
+dans le dossier (section 0, 3.4, 7 : point « Apport de Sirene, du RNE et de BODACC ») à la prochaine révision ;
+mesure à refaire chaque mois.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

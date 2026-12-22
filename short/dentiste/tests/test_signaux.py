@@ -213,9 +213,9 @@ def test_signaux_du_flux_sirene():
     assert s["adresse"] == "3 RUE DE LA GARE" and s["departement"] == "14" and s["id_structure"] == ""
     assert s["evenement"].endswith("(Sirene, établissement créé le 05/12/2026)")
     assert s["a_contacter_avant"] == "2027-01-04"            # nouvelle structure : 30 jours
-    assert ec["Sirene : entrepreneur individuel (compté par le RPPS)"] == 1 and ec["opposition"] == 1
+    assert ec["Sirene : entrepreneur individuel (compté par le RPPS)"] == 1 and ec["Sirene : opposition"] == 1
     assert ec["Sirene : déjà connu du registre RPPS"] == 1 and ec["Sirene : établissement fermé"] == 1
-    assert ec["diffusion Sirene partielle ou opposition commerciale"] == 1
+    assert ec["Sirene : diffusion partielle ou opposition commerciale"] == 1
     assert conformite.problemes([v for x in out for v in x.values() if isinstance(v, str)]) == []
 
 

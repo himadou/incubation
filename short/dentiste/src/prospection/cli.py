@@ -55,6 +55,17 @@ def cmd_archive(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def cmd_mesure_signaux(args: argparse.Namespace) -> int:
+    from datetime import date
+
+    from . import mesure_signaux
+
+    du = date.fromisoformat(args.du) if args.du else date(2026, 11, 20)
+    au = date.fromisoformat(args.au) if args.au else date(2026, 12, 19)
+    log.info("Mesure des signaux : %s", mesure_signaux.ecrire(mesure_signaux.calculer(du, au)))
+    return 0
+
+
 def cmd_fraicheur(args: argparse.Namespace) -> int:
     from . import fraicheur
 
@@ -583,6 +594,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="RPPS : ne garder que les chirurgiens-dentistes (sauf 1re extraction du mois, complète)")
     p.add_argument("--force", action="store_true", help="retélécharger même si déjà archivé")
     p.set_defaults(func=cmd_archive)
+
+    p = sub.add_parser("mesure-signaux", help="Signaux par mois en France, par source et fiabilité (R6.6) -> "
+                                              "plans/mesure-signaux.md")
+    p.add_argument("--du", help="début du mois mesuré (AAAA-MM-JJ, défaut 2026-11-20)")
+    p.add_argument("--au", help="fin du mois mesuré (AAAA-MM-JJ, défaut 2026-12-19)")
+    p.set_defaults(func=cmd_mesure_signaux)
 
     p = sub.add_parser("fraicheur", help="Fraîcheur des sources archivées : dernière copie et retard (R6.5)")
     p.add_argument("--strict", action="store_true", help="code de sortie 1 si une source archivée par le worker est "

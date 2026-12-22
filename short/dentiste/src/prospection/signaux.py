@@ -267,10 +267,10 @@ def depuis_sirene(etablissements: Iterable[dict], *, le: date, du: date | None =
             continue
         if (e.get("statutDiffusionEtablissement") != "O" or ul.get("statutDiffusionUniteLegale") not in (None, "O")
                 or diffusion.get(siret)):
-            ecartes["diffusion Sirene partielle ou opposition commerciale"] += 1
+            ecartes["Sirene : diffusion partielle ou opposition commerciale"] += 1
             continue
         if siret in opposes or siret[:9] in opposes:
-            ecartes["opposition"] += 1
+            ecartes["Sirene : opposition"] += 1
             continue
         if siret in deja:
             ecartes["Sirene : déjà connu du registre RPPS"] += 1
@@ -284,7 +284,7 @@ def depuis_sirene(etablissements: Iterable[dict], *, le: date, du: date | None =
         else:
             libelle, st, type_ = NOUVEAU_SITE, "deuxieme_site", "société d'exercice"
         if not conservation.encore_valable(cree, st, le):
-            ecartes["durée de conservation dépassée"] += 1
+            ecartes["Sirene : durée de conservation dépassée"] += 1
             continue
         a = e.get("adresseEtablissement") or {}
         nom = ul.get("denominationUniteLegale") or ul.get("denominationUsuelle1UniteLegale")

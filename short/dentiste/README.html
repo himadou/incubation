@@ -791,6 +791,15 @@ FINESS extract is no longer read (no fallback) nor archived by
 <code>--source all</code></td>
 </tr>
 <tr class="even">
+<td>Signals per month (v5.3, R6.6)</td>
+<td><code>uv run prospection mesure-signaux [--du 2026-11-20 --au 2026-12-19]</code></td>
+<td><code>plans/mesure-signaux.md</code> (counts only): the v4 base
+(positive movements not « à vérifier », every practice) against what
+v5.3 delivers on the same month (registry structure signals by delivered
+reliability, Sirene-flow signals, commune indices), set-aside reasons,
+median per département, 12-month Sirene hypothesis</td>
+</tr>
+<tr class="odd">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -802,7 +811,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -811,7 +820,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -820,7 +829,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>
