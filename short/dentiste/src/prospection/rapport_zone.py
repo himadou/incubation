@@ -229,8 +229,10 @@ def _lignes(z: portrait.ZonePortrait | None, du: date, au: date, oppositions=())
 
 
 def calculer(z: portrait.ZonePortrait, mois: str | None = None, *, telephone: bool = True, oppositions=(),
-             calibrage: bool = True) -> dict:
-    """Le rapport de la zone pour le mois ``AAAA-MM`` (défaut : ``mois_par_defaut``), en comptes seulement."""
+             calibrage: bool = True, labos=None, exclure_siren: str | None = None) -> dict:
+    """Le rapport de la zone pour le mois ``AAAA-MM`` (défaut : ``mois_par_defaut``), en comptes seulement.
+    ``labos`` : connexion à la base (table ``labo``) pour les comptes des alertes concurrents du mois (R7.2) ; sans
+    elle, la section n'est pas calculée."""
     couvert = historique.couverture()
     if not couvert:
         raise ValueError("aucun historique publié")
@@ -251,7 +253,15 @@ def calculer(z: portrait.ZonePortrait, mois: str | None = None, *, telephone: bo
                        "indices": _total_cases(v.indices.get(k, []))} for k, v in par_mois.items()],
         "contexte": calculer_contexte(z),
         "rayon": None,
+        "concurrents": None,
     }
+    if labos is not None:
+        from . import concurrents
+
+        cz = concurrents.calculer(labos, zone=mouvements.Zone(z.code_commune, z.rayon_km) if z.code_commune else None,
+                                  departements=list(z.departements) if z.departements else None, du=du, au=au, le=au,
+                                  exclure_siren=[exclure_siren or ""])
+        out["concurrents"] = concurrents.resume(cz)
     if calibrage and z.code_commune:
         # tout l'historique, pas seulement le mois du rapport : le volume attendu est une moyenne
         debut, fin = date.fromisoformat(couvert[0]), date.fromisoformat(couvert[1])
@@ -359,6 +369,11 @@ def ecrire_xlsx(r: dict, path, *, destinataire: str | None = None, commande: str
              ["Indices par commune (cabinets individuels)", n(r["indices"]["total"])]], (48, 12))
     feuille("Indices du mois", ["Territoire", "Niveau", "Installations, reprises et nouveaux lieux"],
             [[c["nom"], NIVEAUX[c["niveau"]], n(c)] for c in r["indices"]["cases"]], (40, 18, 22))
+    if r.get("concurrents"):
+        c = r["concurrents"]
+        feuille("Concurrents", ["Quoi", "Nombre"],
+                [*[[t, nb] for t, nb in c["par_type"].items()],
+                 ["Labos en nom propre fermés (indices par commune)", c["en_nom_propre"]]], (48, 12))
     feuille("Sur 12 mois", ["Mois", "Signaux de structures", "Indices par commune"],
             [[m["mois"], m["signaux"], n(m["indices"])] for m in r["evolution"]], (12, 22, 22))
     p = r["portrait"]
@@ -430,7 +445,7 @@ def _nom(texte: str) -> str:
 
 def produire(z: portrait.ZonePortrait, mois: str | None = None, *, client: str | None = None,
              commande: str | None = None, con=None, client_id: int | None = None, commande_id: int | None = None,
-             oppositions=(), le: date | None = None, telephone: bool = True) -> dict:
+             oppositions=(), le: date | None = None, telephone: bool = True, labos=None) -> dict:
     """PDF et classeur du rapport. Sans client : aperçu en comptes seulement (``data/out/rapports/apercu/``), qu'on
     peut montrer pendant une conversation. Avec un client : la page de bon usage doit être publiée (D11), le dossier
     porte le nom du client, et les signaux du mois partent dans le classeur des signaux, inscrit au journal des
@@ -443,7 +458,7 @@ def produire(z: portrait.ZonePortrait, mois: str | None = None, *, client: str |
         obligations.exiger_page()
         if con is None:
             raise ValueError("une livraison s'inscrit au journal : connexion à la base requise")
-    r = calculer(z, mois, telephone=telephone, oppositions=oppositions)
+    r = calculer(z, mois, telephone=telephone, oppositions=oppositions, labos=labos if labos is not None else con)
     base = DATA_DIR / "out" / "rapports" / (_nom(client) if client else "apercu") / r["mois"]
     nom = f"rapport-zone-{_nom(r['zone'])}-{r['mois']}"
     out = {"rapport": r, "signaux": None, "envoi_id": None}

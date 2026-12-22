@@ -32,6 +32,17 @@ ou nouveau{{ 'x' if (r.indices.total.nombre or 0) > 1 }} lieu{{ 'x' if (r.indice
 des signaux joint.{% else %}La liste des signaux est livrée aux abonnés, avec chaque rapport.{% endif %}&#32;Un cabinet individuel n'est jamais livré un par un : il compte dans les indices par commune, regroupés à
 l'intercommunalité puis au département sous {{ r.seuil }}.</p>
 
+{% if r.concurrents %}
+<h2>Concurrents</h2>
+<table>
+<tr><th>Ce mois-ci</th><th class="n">Nombre</th></tr>
+{% for t, nb in r.concurrents.par_type.items() %}<tr><td>{{ t }}</td><td class="n">{{ nb }}</td></tr>
+{% endfor %}<tr><td>Labos en nom propre fermés (comptés par commune)</td><td class="n">{{ r.concurrents.en_nom_propre }}</td></tr>
+</table>
+<p class="note">Labos de prothèse dentaire en société de la zone (Sirene, BODACC). Une annonce BODACC n'est jamais
+qualifiée : la liste des alertes, avec le lien vers chaque annonce, est livrée aux abonnés.</p>
+{% endif %}
+
 <h2>Sur 12 mois</h2>
 <table>
 <tr><th>Mois</th><th class="n">Signaux de structures</th><th class="n">Indices par commune</th></tr>

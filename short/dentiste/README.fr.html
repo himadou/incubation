@@ -1776,6 +1776,26 @@ cours (table <code>abonnement</code> : actif, commencé, pas fini), qui
 livre le rapport et les signaux du mois au client de l’abonnement ; la
 page de bon usage doit être publiée, sinon la tâche échoue. CLI :
 <code>uv run prospection rapport-zone --commune INSEE | --code-postal CP | --depts 21,71 [--rayon KM] [--mois AAAA-MM] [--client X --commande Y]</code>.</p>
+<p><strong>Alertes concurrents</strong> (dossier v5.3, plan R7,
+22/12/2026). <code>concurrents.py</code> suit les labos dentaires de la
+page Recrutement (labos certains ou probables ; les orthopédistes et
+podologues du même code d’activité sont écartés) dans une zone : « Labo
+fermé » (la société a cessé, flux quotidien Sirene des labos), «
+Établissement de labo fermé » (un établissement de la zone ferme, la
+société restant active), « Annonce BODACC publiée le … » avec le lien
+vers l’annonce officielle et rien d’autre (ni rubrique, ni mot de notre
+part). Les labos en nom propre sont des personnes : leurs fermetures ne
+sortent qu’en indices par commune (seuil 3). Jamais listés : le labo du
+client (<code>exclure_siren</code>), la diffusion Sirene partielle,
+l’opposition commerciale. Une alerte reste valable 90 jours (hypothèse).
+Classeur (Lisez-moi, Alertes, Indices par commune, Guide) contrôlé par
+<code>conformite.controler</code> ; CLI
+<code>uv run prospection concurrents --commune INSEE [--rayon 40] | --depts 21 [--du D --au D] [--exclure-siren S] [--client X --commande Y]</code>
+→ <code>data/out/concurrents/</code> ; <code>GET /v1/concurrents</code>
+(JSON) et <code>GET /v1/concurrents/export</code> (avec
+<code>client</code> : livraison inscrite au journal ligne par ligne). Le
+rapport de zone mensuel ajoute une section « Concurrents » avec les
+comptes du mois.</p>
 <p><strong>Signaux de structures</strong> (dossier v5.3, plan R4,
 21/12/2026 ; ils remplacent la version client du classeur de
 l’historique). <code>signaux.py</code> lit les lignes client de

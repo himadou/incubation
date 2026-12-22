@@ -1687,6 +1687,25 @@ month (state <code>rapports_mensuels</code>) it queues a
 report and the month’s signals to the subscription’s client; the
 good-use page must be published or the task fails. CLI:
 <code>uv run prospection rapport-zone --commune INSEE | --code-postal CP | --depts 21,71 [--rayon KM] [--mois AAAA-MM] [--client X --commande Y]</code>.</p>
+<p><strong>Competitor alerts</strong> (dossier v5.3, plan R7,
+22/12/2026). <code>concurrents.py</code> follows the dental labs of the
+Recrutement page (certain or probable labs; orthopaedists and
+podiatrists sharing the activity code are left out) in a zone: « Labo
+fermé » (the company ceased, Sirene daily flow of labs), « Établissement
+de labo fermé » (an establishment in the zone closed, the company still
+active), « Annonce BODACC publiée le … » with the link to the official
+notice and nothing else (no rubric, no wording of ours). Labs run by a
+sole trader are people: their closures only go out as commune indices
+(threshold 3). Never listed: the client’s own lab
+(<code>exclure_siren</code>), Sirene partial diffusion, commercial
+opposition. An alert stays valid 90 days (hypothesis). Workbook
+(Lisez-moi, Alertes, Indices par commune, Guide) checked by
+<code>conformite.controler</code>; CLI
+<code>uv run prospection concurrents --commune INSEE [--rayon 40] | --depts 21 [--du D --au D] [--exclure-siren S] [--client X --commande Y]</code>
+→ <code>data/out/concurrents/</code>; <code>GET /v1/concurrents</code>
+(JSON) and <code>GET /v1/concurrents/export</code> (with
+<code>client</code>: a delivery logged line by line). The monthly zone
+report adds a « Concurrents » section with the month’s counts.</p>
 <p><strong>Structure signals</strong> (dossier v5.3, plan R4,
 21/12/2026; they replace the client version of the history workbook).
 <code>signaux.py</code> reads the client rows of

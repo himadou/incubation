@@ -345,6 +345,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/concurrents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste Concurrents
+         * @description Alertes concurrents de la zone (R7) : labos en société fermés, établissements fermés, annonces BODACC
+         *     (libellé neutre, lien) ; labos en nom propre en indices par commune.
+         */
+        get: operations["liste_concurrents_v1_concurrents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/concurrents/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Concurrents
+         * @description Classeur des alertes concurrents : « Lisez-moi », « Alertes », « Indices par commune », « Guide ». Avec
+         *     ``client`` : livraison inscrite au journal. 409 si le contrôle de conformité le refuse.
+         */
+        get: operations["export_concurrents_v1_concurrents_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evenements/export": {
         parameters: {
             query?: never;
@@ -991,6 +1033,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlerteConcurrent */
+        AlerteConcurrent: {
+            /** Id Alerte */
+            id_alerte: string;
+            /** Jour */
+            jour: string;
+            /** Type */
+            type: string;
+            /** Alerte */
+            alerte: string;
+            /** Labo */
+            labo?: string | null;
+            /** Siren */
+            siren: string;
+            /** Commune */
+            commune?: string | null;
+            /** Code Postal */
+            code_postal?: string | null;
+            /** Departement */
+            departement?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Source */
+            source: string;
+            /** Lien */
+            lien?: string | null;
+            /** Que Faire */
+            que_faire: string;
+            /** Valable Jusqu Au */
+            valable_jusqu_au: string;
+        };
         /**
          * AnnonceBodaccLabo
          * @description Annonce BODACC d'un labo (R6.4) : jour, famille et type comme le BODACC les nomme, lien vers l'annonce.
@@ -1460,6 +1533,20 @@ export interface components {
             commune: string;
             /** Nombre */
             nombre: number;
+        };
+        /** Concurrents */
+        Concurrents: {
+            /** Alertes */
+            alertes: components["schemas"]["AlerteConcurrent"][];
+            /** Indices */
+            indices: components["schemas"]["MoisIndices"][];
+            /**
+             * Ecartes
+             * @description alertes écartées par motif (comptes seulement)
+             */
+            ecartes: {
+                [key: string]: number;
+            };
         };
         /** Conversation */
         Conversation: {
@@ -4333,6 +4420,92 @@ export interface operations {
                 profil?: "Terrain" | "Complet";
                 /** @description colonnes à la place de celles du profil (codes de GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées */
                 colonnes?: string[] | null;
+                /** @description client destinataire (filigrane, journal de livraison) */
+                client?: string | null;
+                /** @description identifiant de la commande */
+                commande?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    liste_concurrents_v1_concurrents_get: {
+        parameters: {
+            query?: {
+                /** @description code INSEE du centre de la zone */
+                commune?: string | null;
+                rayon_km?: number;
+                /** @description départements (sans commune) */
+                departement?: string[] | null;
+                /** @description alertes à partir de cette date (défaut : celles encore valables) */
+                du?: string | null;
+                au?: string | null;
+                /** @description SIREN du labo client, jamais listé */
+                exclure_siren?: string | null;
+                /** @description client destinataire (filigrane, journal de livraison) */
+                client?: string | null;
+                /** @description identifiant de la commande */
+                commande?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Concurrents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_concurrents_v1_concurrents_export_get: {
+        parameters: {
+            query?: {
+                /** @description code INSEE du centre de la zone */
+                commune?: string | null;
+                rayon_km?: number;
+                /** @description départements (sans commune) */
+                departement?: string[] | null;
+                /** @description alertes à partir de cette date (défaut : celles encore valables) */
+                du?: string | null;
+                au?: string | null;
+                /** @description SIREN du labo client, jamais listé */
+                exclure_siren?: string | null;
                 /** @description client destinataire (filigrane, journal de livraison) */
                 client?: string | null;
                 /** @description identifiant de la commande */

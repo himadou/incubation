@@ -375,6 +375,29 @@ class Signaux(BaseModel):
     ecartes: dict[str, int] = Field(description="lignes écartées par motif (comptes seulement)")
 
 
+class AlerteConcurrent(BaseModel):
+    id_alerte: str
+    jour: str
+    type: str
+    alerte: str
+    labo: str | None = None
+    siren: str
+    commune: str | None = None
+    code_postal: str | None = None
+    departement: str | None = None
+    distance_km: float | None = None
+    source: str
+    lien: str | None = None
+    que_faire: str
+    valable_jusqu_au: str
+
+
+class Concurrents(BaseModel):
+    alertes: list[AlerteConcurrent]
+    indices: list[MoisIndices]
+    ecartes: dict[str, int] = Field(description="alertes écartées par motif (comptes seulement)")
+
+
 class ColonneSignaux(BaseModel):
     code: str
     libelle: str

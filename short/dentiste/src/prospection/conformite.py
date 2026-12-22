@@ -159,6 +159,8 @@ SORTIES: dict[str, tuple[str, str]] = {
                            "Complet ; GET /v1/signaux/export, CLI signaux)"),
     "rapport_zone": (CONTROLEE, "rapport_zone.produire : rapport de zone mensuel (PDF et classeur en comptes seulement ; "
                                 "pour un client, signaux du mois par export_signaux.livrer, R5)"),
+    "alertes_concurrents": (CONTROLEE, "concurrents.exporter : alertes concurrents de la zone (labos en société fermés, "
+                                       "annonces BODACC au libellé neutre ; labos en nom propre en indices ; R7.2)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),
     "audit_clients": (CONTROLEE, "sous_traitance.auditer / veiller : audit et alertes du fichier clients d'un labo (art. 28) ; "
                                  "seuls les noms fournis par le labo y figurent (D6)"),

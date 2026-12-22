@@ -171,6 +171,27 @@ def _sortie_rapport_zone(tmp_path, monkeypatch):
     return textes
 
 
+def _sortie_alertes_concurrents(tmp_path, monkeypatch):
+    """Alertes concurrents sur des labos fictifs : un labo en nom propre (une personne) n'est jamais nommé, et
+    l'annonce BODACC n'est jamais qualifiée (D7)."""
+    from datetime import date
+
+    from test_concurrents import construire_monde
+
+    from prospection import concurrents
+
+    con = construire_monde(tmp_path, monkeypatch)
+    try:
+        cfg = concurrents.ConfigConcurrents(commune="14258", rayon_km=40, du=date(2026, 12, 1), au=date(2026, 12, 19))
+        p = concurrents.exporter(cfg, con, path=tmp_path / "concurrents.xlsx", le=date(2026, 12, 19))
+    finally:
+        con.close()
+    textes = conformite.textes_xlsx(p)
+    assert any("Annonce BODACC publiée le" in t for t in textes)
+    assert not any(m in t for m in ("DUPONT", "Procédures", "redressement", "liquidation") for t in textes)
+    return textes
+
+
 def _sortie_relances(tmp_path, monkeypatch):
     from prospection import appels, sms
 
@@ -238,6 +259,7 @@ VERIFICATIONS = {
     "portrait": _sortie_portrait,
     "rapport_zone": _sortie_rapport_zone,
     "relances": _sortie_relances,
+    "alertes_concurrents": _sortie_alertes_concurrents,
     "signaux": _sortie_signaux,
     "audit_clients": _sortie_audit_clients,
     "extrait_gratuit": _suspendu_extrait_gratuit,

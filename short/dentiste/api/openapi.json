@@ -1369,6 +1369,357 @@
         }
       }
     },
+    "/v1/concurrents": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Liste Concurrents",
+        "description": "Alertes concurrents de la zone (R7) : labos en société fermés, établissements fermés, annonces BODACC\n(libellé neutre, lien) ; labos en nom propre en indices par commune.",
+        "operationId": "liste_concurrents_v1_concurrents_get",
+        "parameters": [
+          {
+            "name": "commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9][0-9AB][0-9]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code INSEE du centre de la zone",
+              "title": "Commune"
+            },
+            "description": "code INSEE du centre de la zone"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "default": 40,
+              "title": "Rayon Km"
+            }
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "départements (sans commune)",
+              "title": "Departement"
+            },
+            "description": "départements (sans commune)"
+          },
+          {
+            "name": "du",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "alertes à partir de cette date (défaut : celles encore valables)",
+              "title": "Du"
+            },
+            "description": "alertes à partir de cette date (défaut : celles encore valables)"
+          },
+          {
+            "name": "au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Au"
+            }
+          },
+          {
+            "name": "exclure_siren",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "SIREN du labo client, jamais listé",
+              "title": "Exclure Siren"
+            },
+            "description": "SIREN du labo client, jamais listé"
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "client destinataire (filigrane, journal de livraison)",
+              "title": "Client"
+            },
+            "description": "client destinataire (filigrane, journal de livraison)"
+          },
+          {
+            "name": "commande",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "identifiant de la commande",
+              "title": "Commande"
+            },
+            "description": "identifiant de la commande"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Concurrents"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/concurrents/export": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Export Concurrents",
+        "description": "Classeur des alertes concurrents : « Lisez-moi », « Alertes », « Indices par commune », « Guide ». Avec\n``client`` : livraison inscrite au journal. 409 si le contrôle de conformité le refuse.",
+        "operationId": "export_concurrents_v1_concurrents_export_get",
+        "parameters": [
+          {
+            "name": "commune",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9][0-9AB][0-9]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code INSEE du centre de la zone",
+              "title": "Commune"
+            },
+            "description": "code INSEE du centre de la zone"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "default": 40,
+              "title": "Rayon Km"
+            }
+          },
+          {
+            "name": "departement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "départements (sans commune)",
+              "title": "Departement"
+            },
+            "description": "départements (sans commune)"
+          },
+          {
+            "name": "du",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "alertes à partir de cette date (défaut : celles encore valables)",
+              "title": "Du"
+            },
+            "description": "alertes à partir de cette date (défaut : celles encore valables)"
+          },
+          {
+            "name": "au",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Au"
+            }
+          },
+          {
+            "name": "exclure_siren",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "SIREN du labo client, jamais listé",
+              "title": "Exclure Siren"
+            },
+            "description": "SIREN du labo client, jamais listé"
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "client destinataire (filigrane, journal de livraison)",
+              "title": "Client"
+            },
+            "description": "client destinataire (filigrane, journal de livraison)"
+          },
+          {
+            "name": "commande",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "identifiant de la commande",
+              "title": "Commande"
+            },
+            "description": "identifiant de la commande"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/evenements/export": {
       "get": {
         "tags": [
@@ -4693,6 +5044,120 @@
   },
   "components": {
     "schemas": {
+      "AlerteConcurrent": {
+        "properties": {
+          "id_alerte": {
+            "type": "string",
+            "title": "Id Alerte"
+          },
+          "jour": {
+            "type": "string",
+            "title": "Jour"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "alerte": {
+            "type": "string",
+            "title": "Alerte"
+          },
+          "labo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labo"
+          },
+          "siren": {
+            "type": "string",
+            "title": "Siren"
+          },
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune"
+          },
+          "code_postal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Postal"
+          },
+          "departement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departement"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "lien": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lien"
+          },
+          "que_faire": {
+            "type": "string",
+            "title": "Que Faire"
+          },
+          "valable_jusqu_au": {
+            "type": "string",
+            "title": "Valable Jusqu Au"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_alerte",
+          "jour",
+          "type",
+          "alerte",
+          "siren",
+          "source",
+          "que_faire",
+          "valable_jusqu_au"
+        ],
+        "title": "AlerteConcurrent"
+      },
       "AnnonceBodaccLabo": {
         "properties": {
           "id": {
@@ -5850,6 +6315,39 @@
           "nombre"
         ],
         "title": "CompteCommune"
+      },
+      "Concurrents": {
+        "properties": {
+          "alertes": {
+            "items": {
+              "$ref": "#/components/schemas/AlerteConcurrent"
+            },
+            "type": "array",
+            "title": "Alertes"
+          },
+          "indices": {
+            "items": {
+              "$ref": "#/components/schemas/MoisIndices"
+            },
+            "type": "array",
+            "title": "Indices"
+          },
+          "ecartes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Ecartes",
+            "description": "alertes écartées par motif (comptes seulement)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alertes",
+          "indices",
+          "ecartes"
+        ],
+        "title": "Concurrents"
       },
       "Conversation": {
         "properties": {

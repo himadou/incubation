@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import DATA_DIR, RAW_DIR, export_mouvements, export_signaux, profil_fichier, profils, segment, store, taches
+from .. import DATA_DIR, RAW_DIR, concurrents, export_mouvements, export_signaux, profil_fichier, profils, segment, store, taches
 from .. import mouvements as mouvements_
 from ..worker import alertes as alertes_donnees
 from ..worker import couverture as couverture_rpps
@@ -301,6 +301,33 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                     path, _ = export_signaux.livrer(f, c, oppositions=[cache.oppositions(app.state.db_path)])
             else:
                 path = export_signaux.exporter(f, oppositions=[cache.oppositions(app.state.db_path)])
+        except conformite.LivraisonRefusee as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return FileResponse(path, filename=path.name,
+                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    @app.get("/v1/concurrents", response_model=s.Concurrents, tags=["historique"])
+    def liste_concurrents(f: Annotated[concurrents.ConfigConcurrents, Query()], c: sqlite3.Connection = Depends(con)):
+        """Alertes concurrents de la zone (R7) : labos en société fermés, établissements fermés, annonces BODACC
+        (libellé neutre, lien) ; labos en nom propre en indices par commune."""
+        try:
+            res = concurrents.lister(f, c)
+        except ValueError as e:          # commune inconnue
+            raise HTTPException(422, str(e)) from e
+        return {"alertes": res.alertes, "indices": [{"mois": m, "cases": [x.dict() for x in cs]}
+                                                    for m, cs in res.indices.items()],
+                "ecartes": dict(res.ecartes)}
+
+    @app.get("/v1/concurrents/export", tags=["historique"], response_class=FileResponse)
+    def export_concurrents(f: Annotated[concurrents.ConfigConcurrents, Query()], c: sqlite3.Connection = Depends(con)):
+        """Classeur des alertes concurrents : « Lisez-moi », « Alertes », « Indices par commune », « Guide ». Avec
+        ``client`` : livraison inscrite au journal. 409 si le contrôle de conformité le refuse."""
+        from .. import conformite
+
+        try:
+            path = concurrents.livrer(f, c)[0] if f.client else concurrents.exporter(f, c)
         except conformite.LivraisonRefusee as e:
             raise HTTPException(409, str(e)) from e
         except ValueError as e:

@@ -249,7 +249,7 @@ def rapport_zone(params: dict, progres: Progres) -> dict:
         o = rz.produire(z, params.get("mois"), client=abo["client"] if abo else None,
                         commande=abo["commande"] if abo else None, con=con if abo else None,
                         client_id=abo["client_id"] if abo else None, commande_id=abo["commande_id"] if abo else None,
-                        oppositions=[opp])
+                        oppositions=[opp], labos=con)
     finally:
         con.close()
     r = o["rapport"]

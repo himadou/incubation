@@ -1399,3 +1399,15 @@ def test_route_fraicheur(client):
 
     r = client.get("/v1/sources/fraicheur")
     assert r.status_code == 200 and {x["source"] for x in r.json()} == {s.code for s in fraicheur.SOURCES}
+
+
+def test_routes_concurrents(client, db, tmp_path, monkeypatch):
+    import prospection
+
+    monkeypatch.setattr(prospection, "DATA_DIR", tmp_path)
+    r = client.get("/v1/concurrents", params={"departement": ["21"]})
+    assert r.status_code == 200 and set(r.json()) == {"alertes", "indices", "ecartes"}
+    assert client.get("/v1/concurrents", params={"commune": "abc"}).status_code == 422
+    e = client.get("/v1/concurrents/export", params={"departement": ["21"]})
+    assert e.status_code == 200 and e.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert list((tmp_path / "out" / "concurrents").glob("*.xlsx"))

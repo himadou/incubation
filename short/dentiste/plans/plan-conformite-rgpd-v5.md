@@ -626,6 +626,21 @@ table `labo` (24 de sociétés : 12 dont l'unité légale a cessé, 12 dont un s
 propre) ; 34 créés (21 par une société). Annonces BODACC des labos sur la même période (R6.4) : 60 (29 modifications,
 19 procédures collectives, 9 ventes et cessions).
 
+**R7.2 fait le 22/12/2026** (`concurrents.py` ; `prospection concurrents --commune X [--rayon 40] | --depts 21
+[--du --au] [--exclure-siren S] [--client C --commande N]` → `data/out/concurrents/` ; `GET /v1/concurrents`,
+`GET /v1/concurrents/export` ; sortie `alertes_concurrents` dans `conformite.SORTIES` ; livraison inscrite au journal,
+type `concurrents`, une ligne par alerte, `id_structure` = `labo:<SIREN>`). Labos suivis : labos certains ou probables
+de la table `labo` (les orthopédistes et podologues du même code d'activité sont exclus). Trois alertes : « Labo
+fermé » (unité légale cessée, flux Sirene des labos), « Établissement de labo fermé » (dans la zone, société encore
+active), « Annonce BODACC publiée le … » avec le lien, sans rubrique (D7 stricte, décision de l'auteur du
+22/12/2026). Labos en nom propre : fermetures en indices par commune (seuil 3), jamais listées. Écartés : labo du
+client (`exclure_siren`), diffusion Sirene partielle, opposition commerciale. Une alerte reste valable 90 jours
+(**hypothèse**). Rapport de zone : feuille et section « Concurrents » (comptes du mois par type) quand la base est
+fournie (aperçu CLI, tâche du worker). Mesure, du 20/11 au 19/12/2026 : France 51 alertes (43 annonces BODACC,
+5 labos fermés, 3 établissements fermés ; 7 écartées pour diffusion ou opposition) ; Cagnes-sur-Mer 40 km 5 ;
+Paris 20 km 8 ; Côte-d'Or 1. **Question pour l'avocat (RJ)** : peut-on donner la rubrique officielle de l'annonce
+BODACC (« Ventes et cessions », « Radiations », « Procédures collectives ») sans qualifier la procédure ?
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

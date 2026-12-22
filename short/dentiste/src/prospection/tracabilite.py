@@ -20,7 +20,7 @@ from typing import Iterable
 
 from . import DATA_DIR, store
 
-EXPORTS = ("fichier", "signaux", "essai")
+EXPORTS = ("fichier", "signaux", "concurrents", "essai")
 
 
 def _chiffres(tel: str | None) -> str | None:

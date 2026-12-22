@@ -387,6 +387,31 @@ def cmd_signaux(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_concurrents(args: argparse.Namespace) -> int:
+    from datetime import date as _date
+
+    from . import concurrents, conformite, store
+
+    con = store.connect()
+    try:
+        cfg = concurrents.ConfigConcurrents(
+            commune=args.commune, rayon_km=args.rayon, departement=args.depts.split(",") if args.depts else None,
+            du=_date.fromisoformat(args.du) if args.du else None, au=_date.fromisoformat(args.au) if args.au else None,
+            exclure_siren=args.exclure_siren, client=args.client, commande=args.commande)
+        if cfg.client:
+            p, eid = concurrents.livrer(cfg, con)
+            log.info("Livraison %s inscrite au journal (une ligne par alerte)", eid)
+        else:
+            p = concurrents.exporter(cfg, con)
+    except (ValueError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    finally:
+        con.close()
+    log.info("Alertes concurrents : %s", p)
+    return 0
+
+
 def cmd_portrait(args: argparse.Namespace) -> int:
     from . import fichier, portrait, presentation
 
@@ -417,7 +442,8 @@ def cmd_rapport_zone(args: argparse.Namespace) -> int:
                 o = rapport_zone.produire(z, args.mois, client=args.client, commande=args.commande, con=con,
                                           oppositions=[opp])
         else:
-            o = rapport_zone.produire(z, args.mois)
+            with closing(store.connect()) as con:
+                o = rapport_zone.produire(z, args.mois, labos=con)
     except (ValueError, conformite.LivraisonRefusee) as e:
         log.error("%s", e)
         return 2
@@ -755,6 +781,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--client", help="destinataire (filigrane) : la livraison est inscrite au journal")
     p.add_argument("--commande", help="identifiant de commande")
     p.set_defaults(func=cmd_signaux)
+
+    p = sub.add_parser("concurrents", help="alertes concurrents d'une zone : labos en société fermés, annonces BODACC, "
+                                           "labos en nom propre en indices (v5.3, R7)")
+    p.add_argument("--commune", help="code INSEE du centre de la zone")
+    p.add_argument("--rayon", type=float, default=40, help="rayon en km (avec --commune)")
+    p.add_argument("--depts", help="départements, séparés par des virgules (sans --commune)")
+    p.add_argument("--du", help="AAAA-MM-JJ (défaut : alertes encore valables)")
+    p.add_argument("--au", help="AAAA-MM-JJ")
+    p.add_argument("--exclure-siren", help="SIREN du labo client, jamais listé")
+    p.add_argument("--client", help="destinataire (filigrane) : la livraison est inscrite au journal")
+    p.add_argument("--commande", help="identifiant de commande")
+    p.set_defaults(func=cmd_concurrents)
 
     p = sub.add_parser("sous-traitance", help="audit du fichier clients d'un labo et veille (art. 28, v5.3 R3) ; "
                        "tout reste dans data/clients/<client>/sous-traitance/")
