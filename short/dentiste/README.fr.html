@@ -792,7 +792,8 @@ livrer ces chiffres),
 <td>Flux quotidien Sirene (v5.3, R6.1)</td>
 <td><code>uv run prospection archive --source sirene-flux</code>
 (compris aussi dans <code>--source all</code> ; facultatif dans la tâche
-d’archivage du worker)</td>
+d’archivage du worker ; le worker Docker lit le fichier de clé monté en
+lecture seule par <code>docker-compose.yml</code>)</td>
 <td><code>data/raw/sirene-flux/&lt;jour&gt;/etablissements.jsonl.gz</code>
 : API Sirene de l’Insee (clé dans
 <code>~/.config/prospection/cle-api-sirene</code> ou le fichier nommé

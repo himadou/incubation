@@ -21,6 +21,11 @@ x-backend: &backend
 services:
   worker:
     <<: *backend
+    volumes:
+      - ./data:/data
+      - ./plans:/app/plans
+      # clé de l'API Sirene (flux quotidiens R6.1 / R7.1), en lecture seule ; jamais dans data/ ni dans l'image
+      - ${HOME}/.config/prospection/cle-api-sirene:/home/app/.config/prospection/cle-api-sirene:ro
   api:
     <<: *backend
     command: ["api", "--host", "0.0.0.0", "--port", "8000"]

@@ -761,7 +761,8 @@ lawyer question before delivering these figures),
 <td>Sirene daily flow (v5.3, R6.1)</td>
 <td><code>uv run prospection archive --source sirene-flux</code> (also
 part of <code>--source all</code>; optional in the worker’s archive
-task)</td>
+task; the Docker worker reads the key file mounted read-only by
+<code>docker-compose.yml</code>)</td>
 <td><code>data/raw/sirene-flux/&lt;day&gt;/etablissements.jsonl.gz</code>:
 Insee Sirene API (key in
 <code>~/.config/prospection/cle-api-sirene</code> or the file named by
