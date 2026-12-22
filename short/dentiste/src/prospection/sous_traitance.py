@@ -1,8 +1,8 @@
 """Audit du fichier clients d'un labo et veille sur ses clients (v5.3, ``plans/plan-conformite-rgpd-v5.md``, R3).
 
 Cadre : le labo est **responsable de traitement** de sa liste de clients ; l'auteur est son **sous-traitant** (art. 28
-RGPD), même pour l'audit gratuit (modèle de contrat : ``templates/contrat-sous-traitance.html.j2``, projet à faire
-relire par l'avocat).
+RGPD), même pour l'audit gratuit (modèle de contrat : ``templates/contrat-sous-traitance.html.j2``, modèle de
+l'auteur, non relu par un avocat : D17).
 
 **Espace étanche** (R3.1) : tout ce que fait ce module est écrit dans ``data/clients/<client>/sous-traitance/``, et
 nulle part ailleurs (``Espace.chemin`` refuse tout chemin hors de l'espace). Il ne touche ni à la base maître
@@ -559,7 +559,8 @@ def mesurer(resultats: list[Rapprochement]) -> dict:
 
 # --- contrat (R3.5) -------------------------------------------------------------------------------------------------
 def contrat(client: str, *, labo: dict, formule: str = "gratuit", hebergeurs: str | None = None) -> Path:
-    """Projet de contrat art. 28 (PDF) dans l'espace du client ; à faire relire par l'avocat avant signature."""
+    """Modèle de contrat art. 28 (PDF) dans l'espace du client ; non relu par un avocat (D17), relu par les deux parties
+    avant signature."""
     from . import documents
     from .vente import vendeur
 

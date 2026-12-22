@@ -4,7 +4,7 @@
 
 These tools produce what the business sells under dossier **v4.7** (`projet.md`, 23/11/2026; product defined in v4.1): a **file of dental practices** for a chosen zone (départements, région, or a radius around a postal code; national only under licence), delivered over the **full perimeter** with indicator columns, contact values with their **source**, a **fill-rate table**, and supporting content (3 template letters, a follow-up sheet, an information and opposition kit). The data comes from public sources: RPPS (Annuaire Santé), FINESS, the Sirene base (API Recherche d'entreprises), the CNAM's Annuaire santé Ameli (phones) and BODACC.
 
-**Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). Dossier v4.13 (03/12/2026) plans finer event categories for the client file (`plans/plan-classification-prospection.md`). Dossier v4.12 (29/11/2026) added a **Recrutement** page to find the dental labs to contact around a practice, from the Sirene base ([The Recrutement page](#the-recrutement-page-dental-labs)). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Before the GO and the lawyer: no public deployment, Stripe in test mode only, no online client accounts.
+**Where we are.** Phase A (demand test) is built and measured (`plans/phaseA-mesures.md`). Following `plans/plan-v5-local.md`, the full backend (API, worker, SQLite base) and a web interface (Nuxt 4 + Nuxt UI 4) now run **locally only** (steps L1–L4 done; L5 remains). Dossier v4.13 (03/12/2026) plans finer event categories for the client file (`plans/plan-classification-prospection.md`). Dossier v4.12 (29/11/2026) added a **Recrutement** page to find the dental labs to contact around a practice, from the Sirene base ([The Recrutement page](#the-recrutement-page-dental-labs)). The GO still comes from real pre-sales: at least 3 out of 30 conversations. Since 22/12/2026 (dossier v5.4, decision D17) sales start by hand without waiting for the ANS or a lawyer: you produce the deliverables locally and send them, payment is real (payment link or bank transfer), and only a static public page (good use of data and opt-out, legal notice, privacy policy, CGV) is online; the v5.3 delivery rules stay in force. Still before the GO: no online client application or accounts.
 
 ## Quick start
 
@@ -198,7 +198,7 @@ curl -X POST 'http://127.0.0.1:8000/v1/labos/123456789/signaux' -H 'Content-Type
 - **No director names** are stored or shown: `dirigeants` is removed from the stored answer, only the existence of a holding is kept. For a sole trader, the company name shown is the person's name (that is how Sirene names it).
 - No scraping: Sirene through its public API, signals entered by hand with their source.
 - Nothing is sent automatically; the page and the API run locally only.
-- Prospecting labs from Sirene data (B2B, legitimate interest, information at first contact) is a point for the lawyer (`docs/questions-avocat.md`, question 23).
+- Prospecting labs from Sirene data (B2B, legitimate interest, information at first contact) was a question for the lawyer (`docs/questions-avocat.md`, question 23); since D17 no lawyer is consulted, the risk is accepted.
 
 ## Events for a dental lab
 

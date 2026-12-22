@@ -514,7 +514,7 @@ def cmd_sous_traitance(args: argparse.Namespace) -> int:
         elif args.action == "contrat":
             p = st.contrat(args.client, labo={"nom": args.labo_nom or "[Nom du laboratoire]", "siret": args.labo_siret,
                                               "adresse": None}, formule=args.formule)
-            log.info("Projet de contrat art. 28 (à faire relire par l'avocat) : %s", p)
+            log.info("Modèle de contrat art. 28 (non relu par un avocat, à relire avant signature) : %s", p)
     except (ValueError, FileNotFoundError, PermissionError) as e:
         log.error("%s", e)
         return 2

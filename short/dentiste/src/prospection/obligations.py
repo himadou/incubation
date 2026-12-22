@@ -4,8 +4,8 @@ Contenu tiré du dossier (section 3.14, décision D11) : information au premier 
 remontée des oppositions sous 72 heures, appels humains seulement et plages d'appel, durée et limites de la licence,
 lien vers la page « Réglementation et bon usage des données ».
 
-La page est la seule exception à « rien en ligne avant le GO » : publiée après relecture de l'avocat et **avant le
-premier signal livré** (D11). Son adresse se règle dans ``data/vendeur.toml`` (``[bon_usage] url``) ; tant qu'elle est
+La page est publique **avant le premier signal livré** (D11 ; sans relecture d'avocat depuis D17, 22/12/2026, avec
+les mentions légales et les CGV). Son adresse se règle dans ``data/vendeur.toml`` (``[bon_usage] url``) ; tant qu'elle est
 vide, une livraison à un client est refusée (``exiger_page``) et les aperçus le disent.
 """
 

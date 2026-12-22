@@ -2,7 +2,7 @@
 
 Rédigé le 20/12/2026 à partir de `docs/simulation-labo/personas/amelioration-rgpd.md`, version **v5.3** (« le
 document » ci-dessous). Remplace l'ancien plan du même nom, écrit sur une version antérieure du document et supprimé.
-**Statut : décisions D1–D16 prises le 21/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026 ; lots R4 et R5 faits le 21/12/2026 (relecture de fin de R4 attendue).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
+**Statut : décisions D1–D16 prises le 21/12/2026, D17 le 22/12/2026 (porte 1 levée, lot V : vente manuelle) ; lots R6 à R8 faits le 22/12/2026 ; lot R0 fait le 21/12/2026 ; lot R1 fait le 21/12/2026 (R1.10 remplacé par votre décision) ; en attente : vos 40 verdicts (R1.2) et l'essai réel de la sauvegarde (R1.9) ; lots R2 et R3 faits le 21/12/2026 ; lots R4 et R5 faits le 21/12/2026 (relecture de fin de R4 attendue).** À ne pas confondre avec `plan-v5-local.md` (backend et interface locaux,
 terminé).
 
 ## 1. En bref
@@ -30,7 +30,8 @@ par deux portes.
 | | R4 | Signaux de structures, indices communaux, exports Terrain / Complet / Interne (4) | L |
 | | R5 | Rapport de zone mensuel (5) | M |
 | | RJ | Dossier juridique, hors code (en parallèle) | — |
-| **Porte 1** | | **Réponse écrite de l'ANS + avis de l'avocat (ou de la CNIL) : aucune vente, aucun signal livré avant** | |
+| **Porte 1** | | ~~Réponse écrite de l'ANS + avis de l'avocat (ou de la CNIL) : aucune vente, aucun signal livré avant~~ **levée le 22/12/2026 (D17)** | |
+| **V** | V1–V4 | **Vente manuelle sans attendre l'ANS ni l'avocat (D17)** : décision consignée, page publique et documents, circuit de vente, déclaration de réutilisation | M |
 | **B. Pendant les conversations** | R6 | Flux Sirene, RNE, BODACC ; fin de l'ancien FINESS (6) | L |
 | | R7 | Alertes labos concurrents (7) | M |
 | | R8 | Newsletter mensuelle et flashs (8) | M |
@@ -49,7 +50,8 @@ par deux portes.
 
 Les conversations peuvent commencer dès la fin de R2, avec le portrait chiffré et l'audit du fichier clients, qui ne
 livrent aucun signal nominatif. La porte 1 bloque la vente et la livraison de signaux, pas les échanges. Les lots de la
-phase B peuvent avancer avant la porte 1, en local, parce qu'ils ne livrent rien.
+phase B peuvent avancer avant la porte 1, en local, parce qu'ils ne livrent rien. **Depuis le 22/12/2026 (D17), la porte 1
+est levée** : la vente manuelle commence dès la page publique en ligne (lot V, section 5 bis).
 
 Le schéma de la feuille de route n'est pas dans le fichier Markdown : il n'en reste que la légende (« 4 phases,
 2 portes »). Les phases ci-dessus sont reconstituées à partir du texte ; à comparer avec votre schéma.
@@ -96,6 +98,8 @@ l'avocat.
 | **D14** | Le fichier de zone ne contient plus de cabinets individuels : ils passent en indice par commune. Le labo perd leurs téléphones | Confirmer : c'est le principal changement de valeur pour un prospecteur terrain. Question à poser pendant les 30 conversations |
 | **D15** | Accès aux sources : le flux quotidien Sirene demande une clé de l'API Sirene (portail Insee) ; le RNE demande un compte INPI | Commencer par le **stock Sirene mensuel** (fichier public, sans compte) pour R1.2 ; flux quotidien et RNE en R6, après création des comptes par vous |
 | **D16** | Jeux de vérification nominatifs (`data/eval/`) et sorties dans `data/out/` | Garder `data/eval/` 12 mois en interne pour les 100 vérifications par type, puis ne garder que les résultats chiffrés. Supprimer les exports et dossiers nominatifs de `data/out/` après le passage à la v5.3 (liste soumise avant suppression) |
+
+| **D17** (22/12/2026) | La porte 1 (réponse écrite de l'ANS, avis d'un avocat ou de la CNIL) bloque toute vente alors que tout est prêt ; les autres réutilisateurs du RPPS déclarés sur data.gouv.fr publient sans un tel préalable | **Lever la porte 1** : vente manuelle de livrables réels tout de suite (option 1 : l'auteur livre depuis l'outil local ; en ligne, seulement la page publique, les mentions légales, les CGV et le paiement) ; **règles de livraison de la v5.3 gardées** ; courrier à l'ANS et questions à l'avocat **abandonnés** ; risque juridique accepté par l'auteur, non validé. L'application en ligne et les comptes clients restent après le GO |
 
 ## 4. Phase A — avant les préventes
 
@@ -669,6 +673,29 @@ choisir par vous ; aucun labo de la page Recrutement n'est inscrit d'office. Mes
 signaux de structures (39 du 19 au 30 novembre), cabinets individuels chiffrés dans 9 régions sur 18 (total France
 « non publié » : une région au moins sous le seuil), 3 établissements de labos créés et 12 fermés ; du 19 au 30
 novembre, 13 créés et 10 fermés.
+
+## 5 bis. Lot V — Vente manuelle sans attendre l'ANS ni l'avocat (D17, 22/12/2026)
+
+La porte 1 est levée ; les règles de livraison de la v5.3 restent la protection. Rien n'est validé par un avocat : les
+textes produits sont des modèles de l'auteur, signalés comme tels.
+
+- **V1 Décision consignée et porte 1 levée dans le code** : D17 dans ce plan, dossier `projet.md` v5.4 (avec les
+  mesures de R6 à R8), `CLAUDE.md` ; textes livrés au client qui disaient « à faire valider par un avocat » réécrits
+  (modèles de l'auteur, non validés) ; les sorties suspendues pour d'autres raisons que la porte 1 le restent
+  (extrait de 20 lignes et version client de l'export des mouvements : ils nommaient des praticiens).
+- **V2 Page publique et documents** : page statique « Réglementation et bon usage des données » (D11) avec opposition,
+  mentions légales, politique de confidentialité (information art. 14 des praticiens), CGV et licence ; générée depuis
+  `templates/` avec les informations de `data/vendeur.toml` ; hébergement à choisir par vous ; son adresse va dans
+  `[bon_usage] url` (sans elle, toute livraison reste refusée). Registre des traitements et test de mise en balance
+  rédigés comme documents internes.
+- **V3 Circuit de vente manuel** : devis et facture de l'abonnement (Essentiel, Pro) et des produits ponctuels ;
+  abonnement créé depuis une commande payée (la table `abonnement`, que rien ne remplit encore, alimente les rapports
+  mensuels du worker) ; paiement réel par lien de paiement ou virement, saisi à la main ; livraisons par les commandes
+  existantes (journal de livraison, filigrane).
+- **V4 Déclaration de réutilisation** : texte de la fiche de réutilisation pour data.gouv.fr (RPPS, Ameli, Sirene),
+  publié par vous.
+
+**V1 fait le 22/12/2026.**
 
 ## 6. Phase C — après le GO
 

@@ -255,8 +255,13 @@ v4.13 (03/12/2026) plans finer event categories for the client file
 dental labs to contact around a practice, from the Sirene base (<a
 href="#the-recrutement-page-dental-labs">The Recrutement page</a>). The
 GO still comes from real pre-sales: at least 3 out of 30 conversations.
-Before the GO and the lawyer: no public deployment, Stripe in test mode
-only, no online client accounts.</p>
+Since 22/12/2026 (dossier v5.4, decision D17) sales start by hand
+without waiting for the ANS or a lawyer: you produce the deliverables
+locally and send them, payment is real (payment link or bank transfer),
+and only a static public page (good use of data and opt-out, legal
+notice, privacy policy, CGV) is online; the v5.3 delivery rules stay in
+force. Still before the GO: no online client application or
+accounts.</p>
 <h2 id="quick-start">Quick start</h2>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> templates/vendeur.example.toml data/vendeur.toml   <span class="co"># once: fill in your details and prices</span></span>
@@ -1217,8 +1222,9 @@ how Sirene names it). - No scraping: Sirene through its public API,
 signals entered by hand with their source. - Nothing is sent
 automatically; the page and the API run locally only. - Prospecting labs
 from Sirene data (B2B, legitimate interest, information at first
-contact) is a point for the lawyer
-(<code>docs/questions-avocat.md</code>, question 23).</p>
+contact) was a question for the lawyer
+(<code>docs/questions-avocat.md</code>, question 23); since D17 no
+lawyer is consulted, the risk is accepted.</p>
 <h2 id="events-for-a-dental-lab">Events for a dental lab</h2>
 <p>A lab manager asks one question: « is this dentist choosing, or
 reviewing, their suppliers? ». More than half of the history events have

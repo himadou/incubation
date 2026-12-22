@@ -156,7 +156,6 @@ CONFORMITE = [
                      "(art. L1453-3 et suivants du code de la santé publique)."),
     ("Usage", "Fichier pour l'usage du client ; revente et diffusion interdites. Mention « Source : RPPS » "
               "et date obligatoires en cas de réutilisation (Licence Ouverte 2.0)."),
-    ("Validation", "Conditions de vente et kit d'information : à faire valider par un avocat."),
 ]
 
 

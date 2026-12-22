@@ -8,7 +8,7 @@ jamais : une commune publiée seule n'entre pas dans le total de son EPCI, ce qu
 par soustraction.
 
 Les agrégats repris tels quels d'une source qui applique son propre seuil (CNAM : 5) le gardent (``SEUIL_CNAM``).
-Seuils : **hypothèse** à faire valider par un avocat. Servira au portrait (R2), aux indices par commune (R4), au
+Seuils : **hypothèse**, non validée juridiquement (D17). Servira au portrait (R2), aux indices par commune (R4), au
 rapport de zone (R5) et à la newsletter (R8).
 """
 

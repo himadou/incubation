@@ -27,8 +27,8 @@ le cabinet : probablement celle d'un confrère à la même adresse.
 **Méthode stricte (D8)** : A ou B, et pas douteux. La structure est alors ``livrable`` sous la dénomination Sirene,
 jamais sous la raison sociale RPPS. Livrables aussi : sociétés d'exercice (SA09) et centres de santé (SA05). Le reste
 (cabinets individuels, cabinets de groupe non rattachés) est un ``indice`` : seulement en décompte par commune
-(``agregats.py``). La même adresse ne prouve pas que le cabinet appartient à la société : point à faire valider par
-l'avocat avant toute livraison.
+(``agregats.py``). La même adresse ne prouve pas que le cabinet appartient à la société : méthode stricte (D8), non validée
+juridiquement (D17 : pas d'avocat consulté).
 """
 
 from __future__ import annotations
@@ -461,7 +461,7 @@ def rapport(an: Analyse) -> str:
           f"| Adresses BAN utiles absentes du cache (`--reseau` pour les demander) | {an.ban_manquantes} sur "
           f"{an.adresses_ban} |", "",
           "La même adresse ne prouve pas que le cabinet appartient à la société. Une SCM partage des moyens : ses "
-          "membres peuvent exercer en leur nom. À faire confirmer par l'avocat avant de livrer ces cabinets en entier.", "",
+          "membres peuvent exercer en leur nom : ces cabinets restent en indice (méthode stricte D8 ; non validé juridiquement, D17).", "",
           "## 5. Méthode et sources", "",
           f"- Candidats : {_nb(sum(not c['partiel'] for c in an.cands))} établissements actifs, diffusibles, 86.23Z ou "
           "86.23Y, d'une SEL, SCP ou SCM.",

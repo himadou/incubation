@@ -1,6 +1,6 @@
 """Relances par SMS, tirées du tableur de suivi des conversations.
 
-Prudence (à faire valider par un avocat) : la prospection par SMS relève de l'article L34-5 du code
+Prudence (non validé juridiquement, D17) : la prospection par SMS relève de l'article L34-5 du code
 des postes et des communications électroniques, et le mobile d'un gérant est souvent personnel. On
 n'envoie donc **aucun SMS à froid** : pas de SMS pour la relance du premier contact, seulement après
 une conversation (suite de l'échange, fiche d'offre, devis), vers un numéro **mobile**, avec
@@ -112,7 +112,7 @@ def build(suivi: Path | None = None, *, out_dir: Path | None = None) -> Path:
         w.writerows(lignes)
     (out / "relances-sms.md").write_text(
         "# Relances par SMS\n\nSeulement après une conversation, vers un mobile ; aucun SMS à froid "
-        "(règle prudente, à faire valider par un avocat). Envoi à la main. Toute réponse « STOP » ou tout refus : "
+        "(règle prudente, non validée juridiquement). Envoi à la main. Toute réponse « STOP » ou tout refus : "
         "`opposition` = oui dans le suivi, le jour même.\n\n" + "\n---\n\n".join(blocs), encoding="utf-8")
     log.info("%d SMS préparé(s) -> %s", len(blocs), out)
     return out

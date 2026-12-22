@@ -223,8 +223,8 @@ def ecrire(zone: Zone | None, *, centres: bool = False, network: bool = False, o
                     "Action « invalider » pour signaler un numéro faux déjà livré."),
         ("Importer", f"uv run prospection a-completer --importer <ce fichier> : ajoute les lignes remplies à "
                      f"{manuel.FICHIER.name} après contrôle ; les refus sont listés avec leur motif."),
-        ("Validation", "Sites des gestionnaires et fichiers transmis par eux : à faire valider par un avocat "
-                       "avant toute vente."),
+        ("Validation", "Sites des gestionnaires et fichiers transmis par eux : non validé juridiquement "
+                       "(risque accepté, D17)."),
     ])
     add_table_sheet(wb, "Synthèse", ["departement", "sites", "lignes"] + [f"priorité {p}" for p in RAISONS],
                     _synthese(rows))

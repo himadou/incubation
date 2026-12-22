@@ -256,9 +256,14 @@ v4.12 (29/11/2026) a ajouté une page <strong>Recrutement</strong> pour
 trouver, à partir de la base Sirene, les labos dentaires à contacter
 autour d’un cabinet (<a href="#la-page-recrutement-labos-dentaires">La
 page Recrutement</a>). Le GO dépend toujours de vraies préventes : au
-moins 3 sur 30 conversations. Avant le GO et l’avis de l’avocat : pas de
-déploiement public, Stripe en mode test seulement, pas de comptes
-clients en ligne.</p>
+moins 3 sur 30 conversations. Depuis le 22/12/2026 (dossier v5.4,
+décision D17), la vente commence à la main sans attendre l’ANS ni un
+avocat : vous produisez les livrables en local et les envoyez, le
+paiement est réel (lien de paiement ou virement), et seule une page
+publique statique (bon usage des données et opposition, mentions
+légales, confidentialité, CGV) est en ligne ; les règles de livraison de
+la v5.3 restent en place. Toujours avant le GO : ni application ni
+comptes clients en ligne.</p>
 <h2 id="démarrage-rapide">Démarrage rapide</h2>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> templates/vendeur.example.toml data/vendeur.toml   <span class="co"># une fois : renseigner vos coordonnées et vos prix</span></span>
@@ -1281,8 +1286,9 @@ ainsi que Sirene le nomme). - Aucun moissonnage : Sirene par son API
 publique, signaux saisis à la main avec leur source. - Rien n’est envoyé
 automatiquement ; la page et l’API tournent en local uniquement. -
 Prospecter des labos à partir de Sirene (B2B, intérêt légitime,
-information au premier contact) est un point à faire valider par un
-avocat (<code>docs/questions-avocat.md</code>, question 23).</p>
+information au premier contact) était une question pour l’avocat
+(<code>docs/questions-avocat.md</code>, question 23) ; depuis D17, aucun
+avocat n’est consulté, le risque est accepté.</p>
 <h2 id="événements-pour-un-labo-de-prothèse">Événements pour un labo de
 prothèse</h2>
 <p>Un gérant de labo se pose une question : « ce dentiste choisit-il, ou

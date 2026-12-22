@@ -1,6 +1,6 @@
 """Durées de la v5.3 (``plans/plan-conformite-rgpd-v5.md``, R1.6 ; décision D3) : une seule table, ``conservation.toml``.
 
-Deux durées par sous-type d'événement, toutes deux **hypothèses** à faire valider par un avocat :
+Deux durées par sous-type d'événement, toutes deux **hypothèses**, non validées juridiquement (D17) :
 
 - la **durée de conservation** : « valable jusqu'au » = jour + durée. Au-delà, l'événement n'est plus livré ni
   publié en production ; il ne reste que dans les agrégats. Elle remplace ``categories.VALIDITE_JOURS`` (v4.13) ;

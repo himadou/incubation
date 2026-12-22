@@ -305,7 +305,7 @@ async function commander() {
           </div>
           <p class="text-xs text-muted">
             Aucune garantie de résultat : nous fournissons des données et des modèles, nous n'appelons et n'écrivons à personne au nom du client.
-            Les contacts sont fournis quand ils existent dans les sources officielles, avec leur source. Textes à faire valider par un avocat.
+            Les contacts sont fournis quand ils existent dans les sources officielles, avec leur source.
           </p>
         </div>
       </template>

@@ -230,22 +230,35 @@
 </head>
 <body>
 <h1
-id="pilotage-commercial-de-zone-pour-laboratoires-de-prothèse-dentaire-version-v5.3-21122026">Pilotage
-commercial de zone pour laboratoires de prothèse dentaire — Version v5.3
-(21/12/2026)</h1>
+id="pilotage-commercial-de-zone-pour-laboratoires-de-prothèse-dentaire-version-v5.4-22122026">Pilotage
+commercial de zone pour laboratoires de prothèse dentaire — Version v5.4
+(22/12/2026)</h1>
 <blockquote>
 <p><strong>Décision : ADAPTER, pas rejeter. GO sous conditions</strong>
 (GO commercial seulement après ≥ 3 préventes sur 30 conversations,
 <strong>sur l’abonnement</strong> et non plus sur un fichier ;
-<strong>aucune vente avant la réponse écrite de l’ANS et l’avis d’un
-avocat</strong> ; le backend et l’interface sont construits en local, la
-mise en ligne, le paiement réel et l’accès des clients restent après le
-GO). <strong>Entrée :</strong> ROME J1410 – Prothèses dentaires ·
-RNCP42629 – Prothésiste dentaire numérique (niveau 6). <strong>Cette
-version v5.3</strong> remplace la v4.16 (17/12/2026) : le produit
-devient un <strong>abonnement de pilotage commercial de zone</strong>
-(Essentiel 29 € HT/mois, Pro 49 € HT/mois), conforme au RGPD
-<strong>sans aucun courrier aux praticiens</strong>, parce
+<strong>v5.4 : la vente manuelle commence sans attendre l’ANS ni un
+avocat</strong> (décision D17 de l’auteur, 22/12/2026), avec les règles
+de livraison de la v5.3 ; seuls une page publique statique et le
+paiement réel sont mis en ligne, l’application en ligne et les comptes
+clients restent après le GO). <strong>Entrée :</strong> ROME J1410 –
+Prothèses dentaires · RNCP42629 – Prothésiste dentaire numérique (niveau
+6). <strong>Cette version v5.4</strong> remplace la v5.3 (21/12/2026) :
+l’auteur <strong>lève la porte 1</strong> (réponse écrite de l’ANS et
+avis d’un avocat avant toute vente) et <strong>vend dès maintenant, à la
+main</strong>, des livrables réels (rapport de zone, signaux de
+structures, alertes concurrents, fichier de zone), comme le font les
+autres réutilisateurs du RPPS ; le courrier à l’ANS et les questions à
+l’avocat sont <strong>abandonnés</strong>. Les règles de livraison de la
+v5.3 restent toutes en place (aucun nom ni numéro RPPS de praticien,
+signaux de personnes morales, indices par commune, pas de mobiles). Les
+mesures des lots R6 à R8 (Sirene, BODACC, alertes concurrents,
+newsletter) sont reportées. Le risque juridique devient un
+<strong>risque accepté</strong>, non validé (section 0, « Ce qui change
+par rapport à la v5.3 »). La v5.3 remplaçait la v4.16 (17/12/2026) : le
+produit devient un <strong>abonnement de pilotage commercial de
+zone</strong> (Essentiel 29 € HT/mois, Pro 49 € HT/mois), conforme au
+RGPD <strong>sans aucun courrier aux praticiens</strong>, parce
 qu’<strong>aucun nom de praticien n’est livré</strong>, ni numéro RPPS.
 Sont livrés les signaux des <strong>personnes morales</strong> (sociétés
 d’exercice, SCM, centres de santé : dénomination, adresse, téléphone du
@@ -388,15 +401,15 @@ n’ont pas de source. Les points non vérifiés sont listés en section
 <thead>
 <tr class="header">
 <th>Élément</th>
-<th>Décision v5.3</th>
+<th>Décision v5.4</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>Verdict</td>
 <td><strong>ADAPTER</strong> ; <strong>GO sous conditions</strong> :
-préventes sur l’abonnement d’abord, aucune vente avant l’ANS et
-l’avocat</td>
+ventes sur l’abonnement d’abord ; v5.4 : vente manuelle sans attendre
+l’ANS ni l’avocat (décision D17, risque accepté)</td>
 </tr>
 <tr class="even">
 <td>Rôle de l’auteur</td>
@@ -460,8 +473,8 @@ d’activité : téléphone 31 %, SIRET 62 %. La couverture des
 <td>Information publique (page « Réglementation et bon usage des données
 »), note d’exception de l’art. 14.5.b pour le traitement interne, RPPS
 pseudonymisé en production, AIPD, contrats écrits, liste d’opposition
-commune ; <strong>à faire valider par un avocat</strong> (section
-3.14)</td>
+commune ; <strong>non validé</strong> par un avocat ni par l’ANS
+(décision D17 : risque accepté, section 3.14)</td>
 </tr>
 <tr class="even">
 <td>Objectif de revenu</td>
@@ -471,10 +484,12 @@ commune ; <strong>à faire valider par un avocat</strong> (section
 validées</strong>, section 5)</td>
 </tr>
 <tr class="odd">
-<td>Avant toute vente</td>
-<td>Courrier à l’ANS, consultation d’avocat (1 à 2 heures) ou
-accompagnement de la CNIL, pipeline mis en conformité, dossier de
-conformité (section 6)</td>
+<td>Avant la première vente (v5.4)</td>
+<td>Page publique « Réglementation et bon usage des données » avec
+opposition, mentions légales, CGV et licence, registre des traitements
+et test de mise en balance rédigés par l’auteur, réutilisation déclarée
+sur data.gouv.fr (section 6). Plus de courrier à l’ANS ni d’avocat
+(D17)</td>
 </tr>
 <tr class="even">
 <td>Conditions d’arrêt</td>
@@ -488,6 +503,78 @@ la décision, l’abonnement ne reposant plus sur les seuls signaux</td>
 </tr>
 </tbody>
 </table>
+<h3 id="ce-qui-change-par-rapport-à-la-v5.3">Ce qui change par rapport à
+la v5.3</h3>
+<p>Source : décision D17 de l’auteur du 22/12/2026
+(<code>plans/plan-conformite-rgpd-v5.md</code>, lot V) et mesures des
+lots R6 à R8 (<code>plans/mesure-signaux.md</code>, même plan).</p>
+<ol type="1">
+<li><strong>Porte 1 levée (décision D17).</strong> La v5.3 interdisait
+toute vente et tout signal livré avant la réponse écrite de l’ANS et
+l’avis d’un avocat. L’auteur lance <strong>sans attendre</strong>, en
+s’alignant sur les réutilisateurs du RPPS déclarés sur data.gouv.fr
+(page des réutilisations de « La démographie des médecins (RPPS) »,
+consultée le 22/12/2026 : 18 réutilisations, presque toutes des
+statistiques agrégées ; un annuaire commercial nominatif, Woxup ; <a
+href="https://www.data.gouv.fr/datasets/la-demographie-des-medecins-rpps/reuses_and_dataservices">data.gouv.fr</a>).
+Ces déclarations ne sont vérifiées ni par data.gouv.fr ni par l’ANS :
+leur existence ne prouve pas leur conformité. Le <strong>courrier à
+l’ANS</strong> et les <strong>questions à l’avocat</strong> sont
+<strong>abandonnés</strong> ; les questions de la section 3.14 restent
+<strong>sans réponse</strong> et le risque est <strong>accepté par
+l’auteur</strong>, ce n’est pas un avis juridique.</li>
+<li><strong>Ce qui ne change pas.</strong> Toutes les règles de
+livraison de la v5.3 restent la protection principale : aucun nom,
+prénom ni numéro RPPS de praticien ; signaux des seules personnes
+morales ; installations individuelles en indice par commune (seuil de 3)
+; « à vérifier » jamais livré ; mobiles jamais livrés ; diffusion
+partielle et opposition commerciale Sirene exclues ; journal de
+livraison, liste d’opposition commune propagée aux destinataires. Le
+<strong>GO</strong> reste fondé sur au moins 3 ventes sur l’abonnement
+en 30 conversations.</li>
+<li><strong>Ce qui remplace la porte 1.</strong> Avant le premier signal
+livré : la page publique « Réglementation et bon usage des données »
+avec un moyen de s’opposer (décision D11, sans relecture d’avocat), des
+mentions légales, les CGV et la licence, un registre des traitements et
+un test de mise en balance rédigés par l’auteur, la déclaration de la
+réutilisation sur data.gouv.fr. Vente <strong>manuelle</strong> : devis,
+paiement réel (lien de paiement ou virement), livraison des fichiers par
+l’auteur depuis l’outil local. L’<strong>application en ligne</strong>
+et les <strong>comptes clients</strong> restent après le GO (lots R15 à
+R17).</li>
+<li><strong>Risques résiduels, non résolus et acceptés</strong> : portée
+de la section 5 de la Charte RPPS (« rediffusion ») ; dénomination «
+SELARL du Docteur X » ; seuil des indices communaux ; exception de
+l’art. 14.5.b ; archive locale conservée sans limite (date de
+suppression toujours <strong>à fixer</strong> avant l’application en
+ligne) ; licence ODbL des chiffres de la CNAM dans le rapport de zone.
+Un signalement (plainte d’un praticien, demande de l’ANS ou de la CNIL)
+entraîne l’arrêt de la brique concernée et un avis juridique à ce
+moment-là (<strong>hypothèse</strong> de conduite, section 3.11).</li>
+<li><strong>Volume de signaux mesuré avec Sirene</strong>
+(<code>plans/mesure-signaux.md</code>, 20/11 → 19/12/2026, France) : la
+base v4 donne <strong>161</strong> mouvements positifs ; la v5.3 livre
+<strong>93 signaux</strong> de structures, dont 21 « confirmé par Sirene
+» ou « lu au registre », plus les indices communaux ; Sirene ajoute des
+sociétés d’exercice et des centres avant le registre (66 des 95 signaux
+du 22/12/2026). L’estimation de la v5.3 (« de 164 à environ 280 signaux
+fiables par mois ») <strong>n’est pas atteinte</strong> : environ 93
+signaux livrables par mois en France. Le RNE n’est pas intégré (pas de
+compte INPI).</li>
+<li><strong>Alertes concurrents mesurées</strong> (même période, France)
+: <strong>51 alertes</strong> (43 annonces BODACC au libellé neutre, 5
+labos fermés, 3 établissements fermés) ; Cagnes-sur-Mer 40 km : 5 ;
+Paris 20 km : 8 ; Côte-d’Or : 1. La disparition d’un labo de l’import
+hebdomadaire n’est pas une fermeture (24 sur 48 encore actifs dans
+Sirene). Carte de la concurrence sur la page Recrutement (usage
+interne).</li>
+<li><strong>Newsletter</strong> : brouillon mensuel en chiffres
+(décembre 2026, du 1er au 21 : 31 signaux de structures, 3
+établissements de labos créés et 12 fermés) ; les installations
+individuelles n’y sont données qu’à la région (au département, le seuil
+masquait le total de 7 régions sur 18). L’outil d’envoi (hébergé dans
+l’UE, double confirmation) reste à choisir.</li>
+</ol>
 <h3 id="ce-qui-change-par-rapport-à-la-v4.16">Ce qui change par rapport
 à la v4.16</h3>
 <p>Source : proposition de l’auteur
@@ -1860,25 +1947,27 @@ mis à disposition ». Cas du prestataire et de la remise :
 <td>6</td>
 <td>CNIL / RGPD</td>
 <td><strong>v5.3</strong> : aucun nom de praticien livré ; information
-publique sans courrier, note art. 14.5.b, AIPD, à faire valider par un
-avocat (section 3.14). <strong>Confirmé</strong> : B2B possible sur
-l’intérêt légitime si l’objet est en rapport avec la profession, avec
-information et opposition ; le consentement préalable au démarchage
-téléphonique (11/08/2026) vise les consommateurs. <strong>Lu via le
-rapport de recherche</strong> : recommandations CNIL du 12/06/2024
-(intérêt légitime dans la quasi-totalité des cas ; information de
-l’article 14 requise) ; texte intégral à relire</td>
+publique sans courrier, note art. 14.5.b, AIPD. <strong>v5.4</strong> :
+non validé par un avocat, risque accepté par l’auteur (D17, section
+3.14). <strong>Confirmé</strong> : B2B possible sur l’intérêt légitime
+si l’objet est en rapport avec la profession, avec information et
+opposition ; le consentement préalable au démarchage téléphonique
+(11/08/2026) vise les consommateurs. <strong>Lu via le rapport de
+recherche</strong> : recommandations CNIL du 12/06/2024 (intérêt
+légitime dans la quasi-totalité des cas ; information de l’article 14
+requise) ; texte intégral à relire</td>
 </tr>
 <tr class="odd">
 <td>7</td>
 <td>Charte RPPS</td>
 <td><strong>v5.3</strong> : la section 5 (« rediffusion », arrêté de
 2009) est citée par le document de l’auteur ; sa portée sur les données
-en accès libre fait l’objet d’un <strong>courrier à l’ANS</strong>,
-aucune vente avant réponse ; texte intégral non relu par moi. Avant :
-<strong>non lue</strong> ; les CGU de l’Annuaire Santé (Licence Ouverte
-2.0, mention « RPPS » et date obligatoires) sont connues par le rapport
-de recherche</td>
+en accès libre devait faire l’objet d’un courrier à l’ANS ;
+<strong>v5.4</strong> : courrier abandonné, vente sans réponse (D17,
+risque accepté) ; texte intégral non relu par moi. Avant : <strong>non
+lue</strong> ; les CGU de l’Annuaire Santé (Licence Ouverte 2.0, mention
+« RPPS » et date obligatoires) sont connues par le rapport de
+recherche</td>
 </tr>
 <tr class="even">
 <td>8</td>
@@ -1929,7 +2018,8 @@ noms rendus au labo dans la veille clients. Avant : revente de données
 d’API payantes ; lecture des sites de cabinets ; revente des téléphones
 de l’annuaire Ameli (v4.5) ; lecture des sites des organismes
 gestionnaires et fichiers transmis par eux (v4.6)</td>
-<td><strong>Non vérifié</strong> : avocat</td>
+<td><strong>Non vérifié</strong> ; v5.4 : plus d’avocat consulté, risque
+accepté (D17)</td>
 </tr>
 </tbody>
 </table>
@@ -3896,7 +3986,7 @@ humaine systématique, sources citées</td>
 personnelle</td>
 <td>Faible à moyen</td>
 <td>Dénomination livrée telle que publiée, sans donnée de la fiche RPPS
-individuelle ; avocat</td>
+individuelle ; v5.4 : sans avis d’avocat, risque accepté (D17)</td>
 </tr>
 <tr class="even">
 <td>Réidentification par les indices communaux</td>
@@ -3908,8 +3998,9 @@ département</td>
 <td>Ambiguïté « rediffusion » de la Charte RPPS face aux CGU de
 2024</td>
 <td>Moyen</td>
-<td>Courrier à l’ANS, réponse conservée ; aucune vente avant
-réponse</td>
+<td>v5.4 : pas de courrier à l’ANS (D17) ; aucune donnée nominative
+livrée, réutilisation déclarée, page publique ; arrêt de la brique et
+avis juridique si l’ANS se manifeste</td>
 </tr>
 <tr class="even">
 <td>Exactitude des déductions (« à confirmer » juste une fois sur
@@ -3927,8 +4018,9 @@ ligne, chiffrement en attendant</td>
 <tr class="even">
 <td>Plainte d’un praticien</td>
 <td>Faible</td>
-<td>Aucune donnée nominative livrée, opposition en un clic, AIPD et test
-de mise en balance prêts</td>
+<td>Aucune donnée nominative livrée, opposition en un clic, registre et
+test de mise en balance prêts ; v5.4 : avis juridique pris à ce
+moment-là</td>
 </tr>
 <tr class="odd">
 <td>Marché des labos en recul (−6,2 %), transmissions nombreuses</td>
@@ -3942,14 +4034,16 @@ de mise en balance prêts</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Conclusion :</strong> aucun critère fatal. Le risque
-principal n’est plus juridique : c’est le <strong>consentement à payer
-pour un usage mensuel</strong>, à prouver par les préventes. <strong>Ce
-qui tient</strong> : données gratuites et publiques, valeur dans le
-traitement et l’usage, coût marginal quasi nul par abonné, conformité
-qui devient un argument. <strong>Ce qui reste fragile</strong> : prix,
-rétention et volume réel de signaux sur 12 mois, non mesurés.
-<strong>ADAPTER ; GO sous conditions.</strong></p>
+<p><strong>Conclusion :</strong> aucun critère fatal. v5.4 : le risque
+juridique n’est plus levé avant la vente, il est
+<strong>accepté</strong> (D17). Le risque principal reste commercial :
+c’est le <strong>consentement à payer pour un usage mensuel</strong>, à
+prouver par les préventes. <strong>Ce qui tient</strong> : données
+gratuites et publiques, valeur dans le traitement et l’usage, coût
+marginal quasi nul par abonné, conformité qui devient un argument.
+<strong>Ce qui reste fragile</strong> : prix, rétention et volume réel
+de signaux sur 12 mois, non mesurés. <strong>ADAPTER ; GO sous
+conditions.</strong></p>
 <h3 id="périmètre-lancement-puis-plus-tard">3.12 Périmètre : lancement,
 puis plus tard</h3>
 <table>
@@ -3988,12 +4082,12 @@ lecture des sites de cabinets (sans AIPD dédiée)</td>
 <p><strong>Feuille de route</strong>
 (<code>plans/plan-conformite-rgpd-v5.md</code>) : phase A avant les
 préventes (lots R0 à R5, plus le dossier juridique) ; <strong>porte
-1</strong> : réponse écrite de l’ANS et avis de l’avocat, aucune vente
-ni signal livré avant ; phase B pendant les conversations, en local (R6
-à R14) ; <strong>porte 2</strong> : GO commercial (≥ 3 préventes sur 30)
-; phase C après le GO (production, R15 à R17). Le temps de développement
-des nouvelles briques est estimé à environ 12 semaines
-(<strong>hypothèse</strong>).</p>
+1</strong> : réponse écrite de l’ANS et avis de l’avocat, <strong>levée
+en v5.4</strong> (D17 : vente manuelle sans attendre, lot V) ; phase B
+pendant les conversations, en local (R6 à R14) ; <strong>porte
+2</strong> : GO commercial (≥ 3 préventes sur 30) ; phase C après le GO
+(production, R15 à R17). Le temps de développement des nouvelles briques
+est estimé à environ 12 semaines (<strong>hypothèse</strong>).</p>
 <h3 id="plan-de-première-vente">3.13 Plan de première vente</h3>
 <ul>
 <li><strong>Gérants de labos :</strong> liste tirée de la page locale «
@@ -4004,9 +4098,8 @@ personnelle), puis la proposition d’un <strong>échange de 20
 minutes</strong> (réponse « oui »). Aucun fichier de cabinets n’est
 envoyé (fait dans le code le 21/12/2026).</li>
 <li><strong>Preuve de qualité :</strong> l’<strong>audit du fichier
-clients</strong>, sous contrat art. 28 même gratuit, dès que le contrat
-est relu (section 3.14) ; puis l’essai de 30 jours sous licence, après
-la porte 1.</li>
+clients</strong>, sous contrat art. 28 même gratuit (modèle non relu par
+un avocat, D17) ; puis l’essai de 30 jours sous licence.</li>
 <li><strong>Newsletter :</strong> les labos de la page Recrutement sont
 invités à s’inscrire dans le premier message, jamais inscrits
 d’office.</li>
@@ -4037,8 +4130,9 @@ croisés destinés à la prospection (<a
 href="https://www.cnil.fr/fr/reutilisation-de-donnees-par-des-annuaires-en-ligne-quels-droits-pour-les-professionnels-concernes">CNIL,
 annuaires en ligne</a> ; <a
 href="https://www.cnil.fr/sites/default/files/atoms/files/wp260_guidelines-transparence-fr.pdf">WP260</a>).
-Tout ce qui suit est <strong>à faire valider par un avocat</strong> ; ce
-n’est pas un avis juridique.</p>
+Tout ce qui suit devait être validé par un avocat ;
+<strong>v5.4</strong> : l’auteur lance sans cette validation (décision
+D17, risque accepté). Ce n’est pas un avis juridique.</p>
 <p><strong>Rôles.</strong> Fichier, signaux, alertes, rapport de zone :
 l’auteur est responsable de traitement pour la constitution et la
 commercialisation ; chaque labo est responsable distinct de sa
@@ -4063,9 +4157,9 @@ publique distincte des CGU, bien référencée ; réutilisation déclarée sur
 data.gouv.fr (RPPS, Ameli, Sirene) ; chaque labo délivre sa propre
 mention au premier contact, selon le modèle fourni ; aucune rediffusion
 brute de données nominatives du RPPS, même à la demande d’un labo. La
-page « Réglementation et bon usage des données » est publiée, seule
-exception à « rien en ligne avant le GO », après relecture de l’avocat
-et avant le premier signal livré (décision D11) : personne morale et
+page « Réglementation et bon usage des données » est publiée, avec les
+mentions légales et les CGV, avant le premier signal livré (décision D11
+; la relecture de l’avocat est abandonnée par D17) : personne morale et
 personne physique, source à citer, retrait sous 48 heures de toute
 personne qui s’oppose, plages d’appel (8 h–20 h en semaine, 9 h–20 h le
 samedi, jamais le dimanche ni les jours fériés), usages interdits,
@@ -4144,14 +4238,15 @@ diffusion brute ; OpenStreetMap sous ODbL ; liste de recrutement des
 labos : opposition à la diffusion commerciale exclue, aucun nom de
 dirigeant stocké (question n° 23) ; Ameli : finalité d’information des
 assurés, mobiles non livrés.</p>
-<p><strong>Questions pour l’ANS et l’avocat</strong> (section 7) :
-portée de la section 5 de la Charte RPPS (« rediffusion ») sur les
-données en accès libre ; suffisance de l’information publique quand
-aucune donnée nominative n’est livrée ; signaux portés par une SCM à
-l’adresse d’un cabinet de groupe ; livraison de la seule dénomination «
-SELARL du Docteur X » ; seuil d’anonymat des indices communaux ;
-exception de l’art. 14.5.b ; archive locale ; noms rendus au labo dans
-la veille clients (décision D6).</p>
+<p><strong>Questions laissées sans réponse</strong> (v5.4, D17 : ni
+courrier à l’ANS ni avocat ; section 7) : portée de la section 5 de la
+Charte RPPS (« rediffusion ») sur les données en accès libre ;
+suffisance de l’information publique quand aucune donnée nominative
+n’est livrée ; signaux portés par une SCM à l’adresse d’un cabinet de
+groupe ; livraison de la seule dénomination « SELARL du Docteur X » ;
+seuil d’anonymat des indices communaux ; exception de l’art. 14.5.b ;
+archive locale ; noms rendus au labo dans la veille clients (décision
+D6).</p>
 <h3 id="hypothèses-à-tester-dabord-par-risque-décroissant">3.15
 Hypothèses à tester d’abord (par risque décroissant)</h3>
 <ol type="1">
@@ -4166,16 +4261,18 @@ labos ?</li>
 mesure, en décembre) et rayon adaptatif.</li>
 <li><strong>Offre entreprise</strong> : nombre de labos multi-sites et
 intérêt pour la veille clients.</li>
-<li><strong>Réponse de l’ANS et avis de l’avocat</strong> sur les
-questions de la section 3.14.</li>
+<li><strong>Questions juridiques de la section 3.14</strong> : sans
+réponse (D17) ; à suivre si un praticien, l’ANS ou la CNIL se
+manifeste.</li>
 <li><strong>Justesse de la fiabilité</strong> sur au moins 100 cas par
 type d’événement (21 cas à ce jour).</li>
 <li><strong>Rétention</strong> et nombre d’usages par mois ;
 désabonnement réel.</li>
 <li><strong>Couverture dégradée</strong> de quatre régions : retard de
 saisie ou réalité ?</li>
-<li><strong>Apport de Sirene, du RNE et de BODACC</strong> (de 164 à
-environ 280 signaux fiables par mois : estimation).</li>
+<li><strong>Apport de Sirene, du RNE et de BODACC</strong> : estimé de
+164 à environ 280 signaux fiables par mois ; mesuré en v5.4 : environ 93
+signaux livrables par mois en France avec Sirene, sans le RNE.</li>
 </ol>
 <hr />
 <h2 id="liste-des-idées-visitées-à-copier-coller">4. Liste des idées
@@ -4408,11 +4505,12 @@ un client entreprise de plus par an : <strong>hypothèse</strong>) et les
 agents IA avec relecture humaine (300 à 400 heures libérées par an :
 <strong>hypothèse</strong>).</p>
 <hr />
-<h2 id="plan-de-validation-et-feuille-de-route-v5.3">6. Plan de
-validation et feuille de route (v5.3)</h2>
-<p>La conformité passe avant toute prévente ; la mise en ligne n’a lieu
-qu’après le GO commercial ; les nouvelles briques avancent en local en
-parallèle des conversations. Détail par lot :
+<h2 id="plan-de-validation-et-feuille-de-route-v5.4">6. Plan de
+validation et feuille de route (v5.4)</h2>
+<p>La conformité des livrables passe avant toute vente ; v5.4 : la vente
+manuelle commence sans attendre l’ANS ni un avocat (D17) ; l’application
+en ligne n’a lieu qu’après le GO commercial ; les nouvelles briques
+avancent en local en parallèle des conversations. Détail par lot :
 <code>plans/plan-conformite-rgpd-v5.md</code>.</p>
 <table>
 <colgroup>
@@ -4445,13 +4543,13 @@ structures et indices communaux ; rapport de zone mensuel</td>
 rapport réels relus par l’auteur</td>
 </tr>
 <tr class="odd">
-<td>En parallèle</td>
-<td>Courrier à l’ANS ; consultation d’avocat (1 à 2 heures) ou service
-d’accompagnement de la CNIL ; registre, test de mise en balance, note
-art. 14.5.b, AIPD, CGV et licence, contrat art. 28, page de bon usage ;
-conseil des labos sur la remise de bienvenue ; expert-comptable</td>
-<td><strong>Porte 1</strong> : réponse écrite de l’ANS et avis de
-l’avocat avant toute vente ou tout signal livré</td>
+<td>Avant la première vente (v5.4, lot V)</td>
+<td>Page de bon usage avec opposition, mentions légales, CGV et licence,
+contrat art. 28 (modèle), registre des traitements, test de mise en
+balance, réutilisation déclarée sur data.gouv.fr ; expert-comptable.
+Plus de courrier à l’ANS ni d’avocat (D17)</td>
+<td>Page publiée et adresse renseignée dans l’outil avant le premier
+signal livré</td>
 </tr>
 <tr class="even">
 <td>Dès la fin du portrait</td>
@@ -4461,11 +4559,12 @@ de 20 minutes, questions de la section 3.13</td>
 l’absence de nom</td>
 </tr>
 <tr class="odd">
-<td>Après la porte 1</td>
-<td><strong>Préventes</strong> sur l’abonnement (devis signé ou lien de
-paiement en mode test) ; essais de 30 jours sous licence</td>
-<td><strong>GO</strong> si ≥ 3 préventes sur 30 ;
-<strong>AJUSTER</strong> si 1–2 ; <strong>STOP</strong> si 0</td>
+<td>Dès la page publiée (v5.4)</td>
+<td><strong>Ventes</strong> sur l’abonnement (devis signé, paiement réel
+par lien ou virement), livraisons manuelles depuis l’outil local ;
+essais de 30 jours sous licence</td>
+<td><strong>GO</strong> si ≥ 3 ventes sur 30 ; <strong>AJUSTER</strong>
+si 1–2 ; <strong>STOP</strong> si 0</td>
 </tr>
 <tr class="even">
 <td>Phase B (local)</td>
@@ -4492,7 +4591,9 @@ ligne</td>
 <h2 id="ce-qui-na-pas-pu-être-vérifié">7. Ce qui n’a pas pu être
 vérifié</h2>
 <ul>
-<li><strong>v5.3, à faire confirmer par écrit :</strong>
+<li><strong>v5.3, à faire confirmer par écrit</strong> (v5.4 : courrier
+et consultation abandonnés par l’auteur, D17 ; ces points restent
+<strong>non vérifiés</strong> et le risque est accepté) :
 <strong>ANS</strong> : la section 5 de la Charte RPPS (« rediffusion »,
 arrêté de 2009) vise-t-elle les données en accès libre ? Une information
 publique suffit-elle au regard du « droit à l’information préalable »

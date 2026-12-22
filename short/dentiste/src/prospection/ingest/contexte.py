@@ -7,7 +7,7 @@ Trois sources publiques, agrégées (aucune personne n'y figure), archivées com
   « Zonages des professionnels de santé libéraux », Licence Ouverte 2.0, mis à jour au fil des arrêtés) : fichier
   ``t-zonages-com.csv`` complet ;
 - **CNAM, professionnels de santé libéraux** (data.ameli.fr, **licence ODbL** : attribution obligatoire, partage à
-  l'identique d'une base dérivée ; à faire valider par un avocat avant de livrer ces chiffres) : effectifs et
+  l'identique d'une base dérivée ; attribution donnée dans le rapport, non validé juridiquement, D17) : effectifs et
   densités (lignes « tout sexe » des chirurgiens-dentistes) et honoraires (chirurgiens-dentistes), par département ;
 - **DREES, démographie des professionnels de santé** (classeur « Chirurgiens-dentistes RPPS », Licence Ouverte 2.0,
   publication annuelle) : effectifs au 1er janvier par département, âge et mode d'exercice.
