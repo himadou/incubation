@@ -82,18 +82,19 @@ class _Lieu:
         self.com = mouvements.communes()
         self.centre = zone.centre(self.com) if zone else None
 
-    def placer(self, lat, lon, code_commune, code_postal, departement=None) -> tuple[bool, float | None, str | None]:
-        """(dans la zone, distance au centre en km, département)."""
+    def placer(self, lat, lon, code_commune, code_postal, departement=None) -> tuple:
+        """(dans la zone, distance au centre en km, département, latitude, longitude) ; coordonnées Sirene, sinon
+        centre de la commune (ou du code postal), sinon None."""
         dep = departement or geo.departement(code_commune, code_postal)
-        if self.zone is None:
-            return (not self.deps or dep in self.deps), None, dep
         if lat is None or lon is None:
             pt = self.com.point(code_commune, code_postal)
-            if not pt:
-                return False, None, dep
-            lat, lon = pt[0], pt[1]
+            lat, lon = (pt[0], pt[1]) if pt else (None, None)
+        if self.zone is None:
+            return (not self.deps or dep in self.deps), None, dep, lat, lon
+        if lat is None:
+            return False, None, dep, None, None
         d = geo.haversine_km(self.centre["lat"], self.centre["lon"], lat, lon)
-        return d <= self.zone.rayon_km, round(d, 1), dep
+        return d <= self.zone.rayon_km, round(d, 1), dep, lat, lon
 
 
 def calculer(con: sqlite3.Connection, *, zone=None, departements: list[str] | None = None, du: date | None = None,
@@ -137,7 +138,7 @@ def calculer(con: sqlite3.Connection, *, zone=None, departements: list[str] | No
             continue
         a = e.get("adresseEtablissement") or {}
         connu = par_siret.get(siret) or {}
-        dans, dist, dep = lieu.placer(connu.get("latitude"), connu.get("longitude"),
+        dans, dist, dep, lat, lon = lieu.placer(connu.get("latitude"), connu.get("longitude"),
                                       a.get("codeCommuneEtablissement") or connu.get("code_commune"),
                                       a.get("codePostalEtablissement") or connu.get("code_postal"))
         if not dans:
@@ -159,7 +160,8 @@ def calculer(con: sqlite3.Connection, *, zone=None, departements: list[str] | No
         commune = a.get("libelleCommuneEtablissement") or connu.get("commune")
         r.alertes.append(_alerte(type_, jour, nom(lab), siren, commune, a.get("codePostalEtablissement")
                                  or connu.get("code_postal"), dep, dist, SOURCE_SIRENE, None,
-                                 f"sirene:{siret}|{type_}|{jour}", f"{type_} (Sirene, le {_date_fr(jour)})"))
+                                 f"sirene:{siret}|{type_}|{jour}", f"{type_} (Sirene, le {_date_fr(jour)})",
+                                 lat, lon))
 
     for an in annonces:
         jour = (an.get("dateparution") or "")[:10]
@@ -176,10 +178,10 @@ def calculer(con: sqlite3.Connection, *, zone=None, departements: list[str] | No
                 continue
             if not garder(lab, siren):
                 continue
-            (_, dist, dep), x = min(places, key=lambda t: t[0][1] if t[0][1] is not None else 0)
+            (_, dist, dep, lat, lon), x = min(places, key=lambda t: t[0][1] if t[0][1] is not None else 0)
             r.alertes.append(_alerte(ANNONCE_BODACC, jour, nom(lab), siren, x["commune"], x["code_postal"], dep, dist,
                                      SOURCE_BODACC, an.get("url_complete"), f"bodacc:{an['id']}|{siren}",
-                                     f"Annonce BODACC publiée le {_date_fr(jour)}"))
+                                     f"Annonce BODACC publiée le {_date_fr(jour)}", lat, lon))
 
     r.alertes = [x for x in r.alertes if x["valable_jusqu_au"] >= le.isoformat()]
     r.alertes.sort(key=lambda x: (x["jour"], x["id_alerte"]), reverse=True)
@@ -189,11 +191,13 @@ def calculer(con: sqlite3.Connection, *, zone=None, departements: list[str] | No
 
 
 def _alerte(type_: str, jour: str, labo: str | None, siren: str, commune: str | None, code_postal: str | None,
-            dep: str | None, dist: float | None, source: str, lien: str | None, cle: str, texte: str) -> dict:
+            dep: str | None, dist: float | None, source: str, lien: str | None, cle: str, texte: str,
+            lat: float | None = None, lon: float | None = None) -> dict:
     return {"id_alerte": hashlib.md5(cle.encode()).hexdigest()[:16], "jour": jour, "type": type_, "alerte": texte,
             "labo": labo, "siren": siren, "commune": commune, "code_postal": code_postal, "departement": dep,
             "distance_km": dist, "source": source, "lien": lien, "que_faire": QUE_FAIRE[type_],
-            "valable_jusqu_au": (date.fromisoformat(jour) + timedelta(days=VALIDITE_JOURS)).isoformat()}
+            "valable_jusqu_au": (date.fromisoformat(jour) + timedelta(days=VALIDITE_JOURS)).isoformat(),
+            "lat": lat, "lon": lon}     # carte de la page Recrutement (R7.3) ; jamais dans le classeur
 
 
 def resume(r: Resultat) -> dict:

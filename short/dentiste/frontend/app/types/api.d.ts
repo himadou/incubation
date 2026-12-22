@@ -883,6 +883,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/labos/carte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Carte Labos
+         * @description Carte de la concurrence (R7.3) : labos retenus par les filtres (toutes pages ; ``page`` et ``taille``
+         *     ignorés), placés à leur établissement le plus proche du point de référence, avec leurs alertes concurrents encore
+         *     valables ; plus les labos fermés qui ont une alerte dans le rayon. Les entreprises opposées n'y sont jamais.
+         */
+        get: operations["carte_labos_v1_labos_carte_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/labos/etat-import": {
         parameters: {
             query?: never;
@@ -1033,6 +1055,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlerteCarte */
+        AlerteCarte: {
+            /** Type */
+            type: string;
+            /** Alerte */
+            alerte: string;
+            /** Jour */
+            jour: string;
+            /** Lien */
+            lien?: string | null;
+        };
         /** AlerteConcurrent */
         AlerteConcurrent: {
             /** Id Alerte */
@@ -1147,6 +1180,24 @@ export interface components {
              * @description brouillons .eml, chemins relatifs à data/ ; jamais envoyés
              */
             fichiers: string[];
+        };
+        /** CarteLabos */
+        CarteLabos: {
+            /** Points */
+            points: components["schemas"]["PointCarte"][];
+            /**
+             * Sans Coordonnees
+             * @description labos retenus sans coordonnées, absents de la carte
+             */
+            sans_coordonnees: number;
+            /**
+             * Tronque
+             * @description labos retenus au-delà du maximum de la carte (les derniers selon le tri)
+             */
+            tronque: number;
+            reference?: components["schemas"]["PointReference"] | null;
+            /** Alertes */
+            alertes: number;
         };
         /**
          * Case
@@ -2713,6 +2764,34 @@ export interface components {
              * Format: date
              */
             au: string;
+        };
+        /** PointCarte */
+        PointCarte: {
+            /** Siren */
+            siren: string;
+            /** Nom */
+            nom: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Commune */
+            commune?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Score */
+            score?: number | null;
+            /** Univers */
+            univers?: string | null;
+            /** Statut Recrutement */
+            statut_recrutement?: string | null;
+            /**
+             * Ferme
+             * @description labo absent de l'import (fermé) montré pour son alerte
+             */
+            ferme: boolean;
+            /** Alertes */
+            alertes: components["schemas"]["AlerteCarte"][];
         };
         /** PointReference */
         PointReference: {
@@ -5640,6 +5719,86 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    carte_labos_v1_labos_carte_get: {
+        parameters: {
+            query?: {
+                univers?: ("certain" | "probable" | "a_revoir")[];
+                inclure_groupes?: boolean;
+                /** @description codes Insee de tranche d'effectif (02, 03…) */
+                tranche?: string[];
+                /** @description créé il y a moins de N ans */
+                cree_depuis_ans?: number | null;
+                cree_avant?: string | null;
+                /** @description un établissement a débuté son activité depuis */
+                debut_activite_depuis?: string | null;
+                reseau?: ("independant" | "multi_sites") | null;
+                holding?: boolean | null;
+                nature_juridique?: string[];
+                entrepreneur_individuel?: boolean | null;
+                cooperative_gie?: boolean | null;
+                ess?: boolean | null;
+                ca_min?: number | null;
+                ca_max?: number | null;
+                resultat_min?: number | null;
+                resultat_max?: number | null;
+                comptes_publies?: boolean | null;
+                organisme_formation?: boolean | null;
+                qualiopi?: boolean | null;
+                /** @description types de signaux saisis à la main (au moins un) */
+                signal?: string[];
+                /** @description statut du recrutement : jamais contacté, dans Prospects, conversation, refus */
+                statut?: ("nouveau" | "prospect" | "conversation" | "refus")[];
+                departement?: string[];
+                /** @description codes INSEE de région */
+                region?: string[];
+                code_postal?: string[];
+                /** @description codes INSEE de commune */
+                commune?: string[];
+                /** @description identifiant de structure RPPS (cabinet d'un événement) */
+                ref_structure?: string | null;
+                ref_code_postal?: string | null;
+                /** @description code INSEE de commune */
+                ref_commune?: string | null;
+                ref_lat?: number | null;
+                ref_lon?: number | null;
+                /** @description rayon autour du point de référence, et autour de chaque labo (zone active) */
+                rayon_km?: number;
+                /** @description zone active : événements des N derniers jours */
+                periode_jours?: number;
+                /** @description au moins N événements de cabinets dans le rayon */
+                zone_active_min?: number | null;
+                /** @description tranche d'effectif entre les deux derniers imports */
+                tendance?: ("hausse" | "baisse" | "stable" | "inconnue")[];
+                tri?: "score" | "distance" | "zone_active" | "nom" | "effectif" | "date_creation";
+                page?: number;
+                taille?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarteLabos"];
+                };
             };
             /** @description Validation Error */
             422: {

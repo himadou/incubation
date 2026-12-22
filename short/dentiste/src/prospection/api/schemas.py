@@ -956,6 +956,35 @@ class FraicheurSource(BaseModel):
     automatique: bool
 
 
+class AlerteCarte(BaseModel):
+    type: str
+    alerte: str
+    jour: str
+    lien: str | None = None
+
+
+class PointCarte(BaseModel):
+    siren: str
+    nom: str
+    lat: float
+    lon: float
+    commune: str | None = None
+    distance_km: float | None = None
+    score: int | None = None
+    univers: str | None = None
+    statut_recrutement: str | None = None
+    ferme: bool = Field(description="labo absent de l'import (fermé) montré pour son alerte")
+    alertes: list[AlerteCarte]
+
+
+class CarteLabos(BaseModel):
+    points: list[PointCarte]
+    sans_coordonnees: int = Field(description="labos retenus sans coordonnées, absents de la carte")
+    tronque: int = Field(description="labos retenus au-delà du maximum de la carte (les derniers selon le tri)")
+    reference: PointReference | None = None
+    alertes: int
+
+
 class AnnonceBodaccLabo(BaseModel):
     """Annonce BODACC d'un labo (R6.4) : jour, famille et type comme le BODACC les nomme, lien vers l'annonce."""
     id: str

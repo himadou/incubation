@@ -29,6 +29,15 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   expect(xlsx.status()).toBe(200)
   expect(xlsx.headers()['content-type']).toContain('spreadsheetml')
 
+  // R7.3 : carte de la concurrence, mêmes filtres ; le labo opposé n'y est pas non plus
+  const carte = await (await page.request.get('http://127.0.0.1:8001/v1/labos/carte?ref_code_postal=21000&rayon_km=60')).json()
+  expect(carte.points.map((p: { nom: string }) => p.nom)).not.toContain('LABO ESSAI OPPOSE')
+  await page.getByRole('tab', { name: 'Carte' }).click()
+  await expect(page.getByTestId('carte-labos')).toBeVisible()
+  await expect(page.getByText(`${carte.points.length} labo`)).toBeVisible()
+  await expect(page.locator('[data-testid="carte-labos"] path.leaflet-interactive')).toHaveCount(carte.points.length + 2)   // + rayon et point de référence
+  await page.getByRole('tab', { name: 'Liste' }).click()
+
   // rayon réduit : le labo de Beaune (≈ 37 km) sort
   await page.goto('/recrutement?ref_code_postal=21000&rayon_km=10')
   await expect(page.getByText('1 labo dans un rayon de 10 km')).toBeVisible()

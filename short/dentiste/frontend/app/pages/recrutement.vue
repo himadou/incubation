@@ -214,6 +214,13 @@ const titreReference = computed(() => {
   const n = `${r.total} labo${r.total > 1 ? 's' : ''}`
   return r.reference ? `${n} dans un rayon de ${r.reference.rayon_km} km autour de ${r.reference.libelle}` : `${n} (aucun rayon)`
 })
+// R7.3 : vue liste ou carte de la concurrence (mêmes filtres, toutes pages)
+const vueResultats = ref<'liste' | 'carte'>('liste')
+const VUES_RESULTATS = [{ value: 'liste', label: 'Liste' }, { value: 'carte', label: 'Carte' }]
+const paramsCarte = computed(() => {
+  const { page: _p, taille: _t, ...q } = versParams(f.value) as Record<string, unknown>
+  return q
+})
 // export XLSX : tous les labos filtrés, toutes pages, dans l'ordre du tri
 const lienExport = computed(() => {
   const q = versParamsExport(f.value)
@@ -292,14 +299,17 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
             <UButton size="sm" variant="ghost" color="neutral" label="Désélectionner" @click="selection = {}" />
           </template>
           <span v-else class="text-xs text-muted">Cocher des labos jamais contactés pour les ajouter aux prospects.</span>
+          <UTabs v-model="vueResultats" :items="VUES_RESULTATS" :content="false" size="xs" class="ml-auto w-40" />
           <UTooltip :text="`Tous les labos filtrés (${resultat?.total ?? 0}), toutes pages, dans l'ordre du tri`">
             <UButton
-              size="sm" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export Excel" class="ml-auto"
+              size="sm" color="neutral" variant="outline" icon="i-lucide-sheet" label="Export Excel"
               :href="lienExport" :disabled="!resultat?.total"
             />
           </UTooltip>
         </div>
+        <RecrutementCarte v-if="vueResultats === 'carte'" :params="paramsCarte" class="shrink-0" @ouvrir="p => ouvert = { siren: p.siren, nom: p.nom, commune: p.commune ?? null }" />
         <UTable
+          v-else
           v-model:row-selection="selection" :get-row-id="(x: LaboResume) => x.siren" :row-selection-options="{ enableRowSelection: r => selectionnable(r.original) }"
           :data="resultat?.labos ?? []" :columns="colonnes" :loading="chargement" :ui="{ th: 'px-2 py-2', td: 'px-2 py-2 whitespace-normal align-top text-sm' }">
           <template #nom-cell="{ row }">
@@ -344,7 +354,7 @@ const aucunImport = computed(() => etatImport.value && !etatImport.value.dernier
             </div>
           </template>
         </UTable>
-        <div v-if="resultat && resultat.total > resultat.taille" class="flex justify-center mt-4">
+        <div v-if="vueResultats === 'liste' && resultat && resultat.total > resultat.taille" class="flex justify-center mt-4">
           <UPagination v-model:page="page" :total="resultat.total" :items-per-page="resultat.taille" />
         </div>
         <p class="text-xs text-muted mt-4">

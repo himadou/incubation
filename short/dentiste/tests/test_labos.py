@@ -773,3 +773,30 @@ def test_zone_active_un_evenement_compte_une_fois():
     """v4.13 (K4) : deux lignes de même id_evenement (arrivée et départ liés) comptent pour un événement."""
     ev = [{"id_evenement": "a"}, {"id_evenement": "a"}, {"id_evenement": None}, {"id_evenement": None}, {"id_evenement": "b"}]
     assert len(labos.uniques(ev)) == 4
+
+
+def test_carte_de_la_concurrence(base):
+    """R7.3 : points des labos retenus (toutes pages) avec leurs alertes ; un labo fermé montré pour son alerte s'il
+    est dans le rayon ; un labo opposé jamais, même avec une alerte."""
+    base.execute("UPDATE labo SET present = 0 WHERE siren = '111111111'")      # ALPHA absent du dernier import
+    alertes = [
+        {"siren": "444444444", "type": "Annonce BODACC", "alerte": "Annonce BODACC publiée le 10/11/2026",
+         "jour": "2026-11-10", "lien": "https://www.bodacc.fr/x", "lat": 47.32, "lon": 5.04},
+        {"siren": "111111111", "type": "Labo fermé", "alerte": "Labo fermé (Sirene, le 02/11/2026)",
+         "jour": "2026-11-02", "lien": None, "lat": 47.32, "lon": 5.04},
+        {"siren": "222222222", "type": "Labo fermé", "alerte": "Labo fermé (Sirene, le 02/11/2026)",
+         "jour": "2026-11-02", "lien": None, "lat": 47.32, "lon": 5.04},              # opposé : jamais
+        {"siren": "111111111", "type": "Labo fermé", "alerte": "x", "jour": "2026-11-02", "lien": None,
+         "lat": None, "lon": None},
+    ]
+    r = labos.carte(base, labos.Recherche(ref_commune="21231", rayon_km=30, entrepreneur_individuel=True), placer=PLACER,
+                    aujourd_hui=AUJOURDHUI, alertes=alertes)
+    par = {p["siren"]: p for p in r["points"]}
+    assert "222222222" not in par
+    assert par["444444444"]["alertes"] == [{"type": "Annonce BODACC", "alerte": "Annonce BODACC publiée le 10/11/2026",
+                                            "jour": "2026-11-10", "lien": "https://www.bodacc.fr/x"}]
+    assert par["111111111"]["ferme"] is True and len(par["111111111"]["alertes"]) == 2
+    assert r["reference"]["rayon_km"] == 30 and r["alertes"] == 3
+    loin = labos.carte(base, labos.Recherche(ref_commune="71270", rayon_km=5), placer=PLACER, aujourd_hui=AUJOURDHUI,
+                       alertes=alertes)
+    assert "111111111" not in {p["siren"] for p in loin["points"]}                   # hors du rayon

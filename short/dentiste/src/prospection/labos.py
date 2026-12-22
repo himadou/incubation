@@ -1155,6 +1155,74 @@ def _selection(con: sqlite3.Connection, r: Recherche, *, placer: Placement | Non
             "exclus_opposition": sum(all(p(x) for _, p in predicats) for x in opposes)}
 
 
+# --- carte de la concurrence (R7.3) -------------------------------------------------------------------------------
+
+CARTE_MAX = 3000          # au-delà, la carte montre les plus pertinents selon le tri
+
+
+def carte(con: sqlite3.Connection, r: Recherche, *, placer: Placement | None = None,
+          aujourd_hui: date | None = None, alertes: list[dict] | None = None) -> dict:
+    """Points de la carte : chaque labo retenu par les filtres (toutes pages, établissement le plus proche du point de
+    référence), avec ses alertes concurrents encore valables (R7.2) ; plus les labos fermés ou absents de l'import
+    qui ont une alerte dans le rayon du point de référence (ou dans les départements filtrés). Usage interne."""
+    from . import concurrents
+
+    aujourd_hui = aujourd_hui or date.today()
+    sel = _selection(con, r, placer=placer, aujourd_hui=aujourd_hui)
+    ref = sel["ref"]
+    if alertes is None:
+        alertes = concurrents.calculer(con, le=aujourd_hui).alertes
+    par_siren: dict[str, list[dict]] = {}
+    for a in alertes:
+        par_siren.setdefault(a["siren"], []).append(
+            {"type": a["type"], "alerte": a["alerte"], "jour": a["jour"], "lien": a["lien"], "lat": a["lat"],
+             "lon": a["lon"]})
+    points, sans = [], 0
+    for x in sel["retenus"][:CARTE_MAX]:
+        e = x["proche"] or {}
+        if e.get("latitude") is None:
+            sans += 1
+            continue
+        points.append({"siren": x["siren"], "nom": x["nom_commercial"] or x["nom"], "lat": e["latitude"],
+                       "lon": e["longitude"], "commune": e.get("commune"), "distance_km": x["distance_km"],
+                       "score": x["score"], "univers": x["univers"], "statut_recrutement": x["statut_recrutement"],
+                       "ferme": False, "alertes": [_sans_coord(a) for a in par_siren.get(x["siren"], [])]})
+    vus = {p["siren"] for p in points} | {x["siren"] for x in sel["retenus"]}
+    deps = set(r.departement)
+    for siren, als in par_siren.items():
+        if siren in vus:
+            continue
+        a = next((a for a in als if a["lat"] is not None), None)
+        if a is None:
+            continue
+        if ref and geo.haversine_km(ref["lat"], ref["lon"], a["lat"], a["lon"]) > r.rayon_km:
+            continue
+        lab = next(iter(_labo_brut(con, siren)), None)
+        if lab is None or (deps and not deps & {e["departement"] for e in _etabs(con, siren)}):
+            continue
+        points.append({"siren": siren, "nom": lab["nom_commercial"] or lab["nom"], "lat": a["lat"], "lon": a["lon"],
+                       "commune": None, "distance_km": round(geo.haversine_km(ref["lat"], ref["lon"], a["lat"],
+                                                                               a["lon"]), 1) if ref else None,
+                       "score": None, "univers": None, "statut_recrutement": None, "ferme": True,
+                       "alertes": [_sans_coord(a) for a in als]})
+    return {"points": points, "sans_coordonnees": sans, "tronque": max(len(sel["retenus"]) - CARTE_MAX, 0),
+            "reference": {**ref, "rayon_km": r.rayon_km} if ref else None,
+            "alertes": sum(len(p["alertes"]) for p in points)}
+
+
+def _sans_coord(a: dict) -> dict:
+    return {k: a[k] for k in ("type", "alerte", "jour", "lien")}
+
+
+def _labo_brut(con: sqlite3.Connection, siren: str) -> list[dict]:
+    return [dict(x) for x in con.execute("SELECT siren, nom, nom_commercial FROM labo WHERE siren = ? AND NOT "
+                                         "opposition_diffusion_commerciale", (siren,))]
+
+
+def _etabs(con: sqlite3.Connection, siren: str) -> list[dict]:
+    return [dict(x) for x in con.execute("SELECT departement FROM labo_etablissement WHERE siren = ?", (siren,))]
+
+
 # --- export XLSX des résultats (tous les labos filtrés, toutes pages) ------------------------------------------
 
 LIEN_ANNUAIRE = "https://annuaire-entreprises.data.gouv.fr/entreprise/{}"

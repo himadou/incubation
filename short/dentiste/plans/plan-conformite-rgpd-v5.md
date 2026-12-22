@@ -641,6 +641,16 @@ fournie (aperçu CLI, tâche du worker). Mesure, du 20/11 au 19/12/2026 : France
 Paris 20 km 8 ; Côte-d'Or 1. **Question pour l'avocat (RJ)** : peut-on donner la rubrique officielle de l'annonce
 BODACC (« Ventes et cessions », « Radiations », « Procédures collectives ») sans qualifier la procédure ?
 
+**R7.3 fait le 22/12/2026, R7 terminé** (`labos.carte`, `GET /v1/labos/carte`, composant `recrutement/Carte.vue`,
+onglets « Liste / Carte » de la page Recrutement). Mêmes filtres que la liste, toutes pages (au plus 3 000 points) :
+chaque labo à son établissement le plus proche du point de référence, coloré selon ses alertes concurrents encore
+valables (labo fermé, établissement fermé, annonce BODACC au libellé neutre avec le lien, sans alerte) ; les labos
+absents du dernier import qui ont une alerte dans le rayon sont ajoutés ; un labo opposé n'apparaît jamais. Cercle du
+rayon et point de référence ; double-clic : fiche du labo. Bibliothèque Leaflet 1.9 ajoutée à l'interface ; fonds de
+carte OpenStreetMap chargés par le navigateur (seules les coordonnées des tuiles partent, aucune donnée de labo).
+Usage interne : la carte livrée au client viendra avec l'application de production (R15). Paris 20 km : 390 labos,
+15 alertes ; France : 2 822 labos, 107 alertes, 7 labos fermés ajoutés.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

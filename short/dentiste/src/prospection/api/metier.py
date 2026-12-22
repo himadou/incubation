@@ -438,6 +438,17 @@ def export_labos(f: Annotated[labos.Recherche, Query()], c: sqlite3.Connection =
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
+@router.get("/labos/carte", response_model=s.CarteLabos, tags=["labos"])
+def carte_labos(f: Annotated[labos.Recherche, Query()], c: sqlite3.Connection = Depends(con)):
+    """Carte de la concurrence (R7.3) : labos retenus par les filtres (toutes pages ; ``page`` et ``taille``
+    ignorés), placés à leur établissement le plus proche du point de référence, avec leurs alertes concurrents encore
+    valables ; plus les labos fermés qui ont une alerte dans le rayon. Les entreprises opposées n'y sont jamais."""
+    try:
+        return labos.carte(c, f)
+    except labos.ReferenceIntrouvable as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @router.get("/labos/etat-import", response_model=s.EtatImportLabos, tags=["labos"])
 def etat_import_labos(c: sqlite3.Connection = Depends(con)):
     """Dernier import (``prospection labos import``), vérifications journalisées et comptes en base."""
