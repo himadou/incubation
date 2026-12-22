@@ -1,0 +1,55 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>{{ css }}
+body { font-size: 9.6pt; } h1 { font-size: 16pt; margin-bottom: 2mm; } h2 { margin: 4mm 0 1.5mm; }
+p { margin-bottom: 2mm; } .prix { font-weight: bold; font-size: 12pt; } .bientot { color: #71717a; }
+td, th { vertical-align: top; } .chiffres td { font-size: 11pt; }</style></head><body>
+<h1>Pilotage commercial de zone pour votre laboratoire</h1>
+<p>Chaque mois, ce qui change dans votre zone : nouvelles structures dentaires à démarcher, concurrents qui ferment,
+état de vos clients. Tiré chaque jour des registres publics (RPPS, Sirene, BODACC, Ameli), sans aucun nom de praticien.</p>
+
+{% if zone %}
+<h2>Votre zone : {{ zone.nom }}</h2>
+<table class="chiffres">
+<tr><th style="width:62%">Signaux de structures encore valables (ouvertures, nouveaux titulaires, nouvelles adresses…)</th><td><strong>{{ zone.signaux }}</strong></td></tr>
+<tr><th>dont avec le téléphone du cabinet</th><td><strong>{{ zone.avec_telephone }}</strong></td></tr>
+<tr><th>Installations individuelles (indice par commune)</th><td><strong>{{ zone.indices }}</strong></td></tr>
+<tr><th>Alertes concurrents encore valables (labos fermés, annonces BODACC)</th><td><strong>{{ zone.alertes }}</strong></td></tr>
+</table>
+<p style="font-size:8.5pt;color:#71717a;">Chiffres du {{ zone.le }} ; le détail est dans les fichiers joints.</p>
+{% endif %}
+
+<h2>Deux formules, sans engagement</h2>
+<table>
+<tr><th style="width:50%">Essentiel — <span class="prix">{{ prix.essentiel }} € HT/mois</span></th>
+    <th>Pro — <span class="prix">{{ prix.pro }} € HT/mois</span></th></tr>
+<tr><td>
+<ul>
+<li><strong>Rapport de zone mensuel</strong> (PDF et Excel) : cabinets, centres, zonage ARS, démographie</li>
+<li><strong>Signaux d'ouverture</strong> : société d'exercice créée, centre ouvert, nouvelle adresse, deuxième site,
+  nouveau titulaire ; dénomination, adresse, téléphone du cabinet, quoi faire et avant quand</li>
+<li><strong>Alertes concurrents</strong> : labos fermés ou avec une annonce BODACC dans votre zone</li>
+<li><strong>Veille clients</strong> : vous déposez votre liste, nous signalons les changements de vos clients</li>
+<li><strong>Fichier de zone</strong> mis à jour chaque mois</li>
+<li class="bientot">Bientôt : veille réglementaire, simulateur 100 % Santé, modèles de courriers, planificateur de visites</li>
+</ul>
+</td><td>
+<ul>
+<li>Tout Essentiel</li>
+<li class="bientot">Bientôt : tournées de livraison optimisées, alertes marchés publics (prothèses), fiches de
+  préparation de visite</li>
+</ul>
+</td></tr>
+</table>
+
+<h2>Pour commencer sans risque</h2>
+<ul>
+<li><strong>Labos testeurs : {{ prix.reduction_testeurs }} % de réduction</strong> sur les premiers mois.</li>
+<li>Essai de 30 jours ; résiliation à tout moment.</li>
+<li>Garantie de volume : moins de 3 signaux dans le trimestre, le trimestre suivant est offert ou le rayon élargi.</li>
+</ul>
+
+<h2>Ce que nous ne faisons pas</h2>
+<p>Nous ne livrons aucun nom de praticien, aucun numéro mobile, et nous n'appelons ni n'écrivons à personne à votre
+place. Vous prospectez des structures (sociétés, centres, cabinets) sur leur ligne professionnelle.</p>
+
+<p style="margin-top:5mm;"><strong>{{ vendeur.get("nom", "") }}</strong>{% if vendeur.get("email") %} · {{ vendeur.email }}{% endif %}{% if vendeur.get("telephone") %} · {{ vendeur.telephone }}{% endif %}</p>
+</body></html>

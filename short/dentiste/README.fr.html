@@ -1804,6 +1804,23 @@ Classeur (Lisez-moi, Alertes, Indices par commune, Guide) contrôlé par
 <code>client</code> : livraison inscrite au journal ligne par ligne). Le
 rapport de zone mensuel ajoute une section « Concurrents » avec les
 comptes du mois.</p>
+<p><strong>Dossier de démonstration pour un prospect</strong> (dossier
+v5.4, décision D17, 22/12/2026).
+<code>uv run prospection demo --commune 06027 [--rayon 40] --prospect "Labo X"</code>
+(ou <code>--code-postal</code>) écrit dans
+<code>data/out/demo/&lt;date&gt;-&lt;commune&gt;-&lt;rayon&gt;km-&lt;prospect&gt;/</code>
+tout ce qu’on montre ou envoie à un vrai labo : le premier message et
+les textes LinkedIn, le portrait de zone, le rapport de zone du dernier
+mois, les vrais signaux de structures encore valables de la zone (profil
+Terrain), les alertes concurrents, et une offre d’une page (Essentiel 29
+€ / Pro 49 € HT par mois, 50 % de réduction pour les labos testeurs ;
+prix réglables dans <code>data/vendeur.toml</code> sous
+<code>[abonnement]</code> avec <code>essentiel</code>, <code>pro</code>,
+<code>reduction_testeurs</code>) avec les chiffres de la zone. Signaux
+et alertes sont inscrits au journal sous le nom du prospect, pour qu’une
+opposition l’atteigne aussi. Tant qu’aucune page de bon usage n’est
+publiée, le contact d’opposition des classeurs est votre courriel
+(<code>[vendeur] email</code>). Rien n’est envoyé.</p>
 <p><strong>Newsletter mensuelle et flashs</strong> (dossier v5.3, plan
 R8, 22/12/2026).
 <code>uv run prospection newsletter [--mois AAAA-MM]</code> écrit un

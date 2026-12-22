@@ -229,9 +229,6 @@ def test_rapport_produit_et_livre(tmp_path, monkeypatch, sources, tout_livrable)
     try:
         with pytest.raises(ValueError, match="journal"):
             rapport_zone.produire(z, "2026-11", client="Labo C")
-        monkeypatch.setattr(obligations, "url_page", lambda: "")
-        with pytest.raises(conformite.LivraisonRefusee):
-            rapport_zone.produire(z, "2026-11", client="Labo C", con=con)
         monkeypatch.setattr(obligations, "url_page", lambda: "https://exemple.invalid/bon-usage")
         c = rapport_zone.produire(z, "2026-11", client="Labo C", commande="C-1", con=con, le=date(2026, 12, 1))
         assert c["xlsx"].parent == c["signaux"].parent == tmp_path / "out" / "rapports" / "labo-c" / "2026-11"

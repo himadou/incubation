@@ -17,8 +17,8 @@ R1.1 : **une seule règle** pour tout ce qui part chez un client.
   qu'un aperçu. Une nouvelle sortie client s'inscrit ici, sinon le test échoue.
 
 Depuis R4 : le fichier de zone ne livre que les structures livrables (R4.6), par une commande inscrite au journal
-(R4.7) ; la version client de l'export des mouvements est remplacée par les signaux de structures. Toute livraison
-exige la page de bon usage publiée (``obligations.exiger_page``, D11).
+(R4.7) ; la version client de l'export des mouvements est remplacée par les signaux de structures. Depuis D17 (phase de test)
+la page de bon usage n'est plus exigée : sans elle, le courriel du vendeur sert de contact (``obligations.contact``).
 """
 
 from __future__ import annotations
@@ -161,6 +161,8 @@ SORTIES: dict[str, tuple[str, str]] = {
                                 "pour un client, signaux du mois par export_signaux.livrer, R5)"),
     "alertes_concurrents": (CONTROLEE, "concurrents.exporter : alertes concurrents de la zone (labos en société fermés, "
                                        "annonces BODACC au libellé neutre ; labos en nom propre en indices ; R7.2)"),
+    "offre": (CONTROLEE, "demo.offre : fiche d'offre Essentiel / Pro du dossier de démonstration, avec les chiffres de la "
+                         "zone (comptes seulement ; D17)"),
     "newsletter": (CONTROLEE, "newsletter.produire / flash : brouillons de la newsletter mensuelle et des flashs (chiffres "
                               "agrégés, aucun nom ni commune ; envoi par l'auteur depuis un outil hébergé dans l'UE ; R8)"),
     "relances": (CONTROLEE, "relances / appels / sms : brouillons de relance d'un labo"),

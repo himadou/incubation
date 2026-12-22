@@ -212,6 +212,17 @@ def _sortie_newsletter(tmp_path, monkeypatch):
     return textes
 
 
+def _sortie_offre(tmp_path, monkeypatch):
+    """Fiche d'offre du dossier de démonstration : chiffres de la zone seulement."""
+    from prospection import demo
+    from prospection.documents import render_html
+
+    zone = {"nom": "40 km autour de Falaise", "le": "19/12/2026", "signaux": 12, "avec_telephone": 5, "indices": 4,
+            "alertes": 2}
+    return [render_html("offre-abonnement.html.j2", vendeur={"nom": "Vendeur", "email": "v@exemple.invalid"},
+                        prix=demo.PRIX_DEFAUT, zone=zone)]
+
+
 def _sortie_relances(tmp_path, monkeypatch):
     from prospection import appels, sms
 
@@ -272,6 +283,7 @@ def _suspendu_export_mouvements_client(tmp_path, monkeypatch):
 
 
 VERIFICATIONS = {
+    "offre": _sortie_offre,
     "newsletter": _sortie_newsletter,
     "premier_courriel": _sortie_premier_courriel,
     "linkedin": _sortie_linkedin,

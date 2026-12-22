@@ -294,7 +294,7 @@ def livrer(config: ConfigSignaux, con, *, oppositions=(), le: date | None = None
 
     if not (config.client or "").strip():
         raise ValueError("une livraison a un destinataire : indiquer le client")
-    obligations.exiger_page()                 # D11 : page de bon usage publiée avant le premier signal livré
+    obligations.exiger_page()                 # avertit seulement depuis D17 (phase de test)
     le = le or date.today()
     r = signaux.lister(zone=config.zone, du=config.du, au=config.au, departements=config.departement, le=le,
                        oppositions=oppositions)

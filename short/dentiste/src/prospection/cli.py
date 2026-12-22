@@ -359,6 +359,22 @@ def cmd_presentation(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    from . import conformite, demo, presentation
+
+    try:
+        commune = args.commune or presentation.commune_du_code_postal(args.code_postal)
+        o = demo.preparer(commune, args.rayon, prospect=args.prospect, code_postal=args.code_postal)
+    except (ValueError, conformite.LivraisonRefusee) as e:
+        log.error("%s", e)
+        return 2
+    c = o["chiffres"]
+    log.info("Dossier de démonstration (rien n'est envoyé) : %s", o["dossier"])
+    log.info("%s : %d signaux (%d avec téléphone), %d alertes concurrents", c["nom"], c["signaux"], c["avec_telephone"],
+             c["alertes"])
+    return 0
+
+
 def cmd_signaux(args: argparse.Namespace) -> int:
     from datetime import date as _date
 
@@ -807,6 +823,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--client", help="destinataire (filigrane) : la livraison est inscrite au journal")
     p.add_argument("--commande", help="identifiant de commande")
     p.set_defaults(func=cmd_signaux)
+
+    p = sub.add_parser("demo", help="dossier de démonstration pour un labo prospect (portrait, rapport, signaux, "
+                                    "concurrents, offre) -> data/out/demo/ ; rien n'est envoyé")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--commune", help="code INSEE du centre de la zone")
+    g.add_argument("--code-postal", help="code postal du labo")
+    p.add_argument("--rayon", type=float, default=40)
+    p.add_argument("--prospect", help="nom du labo (journal des livraisons ; défaut : « Démonstration <zone> »)")
+    p.set_defaults(func=cmd_demo)
 
     p = sub.add_parser("newsletter", help="brouillon de la newsletter mensuelle ou d'un flash (v5.3, R8) -> "
                                           "data/out/newsletter/ ; rien n'est envoyé")

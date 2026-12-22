@@ -1715,6 +1715,23 @@ opposition. An alert stays valid 90 days (hypothesis). Workbook
 (JSON) and <code>GET /v1/concurrents/export</code> (with
 <code>client</code>: a delivery logged line by line). The monthly zone
 report adds a « Concurrents » section with the month’s counts.</p>
+<p><strong>Demo pack for a prospect</strong> (dossier v5.4, decision
+D17, 22/12/2026).
+<code>uv run prospection demo --commune 06027 [--rayon 40] --prospect "Labo X"</code>
+(or <code>--code-postal</code>) writes into
+<code>data/out/demo/&lt;date&gt;-&lt;commune&gt;-&lt;radius&gt;km-&lt;prospect&gt;/</code>
+everything to show or send to a real lab: the first message and LinkedIn
+texts, the zone portrait, the zone report of the last month, the real
+structure signals still valid in the zone (Terrain profile), the
+competitor alerts, and a one-page offer (Essentiel 29 € / Pro 49 € HT
+per month, 50 % off for tester labs; prices can be set in
+<code>data/vendeur.toml</code> under <code>[abonnement]</code> with
+<code>essentiel</code>, <code>pro</code>,
+<code>reduction_testeurs</code>) with the zone figures. Signals and
+alerts are logged under the prospect’s name, so an opt-out reaches them
+too. While no good-use page is published, the opt-out contact in the
+workbooks is your e-mail (<code>[vendeur] email</code>). Nothing is
+sent.</p>
 <p><strong>Monthly newsletter and flashes</strong> (dossier v5.3, plan
 R8, 22/12/2026).
 <code>uv run prospection newsletter [--mois AAAA-MM]</code> writes a

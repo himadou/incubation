@@ -104,10 +104,13 @@ def test_obligations_du_lisez_moi(monkeypatch):
     assert not conformite.problemes(lignes.values())
     assert obligations.exiger_page() == URL_BON_USAGE
 
+    # sans page (phase de test, D17) : le courriel du vendeur sert de contact, la livraison n'est plus refusée
     monkeypatch.setattr(obligations, "url_page", lambda: "")
-    assert dict(obligations.lignes())["Bon usage des données"] == obligations.SANS_PAGE
-    with pytest.raises(conformite.LivraisonRefusee, match="bon usage"):
-        obligations.exiger_page()
+    monkeypatch.setattr(obligations, "courriel_vendeur", lambda: "vendeur@exemple.invalid")
+    sans = dict(obligations.lignes())
+    assert sans["Bon usage des données"] == "Questions et oppositions : écrire à vendeur@exemple.invalid"
+    assert "écrire à vendeur@exemple.invalid" in sans["Modèle de mention"]
+    assert obligations.exiger_page() == ""
 
 
 def test_page_lue_dans_la_configuration(tmp_path, monkeypatch):
@@ -122,15 +125,3 @@ def test_page_lue_dans_la_configuration(tmp_path, monkeypatch):
     (tmp_path / "vendeur.toml").write_text('[vendeur]\nnom = "X"\n[bon_usage]\nurl = " https://a.invalid/p "\n',
                                            encoding="utf-8")
     assert reel.url_page() == "https://a.invalid/p"
-
-
-def test_livraisons_refusees_sans_page(con, tmp_path, monkeypatch):
-    from prospection import conformite, export_signaux, obligations, segment
-
-    monkeypatch.setattr(obligations, "url_page", lambda: "")
-    with pytest.raises(conformite.LivraisonRefusee):
-        export_signaux.livrer(export_signaux.ConfigSignaux(client="Labo C"), con)
-    with pytest.raises(conformite.LivraisonRefusee):
-        segment.produire(segment.charger({"zone": {"type": "departements", "codes": ["21"]}}), destinataire="Labo C",
-                         out_dir=tmp_path, network=False)
-    assert not con.execute("SELECT count(*) FROM envoi").fetchone()[0]

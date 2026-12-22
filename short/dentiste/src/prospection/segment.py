@@ -420,7 +420,7 @@ def produire(spec: Spec, *, commande: str | None = None, out_dir=None, pr=None, 
     if not apercu:
         from . import obligations
 
-        obligations.exiger_page()             # D11 : page de bon usage publiée avant la première livraison
+        obligations.exiger_page()             # avertit seulement depuis D17 (phase de test)
     zone = spec.zone_fichier()
     pr, rows, stats = executer(spec, pr=pr, opposition=opposition, network=network, siret=siret)
     rows, indices, ecartes, signaux_ = fichier.livrer(pr, rows, periode=(spec.periode.du, spec.periode.au) if spec.periode

@@ -447,7 +447,7 @@ def produire(z: portrait.ZonePortrait, mois: str | None = None, *, client: str |
              commande: str | None = None, con=None, client_id: int | None = None, commande_id: int | None = None,
              oppositions=(), le: date | None = None, telephone: bool = True, labos=None) -> dict:
     """PDF et classeur du rapport. Sans client : aperçu en comptes seulement (``data/out/rapports/apercu/``), qu'on
-    peut montrer pendant une conversation. Avec un client : la page de bon usage doit être publiée (D11), le dossier
+    peut montrer pendant une conversation. Avec un client (sans page de bon usage, le courriel du vendeur sert de contact : D17), le dossier
     porte le nom du client, et les signaux du mois partent dans le classeur des signaux, inscrit au journal des
     livraisons (``export_signaux.livrer``, R4.7). Renvoie {pdf, xlsx, signaux, envoi_id, rapport}."""
     from . import DATA_DIR, conformite, export_signaux, obligations

@@ -695,7 +695,18 @@ textes produits sont des modèles de l'auteur, signalés comme tels.
 - **V4 Déclaration de réutilisation** : texte de la fiche de réutilisation pour data.gouv.fr (RPPS, Ameli, Sirene),
   publié par vous.
 
-**V1 fait le 22/12/2026.**
+**V1 fait le 22/12/2026.** Le même jour, l'auteur écarte aussi les préalables administratifs pendant la phase de
+test (SIRET, page publique, hébergement) : **V2 à V4 sont reportés** après les premières conversations. Fait :
+`obligations.exiger_page` n'interdit plus rien (avertissement) ; sans page, le contact d'information et d'opposition
+des classeurs livrés est le courriel du vendeur (`obligations.contact`). **Dossier de démonstration** (`demo.py`,
+commande `prospection demo --commune X | --code-postal X [--rayon 40] [--prospect NOM]` → `data/out/demo/`) :
+premier message et portrait, rapport de zone du dernier mois, vrais signaux de structures encore valables (profil
+Terrain), alertes concurrents, fiche d'offre Essentiel / Pro avec les chiffres de la zone (`templates/offre-
+abonnement.html.j2`, sortie `offre` dans `conformite.SORTIES`) ; signaux et alertes inscrits au journal sous le nom
+du prospect. **Mesure du 22/12/2026, signaux encore valables** : Paris 20 km 19 (4 avec téléphone) ; Marseille
+30 km 5 (1) ; Cagnes-sur-Mer 40 km 3 (0) ; Toulouse 40 km 3 (0) ; Lyon 30 km 2 (0) ; Bordeaux 40 km 2 (0) ;
+Dijon 40 km 1 (0). Hors de Paris, la démonstration montre surtout des sociétés repérées dans Sirene, sans
+téléphone : c'est la première chose que les conversations vont juger.
 
 ## 6. Phase C — après le GO
 
