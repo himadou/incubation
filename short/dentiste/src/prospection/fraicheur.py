@@ -37,6 +37,7 @@ SOURCES = (
     Source("bodacc", "BODACC, annonces dentaires (DILA)", "quotidien", 5),
     Source("bodacc-labos", "BODACC, annonces des labos (DILA)", "quotidien, quatre jours après parution", 8),
     Source("sirene-flux", "Flux quotidien Sirene (Insee)", "quotidien", 4),
+    Source("sirene-flux-labos", "Flux quotidien Sirene des labos (Insee)", "quotidien", 4),
     Source("sirene-stock", "Stock mensuel Sirene et liens de succession (Insee)", "mensuel", 40, automatique=False),
     Source("zonage", "Zonage dentistes des ARS (Atlasanté)", "irrégulier (≈ annuel)", 400),
     Source("cnam", "Dentistes libéraux par département (data.ameli.fr)", "annuel", 400),

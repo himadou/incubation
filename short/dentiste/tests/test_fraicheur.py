@@ -33,7 +33,7 @@ def test_etat_et_alertes(tmp_path):
     assert par["bodacc"]["statut"] == "a_jour" and par["bodacc-labos"]["derniere"] == "2026-12-18"
     assert par["sirene-flux"]["statut"] == "absente" and par["sirene-stock"]["automatique"] is False
     assert {x["source"] for x in fraicheur.alertes(date(2026, 12, 22), tmp_path)} == \
-        {"ameli", "finess-structures", "sirene-flux", "sirene-stock", "zonage", "cnam", "drees"}
+        {"ameli", "finess-structures", "sirene-flux", "sirene-flux-labos", "sirene-stock", "zonage", "cnam", "drees"}
 
 
 def test_plus_de_secours_sur_l_ancien_finess(monkeypatch, tmp_path):

@@ -34,6 +34,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
         "contexte": lambda: contexte.archive(force=args.force),
         "sirene-flux": lambda: sirene_flux.archive(force=args.force),
         "bodacc-labos": lambda: bodacc.archive_labos(_sirens_labos()),
+        "sirene-flux-labos": lambda: sirene_flux.archive(force=args.force, flux="sirene-flux-labos"),
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
         + bodacc.archive_months(args.bodacc_months, force=args.force),
     }
@@ -585,7 +586,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("archive", help="Archiver les extractions RPPS, FINESS, BODACC, Ameli et "
                        "les sources de contexte du rapport de zone (zonage ARS, CNAM, DREES)")
     p.add_argument("--source", choices=["all", "rpps", "finess", "finess-structures", "bodacc", "ameli", "sirene-stock",
-                                        "contexte", "sirene-flux", "bodacc-labos"],
+                                        "contexte", "sirene-flux", "bodacc-labos",
+                                        "sirene-flux-labos"],
                    default="all")
     p.add_argument("--bodacc-days", type=int, default=7, help="jours de parution BODACC à couvrir")
     p.add_argument("--bodacc-months", type=int, default=24, help="mois d'historique BODACC à couvrir")

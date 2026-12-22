@@ -764,6 +764,17 @@ rewritten; sole traders’ civil status (name, first names, sex) is never
 stored</td>
 </tr>
 <tr class="even">
+<td>Sirene daily flow of labs (v5.3, R7.1)</td>
+<td><code>uv run prospection archive --source sirene-flux-labos</code>
+(also part of <code>--source all</code>; optional in the worker’s
+archive task)</td>
+<td><code>data/raw/sirene-flux-labos/&lt;day&gt;/etablissements.jsonl.gz</code>:
+same as the dental flow, for establishments in 32.50A / 32.50Y (dental
+labs and other medical devices; matched to the Recrutement labs by
+SIREN); sole traders’ civil status never stored; source of the
+competitor alerts (closures, creations)</td>
+</tr>
+<tr class="odd">
 <td>BODACC notices of labs (v5.3, R6.4)</td>
 <td><code>uv run prospection archive --source bodacc-labos</code> (also
 part of <code>--source all</code>; optional in the worker’s archive
@@ -777,7 +788,7 @@ family and type, département, registry, SIREN, postal code, town and
 link are kept, never the notice text (it can name people). Shown on the
 lab’s fiche as « Annonce BODACC publiée le … » with a link</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Source freshness (v5.3, R6.5)</td>
 <td><code>uv run prospection fraicheur [--strict]</code></td>
 <td>Terminal table: last archived copy of each source (upstream date),
@@ -790,7 +801,7 @@ page and in the worker’s archive result. Since R6.5 the old geolocated
 FINESS extract is no longer read (no fallback) nor archived by
 <code>--source all</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Signals per month (v5.3, R6.6)</td>
 <td><code>uv run prospection mesure-signaux [--du 2026-11-20 --au 2026-12-19]</code></td>
 <td><code>plans/mesure-signaux.md</code> (counts only): the v4 base
@@ -799,7 +810,7 @@ v5.3 delivers on the same month (registry structure signals by delivered
 reliability, Sirene-flow signals, commune indices), set-aside reasons,
 median per département, 12-month Sirene hypothesis</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -811,7 +822,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -820,7 +831,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -829,7 +840,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>

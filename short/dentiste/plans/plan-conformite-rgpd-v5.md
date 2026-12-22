@@ -605,6 +605,27 @@ environ 85 signaux Sirene par mois en moyenne (créations de sociétés : média
 dans le dossier (section 0, 3.4, 7 : point « Apport de Sirene, du RNE et de BODACC ») à la prochaine révision ;
 mesure à refaire chaque mois.
 
+**R7, découpage (22/12/2026).** R7.1 flux Sirene des labos et mesure ; R7.2 alertes de zone (`concurrents.py` :
+labo en société fermé, établissement de labo fermé dans la zone, annonce BODACC au libellé neutre D7 ; labos en nom
+propre en indices par commune ; export, API, commande, journal des livraisons, comptes dans le rapport de zone) ;
+R7.3 carte de la concurrence sur la page Recrutement.
+
+**Mesure de départ (22/12/2026).** L'import hebdomadaire des labos ne garde que les entreprises avec un établissement
+actif : un labo qui disparaît est « absent », sans dire pourquoi. Sur les 48 absents des trois imports France, l'API
+Sirene en donne 24 cessés et 24 encore actifs (activité changée, établissement sorti du filtre) : une alerte
+« fermé » demande Sirene. API Sirene, France, activité 32.50A : 43 établissements fermés en octobre 2026 (30 par une
+société), 40 en novembre (27) ; 57 et 45 créés. 32.50A couvre aussi d'autres dispositifs médicaux : le rapprochement
+avec la table `labo` (SIREN) reste nécessaire.
+
+**R7.1 fait le 22/12/2026** (`sirene_flux.FLUX["sirene-flux-labos"]`, `prospection archive --source
+sirene-flux-labos`, aussi dans `--source all` et, en facultatif, dans la tâche d'archivage du worker ; source suivie
+par `fraicheur.py`). Même archivage que R6.1 (jour terminé, jamais réécrit, état civil des entrepreneurs individuels
+jamais gardé) pour l'activité 32.50A (NAF 2025 32.50Y), environ 14 établissements par jour ouvré. Premier archivage
+(31 jours, du 20/11 au 20/12/2026) : 268 établissements ; 43 fermés depuis le 20/11, dont 33 de labos connus de la
+table `labo` (24 de sociétés : 12 dont l'unité légale a cessé, 12 dont un seul établissement ferme ; 9 en nom
+propre) ; 34 créés (21 par une société). Annonces BODACC des labos sur la même période (R6.4) : 60 (29 modifications,
+19 procédures collectives, 9 ventes et cessions).
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

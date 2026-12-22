@@ -13,6 +13,9 @@ Chaque jour de traitement Insee ``J`` (``dateDernierTraitementEtablissement``) d
 **Minimisation** : l'API renvoie l'état civil des entrepreneurs individuels (nom, prénoms, sexe, pseudonyme) ; ces
 champs ne sont jamais archivés (``CHAMPS_PERSONNE``). La diffusion partielle (``statutDiffusion… = 'P'``) est gardée
 telle quelle : elle sert à exclure l'établissement à la lecture.
+
+R7.1 : le même flux est archivé pour les labos de prothèse (activité 32.50A, NAF 2025 32.50Y) dans
+``data/raw/sirene-flux-labos/`` (``FLUX``), pour les alertes concurrents (fermetures, créations).
 """
 
 from __future__ import annotations
@@ -44,6 +47,20 @@ PAGE = 1000
 PAUSE_S = 2.1                  # 30 requêtes par minute au plus (limite de l'API)
 RATTRAPAGE_JOURS = 31          # premier archivage : jours repris en arrière
 SUBSET = "activité 86.23Z ou 86.23Y ; état civil des entrepreneurs individuels retiré"
+
+
+class Flux:
+    def __init__(self, dossier: str, activite: str, subset: str, libelle: str):
+        self.dossier, self.activite, self.subset, self.libelle = dossier, activite, subset, libelle
+
+
+FLUX = {
+    "sirene-flux": Flux("sirene-flux", ACTIVITE, SUBSET, "établissement(s) dentaire(s)"),
+    "sirene-flux-labos": Flux(
+        "sirene-flux-labos",
+        "(periode(activitePrincipaleEtablissement:32.50A) OR activitePrincipaleNAF25Etablissement:32.50Y)",
+        "activité 32.50A ou 32.50Y ; état civil des entrepreneurs individuels retiré", "établissement(s) de labo"),
+}
 
 
 class CleAbsente(FileNotFoundError):
@@ -100,9 +117,9 @@ def minimiser(e: dict) -> dict:
     return e
 
 
-def etablissements_du_jour(c: _Client, jour: date) -> Iterator[dict]:
-    """Établissements dentaires traités par l'Insee le jour ``jour`` (toutes les pages, curseur)."""
-    q = (f"{ACTIVITE} AND dateDernierTraitementEtablissement:"
+def etablissements_du_jour(c: _Client, jour: date, activite: str = ACTIVITE) -> Iterator[dict]:
+    """Établissements de l'activité ``activite`` traités par l'Insee le jour ``jour`` (toutes les pages, curseur)."""
+    q = (f"{activite} AND dateDernierTraitementEtablissement:"
          f"[{jour.isoformat()}T00:00:00 TO {jour.isoformat()}T23:59:59.999]")
     curseur = "*"
     while True:
@@ -119,19 +136,20 @@ def etablissements_du_jour(c: _Client, jour: date) -> Iterator[dict]:
         curseur = suivant
 
 
-def jours_archives(root: Path | None = None) -> list[str]:
-    base = root or RAW_DIR / "sirene-flux"
+def jours_archives(root: Path | None = None, flux: str = "sirene-flux") -> list[str]:
+    base = root or RAW_DIR / FLUX[flux].dossier
     return sorted(p.name for p in base.glob("????-??-??") if NOM in read_manifest(p))
 
 
 def archive(*, force: bool = False, depuis: date | None = None, http: httpx.Client | None = None,
-            pause: float = PAUSE_S) -> list[ArchivedFile]:
+            pause: float = PAUSE_S, flux: str = "sirene-flux") -> list[ArchivedFile]:
     """Archive chaque jour terminé pas encore archivé, du lendemain du dernier jour archivé (sinon
     ``RATTRAPAGE_JOURS`` en arrière, ou ``depuis``) à la veille de la dernière mise à disposition."""
     c = _Client(cle(), http, pause)
     dispo = mise_a_disposition(c)
     dernier_complet = date.fromisoformat(dispo[:10]) - timedelta(days=1)
-    faits = set(jours_archives())
+    f = FLUX[flux]
+    faits = set(jours_archives(flux=flux))
     if depuis is None:
         depuis = (date.fromisoformat(max(faits)) + timedelta(days=1) if faits
                   else dernier_complet - timedelta(days=RATTRAPAGE_JOURS - 1))
@@ -139,21 +157,23 @@ def archive(*, force: bool = False, depuis: date | None = None, http: httpx.Clie
     j = depuis
     while j <= dernier_complet:
         if force or j.isoformat() not in faits:
-            lignes = [json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n" for e in etablissements_du_jour(c, j)]
+            lignes = [json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n"
+                      for e in etablissements_du_jour(c, j, f.activite)]
             out.append(archive_stream(
-                RAW_DIR / "sirene-flux" / j.isoformat(), NOM, iter([b"".join(x.encode() for x in lignes)]),
+                RAW_DIR / f.dossier / j.isoformat(), NOM, iter([b"".join(x.encode() for x in lignes)]),
                 source_url=f"{API}/siret", upstream_id=f"siret:{j.isoformat()}", upstream_modified=dispo,
-                subset=SUBSET))
-            log.info("Sirene flux %s : %d établissement(s)", j, len(lignes))
+                subset=f.subset))
+            log.info("Sirene flux %s : %d %s", j, len(lignes), f.libelle)
         j += timedelta(days=1)
     return out
 
 
-def lire(depuis: str | None = None, jusqu_a: str | None = None, root: Path | None = None) -> list[dict]:
+def lire(depuis: str | None = None, jusqu_a: str | None = None, root: Path | None = None,
+         flux: str = "sirene-flux") -> list[dict]:
     """Établissements archivés des jours ``depuis``..``jusqu_a`` (inclus), la version la plus récente de chacun."""
-    base = root or RAW_DIR / "sirene-flux"
+    base = root or RAW_DIR / FLUX[flux].dossier
     par_siret: dict[str, dict] = {}
-    for j in jours_archives(base):
+    for j in jours_archives(base, flux):
         if (depuis and j < depuis) or (jusqu_a and j > jusqu_a):
             continue
         with gzip.open(base / j / f"{NOM}.gz", "rt", encoding="utf-8") as f:

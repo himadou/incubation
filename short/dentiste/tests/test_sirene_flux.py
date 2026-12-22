@@ -75,3 +75,29 @@ def test_sans_cle(monkeypatch):
     monkeypatch.delenv("PROSPECTION_CLE_API_SIRENE", raising=False)
     with pytest.raises(sirene_flux.CleAbsente):
         sirene_flux.archive()
+
+
+def test_flux_des_labos(tmp_path, monkeypatch):
+    """R7.1 : même archivage pour l'activité des labos, dans son propre dossier."""
+    cle = tmp_path / "cle"
+    cle.write_text("cle-de-test\n")
+    monkeypatch.setenv("PROSPECTION_CLE_API_SIRENE", str(cle))
+    monkeypatch.setattr(sirene_flux, "RAW_DIR", tmp_path / "raw")
+    requetes = []
+
+    def repondre(req: httpx.Request):
+        if req.url.path.endswith("/informations"):
+            return httpx.Response(200, json={"datesDernieresMisesAJourDesDonnees": [
+                {"collection": "Établissements", "dateDerniereMiseADisposition": "2026-12-21T07:49:09.000"}]})
+        requetes.append(req.url.params["q"])
+        e = _etab("44444444400044", "2026-12-20", cj="1000")
+        return httpx.Response(200, json={"header": {"curseurSuivant": "*"}, "etablissements": [e]})
+
+    http = httpx.Client(transport=httpx.MockTransport(repondre))
+    sirene_flux.archive(depuis=date(2026, 12, 20), http=http, pause=0, flux="sirene-flux-labos")
+    assert all("32.50A" in q and "32.50Y" in q and "86.23Z" not in q for q in requetes)
+    assert sirene_flux.jours_archives(flux="sirene-flux-labos") == ["2026-12-20"]
+    assert sirene_flux.jours_archives() == []                                # le flux dentaire n'est pas touché
+    brut = gzip.open(tmp_path / "raw" / "sirene-flux-labos" / "2026-12-20" / "etablissements.jsonl.gz", "rt").read()
+    assert "DUPONT" not in brut and "JEAN" not in brut
+    assert [e["siret"] for e in sirene_flux.lire(flux="sirene-flux-labos")] == ["44444444400044"]

@@ -796,6 +796,18 @@ fois terminé, jamais réécrit ; l’état civil des entrepreneurs
 individuels (nom, prénoms, sexe) n’est jamais gardé</td>
 </tr>
 <tr class="even">
+<td>Flux quotidien Sirene des labos (v5.3, R7.1)</td>
+<td><code>uv run prospection archive --source sirene-flux-labos</code>
+(compris aussi dans <code>--source all</code> ; facultatif dans la tâche
+d’archivage du worker)</td>
+<td><code>data/raw/sirene-flux-labos/&lt;jour&gt;/etablissements.jsonl.gz</code>
+: comme le flux dentaire, pour les établissements en 32.50A / 32.50Y
+(labos de prothèse et autres dispositifs médicaux ; rapprochés des labos
+de la page Recrutement par SIREN) ; état civil des entrepreneurs
+individuels jamais gardé ; source des alertes concurrents (fermetures,
+créations)</td>
+</tr>
+<tr class="odd">
 <td>Annonces BODACC des labos (v5.3, R6.4)</td>
 <td><code>uv run prospection archive --source bodacc-labos</code>
 (compris aussi dans <code>--source all</code> ; facultatif dans la tâche
@@ -811,7 +823,7 @@ la ville et le lien sont gardés, jamais le texte de l’annonce (il peut
 nommer des personnes). Affichées sur la fiche du labo : « Annonce BODACC
 publiée le … » avec un lien</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Fraîcheur des sources (v5.3, R6.5)</td>
 <td><code>uv run prospection fraicheur [--strict]</code></td>
 <td>Tableau au terminal : dernière copie archivée de chaque source (date
@@ -824,7 +836,7 @@ sur la page Historique et dans le résultat de la tâche d’archivage du
 worker. Depuis R6.5, l’ancienne extraction géolocalisée FINESS n’est
 plus lue (pas de secours) ni archivée par <code>--source all</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Signaux par mois (v5.3, R6.6)</td>
 <td><code>uv run prospection mesure-signaux [--du 2026-11-20 --au 2026-12-19]</code></td>
 <td><code>plans/mesure-signaux.md</code> (comptes seulement) : la base
@@ -834,7 +846,7 @@ par fiabilité livrée, signaux du flux Sirene, indices par commune),
 motifs d’écart, médiane par département, hypothèse Sirene sur 12
 mois</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -846,7 +858,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -855,7 +867,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -864,7 +876,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>
