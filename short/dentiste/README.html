@@ -778,6 +778,19 @@ link are kept, never the notice text (it can name people). Shown on the
 lab’s fiche as « Annonce BODACC publiée le … » with a link</td>
 </tr>
 <tr class="odd">
+<td>Source freshness (v5.3, R6.5)</td>
+<td><code>uv run prospection fraicheur [--strict]</code></td>
+<td>Terminal table: last archived copy of each source (upstream date),
+its age and the alert delay (hypotheses: RPPS and Sirene flow 4 days,
+BODACC 5, lab notices 8, Ameli 10, FINESS – Structures 12, Sirene stock
+40, context sources 400); <code>--strict</code> exits 1 when a source
+archived by the worker is late or missing. Same data in
+<code>GET /v1/sources/fraicheur</code>, as warnings on the Historique
+page and in the worker’s archive result. Since R6.5 the old geolocated
+FINESS extract is no longer read (no fallback) nor archived by
+<code>--source all</code></td>
+</tr>
+<tr class="even">
 <td>Group practices (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -789,7 +802,7 @@ rewritten once a verdict is filled),
 method D8 = A or B and not doubtful). <code>--reseau</code> fills the
 BAN cache first (addresses only)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Classification measurements (plan K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (counts only: address
@@ -798,7 +811,7 @@ week to week) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (samples to
 check by hand)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Dental labs (Recrutement page)</td>
 <td><code>uv run prospection labos import --departements 21</code> or
 <code>--tout-france</code>;
@@ -807,7 +820,7 @@ check by hand)</td>
 answers cached for the day in
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>:
 one-off import of a sheet)</td>
@@ -1960,8 +1973,9 @@ found in the official sources. Values are chosen in this order:</p>
 same site, only when the two structures share a practitioner or a SIRET
 and the site has a single value;</li>
 <li>FINESS (health centres): the ANS’s daily <strong>FINESS –
-Structures</strong> JSON (archived weekly, open establishments only), or
-the geolocated extract when it is not archived;</li>
+Structures</strong> JSON (archived weekly, open establishments only);
+without an archived copy the step fails (no fallback on the geolocated
+extract since R6.5);</li>
 <li>the API Recherche d’entreprises (SIRET only);</li>
 <li>the CNAM’s <strong>Annuaire santé Ameli</strong> (phone only; open
 data, Licence Ouverte 2.0, weekly);</li>

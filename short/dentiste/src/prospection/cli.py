@@ -37,8 +37,9 @@ def cmd_archive(args: argparse.Namespace) -> int:
         "bodacc": lambda: bodacc.archive(args.bodacc_days, force=args.force)
         + bodacc.archive_months(args.bodacc_months, force=args.force),
     }
-    # le stock Sirene (≈ 3 Go à télécharger chaque mois) ne part que sur demande explicite
-    sources = [s for s in jobs if s != "sirene-stock"] if args.source == "all" else [args.source]
+    # le stock Sirene (≈ 3 Go à télécharger chaque mois) ne part que sur demande explicite ; l'ancienne extraction
+    # FINESS (semestrielle) aussi : plus rien ne la lit depuis R6.5
+    sources = [s for s in jobs if s not in ("sirene-stock", "finess")] if args.source == "all" else [args.source]
     failed = False
     for source in sources:
         try:
@@ -52,6 +53,17 @@ def cmd_archive(args: argparse.Namespace) -> int:
         for r in records:
             log.info("%s : %s archivé (%.1f Mo, amont %s)", source, r.name, r.bytes / 1e6, r.upstream_modified)
     return 1 if failed else 0
+
+
+def cmd_fraicheur(args: argparse.Namespace) -> int:
+    from . import fraicheur
+
+    lignes = fraicheur.etat()
+    for x in lignes:
+        quand = f"{x['derniere']} ({x['age_jours']} j)" if x["derniere"] else "aucune copie"
+        drapeau = {"a_jour": "ok", "en_retard": "EN RETARD", "absente": "ABSENTE"}[x["statut"]]
+        print(f"{drapeau:10} {x['libelle']:55} {quand:20} alerte au-delà de {x['alerte_jours']} j")
+    return 1 if args.strict and any(x["statut"] != "a_jour" and x["automatique"] for x in lignes) else 0
 
 
 def _sirens_labos() -> list[str]:
@@ -571,6 +583,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="RPPS : ne garder que les chirurgiens-dentistes (sauf 1re extraction du mois, complète)")
     p.add_argument("--force", action="store_true", help="retélécharger même si déjà archivé")
     p.set_defaults(func=cmd_archive)
+
+    p = sub.add_parser("fraicheur", help="Fraîcheur des sources archivées : dernière copie et retard (R6.5)")
+    p.add_argument("--strict", action="store_true", help="code de sortie 1 si une source archivée par le worker est "
+                                                         "en retard ou absente")
+    p.set_defaults(func=cmd_fraicheur)
 
     p = sub.add_parser("phase1", help="(legacy v2) Test des données sur les départements test (stock, flux, nouveaux)")
     p.add_argument("--depts", default="69,21,23", help="départements séparés par des virgules")

@@ -1392,3 +1392,10 @@ def test_profils_export_api(client):
     assert client.delete("/v1/profils-export/mouvements/Complet").status_code == 409
     assert client.delete("/v1/profils-export/mouvements/labo durand").status_code == 204
     assert client.delete("/v1/profils-export/mouvements/labo durand").status_code == 404
+
+
+def test_route_fraicheur(client):
+    from prospection import fraicheur
+
+    r = client.get("/v1/sources/fraicheur")
+    assert r.status_code == 200 and {x["source"] for x in r.json()} == {s.code for s in fraicheur.SOURCES}

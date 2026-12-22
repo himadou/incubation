@@ -3,8 +3,9 @@
 Jointure sur le numéro FINESS du site (rempli dans le RPPS pour tous les centres de santé).
 Ne concerne pas les cabinets libéraux, absents de FINESS.
 
-Source préférée : « FINESS – Structures » (JSON quotidien de l'ANS, archivé chaque semaine), entités
-géographiques ouvertes seulement. À défaut, l'extraction géolocalisée (environ semestrielle).
+Source : « FINESS – Structures » (JSON quotidien de l'ANS, archivé chaque semaine), entités géographiques ouvertes
+seulement. Depuis R6.5 (22/12/2026), plus de secours sur l'ancienne extraction géolocalisée (environ semestrielle) :
+sans copie de FINESS – Structures, l'étape échoue (``FileNotFoundError``).
 La date de la publication est portée par chaque valeur.
 
 La table ``centre_gestionnaire`` (id_structure, gestionnaire, telephone_gestionnaire, source) donne
@@ -34,21 +35,16 @@ def enrich(con: duckdb.DuckDBPyConnection, *, table: str = "structures") -> tupl
     Renvoie (comptes, date de la publication FINESS, libellé de la source).
     """
     reset_gestionnaires(con)
-    try:
-        tbl, day = finess.load_structures(con)
-        source = f"FINESS – structures du {date_courte(day)}"
-        ouvertes = f"(SELECT * FROM {tbl} WHERE date_fermeture IS NULL)"
-        con.execute(f"""
-            INSERT INTO centre_gestionnaire
-            SELECT s.id_structure, any_value(f.gestionnaire), any_value(f.telephone_gestionnaire), ?
-            FROM {table} s JOIN {ouvertes} f ON f.nofinesset = s.finess_site
-            WHERE s.est_centre AND f.gestionnaire IS NOT NULL
-            GROUP BY s.id_structure
-        """, [source])
-    except FileNotFoundError:
-        tbl, day = finess.load_etablissements(con)
-        source = f"FINESS – extraction du {date_courte(day)}"
-        ouvertes = tbl
+    tbl, day = finess.load_structures(con)
+    source = f"FINESS – structures du {date_courte(day)}"
+    ouvertes = f"(SELECT * FROM {tbl} WHERE date_fermeture IS NULL)"
+    con.execute(f"""
+        INSERT INTO centre_gestionnaire
+        SELECT s.id_structure, any_value(f.gestionnaire), any_value(f.telephone_gestionnaire), ?
+        FROM {table} s JOIN {ouvertes} f ON f.nofinesset = s.finess_site
+        WHERE s.est_centre AND f.gestionnaire IS NOT NULL
+        GROUP BY s.id_structure
+    """, [source])
     counts = {}
     for champ, col_rpps in (("telephone", "telephone_rpps"), ("siret", "siret_rpps")):
         rows = con.execute(f"""

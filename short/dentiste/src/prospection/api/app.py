@@ -188,6 +188,13 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     # --- historique et événements (L2) -----------------------------------------------------------
 
+    @app.get("/v1/sources/fraicheur", response_model=list[s.FraicheurSource], tags=["historique"])
+    def fraicheur_sources():
+        """Dernière copie archivée de chaque source et retard au-delà du délai d'alerte (R6.5, lecture seule)."""
+        from .. import fraicheur
+
+        return fraicheur.etat()
+
     @app.get("/v1/historique", response_model=s.EtatHistorique | None, tags=["historique"])
     def etat_historique(c: sqlite3.Connection = Depends(con)):
         """État de la version publiée ; ``echec_publication`` si les reconstructions suivantes ont échoué."""

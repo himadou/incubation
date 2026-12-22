@@ -584,6 +584,15 @@ créations, 19 immatriculations, 11 radiations), 32 à 50 par mois ; 354 d'entre
 clés. Fiche d'un labo sur la page Recrutement : « Annonce BODACC publiée le … », famille telle que le BODACC la nomme
 et lien vers l'annonce (D7). Les alertes concurrents de la zone viennent avec R7.
 
+**R6.5 fait le 22/12/2026.** Fin du secours sur l'ancienne extraction FINESS (environ semestrielle) : l'enrichissement
+des centres lit seulement FINESS – Structures et échoue sans copie archivée ; l'ancienne extraction n'est plus
+archivée par le worker ni par `--source all` (commande explicite gardée). Fraîcheur par source (`fraicheur.py`) :
+date amont de la dernière copie archivée de dix sources, comparée à un délai d'alerte (**hypothèses** : RPPS et flux
+Sirene 4 jours, BODACC 5, annonces des labos 8, Ameli 10, FINESS – Structures 12, stock Sirene 40, zonage, CNAM et
+DREES 400) ; `GET /v1/sources/fraicheur`, commande `prospection fraicheur [--strict]`, alerte sur la page
+Historique pour une source archivée par le worker en retard ou absente, avertissement au journal de la tâche
+d'archivage (`sources_en_retard`). Au 22/12/2026 : toutes les sources à jour.
+
 ## 6. Phase C — après le GO
 
 ### R15 — Jeu de production en Parquet et publication

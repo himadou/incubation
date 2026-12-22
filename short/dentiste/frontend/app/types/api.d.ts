@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/fraicheur": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fraicheur Sources
+         * @description Dernière copie archivée de chaque source et retard au-delà du délai d'alerte (R6.5, lecture seule).
+         */
+        get: operations["fraicheur_sources_v1_sources_fraicheur_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/historique": {
         parameters: {
             query?: never;
@@ -2008,6 +2028,31 @@ export interface components {
              * @default false
              */
             seulement_changements: boolean;
+        };
+        /**
+         * FraicheurSource
+         * @description Fraîcheur d'une source archivée (R6.5) ; ``statut`` : a_jour, en_retard, absente.
+         */
+        FraicheurSource: {
+            /** Source */
+            source: string;
+            /** Libelle */
+            libelle: string;
+            /** Rythme */
+            rythme: string;
+            /** Derniere */
+            derniere?: string | null;
+            /** Age Jours */
+            age_jours?: number | null;
+            /** Alerte Jours */
+            alerte_jours: number;
+            /**
+             * Statut
+             * @enum {string}
+             */
+            statut: "a_jour" | "en_retard" | "absente";
+            /** Automatique */
+            automatique: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4017,6 +4062,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fraicheur_sources_v1_sources_fraicheur_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraicheurSource"][];
                 };
             };
         };

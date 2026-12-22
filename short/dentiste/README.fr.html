@@ -812,6 +812,19 @@ nommer des personnes). Affichées sur la fiche du labo : « Annonce BODACC
 publiée le … » avec un lien</td>
 </tr>
 <tr class="odd">
+<td>Fraîcheur des sources (v5.3, R6.5)</td>
+<td><code>uv run prospection fraicheur [--strict]</code></td>
+<td>Tableau au terminal : dernière copie archivée de chaque source (date
+amont), son âge et le délai d’alerte (hypothèses : RPPS et flux Sirene 4
+jours, BODACC 5, annonces des labos 8, Ameli 10, FINESS – Structures 12,
+stock Sirene 40, sources de contexte 400) ; <code>--strict</code> sort
+en code 1 si une source archivée par le worker est en retard ou absente.
+Mêmes données dans <code>GET /v1/sources/fraicheur</code>, en alertes
+sur la page Historique et dans le résultat de la tâche d’archivage du
+worker. Depuis R6.5, l’ancienne extraction géolocalisée FINESS n’est
+plus lue (pas de secours) ni archivée par <code>--source all</code></td>
+</tr>
+<tr class="even">
 <td>Cabinets de groupe (v5.3, R1.2)</td>
 <td><code>uv run prospection rattachement [--jour D] [--reseau]</code></td>
 <td><code>data/out/analyse-groupes/rapport-rattachement.md</code>
@@ -823,7 +836,7 @@ jamais réécrit une fois un verdict saisi),
 stricte D8 = A ou B et pas douteux). <code>--reseau</code> complète
 d’abord le cache BAN (adresses seulement)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Mesures de la classification (plan, K0)</td>
 <td><code>uv run prospection mesure-classification</code></td>
 <td><code>plans/mesure-classification.md</code> (comptages seulement :
@@ -832,7 +845,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 <code>data/out/mesure/classification/&lt;date&gt;/</code> (échantillons
 à vérifier à la main)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Labos dentaires (page Recrutement)</td>
 <td><code>uv run prospection labos import --departements 21</code> ou
 <code>--tout-france</code> ;
@@ -841,7 +854,7 @@ praticiens, Ameli d’une semaine à l’autre) +
 ; réponses gardées pour la journée dans
 <code>data/cache/recherche-entreprises-labos/&lt;date&gt;/</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Import des prospects</td>
 <td><code>uv run prospection import</code> (<code>--suivi X.xlsx</code>
 : import ponctuel d’un tableur)</td>
@@ -2063,8 +2076,8 @@ même site, seulement si les deux structures partagent un praticien ou un
 SIRET et que le site n’a qu’une valeur ;</li>
 <li>FINESS (centres de santé) : le JSON quotidien <strong>FINESS –
 Structures</strong> de l’ANS (archivé chaque semaine, établissements
-ouverts seulement), ou l’extraction géolocalisée s’il n’est pas archivé
-;</li>
+ouverts seulement) ; sans copie archivée l’étape échoue (plus de secours
+sur l’extraction géolocalisée depuis R6.5) ;</li>
 <li>l’API Recherche d’entreprises (SIRET seulement) ;</li>
 <li>l’<strong>annuaire santé Ameli</strong> de la CNAM (téléphone
 seulement ; données ouvertes, Licence Ouverte 2.0, hebdomadaire) ;</li>

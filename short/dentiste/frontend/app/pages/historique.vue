@@ -6,6 +6,12 @@ import type { ZoneLabo } from '~/components/historique/Zone.vue'
 const api = useApi()
 const { zones, referentiels, charger: chargerZones } = useReferentiels()
 const etat = ref<EtatHistorique | null>()
+// R6.5 : sources archivées en retard ou absentes (silence de l'amont, archivage arrêté…)
+const sourcesEnRetard = ref<{ source: string, libelle: string, derniere?: string | null, age_jours?: number | null, alerte_jours: number, statut: string }[]>([])
+async function chargerFraicheur() {
+  const r = await appel(api.GET('/v1/sources/fraicheur'))
+  sourcesEnRetard.value = (r ?? []).filter(x => x.statut !== 'a_jour' && x.automatique)
+}
 const evenements = ref<Evenement[]>([])
 // deux vues : « Mouvements », lisible par un labo et identique à l'export ; « Événements RPPS », brute, pour vérifier un cas
 const vue = ref<'mouvements' | 'evenements'>('mouvements')
@@ -89,6 +95,7 @@ onMounted(async () => {
   await chargerZones()
   categories.value = CATEGORIES.value.filter(c => c.par_defaut).map(c => c.code as CodeCategorie)
   etat.value = await appel(api.GET('/v1/historique'))
+  await chargerFraicheur()
   await charger()
 })
 watch(vue, (v) => {
@@ -213,6 +220,11 @@ function aideMiseAJour() {
       v-if="etat?.echec_publication" color="error" variant="subtle" icon="i-lucide-triangle-alert" class="mb-3"
       :title="`Mise à jour de l'historique en échec depuis le ${dateFr(etat.echec_publication.depuis)} (${etat.echec_publication.essais} essai${etat.echec_publication.essais > 1 ? 's' : ''})`"
       :description="`La page montre la version publiée le ${dateFr(etat.publiee_le)} : les extractions archivées depuis n'y sont pas. Dernière erreur, le ${dateFr(etat.echec_publication.fin)} : ${etat.echec_publication.erreur}`"
+    />
+    <UAlert
+      v-for="x in sourcesEnRetard" :key="x.source" color="warning" variant="subtle" icon="i-lucide-clock-alert" class="mb-3"
+      :title="x.statut === 'absente' ? `${x.libelle} : aucune copie archivée` : `${x.libelle} : dernière copie du ${dateFr(x.derniere ?? '')}, il y a ${x.age_jours} jours`"
+      :description="`Alerte au-delà de ${x.alerte_jours} jours sans nouvelle copie : vérifier l'archivage (journal du worker) ou une interruption de la source.`"
     />
     <UAlert v-for="a in etat?.alertes ?? []" :key="a" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="a" class="mb-3" />
     <UAlert

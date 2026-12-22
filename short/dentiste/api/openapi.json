@@ -409,6 +409,32 @@
         }
       }
     },
+    "/v1/sources/fraicheur": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Fraicheur Sources",
+        "description": "Dernière copie archivée de chaque source et retard au-delà du délai d'alerte (R6.5, lecture seule).",
+        "operationId": "fraicheur_sources_v1_sources_fraicheur_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FraicheurSource"
+                  },
+                  "type": "array",
+                  "title": "Response Fraicheur Sources V1 Sources Fraicheur Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/historique": {
       "get": {
         "tags": [
@@ -7549,6 +7575,72 @@
         "additionalProperties": false,
         "type": "object",
         "title": "FiltresV5"
+      },
+      "FraicheurSource": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "rythme": {
+            "type": "string",
+            "title": "Rythme"
+          },
+          "derniere": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derniere"
+          },
+          "age_jours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Jours"
+          },
+          "alerte_jours": {
+            "type": "integer",
+            "title": "Alerte Jours"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "a_jour",
+              "en_retard",
+              "absente"
+            ],
+            "title": "Statut"
+          },
+          "automatique": {
+            "type": "boolean",
+            "title": "Automatique"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "libelle",
+          "rythme",
+          "alerte_jours",
+          "statut",
+          "automatique"
+        ],
+        "title": "FraicheurSource",
+        "description": "Fraîcheur d'une source archivée (R6.5) ; ``statut`` : a_jour, en_retard, absente."
       },
       "HTTPValidationError": {
         "properties": {

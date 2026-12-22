@@ -80,12 +80,12 @@ FACULTATIVES = {"contexte", "sirene-flux", "bodacc-labos"}     # sans clé de l'
 
 
 def archive(params: dict, progres: Progres) -> dict:
-    """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS (deux publications) et Ameli, comme ``deploy/worker.sh``,
+    """Archivage RPPS (sous-ensemble dentistes), BODACC, FINESS – Structures et Ameli, comme ``deploy/worker.sh``,
     puis les sources de contexte du rapport de zone (R5), le flux quotidien Sirene (R6.1) et les annonces BODACC des labos
     (R6.4) : leur échec est noté sans faire échouer la tâche, pour que
     l'historique se construise quand même."""
     codes, erreurs = {}, {}
-    for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []), ("finess", []),
+    for source, extra in (("rpps", ["--subset", "dentistes"]), ("bodacc", []),
                           ("finess-structures", []), ("ameli", []), ("contexte", []),
                           ("sirene-flux", []), ("bodacc-labos", [])):
         progres(f"Archivage {source}")
@@ -102,6 +102,14 @@ def archive(params: dict, progres: Progres) -> dict:
         detail = "\n".join(f"[{s}] {e}" for s, e in erreurs.items())
         raise RuntimeError(f"échec de l'archivage : {codes}\n{detail}")
     resultat: dict[str, Any] = {"codes": codes}
+    try:                                    # R6.5 : silence d'une source, information seulement
+        from . import fraicheur
+
+        resultat["sources_en_retard"] = [x["source"] for x in fraicheur.alertes() if x["automatique"]]
+        if resultat["sources_en_retard"]:
+            log.warning("Sources en retard ou absentes : %s", ", ".join(resultat["sources_en_retard"]))
+    except Exception as exc:
+        log.warning("Fraîcheur des sources non mesurée : %s", exc)
     try:                                    # information seulement : n'échoue jamais l'archivage
         from .ingest import rpps
 

@@ -921,6 +921,18 @@ class ChangementLabo(BaseModel):
     apres: str | None = None
 
 
+class FraicheurSource(BaseModel):
+    """Fraîcheur d'une source archivée (R6.5) ; ``statut`` : a_jour, en_retard, absente."""
+    source: str
+    libelle: str
+    rythme: str
+    derniere: str | None = None
+    age_jours: int | None = None
+    alerte_jours: int
+    statut: Literal["a_jour", "en_retard", "absente"]
+    automatique: bool
+
+
 class AnnonceBodaccLabo(BaseModel):
     """Annonce BODACC d'un labo (R6.4) : jour, famille et type comme le BODACC les nomme, lien vers l'annonce."""
     id: str
