@@ -423,6 +423,8 @@ def build_rows(pr: Perimetre, *, periode: tuple[date, date] | None = None) -> tu
         # v5.3 (R1.4) : mobile jamais livré, ni dans la valeur d'origine du RPPS, ni cité par le contrôle des numéros
         if conformite.est_mobile(r[idx["telephone_rpps"]]):
             r[idx["telephone_rpps"]] = None
+        if conformite.est_mobile(r[idx["telephone_gestionnaire"]]):        # standard du gestionnaire (FINESS) aussi
+            r[idx["telephone_gestionnaire"]] = None
         info, info_ancien = _alertes(ctl, structures, r, idx, praticiens, ancien) if ctl else (None, None)
         if r[idx["id_structure"]] in mobiles:
             info = MOBILE_NON_TRANSMIS

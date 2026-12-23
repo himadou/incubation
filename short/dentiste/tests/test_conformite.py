@@ -471,3 +471,10 @@ def test_liste_d_opposition_minimale(tmp_path):
     d = duckdb.connect()
     assert opposition.load(d, [csv]) == 3
     assert opposition.telephones_opposes(d) == {"380123456"}
+
+
+def test_un_numero_mobile_bloque_la_livraison():
+    """Filet : une cellule qui n'est qu'un numéro mobile, quelle que soit la colonne (ex. standard d'un gestionnaire)."""
+    assert conformite.problemes(["+33677974218"]) == ["numéro mobile : +33677974218"]
+    assert conformite.problemes(["06 77 97 42 18"])
+    assert conformite.problemes(["+33380123456", "88069556400018", "Appelez le 06 77 97 42 18 demain"]) == []

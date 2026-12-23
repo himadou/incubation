@@ -126,9 +126,12 @@ def est_mobile(numero: str | None) -> bool:
 
 # --- contrôle d'une sortie -------------------------------------------------------------------------------------------
 
+NUMERO_SEUL = re.compile(r"^\s*\+?[\d][\d\s.]{8,16}\d\s*$")
+
+
 def problemes(textes: Iterable[str], *, colonnes: Iterable[str] = (), noms: Iterable[str] = ()) -> list[str]:
-    """Ce qui interdit de livrer : colonnes interdites, mots bannis, et noms de ``noms`` (praticiens connus, par
-    exemple ceux du jeu de test) cités dans ``textes``."""
+    """Ce qui interdit de livrer : colonnes interdites, mots bannis, cellule qui n'est qu'un numéro mobile (quelle que
+    soit la colonne), et noms de ``noms`` (praticiens connus, par exemple ceux du jeu de test) cités dans ``textes``."""
     out = colonnes_interdites(colonnes)
     noms = [n for n in noms if n and len(n) >= 3]
     motif_noms = re.compile("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in noms), re.IGNORECASE) if noms else None
@@ -136,6 +139,8 @@ def problemes(textes: Iterable[str], *, colonnes: Iterable[str] = (), noms: Iter
         if not isinstance(t, str) or not t:
             continue
         out += [f"mot banni « {m} » : {t[:80]}" for m in mots_bannis(t)]
+        if NUMERO_SEUL.match(t) and est_mobile(t):           # filet : une cellule qui n'est qu'un numéro mobile
+            out.append(f"numéro mobile : {t}")
         if motif_noms and (m := motif_noms.search(t)):
             out.append(f"nom de praticien « {m.group(0)} » : {t[:80]}")
     return out
