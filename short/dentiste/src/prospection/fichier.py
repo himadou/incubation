@@ -629,7 +629,7 @@ CHANGEMENTS_CLIENT = [
     ("signal", "Signal"), ("que_faire", "Que faire"), ("jour", "Date du registre"),
     ("a_contacter_avant", "À contacter avant le"), ("valable_jusqu_au", "Valable jusqu'au"),
     ("fiabilite", "Fiabilité"), ("structure", "Structure"), ("adresse", "Adresse"), ("code_postal", "Code postal"),
-    ("commune", "Commune"), ("nb_praticiens", "Praticiens"), ("telephone", "Téléphone du cabinet"),
+    ("commune", "Commune"), ("nb_praticiens", "Nombre de praticiens"), ("telephone", "Téléphone du cabinet"),
     ("id_structure", "id_structure"), ("id_signal", "id_signal"),
 ]
 
@@ -677,8 +677,18 @@ def livrer(pr: Perimetre, rows: list[list], *, periode: tuple[date, date] | None
         elif r[i["fiabilite"]]:
             r[i["fiabilite"]] = FIABILITE_CLIENT.get(r[i["fiabilite"]], r[i["fiabilite"]])
         code = code_de.get(r[i["evenement"]])
-        if code and code != categories.ETABLI.code:
-            if s := par_structure.get(r[i["id_structure"]]):
+        s = par_structure.get(r[i["id_structure"]])
+        if s and (not code or code == categories.ETABLI.code) and s.get("sous_type") in categories.SOUS_TYPES:
+            # le registre brut laisse l'événement « à vérifier » mais les mouvements (Sirene, Ameli) le livrent en
+            # signal : la ligne prend l'événement du signal, comme « Changements » et l'export des signaux
+            cat, st = categories.SOUS_TYPES[s["sous_type"]]
+            for c, v in zip(_EVENEMENT, (cat.libelle, st.priorite if st.priorite is not None else cat.priorite,
+                                         s["que_faire"], st.libelle, s["id_signal"], s["fiabilite"],
+                                         str(s["valable_jusqu_au"])[:10])):
+                r[i[c]] = v
+            ecartes["événement repris du signal"] += 1
+        elif code and code != categories.ETABLI.code:
+            if s:
                 r[i["que_faire"]], r[i["fiabilite"]] = s["que_faire"], s["fiabilite"]
                 r[i["valide_jusqu_au"]] = str(s["valable_jusqu_au"])[:10]
             else:
@@ -714,8 +724,17 @@ def signaux_zone(rows: list[list], *, periode: tuple[date, date] | None = None, 
             if m["id_structure"] in ids]
     infos = signaux.infos_structures()
     sirets = [m.get("siret") or (infos.get(m["id_structure"]) or {}).get("siret") for m in mvts]
+    le = le or date.today()
     res = signaux.construire(mvts, natures=signaux.natures() if natures is None else natures, structures=infos,
-                             diffusion=diffusion.verifier(sirets), le=le)
+                             diffusion=diffusion.verifier(sirets), le=le, liens=signaux.liens_successeurs())
+    # signaux Sirene (sociétés créées, nouveaux sites, centres ouverts) des communes de la zone, comme l'export des
+    # signaux : départements de la zone, puis communes (ou codes postaux) où la zone a des structures
+    communes = {r[i["code_commune"]] for r in rows if r[i["code_commune"]]}
+    cps = {r[i["code_postal"]] for r in rows if r[i["code_postal"]]}
+    extra, ec = signaux.signaux_sirene(rows=mvts, infos=infos, le=le, du=du, au=au, departements=deps,
+                                       deja_signales=[x["siret"] for x in res.signaux])
+    res.signaux.extend(x for x in extra if x.get("code_commune") in communes or x.get("code_postal") in cps)
+    res.ecartes.update(ec)
     return res
 
 
@@ -892,7 +911,7 @@ def write(out: Path, name: str, rows: list[list], *, pr: Perimetre, zone: Zone, 
         garder = {r[COLUMNS.index("id_structure")] for r in rows}
         lignes_ch = []
         for s in sorted(signaux or [], key=lambda s: (s["jour"], s["structure"] or ""), reverse=True):
-            if s["id_structure"] not in garder:
+            if s["id_structure"] and s["id_structure"] not in garder:      # signal Sirene : sans structure RPPS
                 continue
             v = dict(s, telephone=national(s["telephone"]) or s["telephone"] if telephone_lisible else s["telephone"])
             lignes_ch.append([_date_xl(v[c]) if c in ("jour", "a_contacter_avant", "valable_jusqu_au") else v[c]

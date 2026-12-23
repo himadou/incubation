@@ -54,7 +54,7 @@ COLONNES = (
     Colonne("telephone", "Téléphone du cabinet", "Numéro fixe du cabinet ; un mobile n'est jamais livré.", largeur=15),
     Colonne("telephone_source", "Source du numéro", "RPPS, sinon l'annuaire santé Ameli (CNAM) ou une autre source "
                                                     "publique, avec sa date.", largeur=22),
-    Colonne("nb_praticiens", "Praticiens", "Nombre de praticiens de la structure, en ordre de grandeur : 1, 2 à 3, 4 à 9, "
+    Colonne("nb_praticiens", "Nombre de praticiens", "Nombre de praticiens de la structure, en ordre de grandeur : 1, 2 à 3, 4 à 9, "
                                            "10 et plus.", largeur=10),
     Colonne("signal", "Événement", "Ce que montre le registre au sujet de la structure (voir « Guide »).", largeur=36),
     Colonne("a_contacter_avant", "À contacter avant le", "Date de l'événement + fenêtre d'opportunité : 30 jours pour "

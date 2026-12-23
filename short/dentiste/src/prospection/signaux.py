@@ -143,6 +143,9 @@ def construire(mouvements: Iterable[dict], *, natures: dict[str, str], structure
         if st not in LIBELLES:
             r.ecartes["aucun signal pour ce type d'événement"] += 1
             continue
+        if m.get("dans_zone") is False:          # un signal décrit la structure à sa (nouvelle) adresse : dans le rayon
+            r.ecartes["structure hors de la zone (ancienne adresse seulement dans la zone)"] += 1
+            continue
         fiab = fiabilite(m.get("fiabilite") or "", m.get("sirene_avis"))
         if fiab is None:
             r.ecartes["à vérifier (jamais livré)"] += 1

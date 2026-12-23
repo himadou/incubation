@@ -288,3 +288,33 @@ def test_telephone_des_signaux_sirene_a_la_meme_adresse():
     assert motifs[f"Sirene : téléphone Ameli, {ta.TROUVE} (information)"] == 2
     assert not ta.completer(out, index={})                           # sans fichier Ameli : rien
     assert conformite.problemes([v for x in out for v in x.values() if isinstance(v, str)]) == []
+
+
+def test_structure_hors_zone_sans_signal():
+    """Un mouvement gardé parce que l'ancienne adresse est dans la zone ne donne pas de signal : le signal décrit la
+    structure à sa nouvelle adresse, hors du rayon."""
+    r = signaux.construire([M(1, "nouvelle_adresse", dans_zone=False), M(2, "nouvelle_adresse", dans_zone=True),
+                            M(3, "nouvelle_adresse")], natures={}, structures={}, le=LE)
+    assert {s["id_structure"][-1] for s in r.signaux} == {"2", "3"}
+    assert r.ecartes["structure hors de la zone (ancienne adresse seulement dans la zone)"] == 1
+
+
+def test_fichier_de_zone_aligne_sur_le_signal(monkeypatch):
+    """Une structure « Établi » au registre brut mais qui a un signal (doute levé par les mouvements) prend
+    l'événement du signal, comme « Changements » et l'export des signaux."""
+    from prospection import categories, fichier
+
+    i = {c: k for k, c in enumerate(fichier.COLUMNS)}
+    r = [None] * len(fichier.COLUMNS)
+    r[i["id_structure"]], r[i["type_structure"]], r[i["statut"]], r[i["nb_praticiens"]] = \
+        "R00000000000003", "société d'exercice", "existant", 1
+    r[i["evenement"]], r[i["que_faire"]] = categories.ETABLI.libelle, categories.ETABLI.que_faire
+    res = signaux.construire([M(3, "demenage")], natures={}, structures={}, le=LE)
+    monkeypatch.setattr(fichier, "signaux_zone", lambda rows, **k: res)
+    out, _, ecartes, sig = fichier.livrer(None, [r], natures=signaux.TOUT_LIVRABLE)
+    s = sig[0]
+    cat, st = categories.SOUS_TYPES["demenage"]
+    assert out[0][i["evenement"]] == cat.libelle and out[0][i["sous_type"]] == st.libelle
+    assert out[0][i["fiabilite"]] == s["fiabilite"] and out[0][i["id_evenement"]] == s["id_signal"]
+    assert out[0][i["valide_jusqu_au"]] == s["valable_jusqu_au"] and out[0][i["que_faire"]] == s["que_faire"]
+    assert ecartes["événement repris du signal"] == 1

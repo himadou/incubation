@@ -137,7 +137,7 @@ def calculer(cfg: ConfigTournees, *, pr=None, rows=None) -> Plan:
     cp = (info.get("codes_postaux") or [None])[0]
     if rows is None:
         pr, rows, _ = fichier.compute(fichier.Zone(code_postal=cp, rayon_km=cfg.rayon_km), network=False)
-    rows, _indices, _ecartes, _signaux = fichier.livrer(pr, rows, avec_indices=False)
+    rows, _indices, _ecartes, _signaux = fichier.livrer(pr, rows)        # avec les signaux : mêmes événements
     i = {c: k for k, c in enumerate(fichier.COLUMNS)}
     etabli = "Établi"
     nommes = obligations.individuels_livres()

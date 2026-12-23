@@ -95,7 +95,7 @@ TERRAIN = ProfilFichier(
     cabinets=_colonnes(
         ("raison_sociale", "Structure"), ("type_structure", "Type"), ("adresse", "Adresse"), ("commune", "Commune"),
         ("distance_km", "Distance (km)"), ("telephone", "Téléphone du cabinet"), ("source_telephone", "Source du numéro"),
-        ("nb_praticiens", "Praticiens"), ("evenement", "Événement"), ("que_faire", "Que faire"),
+        ("nb_praticiens", "Nombre de praticiens"), ("evenement", "Événement"), ("que_faire", "Que faire"),
         ("fiabilite", "Fiabilité"), ("valide_jusqu_au", "Valable jusqu'au"),
         ("votre_client", "Votre client ?"), ("contacte_le", "Contacté le"), ("resultat", "Résultat"),
         ("id_structure", None)))
