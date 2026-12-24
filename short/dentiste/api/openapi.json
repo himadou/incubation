@@ -1021,6 +1021,85 @@
         }
       }
     },
+    "/v1/message-test": {
+      "get": {
+        "tags": [
+          "historique"
+        ],
+        "summary": "Message Test ",
+        "description": "Message de test de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil\nTerrain) : 5 signaux livrables, les plus sûrs d'abord. Rien n'est envoyé ni inscrit au journal.",
+        "operationId": "message_test__v1_message_test_get",
+        "parameters": [
+          {
+            "name": "code_commune",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9][0-9AB][0-9]{3}$",
+              "description": "commune du labo (code INSEE)",
+              "title": "Code Commune"
+            },
+            "description": "commune du labo (code INSEE)"
+          },
+          {
+            "name": "rayon_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "exclusiveMinimum": 0,
+              "description": "rayon à vol d'oiseau, entre centres de communes",
+              "default": 40,
+              "title": "Rayon Km"
+            },
+            "description": "rayon à vol d'oiseau, entre centres de communes"
+          },
+          {
+            "name": "code_postal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{5}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un",
+              "title": "Code Postal"
+            },
+            "description": "code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTest"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/rapport-zone": {
       "post": {
         "tags": [
@@ -7168,7 +7247,7 @@
           "corps": {
             "type": "string",
             "title": "Corps",
-            "description": "texte brut ; une valeur inconnue garde son repère, par exemple « {prenom} »"
+            "description": "texte brut ; prêt à envoyer ; un compte inconnu garderait son repère entre accolades"
           }
         },
         "type": "object",
@@ -9314,6 +9393,40 @@
         ],
         "title": "LaboResume"
       },
+      "LigneTest": {
+        "properties": {
+          "lettre": {
+            "type": "string",
+            "title": "Lettre"
+          },
+          "signal": {
+            "type": "string",
+            "title": "Signal"
+          },
+          "cabinet": {
+            "type": "string",
+            "title": "Cabinet"
+          },
+          "fiabilite": {
+            "type": "string",
+            "title": "Fiabilite",
+            "description": "pour l'auteur seul : absente du message"
+          },
+          "id_signal": {
+            "type": "string",
+            "title": "Id Signal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lettre",
+          "signal",
+          "cabinet",
+          "fiabilite",
+          "id_signal"
+        ],
+        "title": "LigneTest"
+      },
       "ListeLabos": {
         "properties": {
           "total": {
@@ -9451,6 +9564,64 @@
           "livre_le"
         ],
         "title": "LivraisonVisee"
+      },
+      "MessageTest": {
+        "properties": {
+          "courriel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Courriel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None : moins de min_lignes changements à juger"
+          },
+          "linkedin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin"
+          },
+          "lignes": {
+            "items": {
+              "$ref": "#/components/schemas/LigneTest"
+            },
+            "type": "array",
+            "title": "Lignes"
+          },
+          "nb_signaux": {
+            "type": "integer",
+            "title": "Nb Signaux",
+            "description": "signaux de la zone, ceux du classeur joint"
+          },
+          "complet": {
+            "type": "boolean",
+            "title": "Complet",
+            "description": "5 changements trouvés"
+          },
+          "min_lignes": {
+            "type": "integer",
+            "title": "Min Lignes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "courriel",
+          "linkedin",
+          "lignes",
+          "nb_signaux",
+          "complet",
+          "min_lignes"
+        ],
+        "title": "MessageTest",
+        "description": "Message de test d'une zone : 5 changements à juger, à envoyer après un « oui » avec le classeur des signaux."
       },
       "MessagesProspect": {
         "properties": {
@@ -12897,7 +13068,7 @@
           "invitation": {
             "type": "string",
             "title": "Invitation",
-            "description": "note d'invitation, 200 caractères au plus avec « [Prénom] »"
+            "description": "note d'invitation, 200 caractères au plus"
           },
           "message": {
             "type": "string",

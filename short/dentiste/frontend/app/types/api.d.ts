@@ -282,6 +282,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/message-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message Test
+         * @description Message de test de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil
+         *     Terrain) : 5 signaux livrables, les plus sûrs d'abord. Rien n'est envoyé ni inscrit au journal.
+         */
+        get: operations["message_test__v1_message_test_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rapport-zone": {
         parameters: {
             query?: never;
@@ -1639,7 +1660,7 @@ export interface components {
             objet: string;
             /**
              * Corps
-             * @description texte brut ; une valeur inconnue garde son repère, par exemple « {prenom} »
+             * @description texte brut ; prêt à envoyer ; un compte inconnu garderait son repère entre accolades
              */
             corps: string;
         };
@@ -2319,6 +2340,22 @@ export interface components {
             /** Prospect Id */
             prospect_id?: number | null;
         };
+        /** LigneTest */
+        LigneTest: {
+            /** Lettre */
+            lettre: string;
+            /** Signal */
+            signal: string;
+            /** Cabinet */
+            cabinet: string;
+            /**
+             * Fiabilite
+             * @description pour l'auteur seul : absente du message
+             */
+            fiabilite: string;
+            /** Id Signal */
+            id_signal: string;
+        };
         /** ListeLabos */
         ListeLabos: {
             /** Total */
@@ -2372,6 +2409,30 @@ export interface components {
             commande: string;
             /** Livre Le */
             livre_le: string;
+        };
+        /**
+         * MessageTest
+         * @description Message de test d'une zone : 5 changements à juger, à envoyer après un « oui » avec le classeur des signaux.
+         */
+        MessageTest: {
+            /** @description None : moins de min_lignes changements à juger */
+            courriel: components["schemas"]["Courriel"] | null;
+            /** Linkedin */
+            linkedin: string | null;
+            /** Lignes */
+            lignes: components["schemas"]["LigneTest"][];
+            /**
+             * Nb Signaux
+             * @description signaux de la zone, ceux du classeur joint
+             */
+            nb_signaux: number;
+            /**
+             * Complet
+             * @description 5 changements trouvés
+             */
+            complet: boolean;
+            /** Min Lignes */
+            min_lignes: number;
         };
         /** MessagesProspect */
         MessagesProspect: {
@@ -3733,7 +3794,7 @@ export interface components {
         TextesLinkedin: {
             /**
              * Invitation
-             * @description note d'invitation, 200 caractères au plus avec « [Prénom] »
+             * @description note d'invitation, 200 caractères au plus
              */
             invitation: string;
             /**
@@ -4403,6 +4464,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortraitLabo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_test__v1_message_test_get: {
+        parameters: {
+            query: {
+                /** @description commune du labo (code INSEE) */
+                code_commune: string;
+                /** @description rayon à vol d'oiseau, entre centres de communes */
+                rayon_km?: number;
+                /** @description code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un */
+                code_postal?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTest"];
                 };
             };
             /** @description Validation Error */

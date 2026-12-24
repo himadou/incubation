@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 const ici = fileURLToPath(new URL('.', import.meta.url))
 
 test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', async ({ page }) => {
+  test.setTimeout(420_000)   // premier calcul du portrait : environ une minute, plus sur une machine occupée
   page.on('response', async (r) => {
     if (r.url().includes('/v1/') && r.status() >= 400) console.log(`API ${r.status()} ${r.url()} ${await r.text().catch(() => '')}`)
   })
@@ -128,11 +129,13 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   // Historique : vue « Mouvements » par défaut, zone d'Argentan et 40 km ; l'export suit la zone, le tri et les filtres
   await page.goto('/historique')
   // résumé de la zone : ce qui bouge et où, sans fiabilité ; le courriel se copie depuis la carte
-  await expect(page.getByText(/Portrait de la zone, du/)).toBeVisible({ timeout: 90_000 })   // premier calcul sur l'archive réelle
+  await expect(page.getByText(/Portrait de la zone, du/)).toBeVisible({ timeout: 180_000 })   // premier calcul sur l'archive réelle
   const voir = page.getByRole('button', { name: 'Voir les messages' })
   if (await voir.isVisible()) {
     await voir.click()
-    await expect(page.getByText(/^Bonjour \{prenom\},/)).toBeVisible()
+    await expect(page.getByText(/voici ce qui a bougé dans les cabinets dentaires/).first()).toBeVisible()
+    await expect(page.getByText(/^2\. Message de test/)).toBeVisible()
+    await expect(page.getByText(/Comme convenu, voici|Moins de 3 changements à juger/).first()).toBeVisible({ timeout: 60_000 })
     await expect(page.getByText(/^LinkedIn : note d'invitation \(\d+ caractères\)/)).toBeVisible()
     await page.getByRole('button', { name: 'Masquer les messages' }).click()
   }

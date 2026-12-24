@@ -3,7 +3,7 @@
 Dans ``data/out/presentation/<date>-<zone>/`` :
 
 - ``1-premier-message.txt`` : le premier courriel (objet + texte), le portrait chiffré des changements de la zone,
-  **sans aucune donnée personnelle** (des comptes seulement), qui propose un échange de 20 minutes (réponse « oui »).
+  **sans aucune donnée personnelle** (des comptes seulement), qui propose de voir 5 changements (réponse « oui »).
   Modèle et règles de l'auteur (18/12/2026) dans ``courriel.py`` ; signature : ``[prospection] signature`` de
   ``data/vendeur.toml``, à défaut les coordonnées de ``[vendeur]`` ;
 - ``1-linkedin.txt`` : la version LinkedIn du premier contact, sur le même portrait : note d'invitation (≤ 200
@@ -83,7 +83,7 @@ def portrait(code_commune: str, rayon_km: float, code_postal: str | None = None)
     communes = Counter(_commune(m["commune"]) for m in lignes if m["commune"])
     # entre centres de communes ; un lieu introuvable n'est pas compté parmi les proches
     distances = [m["_distance_km"] for m in lignes if m["_distance_km"] is not None]
-    return {"zone": zone, "code_postal": code_postal, "distances": distances if distances or not lignes else None,
+    return {"zone": zone, "commune": _commune(geo.communes()[code_commune]["nom"]), "code_postal": code_postal, "distances": distances if distances or not lignes else None,
             "lignes": len(lignes), "par_categorie": Counter(m["categorie"] for m in lignes),
             "communes": [(c, n) for c, n in communes.most_common(NB_COMMUNES) if n >= agregats.SEUIL],
             "du": couvert[0] if couvert else (jours[0] if jours else None),
@@ -109,13 +109,20 @@ def _total(p: dict) -> str:
     return t["libelle"] if t["nombre"] is not None else "plusieurs"
 
 
+def donnees_courriel(p: dict) -> dict:
+    """Champs de ``courriel`` tirés du portrait."""
+    return {"commune": p["commune"], "code_postal": p["code_postal"], "date_debut": p["du"], "date_fin": p["au"],
+            "rayon_zone": p["config"].rayon_km, "distances_km": p["distances"],
+            **{champ: p["par_categorie"].get(c, 0) for c, champ in COMPTEURS.items()}}
+
+
+def signature() -> str:
+    return vendeur().get("prospection", {}).get("signature") or _signature()
+
+
 def courriel_zone(p: dict) -> dict[str, str]:
-    """Premier courriel {objet, corps} : modèle et règles dans ``courriel.py``, chiffres du portrait. Le prénom et
-    l'origine de l'adresse restent à remplir à la main."""
-    return courriel.premier_courriel(
-        {"code_postal": p["code_postal"], "date_debut": p["du"], "date_fin": p["au"], "rayon_zone": p["config"].rayon_km,
-         "distances_km": p["distances"], **{champ: p["par_categorie"].get(c, 0) for c, champ in COMPTEURS.items()}},
-        vendeur().get("prospection", {}).get("signature") or _signature())
+    """Premier courriel {objet, corps} : modèle et règles dans ``courriel.py``, chiffres du portrait. Prêt à envoyer."""
+    return courriel.premier_courriel(donnees_courriel(p), signature())
 
 
 def premier_message(p: dict) -> str:
@@ -125,7 +132,6 @@ def premier_message(p: dict) -> str:
 
 # --- LinkedIn : même portrait, ton plus court ; copié à la main, jamais envoyé automatiquement --------------------
 LIMITE_INVITATION = 200         # note d'invitation : 300 caractères avec abonnement, 200 sans (on vise le plus court)
-PRENOM = "[Prénom]"             # compté comme un prénom de 8 lettres
 
 
 def _pres(p: dict) -> str:
@@ -138,34 +144,24 @@ def invitation_linkedin(p: dict) -> str:
     du = date_courte(p["du"])
     t = _total(p)
     variantes = [
-        f"Bonjour {PRENOM}, {t} changements dans les cabinets dentaires {_pres(p)} depuis "
+        f"Bonjour, {t} changements dans les cabinets dentaires {_pres(p)} depuis "
         f"le {du} (ouvertures, reprises, départs…). Je cherche quelques labos pour juger ce suivi. On échange ?",
-        f"Bonjour {PRENOM}, {t} changements dans les cabinets dentaires {_pres(p)} depuis "
+        f"Bonjour, {t} changements dans les cabinets dentaires {_pres(p)} depuis "
         f"le {du}. Je cherche quelques labos pour juger ce suivi. On échange ?",
-        f"Bonjour {PRENOM}, je suis les ouvertures, reprises et départs de cabinets dentaires autour des labos. "
+        "Bonjour, je suis les ouvertures, reprises et départs de cabinets dentaires autour des labos. "
         "Je cherche quelques labos pour juger ce suivi sur leur zone. On échange ?"]
     return next(v for v in variantes if len(v) <= LIMITE_INVITATION or v is variantes[-1])
 
 
 def message_linkedin(p: dict) -> str:
-    """Après acceptation : le portrait de la zone, puis la demande d'un échange de 20 minutes (réponse « oui »)."""
-    communes = ", ".join(f"{nom} ({n})" for nom, n in p["communes"])
-    return (
-        f"Merci {PRENOM} d'avoir accepté. Je prépare un service pour les laboratoires de prothèse : suivre dans le "
-        "registre public des professionnels de santé (RPPS) les cabinets qui s'ouvrent, sont repris, déménagent ou "
-        "ferment autour d'eux.\n\n"
-        f"Voici ce qu'il montre {p['zone']}, du {date_courte(p['du'])} au {date_courte(p['au'])} :\n"
-        + "\n".join(f"- {x}" for x in _liste(p)) + "\n"
-        + (f"Là où ça bouge le plus : {communes}.\n" if len(p["communes"]) >= 2 else "")
-        + "\nSi ce suivi vous intéresse, répondez « oui » : je vous appelle 20 minutes, au moment qui vous arrange, "
-          "pour vous présenter le service. En échange, j'aimerais votre avis franc, y compris sur le prix.\n\n"
-          f"{REFUS}")
+    """Après acceptation : le même résumé de zone que le courriel (« oui » fait envoyer 5 changements)."""
+    return f"Bonjour, merci d'avoir accepté.\n\n{courriel.resume_zone(donnees_courriel(p))}\n\n{REFUS}"
 
 
 def relance_linkedin(p: dict) -> str:
-    return (f"Bonjour {PRENOM}, une seule relance de ma part : {_total(p)} changements dans les "
-            f"cabinets dentaires {_pres(p)} depuis le {date_courte(p['du'])}. Si 20 minutes d'échange sur ce suivi "
-            "vous intéressent, répondez « oui ». Sinon, pas de souci : je ne vous recontacterai pas.")
+    return (f"Bonjour, une seule relance de ma part : je cherche encore des labos pour juger 5 changements repérés dans "
+            f"les cabinets dentaires {_pres(p)}. Si vous voulez les voir, répondez « oui ». Sinon, pas de souci : je ne "
+            "vous recontacterai pas.")
 
 
 def textes_linkedin(p: dict) -> str:
@@ -212,14 +208,14 @@ de la zone en chiffres seulement.</p></div>
 <h2>Contenu</h2><table><tr><th>Fichier</th><th>À quoi il sert</th></tr>{lignes}</table>
 <h2>Dans quel ordre</h2>
 <ol><li>Par LinkedIn plutôt que par courriel : <code>1-linkedin.txt</code> (invitation, puis le message une fois
-acceptée ; remplacez [Prénom]).</li>
-<li>Par courriel : envoyez <code>1-premier-message.txt</code> : la première ligne est l'objet ; remplacez {{prenom}} et
-{{source_adresse}} (site du labo, annuaire), et tout autre repère entre accolades. « À moins de … km de votre labo » est
-mesuré entre centres de communes : vérifiez-le pour un labo d'une grande ville. Notez l'envoi dans le suivi des
+acceptée).</li>
+<li>Par courriel : envoyez <code>1-premier-message.txt</code> : la première ligne est l'objet. Le texte est prêt : il ne
+manque que le destinataire (complétez tout repère resté entre accolades). Notez l'envoi dans le suivi des
 conversations (page Prospects).</li>
 <li>Sans réponse une semaine après : une seule relance (celle de <code>1-linkedin.txt</code>, ou quelques lignes par
 courriel).</li>
-<li>Il répond « oui » : proposez deux créneaux de 20 minutes. Pendant l'appel, posez les questions des
+<li>Il répond « oui » : envoyez le message de test (page Historique, « Voir les messages ») et le classeur des signaux,
+puis proposez 20 minutes d'appel. Pendant l'appel, posez les questions des
 30 conversations (dossier, feuille de route) et parlez du prix. C'est l'accord écrit qui compte pour la décision
 (3 préventes sur 30 conversations).</li>
 <li>Une réponse « STOP » ou un refus : ajoutez le labo à la liste d'opposition et ne le relancez plus.</li></ol>

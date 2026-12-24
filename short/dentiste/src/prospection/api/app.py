@@ -259,6 +259,20 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         except ValueError as e:          # commune inconnue
             raise HTTPException(422, str(e)) from e
 
+    @app.get("/v1/message-test", response_model=s.MessageTest, tags=["historique"])
+    def message_test_(r: Annotated[s.RequeteMessageTest, Query()]):
+        """Message de test de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil
+        Terrain) : 5 signaux livrables, les plus sûrs d'abord. Rien n'est envoyé ni inscrit au journal."""
+        from .. import conformite, message_test
+
+        try:
+            return message_test.preparer(r.code_commune, r.rayon_km, r.code_postal,
+                                         oppositions=[cache.oppositions(app.state.db_path)])
+        except conformite.LivraisonRefusee as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:          # commune inconnue
+            raise HTTPException(422, str(e)) from e
+
     @app.post("/v1/rapport-zone", response_model=s.Tache, status_code=202, tags=["historique"])
     def rapport_zone_(r: s.RequeteRapportZone, c: sqlite3.Connection = Depends(con)):
         """Dépose la tâche du rapport de zone mensuel (R5), en aperçu : PDF et classeur en comptes seulement, à

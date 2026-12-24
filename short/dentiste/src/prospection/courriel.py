@@ -10,19 +10,25 @@ dentaires ont bougé », car on compte une ligne par praticien (Argentan : 5 lig
 (cabinet, téléphone). Ce détail nomme des praticiens et ne sort plus de l'outil : le labo répond « oui » pour un échange
 de 20 minutes.
 
-Seuil v5.3 (R2, 21/12/2026) : un compte de 1 ou 2 s'écrit « moins de 3 » (``agregats.SEUIL``) ; le total ne s'écrit en
-chiffres que si chaque compte de la liste est publiable, sinon « plusieurs » (« moins de 3 » s'il est lui-même
-sous le seuil) (pas de soustraction possible) ; « à moins
-de N km » demande au moins 3 changements (``MIN_PROCHE``)."""
+Écart du 24/12/2026 (auteur, ``plans/plan-prospection-labos.md``) : le message est prêt à envoyer à tous les labos d'une
+zone. Il situe les changements autour de la commune de la zone et non « de votre labo » (le même texte sert à plusieurs
+labos), « Bonjour, » sans prénom, adresse trouvée « sur le web » ; « oui » fait envoyer 5 changements
+(``message_test.py``) au lieu de fixer un appel ; les 50 % de réduction ne sont plus annoncés ici.
+
+Seuil v5.3 (R2) : un compte de 1 ou 2 (``agregats.SEUIL``) n'a pas de ligne (sauf si aucune autre ne peut s'écrire :
+« moins de 3 »), et aucun total n'en laisse deviner un ; « à moins de N km » demande au moins 3 changements
+(``MIN_PROCHE``)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import date
 
-from . import agregats
+from . import agregats, geo
 
 RAYON_ZONE = 40
+SOURCE_ADRESSE = "le web"
 RAYONS_PROCHES = (5, 10, 15)    # le premier qui contient au moins ``MIN_PROCHE`` changements
 MIN_PROCHE = agregats.SEUIL
 COMPTEURS = (                   # champ, singulier, pluriel ; dans l'ordre de la liste
@@ -57,61 +63,74 @@ def _nombre(n: int | None) -> int | str | None:
 
 
 def _changements(n: int | str | None, repere: str) -> str:
-    return f"{_ou_repere(repere, n)} changement{'' if n == 1 else 's'} dans les cabinets dentaires"
+    return f"{_ou_repere(repere, n)} changements dans les cabinets dentaires"
 
 
-def _duree(du: date | None, au: date | None) -> str:
-    """« 4 semaines » : calculé sur la période, pour rester vrai quand elle s'allonge."""
-    if not du or not au:
-        return "{nb_semaines} semaines"
-    n = max(1, round((au - du).days / 7))
-    return f"{n} semaine{'s' if n > 1 else ''}"
+def ou_zone(donnees: dict) -> str:
+    """« de Cagnes-sur-Mer (06800) » ; à défaut de commune, le code postal ou son repère."""
+    cp, commune = donnees.get("code_postal"), donnees.get("commune")
+    if commune:
+        return geo.de_lieu(commune) + (f" ({cp})" if cp else "")
+    return f"de {_ou_repere('code_postal', cp)}"
 
 
-def premier_courriel(donnees: dict, signature: str) -> dict[str, str]:
-    """{objet, corps} en texte brut. Champs de ``donnees``, tous facultatifs : prenom, code_postal, date_debut,
-    date_fin, rayon_zone, les cinq compteurs de ``COMPTEURS``, distances_km, source_adresse."""
+def lignes_publiables(donnees: dict) -> list[str]:
+    """« 8 nouveaux cabinets ouverts »… : les comptes d'au moins 3, un compte inconnu gardant son repère ; à défaut,
+    les petits comptes en « moins de 3 »."""
+    comptes = [(champ, donnees.get(champ), plusieurs) for champ, _un, plusieurs in COMPTEURS]
+    out = [f"{_ou_repere(champ, n)} {plusieurs}" for champ, n, plusieurs in comptes
+           if n is None or agregats.publiable(n) and n]
+    return out or [f"{_nombre(n)} {plusieurs}" for _, n, plusieurs in comptes if n]
+
+
+def objet(donnees: dict) -> str:
+    """Le plus parlant qu'on puisse écrire : changements proches, sinon total de la zone, sinon la plus forte ligne."""
+    d = donnees.get
+    rayon_zone = RAYON_ZONE if d("rayon_zone") is None else d("rayon_zone")
+    ou = ou_zone(donnees)
+    if proches := _proches(d("distances_km"), rayon_zone):
+        return f"{_changements(proches[1], '')} à moins de {proches[0]} km {ou}"
+    nombres = [d(champ) for champ, _, _ in COMPTEURS]
+    if None in nombres:
+        return f"{_changements(None, 'total_zone')} à moins de {rayon_zone:g} km {ou}"
+    if all(agregats.publiable(n) for n in nombres):
+        return f"{_changements(sum(nombres), '')} à moins de {rayon_zone:g} km {ou}"
+    forts = [(n, plusieurs) for n, (_, _un, plusieurs) in zip(nombres, COMPTEURS) if n and agregats.publiable(n)]
+    if forts:
+        n, plusieurs = max(forts, key=lambda x: x[0])
+        return f"{n} {re.sub(r' [(].*[)]$', '', plusieurs)} à moins de {rayon_zone:g} km {ou}"
+    return f"Cabinets dentaires : ce qui a bougé à moins de {rayon_zone:g} km {ou}"
+
+
+def resume_zone(donnees: dict) -> str:
+    """Le cœur du premier contact, commun au courriel et à LinkedIn : les chiffres, puis l'offre de voir 5 changements."""
     d = donnees.get
     du, au = _jour(d("date_debut")), _jour(d("date_fin"))
     rayon_zone = RAYON_ZONE if d("rayon_zone") is None else d("rayon_zone")
-    cp = _ou_repere("code_postal", d("code_postal"))
-    nombres = [d(champ) for champ, _, _ in COMPTEURS]
-    total = None if None in nombres else sum(nombres)
-    if total is not None and not agregats.publiable(total):
-        total = agregats.MOINS.format(seuil=agregats.SEUIL)
-    elif total is not None and not all(agregats.publiable(n) for n in nombres):
-        total = "plusieurs"
-    total_zone = _ou_repere("total_zone", total)
-
-    if d("distances_km") is None:
-        rayon_proche, total_proche = "{rayon_proche}", None
-    elif proches := _proches(d("distances_km"), rayon_zone):
-        rayon_proche, total_proche = str(proches[0]), proches[1]
-    else:
-        rayon_proche = total_proche = None
-    if rayon_proche:
-        objet = f"{_changements(total_proche, 'total_proche')} à moins de {rayon_proche} km de votre labo"
-        dont = f", dont {_ou_repere('total_proche', total_proche)} à moins de {rayon_proche} km de votre labo"
-    else:
-        objet, dont = f"{_changements(total, 'total_zone')} autour de {cp} en {_duree(du, au)}", ""
-
-    liste = "\n".join(f"- {_ou_repere(champ, _nombre(n))} {plusieurs}"  # 1 n'est jamais publié
-                      for (champ, _un, plusieurs), n in zip(COMPTEURS, nombres) if n != 0)
-    corps = f"""Bonjour {_ou_repere("prenom", d("prenom"))},
-
-Du {_ou_repere("date_debut", du and f"{du:%d/%m}")} au {_ou_repere("date_fin", au and f"{au:%d/%m}")}, le registre public des dentistes (RPPS) montre {total_zone} changement{"" if total == 1 else "s"} dans un rayon de {rayon_zone:g} km autour de {cp}{dont} :
+    liste = "\n".join(f"- {x}" for x in lignes_publiables(donnees))
+    return f"""Du {_ou_repere("date_debut", du and f"{du:%d/%m}")} au {_ou_repere("date_fin", au and f"{au:%d/%m}")}, voici ce qui a bougé dans les cabinets dentaires à moins de {rayon_zone:g} km {ou_zone(donnees)}, d'après le registre public (RPPS) :
 
 {liste}
 
 C'est souvent à ces moments-là qu'un dentiste choisit ou change de labo.
 
-Je prépare un service qui repère ces changements chaque mois pour les labos de prothèse. Avant de le lancer, je cherche 3 labos dans votre zone pour le tester.
+Voulez-vous voir 5 de ces changements, avec le nom et l'adresse des cabinets ? Répondez simplement « oui » et je vous les envoie.
 
-Si ça vous intéresse, répondez simplement « oui » : je vous appelle 20 minutes, au moment qui vous arrange, pour vous présenter le service. En échange, j'aimerais votre avis franc, y compris sur le prix. Les labos testeurs auront ensuite 50 % de réduction.
+Je prépare un service qui repère ces changements chaque mois pour les labos de prothèse. Avant de le lancer, je cherche 3 labos dans votre zone pour me donner leur avis franc, y compris sur le prix."""
 
-Cordialement,
 
-{signature.strip()}
+def bonjour(prenom: str | None) -> str:
+    return f"Bonjour {prenom}," if prenom else "Bonjour,"
 
-J'ai trouvé votre adresse sur {_ou_repere("source_adresse", d("source_adresse"))}. Pour ne plus recevoir de message, répondez « STOP »."""
-    return {"objet": objet, "corps": corps}
+
+def pied(source_adresse: str | None = None) -> str:
+    return (f"J'ai trouvé votre adresse sur {source_adresse or SOURCE_ADRESSE}. Pour ne plus recevoir de message, "
+            "répondez « STOP ».")
+
+
+def premier_courriel(donnees: dict, signature: str) -> dict[str, str]:
+    """{objet, corps} en texte brut. Champs de ``donnees``, tous facultatifs : prenom, commune, code_postal, date_debut,
+    date_fin, rayon_zone, les cinq compteurs de ``COMPTEURS``, distances_km, source_adresse."""
+    corps = (f"{bonjour(donnees.get('prenom'))}\n\n{resume_zone(donnees)}\n\nCordialement,\n\n{signature.strip()}\n\n"
+             f"{pied(donnees.get('source_adresse'))}")
+    return {"objet": objet(donnees), "corps": corps}

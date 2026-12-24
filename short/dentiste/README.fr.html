@@ -1744,12 +1744,21 @@ une liste écrite en dur). <strong>Aucun compte de 1 ou 2 n’est
 publié</strong> (« moins de 3 », <code>agregats.SEUIL</code>), et un
 total qui permettrait de retrouver une telle case par soustraction dit «
 non publié » (<code>agregats.total_sur</code>). Le premier courriel et
-les textes LinkedIn suivent le même seuil (« moins de 3 nouveaux
-cabinets ouverts », total « plusieurs », « à moins de N km » à partir de
-3 changements) et s’affichent et se copient depuis la carte (remplacer
-<code>{prenom}</code> et <code>{source_adresse}</code> avant l’envoi ;
-distances entre centres de communes) ; sous 8 changements, elle avertit
-« Accroche faible ». API :
+les textes LinkedIn suivent le même seuil (un compte de 1 ou 2 n’a pas
+de ligne, « à moins de N km » à partir de 3 changements) et s’affichent
+et se copient depuis la carte. Depuis le 24/12/2026, « Voir les messages
+» donne tout ce qu’il faut envoyer pour une zone, prêt sauf le
+destinataire, pour le courriel et LinkedIn : <strong>1.</strong> le
+résumé de la zone (« oui » = envoyer 5 changements) ;
+<strong>2.</strong> le message de test (<code>message_test.py</code>,
+<code>GET /v1/message-test</code>) : 5 signaux livrables, les plus sûrs
+d’abord, chaque signal expliqué puis ses cabinets, quatre questions
+courtes ; la fiabilité de chaque ligne est montrée à l’opérateur
+seulement ; <strong>3.</strong> le classeur des signaux Terrain à
+joindre (bouton ; <code>prospection signaux --client</code> pour
+inscrire la livraison au journal). Les distances partent du centre de la
+commune choisie ; sous 8 changements, elle avertit « Accroche faible ».
+API :
 <code>GET /v1/portrait?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code> + <code>portrait.calculer</code> ; le
 premier appel corrige les contacts de tout le périmètre, ≈ 30 s, puis ≈

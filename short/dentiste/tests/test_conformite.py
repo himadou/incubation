@@ -104,6 +104,13 @@ def _sortie_resume_zone(tmp_path, monkeypatch):
     return list(textes(r))
 
 
+def _sortie_message_test(tmp_path, monkeypatch):
+    from test_message_test import preparer_essai
+
+    r = preparer_essai(tmp_path, monkeypatch)
+    return [r["courriel"]["objet"], r["courriel"]["corps"], r["linkedin"]]
+
+
 def _sortie_audit_clients(tmp_path, monkeypatch):
     """Registre aux noms du jeu de test ; le labo fournit d'autres noms : aucun nom du registre ne doit sortir (D6).
     La colonne « nom fourni » est la donnée du labo : exclue du contrôle."""
@@ -307,6 +314,7 @@ VERIFICATIONS = {
     "linkedin": _sortie_linkedin,
     "presentation": _sortie_presentation,
     "resume_zone": _sortie_resume_zone,
+    "message_test": _sortie_message_test,
     "portrait": _sortie_portrait,
     "rapport_zone": _sortie_rapport_zone,
     "relances": _sortie_relances,

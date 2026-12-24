@@ -16,17 +16,17 @@ def test_dossier_de_presentation(tmp_path, monkeypatch):
     assert {p.name for p in d.iterdir()} == {"1-premier-message.txt", "1-linkedin.txt", "2-portrait-de-zone.pdf",
                                              "LISEZMOI.html"}
     premier = (d / "1-premier-message.txt").read_text()
-    assert "« oui »" in premier and "« exemple »" not in premier and "dans un rayon de 40 km autour" in premier
-    assert "Bonjour {prenom}," in premier and "{source_adresse}" in premier and "{total" not in premier
+    assert "« oui »" in premier and "« exemple »" not in premier and "à moins de 40 km" in premier
+    assert "Bonjour," in premier and "sur le web" in premier and "{" not in premier
     assert premier.startswith("Objet : ") and "« STOP »" in premier and "Je prépare un service" in premier
     assert not re.search(r"\bDr\b|FICTIF|DURAND|ROUX|PETIT|\b0\d{9}\b|\b1\d{10}\b", premier)   # aucun nom ni numéro
     assert "page d'information publiée (D18)" in (d / "LISEZMOI.html").read_text()
     p = presentation.portrait("14258", 40)
     inv = presentation.invitation_linkedin(p)
-    assert len(inv) <= presentation.LIMITE_INVITATION and inv.startswith("Bonjour [Prénom]")
+    assert len(inv) <= presentation.LIMITE_INVITATION and inv.startswith("Bonjour, ") and "[" not in inv
     linkedin = (d / "1-linkedin.txt").read_text()
     assert inv in linkedin and "répondez « oui »" in linkedin and "une seule relance" in linkedin
-    assert "exemple" not in linkedin and "fichier" not in linkedin
+    assert "exemple" not in linkedin and "fichier" not in linkedin and "[" not in linkedin
     assert not re.search(r"\bDr\b|FICTIF|DURAND|ROUX|PETIT|\b0\d{9}\b|\b1\d{10}\b", linkedin)
 
 
@@ -80,7 +80,7 @@ def test_portrait_de_zone_sans_fiabilite_ni_donnee_personnelle(tmp_path, monkeyp
     assert z["courriel"] == presentation.courriel_zone(presentation.portrait("14258", 40))   # mêmes chiffres
     assert z["linkedin"]["message"] == presentation.message_linkedin(presentation.portrait("14258", 40))
     avec_cp = client.get("/v1/portrait", params={"code_commune": "14258", "code_postal": "14700"}).json()
-    assert "autour de 14700" in avec_cp["courriel"]["corps"]
+    assert "(14700)" in avec_cp["courriel"]["corps"]
     brut = r.text
     assert "fiabilit" not in brut and "sûr" not in brut                      # curiosité, pas détail
     assert not re.search(r"FICTIF|DURAND|ROUX|PETIT|\b0\d{9}\b", brut)

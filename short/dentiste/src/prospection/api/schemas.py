@@ -438,6 +438,10 @@ class RequetePortrait(BaseModel):
                                     "vide : celui de la commune si elle n'en a qu'un")
 
 
+class RequeteMessageTest(RequetePortrait):
+    """Zone du message de test : mêmes paramètres que le portrait."""
+
+
 class RequeteRapportZone(BaseModel):
     """Rapport de zone mensuel (R5), en aperçu : comptes seulement, aucune livraison. Les rapports livrés partent des
     abonnements, par le worker, au début du mois."""
@@ -516,11 +520,11 @@ class NombreCommune(BaseModel):
 
 class Courriel(BaseModel):
     objet: str
-    corps: str = Field(description="texte brut ; une valeur inconnue garde son repère, par exemple « {prenom} »")
+    corps: str = Field(description="texte brut ; prêt à envoyer ; un compte inconnu garderait son repère entre accolades")
 
 
 class TextesLinkedin(BaseModel):
-    invitation: str = Field(description="note d'invitation, 200 caractères au plus avec « [Prénom] »")
+    invitation: str = Field(description="note d'invitation, 200 caractères au plus")
     message: str = Field(description="message après acceptation")
     relance: str = Field(description="relance unique")
 
@@ -534,6 +538,24 @@ class PortraitLabo(BaseModel):
     seuil_faible: int
     courriel: Courriel | None = Field(description="premier courriel, à copier ; None sans changement")
     linkedin: TextesLinkedin | None = Field(description="la même chose pour LinkedIn ; None sans changement")
+
+
+class LigneTest(BaseModel):
+    lettre: str
+    signal: str
+    cabinet: str
+    fiabilite: str = Field(description="pour l'auteur seul : absente du message")
+    id_signal: str
+
+
+class MessageTest(BaseModel):
+    """Message de test d'une zone : 5 changements à juger, à envoyer après un « oui » avec le classeur des signaux."""
+    courriel: Courriel | None = Field(description="None : moins de min_lignes changements à juger")
+    linkedin: str | None
+    lignes: list[LigneTest]
+    nb_signaux: int = Field(description="signaux de la zone, ceux du classeur joint")
+    complet: bool = Field(description="5 changements trouvés")
+    min_lignes: int
 
 
 class SourceContact(BaseModel):

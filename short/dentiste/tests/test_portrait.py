@@ -82,9 +82,9 @@ def test_premier_courriel_au_seuil():
     d = {"code_postal": "21000", "date_debut": "2026-11-19", "date_fin": "2026-12-20", "nb_ouvertures": 1,
          "nb_reprises": 0, "nb_demenagements": 4, "nb_equipes": 2, "nb_departs": 3, "distances_km": [1, 2]}
     c = courriel.premier_courriel(d, "Signature")
-    assert "- moins de 3 nouveaux cabinets ouverts" in c["corps"] and "- moins de 3 dentistes qui rejoignent" in c["corps"]
-    assert "- 4 déménagements" in c["corps"] and "plusieurs changements" in c["corps"]
-    assert "à moins de" not in c["objet"]                 # 2 changements proches : sous le seuil
+    assert "cabinets ouverts" not in c["corps"] and "qui rejoignent" not in c["corps"]     # 1 et 2 : pas de ligne
+    assert "- 4 déménagements" in c["corps"]
+    assert c["objet"].startswith("4 déménagements") and "40 km" in c["objet"]     # 2 proches : sous le seuil
     assert not re.search(r"\b[12] (changement|nouveau|dentiste|départ|cabinet)", c["corps"] + c["objet"])
     d.update(nb_ouvertures=3, nb_equipes=0)
-    assert "10 changements" in courriel.premier_courriel(d, "S")["corps"]
+    assert "10 changements" in courriel.premier_courriel(d, "S")["objet"]

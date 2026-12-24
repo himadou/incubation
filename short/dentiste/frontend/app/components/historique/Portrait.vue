@@ -8,12 +8,28 @@ import type { components } from '~/types/api'
 const props = defineProps<{ zone: ZoneLabo }>()
 const api = useApi()
 const r = ref<components['schemas']['PortraitLabo']>()
+// message de test (GET /v1/message-test) : 5 changements à juger, à envoyer après un « oui » avec le classeur Terrain
+const test = ref<components['schemas']['MessageTest']>()
+const lienExcel = computed(() => `${useApiBase()}/v1/signaux/export?${new URLSearchParams({ profil: 'Terrain', commune: props.zone.code_commune, rayon_km: String(props.zone.rayon_km) })}`)
 const chargement = ref(false)
 const texteVisible = ref(false)
 const p = computed(() => r.value?.portrait)
 const degradees = computed(() => p.value?.couverture.regions_zone.filter(x => x.degradee).map(x => x.nom) ?? [])
-// textes à copier : le courriel, puis LinkedIn (invitation, message après acceptation, relance)
-const textes = computed(() => {
+// textes à copier, dans l'ordre d'envoi : résumé de la zone, puis message de test
+const etapes = computed(() => [
+  { titre: '1. Résumé de la zone (premier message)', textes: textesResume.value },
+  { titre: '2. Message de test (après un « oui »), avec le fichier Excel joint', textes: textesTest.value }
+])
+const textesTest = computed(() => {
+  const t = test.value
+  if (!t?.courriel) return []
+  return [
+    { titre: 'Objet du test', texte: t.courriel.objet },
+    { titre: 'Courriel de test', texte: t.courriel.corps },
+    { titre: 'LinkedIn : message de test', texte: t.linkedin ?? '' }
+  ]
+})
+const textesResume = computed(() => {
   const v = r.value
   if (!v?.courriel) return []
   return [
@@ -50,13 +66,18 @@ async function produireRapport() {
 let minuteur: ReturnType<typeof setTimeout> | undefined
 async function charger() {
   const { code_commune, rayon_km, code_postal } = props.zone
+  test.value = undefined
   if (!code_commune) {
     r.value = undefined
     return
   }
   chargement.value = true
   try {
-    r.value = await appel(api.GET('/v1/portrait', { params: { query: { code_commune, rayon_km, code_postal: code_postal || undefined } } }))
+    const query = { code_commune, rayon_km, code_postal: code_postal || undefined }
+    r.value = await appel(api.GET('/v1/portrait', { params: { query } }))
+    const t = await appel(api.GET('/v1/message-test', { params: { query } }))
+    // la zone a pu changer pendant le calcul : ne jamais montrer les cabinets d'une autre zone
+    if (props.zone.code_commune === code_commune && props.zone.rayon_km === rayon_km) test.value = t
   } finally {
     chargement.value = false
   }
@@ -156,18 +177,36 @@ onBeforeUnmount(() => clearTimeout(minuteur))
         « Rapport du mois » : aperçu du rapport mensuel en comptes seulement (le worker doit tourner ; jusqu'à une minute).
       </p>
       <p v-if="texteVisible" class="text-xs text-muted">
-        Avant d'envoyer, remplacez les repères entre accolades. Les distances sont mesurées entre centres de communes, pas
-        depuis l'adresse du labo : vérifiez « à moins de … km » dans une grande ville.
+        Prêts à envoyer à tout labo de la zone : il ne manque que le destinataire. Les distances partent du centre de la commune choisie.
       </p>
-      <div v-if="texteVisible" class="grid gap-3 lg:grid-cols-2">
-        <div v-for="t in textes" :key="t.titre" class="bg-elevated rounded p-3">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <p class="text-xs font-medium">{{ t.titre }}</p>
-            <UButton size="xs" variant="ghost" icon="i-lucide-copy" :aria-label="`Copier : ${t.titre}`" @click="copier(t.texte, t.titre)" />
+      <template v-if="texteVisible">
+        <section v-for="(e, i) in etapes" :key="e.titre" class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="font-medium text-sm">{{ e.titre }}</p>
+            <UButton v-if="i === 1 && test?.courriel" size="xs" variant="outline" icon="i-lucide-download" :href="lienExcel" :label="`Fichier Excel Terrain (${test.nb_signaux} signaux)`" />
           </div>
-          <pre class="text-xs whitespace-pre-wrap font-sans">{{ t.texte }}</pre>
-        </div>
-      </div>
+          <template v-if="i === 1">
+            <p v-if="!test" class="text-sm text-muted">Préparation du message de test…</p>
+            <UAlert
+              v-else-if="!test.courriel" color="warning" variant="subtle" icon="i-lucide-triangle-alert"
+              :title="`Moins de ${test.min_lignes} changements à juger dans cette zone`" description="Élargissez le rayon ou choisissez une autre zone."
+            />
+            <p v-else class="text-xs text-muted">
+              À vérifier avant l'envoi (pour vous seul, la fiabilité n'est pas dans le message) :
+              {{ test.lignes.map(l => `${l.lettre} ${l.fiabilite}`).join(' · ') }}
+            </p>
+          </template>
+          <div class="grid gap-3 lg:grid-cols-2">
+            <div v-for="t in e.textes" :key="t.titre" class="bg-elevated rounded p-3">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <p class="text-xs font-medium">{{ t.titre }}</p>
+                <UButton size="xs" variant="ghost" icon="i-lucide-copy" :aria-label="`Copier : ${t.titre}`" @click="copier(t.texte, t.titre)" />
+              </div>
+              <pre class="text-xs whitespace-pre-wrap font-sans">{{ t.texte }}</pre>
+            </div>
+          </div>
+        </section>
+      </template>
     </div>
     <p v-else class="text-sm text-muted">{{ chargement ? 'Calcul du portrait de la zone (la première fois : jusqu\'à une minute)…' : 'Portrait indisponible.' }}</p>
   </UCard>

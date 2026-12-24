@@ -171,6 +171,8 @@ SORTIES: dict[str, tuple[str, str]] = {
     "linkedin": (CONTROLEE, "linkedin : invitation, message après acceptation, relance (comptes seulement)"),
     "presentation": (CONTROLEE, "presentation.preparer : dossier labo (1-linkedin, 1-premier-message)"),
     "resume_zone": (CONTROLEE, "presentation.resume : portrait et textes de la page Historique (GET /v1/portrait)"),
+    "message_test": (CONTROLEE, "message_test.preparer : 5 signaux livrables à juger, courriel et LinkedIn (structures et "
+                                "adresses, jamais le champ praticiens ; GET /v1/message-test)"),
     "portrait": (CONTROLEE, "portrait.calculer / ecrire_pdf : portrait chiffré de zone (PDF, CLI, dossier de présentation)"),
     "signaux": (CONTROLEE, "export_signaux.exporter : signaux de structures et indices par commune (profils Terrain, "
                            "Complet ; GET /v1/signaux/export, CLI signaux)"),
