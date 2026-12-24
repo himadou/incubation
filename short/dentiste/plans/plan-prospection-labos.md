@@ -5,7 +5,7 @@
 | Phase | Question | Fin |
 |---|---|---|
 | **1. Test (ce plan)** | Les données sont-elles bonnes ? Le fichier est-il facile à utiliser ? Le prix paraît-il normal ? | 10 testeurs et les critères de la section 5 atteints |
-| **2. Vente (plan à écrire ensuite)** | Les labos paient-ils ? | 3 préventes sur 30 conversations (dossier) |
+| **2. Vente (`plans/plan-vente-labos.md`)** | Les labos paient-ils ? | 3 préventes sur 30 conversations (dossier) |
 
 Les testeurs de la phase 1 **ne comptent pas** dans les 30 conversations : on leur demande un avis, pas un achat.
 
@@ -368,7 +368,7 @@ Garder dans `data/conversations/` le texte des 5 lignes de chaque cycle, avec vo
 
 - **Après le cycle 1** : corriger le déroulé et les problèmes évidents du fichier.
 - **Après 10 testeurs** (environ 4 zones ; 5 passent le seuil aujourd'hui) : lire la section 5.
-  - Valeur, exactitude (les deux) et format atteints : écrire le **plan de vente** (phase 2), en commençant par les testeurs qui ont accepté d'être recontactés.
+  - Valeur, exactitude (les deux) et format atteints : lancer le **plan de vente** (`plans/plan-vente-labos.md`), en commençant par les testeurs qui ont accepté d'être recontactés.
   - Un objectif manqué : corriger, puis refaire un cycle sur une nouvelle zone.
   - Valeur manquée malgré des données justes : les changements de cabinets n'intéressent pas assez. Revoir l'offre avant de vendre.
 
