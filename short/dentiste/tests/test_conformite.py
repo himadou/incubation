@@ -107,8 +107,8 @@ def _sortie_resume_zone(tmp_path, monkeypatch):
 def _sortie_message_test(tmp_path, monkeypatch):
     from test_message_test import preparer_essai
 
-    r = preparer_essai(tmp_path, monkeypatch)
-    return [r["courriel"]["objet"], r["courriel"]["corps"], r["linkedin"]]
+    rs = [preparer_essai(tmp_path, monkeypatch, etape=e) for e in ("test", "complet")]
+    return [t for r in rs for t in (r["courriel"]["objet"], r["courriel"]["corps"], r["linkedin"])]
 
 
 def _sortie_audit_clients(tmp_path, monkeypatch):

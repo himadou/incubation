@@ -54,7 +54,7 @@ test('prospect, messages, commande, devis, livraison', async ({ page }) => {
   await expect(page.getByText('39 € HT')).toBeVisible()
   // profil du fichier client (plan export terrain, lot 1 bis) : Terrain par défaut, colonnes de suivi comprises
   // v5.3 (R4.6) : structures seulement, aucun nom de praticien
-  await expect(page.getByText(/Structure, Type, .*Praticiens, Événement, Que faire, Fiabilité, Valable jusqu'au, Votre client \?, Contacté le, Résultat/)).toBeVisible()
+  await expect(page.getByText(/Structure, Type, .*[Pp]raticiens, Événement, Que faire, Fiabilité, Valable jusqu'au, Votre client \?, Contacté le, Résultat/)).toBeVisible()
   await expect(page.getByText(/Praticien concerné/)).toHaveCount(0)
   await expect(page.getByText(/"profil": "Terrain"/)).toBeAttached()
   await page.getByRole('button', { name: 'Créer la commande' }).click()

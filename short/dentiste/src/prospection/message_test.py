@@ -1,9 +1,14 @@
-"""Message de test d'une zone (24/12/2026, ``plans/plan-prospection-labos.md``, section 4) : 5 vrais changements à juger,
-envoyés au labo qui a répondu « oui » au résumé de zone, avec le classeur des signaux (profil Terrain) en pièce jointe.
+"""Messages qui accompagnent le classeur des signaux d'une zone (``plans/plan-prospection-labos.md``, 24/12/2026).
+
+- ``test`` (étape 3) : 5 vrais changements à juger, **sans nom** (``sans_nom.py``), envoyés au labo qui a répondu « oui » au
+  résumé de zone, avec le classeur Terrain sans nom ;
+- ``complet`` (étape 4) : le labo est prêt à payer ; les mêmes changements avec le nom des cabinets, sans prix, et le classeur
+  Terrain complet.
 
 Les lignes viennent de ``signaux.lister``, comme le classeur : mêmes règles de livraison (jamais « à vérifier », ni
-opposition, ni mobile), et chaque ligne du message est dans le fichier joint. Le message cite la structure, jamais le champ
-``praticiens``, ni la fiabilité (elle influencerait la réponse) : celle-ci est rendue à part, pour l'auteur.
+opposition, ni mobile), et chaque ligne du message est dans le fichier joint. Aucun message ne cite le champ
+``praticiens``. Le message de test ne donne pas la fiabilité (elle influencerait la réponse) : elle est rendue à part, avec le
+nom du cabinet, pour que l'auteur vérifie ses lignes.
 
 Choix : les plus sûrs d'abord (confirmé par Sirene, lu au registre, à confirmer), puis les plus proches ; ``MAX_PAR_TYPE``
 du même type au plus. Présentation : le signal et sa définition en quelques mots, puis les cabinets concernés ; les groupes
@@ -14,7 +19,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from . import conformite, courriel, geo, presentation, signaux
+from . import conformite, courriel, export_signaux, geo, obligations, presentation, sans_nom, signaux
 
 NB_LIGNES = 5
 MIN_LIGNES = 3              # en dessous, pas de message : élargir le rayon ou changer de zone (hypothèse)
@@ -88,6 +93,12 @@ def _groupes(choisis: list[dict]) -> list[tuple[str, list[dict]]]:
     return list(out.items())
 
 
+def _source(p: dict, choisis: list[dict]) -> str:
+    source = "RPPS – Annuaire Santé" + (
+        " et Sirene (Insee)" if any(s["source"] == signaux.SOURCE_SIRENE for s in choisis) else "")
+    return f"Source : {source}, registre du {date.fromisoformat(str(p['au'])[:10]):%d/%m/%Y}."
+
+
 def _et(x: list[str]) -> str:
     return " et ".join(x)
 
@@ -105,16 +116,14 @@ def corps(p: dict, choisis: list[dict]) -> tuple[str, list[dict]]:
         bloc = [f"{titre} : {sens}"]
         for s in ss:
             lettre = "ABCDE"[len(lignes)]
-            lignes.append({"lettre": lettre, "signal": titre, "cabinet": _cabinet(s), "fiabilite": s["fiabilite"],
+            lignes.append({"lettre": lettre, "signal": titre, "cabinet": _cabinet(sans_nom.signal(s)), "nom": _cabinet(s), "fiabilite": s["fiabilite"],
                            "id_signal": s["id_signal"]})
-            bloc.append(f"{lettre}. {_cabinet(s)}")
+            bloc.append(f"{lettre}. {_cabinet(sans_nom.signal(s))}")
         blocs.append("\n".join(bloc))
-    source = "RPPS – Annuaire Santé" + (
-        " et Sirene (Insee)" if any(s["source"] == signaux.SOURCE_SIRENE for s in choisis) else "")
     texte = f"""Comme convenu, voici {len(lignes)} changements dans les cabinets dentaires de votre zone.{rappel}
 
 {chr(10).join(b + chr(10) for b in blocs)}
-Les distances partent {ou}.
+Les distances partent {ou}. Pendant ce test, je ne transmets pas le nom des cabinets ni des dentistes.
 
 Quatre réponses courtes me suffisent :
 
@@ -130,7 +139,34 @@ Par exemple :
 4) Clair, ou pas clair : il manque ...
 
 « Aucun » ou « je ne sais pas » me vont aussi. Si un changement vous semble faux, dites-le-moi : le registre se trompe parfois."""
-    return texte + f"\n\n{{fin}}\n\nSource : {source}, registre du {date.fromisoformat(str(p['au'])[:10]):%d/%m/%Y}.", lignes
+    return f"{texte}\n\n{{fin}}\n\n{_source(p, choisis)}", lignes
+
+
+def corps_complet(p: dict, choisis: list[dict], nb: int) -> tuple[str, list[dict]]:
+    """Étape 4 : présente le classeur complet, cabinets nommés ; aucun prix (la vente a son propre plan)."""
+    blocs, lignes = [], []
+    for t, ss in _groupes(choisis):
+        titre, sens = RAPPELS[t]
+        blocs.append("\n".join([f"{titre} : {sens}", *(f"- {_cabinet(s)}" for s in ss)]))
+        lignes += [{"lettre": "ABCDE"[len(lignes) + k], "signal": titre, "cabinet": _cabinet(s), "nom": _cabinet(s),
+                    "fiabilite": s["fiabilite"], "id_signal": s["id_signal"]} for k, s in enumerate(ss)]
+    noms = "le nom du cabinet et de ses praticiens" if obligations.individuels_livres() else "le nom du cabinet"
+    ou = courriel.ou_zone(presentation.donnees_courriel(p))
+    texte = f"""Comme convenu, voici le fichier complet de votre zone : {nb} changements dans les cabinets dentaires à moins de {p['config'].rayon_km:g} km {ou}, avec {noms}, l'adresse, et le téléphone fixe quand il est publié.
+
+Par exemple :
+
+{(chr(10) * 2).join(blocs)}
+
+Pour vous en servir :
+
+- « À contacter avant le » vous dit par qui commencer, et « Que faire » vous propose une action.
+- Regardez la colonne « Fiabilité » : un changement « à confirmer » est {export_signaux.JUSTESSE[signaux.A_CONFIRMER]}. Appelez avant de vous déplacer.
+- Au premier contact, dites d'où viennent les coordonnées : la phrase est prête dans la feuille « Lisez-moi ».
+- Si un cabinet ne veut plus être contacté, dites-le-moi : je le retire de tous les fichiers.
+
+Le fichier est réservé à votre labo. S'il vous convient, répondez-moi et nous verrons ensemble la suite."""
+    return f"{texte}\n\n{{fin}}\n\n{_source(p, choisis)}", lignes
 
 
 def objet(choisis: list[dict]) -> str:
@@ -145,21 +181,26 @@ def objet(choisis: list[dict]) -> str:
 
 
 def preparer(code_commune: str, rayon_km: float, code_postal: str | None = None, *, oppositions=(),
-             le: date | None = None) -> dict:
-    """{courriel, linkedin, lignes, nb_signaux, complet} ; textes à None sous ``MIN_LIGNES`` changements à juger."""
+             le: date | None = None, etape: str = "test") -> dict:
+    """{courriel, linkedin, lignes, nb_signaux, complet, page_publiee} ; ``etape`` : ``test`` (sans nom) ou ``complet`` ; textes à None sous ``MIN_LIGNES`` changements à juger."""
     from . import mouvements
 
     p = presentation.portrait(code_commune, rayon_km, code_postal)
     tous = signaux.lister(zone=mouvements.Zone(code_commune, rayon_km), oppositions=oppositions, le=le).signaux
     choisis = choisir(tous)
     r = {"courriel": None, "linkedin": None, "lignes": [], "nb_signaux": len(tous),
-         "complet": len(choisis) == NB_LIGNES, "min_lignes": MIN_LIGNES}
+         "complet": len(choisis) == NB_LIGNES, "min_lignes": MIN_LIGNES,
+         "page_publiee": bool(obligations.url_page())}
     if len(choisis) < MIN_LIGNES or not p["du"]:
         return r
-    texte, r["lignes"] = corps(p, choisis)
-    r["courriel"] = {"objet": objet(choisis),
+    if etape == "complet":
+        texte, r["lignes"] = corps_complet(p, choisis, len(tous))
+        sujet = f"Votre fichier : {len(tous)} changements dans les cabinets dentaires de votre zone"
+    else:
+        (texte, r["lignes"]), sujet = corps(p, choisis), objet(choisis)
+    r["courriel"] = {"objet": sujet,
                      "corps": f"Bonjour,\n\n{texte.replace('{fin}', 'Cordialement,' + chr(10) * 2 + presentation.signature().strip())}"
                               "\nPour ne plus recevoir de message, répondez « STOP »."}
     r["linkedin"] = f"Bonjour,\n\n{texte.replace('{fin}', 'Merci !')}\n{presentation.REFUS}"
-    conformite.controler([r["courriel"]["objet"], r["courriel"]["corps"], r["linkedin"]], quoi="message de test")
+    conformite.controler([r["courriel"]["objet"], r["courriel"]["corps"], r["linkedin"]], quoi=f"message ({etape})")
     return r

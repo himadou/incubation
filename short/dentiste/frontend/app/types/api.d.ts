@@ -291,8 +291,9 @@ export interface paths {
         };
         /**
          * Message Test
-         * @description Message de test de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil
-         *     Terrain) : 5 signaux livrables, les plus sûrs d'abord. Rien n'est envoyé ni inscrit au journal.
+         * @description Message de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil Terrain).
+         *     ``etape=test`` : 5 signaux à juger, sans nom (classeur ``sans_nom=true``) ; ``etape=complet`` : cabinets nommés.
+         *     Rien n'est envoyé ni inscrit au journal.
          */
         get: operations["message_test__v1_message_test_get"];
         put?: never;
@@ -2346,8 +2347,16 @@ export interface components {
             lettre: string;
             /** Signal */
             signal: string;
-            /** Cabinet */
+            /**
+             * Cabinet
+             * @description tel qu'écrit dans le message : sans nom à l'étape test
+             */
             cabinet: string;
+            /**
+             * Nom
+             * @description pour l'auteur seul : le cabinet avec son nom, pour vérifier la ligne
+             */
+            nom: string;
             /**
              * Fiabilite
              * @description pour l'auteur seul : absente du message
@@ -2412,7 +2421,7 @@ export interface components {
         };
         /**
          * MessageTest
-         * @description Message de test d'une zone : 5 changements à juger, à envoyer après un « oui » avec le classeur des signaux.
+         * @description Message qui accompagne le classeur des signaux : test sans nom (étape 3) ou fichier complet (étape 4).
          */
         MessageTest: {
             /** @description None : moins de min_lignes changements à juger */
@@ -2433,6 +2442,11 @@ export interface components {
             complet: boolean;
             /** Min Lignes */
             min_lignes: number;
+            /**
+             * Page Publiee
+             * @description page d'information en ligne (data/vendeur.toml, [bon_usage] url)
+             */
+            page_publiee: boolean;
         };
         /** MessagesProspect */
         MessagesProspect: {
@@ -4486,6 +4500,8 @@ export interface operations {
                 rayon_km?: number;
                 /** @description code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un */
                 code_postal?: string | null;
+                /** @description test : sans nom ; complet : cabinets nommés */
+                etape?: "test" | "complet";
             };
             header?: never;
             path?: never;
@@ -4596,6 +4612,8 @@ export interface operations {
                 profil?: "Terrain" | "Complet";
                 /** @description colonnes à la place de celles du profil (codes de GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées */
                 colonnes?: string[] | null;
+                /** @description phase de test : ni nom de cabinet ni nom de praticien (sans_nom.py) */
+                sans_nom?: boolean;
                 /** @description client destinataire (filigrane, journal de livraison) */
                 client?: string | null;
                 /** @description identifiant de la commande */

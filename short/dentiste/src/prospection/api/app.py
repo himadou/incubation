@@ -261,12 +261,13 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     @app.get("/v1/message-test", response_model=s.MessageTest, tags=["historique"])
     def message_test_(r: Annotated[s.RequeteMessageTest, Query()]):
-        """Message de test de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil
-        Terrain) : 5 signaux livrables, les plus sûrs d'abord. Rien n'est envoyé ni inscrit au journal."""
+        """Message de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil Terrain).
+        ``etape=test`` : 5 signaux à juger, sans nom (classeur ``sans_nom=true``) ; ``etape=complet`` : cabinets nommés.
+        Rien n'est envoyé ni inscrit au journal."""
         from .. import conformite, message_test
 
         try:
-            return message_test.preparer(r.code_commune, r.rayon_km, r.code_postal,
+            return message_test.preparer(r.code_commune, r.rayon_km, r.code_postal, etape=r.etape,
                                          oppositions=[cache.oppositions(app.state.db_path)])
         except conformite.LivraisonRefusee as e:
             raise HTTPException(409, str(e)) from e

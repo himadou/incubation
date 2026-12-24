@@ -1663,15 +1663,23 @@ texts follow the same threshold (a count of 1 or 2 gets no line, « à
 moins de N km » from 3 changes) and can be shown and copied from the
 card. Since 24/12/2026 « Voir les messages » gives everything to send
 for a zone, ready except for the recipient, for e-mail and LinkedIn:
-<strong>1.</strong> the zone summary (« oui » = send 5 changes);
-<strong>2.</strong> the test message (<code>message_test.py</code>,
-<code>GET /v1/message-test</code>): 5 deliverable signals, the most
-reliable first, each signal explained then its practices, four short
-questions; its reliability per line is shown to the operator only;
-<strong>3.</strong> the Terrain signals workbook to attach (button; use
-<code>prospection signaux --client</code> to log the delivery).
-Distances are measured from the centre of the chosen commune; under 8
-changes it warns « Accroche faible ». API:
+pick the step, and the messages and the workbook follow. <strong>1.
+Premier contact</strong> and <strong>2. Autre zone</strong>: the zone
+summary, no file (« oui » = send 5 changes). <strong>3. Test</strong>
+(<code>message_test.py</code>,
+<code>GET /v1/message-test?etape=test</code>): 5 deliverable signals,
+the most reliable first, four short questions, and the Terrain workbook
+<strong>without any practice or practitioner name</strong>
+(<code>sans_nom.py</code>,
+<code>GET /v1/signaux/export?sans_nom=true</code>,
+<code>prospection signaux --sans-nom</code>); each line’s name and
+reliability are shown to the operator only. <strong>4. Fichier
+complet</strong> (<code>etape=complet</code>): practices named, no
+price, with the full Terrain workbook. Each step recalls what must be
+done before sending. The buttons log nothing:
+<code>prospection signaux --client</code> does. Distances are measured
+from the centre of the chosen commune; under 8 changes it warns «
+Accroche faible ». API:
 <code>GET /v1/portrait?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code> + <code>portrait.calculer</code>; the
 first call corrects the contacts of the whole perimeter, ≈ 30 s, then ≈

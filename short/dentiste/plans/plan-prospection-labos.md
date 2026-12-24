@@ -13,6 +13,21 @@ Les testeurs de la phase 1 **ne comptent pas** dans les 30 conversations : on le
 
 Ce plan remplace le parcours de `docs/evaluation-labos.md` et reprend l'idée des 5 lignes de `plans/plan-evaluation-labos.md` (suspendu en v5.3). Tout est envoyé à la main. Les seuils et les durées sont des **hypothèses**, à corriger après le premier cycle.
 
+## Les 4 étapes dans l'outil
+
+**Historique** → choisir la commune → « Voir les messages » → choisir l'étape. Les messages (courriel et LinkedIn) et le fichier Excel s'adaptent. Le traitement des données ne change pas : seul ce qui sort change.
+
+| Étape | Messages | Excel | Avant d'envoyer |
+|---|---|---|---|
+| **1. Premier contact** | Résumé de la zone : nombres et communes | Aucun | Rien de plus |
+| **2. Autre zone**, si personne ne répond « oui » | Le même résumé, pour une autre commune | Aucun | Rien de plus |
+| **3. Test**, après un « oui » | 5 changements **sans nom**, 4 questions | Terrain **sans nom** | Page d'information en ligne |
+| **4. Fichier complet**, si le labo est prêt à payer | Les mêmes changements, cabinets **nommés**, sans prix | Terrain complet | Page en ligne, dentistes nommés informés, avis d'un avocat conseillé |
+
+« Sans nom » : tout cabinet devient « Cabinet dentaire » (ou « Centre de santé dentaire »), sociétés comprises, et la colonne « Praticiens du cabinet » disparaît. L'adresse et le téléphone fixe restent : ils peuvent encore mener au dentiste, donc la page reste nécessaire. Non validé juridiquement.
+
+Ce plan couvre les étapes 1 à 3 de l'outil. L'étape 4 appartient à la phase de vente. Les étapes numérotées de la section 3 sont celles du cycle, pas celles de l'outil.
+
 ## 1. Ce qui change par rapport à votre idée
 
 | Votre étape | Décision | Pourquoi |
@@ -27,7 +42,7 @@ Ce plan remplace le parcours de `docs/evaluation-labos.md` et reprend l'idée de
 
 ## 2. Avant le premier cycle (une seule fois)
 
-- [ ] **Décider pour la page d'information.** Le test enverra pour la première fois à l'extérieur des cabinets individuels, dont le nom est souvent celui du dentiste. La page publique prévue par D18 n'est pas en ligne (`[bon_usage] url` est vide). Conseil : la publier avant le premier envoi de l'étape 5 (`uv run prospection page-information`). Sinon, ne choisir que des sociétés et des centres de santé. Non validé juridiquement.
+- [ ] **Décider pour la page d'information.** Le test envoie des changements sans nom, mais avec l'adresse et le téléphone fixe, qui peuvent mener au dentiste. La page publique prévue par D18 n'est pas en ligne (`[bon_usage] url` est vide). Conseil : la publier avant le premier envoi de l'étape 5 (`uv run prospection page-information`). Le résumé de zone (étape 4 du cycle) peut partir avant : il ne contient que des nombres. Non validé juridiquement.
 - [ ] **Faire un essai à blanc** du courriel de test (section 4) avec une personne hors projet, sur son téléphone et sans explication. Réussi si elle répond seule, sans demander ce qu'il faut faire.
 - [ ] **Vérifier les 6 fiches sans date** de la page Conversations : supprimer celles qui sont des essais.
 - [ ] **Attendre la fin des fêtes** : premier envoi à partir du 05/01/2027.
@@ -72,7 +87,7 @@ L'historique n'a que 5 semaines : d'autres zones devraient passer le seuil avec 
 
 À faire **avant** les premiers messages, pour répondre le jour même à un « oui ». Une seule préparation sert aux 3 testeurs de la zone.
 
-1. L'outil a déjà choisi 5 lignes, les plus sûres d'abord : **Historique** → « Voir les messages » → « 2. Message de test ». Leur fiabilité est affichée au-dessus, pour vous seul. Ajouter **3 remplaçantes** prises dans l'export de l'étape 1, dans le même ordre.
+1. L'outil a déjà choisi 5 lignes, les plus sûres d'abord : **Historique** → « Voir les messages » → « 3. Test ». Leur nom et leur fiabilité sont affichés au-dessus, pour vous seul. Ajouter **3 remplaçantes** prises dans l'export de l'étape 1, dans le même ordre.
 2. Vérifier chacun en 2 à 3 minutes : [annuaire Ameli](https://annuairesante.ameli.fr/), [Annuaire des entreprises](https://annuaire-entreprises.data.gouv.fr/). Pas de site de cabinet ni de page de rendez-vous : la page d'information promet de ne pas croiser les données avec des sites web. Ameli seul ne suffit pas pour écrire « confirmé » : il est alimenté par le RPPS. Ne pas appeler le cabinet.
 3. Noter **confirmé**, **douteux** ou **faux** pour les 8. Ce résultat mesure la qualité réelle de l'outil : ne pas l'oublier.
 4. Garder **5 lignes** : jamais une « faux », 2 « douteux » au plus, 3 du même type au plus. Pour remplacer une ligne, modifier le texte copié.
@@ -80,10 +95,10 @@ L'historique n'a que 5 semaines : d'autres zones devraient passer le seuil avec 
 
 ### Étape 4 : envoyer le premier message
 
-1. **Historique** → zone du cycle → **« Voir les messages »**, partie « 1. Résumé de la zone ». Si « Accroche faible » s'affiche, changer de zone.
+1. **Historique** → zone du cycle → **« Voir les messages »** → « 1. Premier contact ». Si « Accroche faible » s'affiche, changer de zone.
 2. Copier et envoyer : le texte est prêt, **il ne manque que le destinataire**.
-   - **Courriel** : « Copier l'objet », « Copier le courriel ».
-   - **LinkedIn** : « Copier l'invitation LinkedIn », puis « message après acceptation ».
+   - **Courriel** : l'objet, puis le courriel (bouton de copie sur chaque texte).
+   - **LinkedIn** : la note d'invitation, puis le « message après acceptation ».
 3. **Prospects** → « Nouvelle conversation » pour chaque labo. Remplir le canal, `prochaine_action` = relancer, `date_relance` = 3 jours ouvrés après un courriel, 7 jours après un message LinkedIn. **Laisser `date` vide pendant toute la phase 1** : une date compte dans les 30 conversations de vente.
 
 Le message donne les chiffres de la zone, propose de voir 5 changements (« oui ») et annonce que vous cherchez 3 labos. Un compte de 1 ou 2 n'y figure pas. Les 50 % de réduction n'y sont plus : ils viennent dans le remerciement après le test, pour ne pas fausser la réponse sur le prix.
@@ -128,11 +143,11 @@ Appeler soi-même, sur le fixe du labo, aux heures de bureau. Ne pas utiliser `r
 1. Inscrire l'envoi au journal des livraisons, pour pouvoir prévenir ce labo si un cabinet s'oppose. `06027` est le code INSEE de la commune (tableau de l'étape 1), pas le code postal :
 
    ```bash
-   uv run prospection signaux --commune 06027 --rayon 40 --client "NOM DU LABO" --commande "test cycle 1"
+   uv run prospection signaux --commune 06027 --rayon 40 --sans-nom --client "NOM DU LABO" --commande "test cycle 1"
    ```
 
 2. Vérifier que les 5 lignes du message sont toujours dans ce fichier : une opposition ou une date dépassée les en retire.
-3. **Historique** → « Voir les messages » → « 2. Message de test » : copier l'objet et le courriel, ou le message LinkedIn. **Joindre le fichier produit au point 1**, au profil Terrain. Le bouton « Fichier Excel Terrain » donne le même contenu, mais n'inscrit rien au journal.
+3. **Historique** → « Voir les messages » → « 3. Test » : copier l'objet et le courriel, ou le message LinkedIn. **Joindre le fichier produit au point 1**, au profil Terrain. Le bouton « Fichier Excel sans nom » donne le même contenu, mais n'inscrit rien au journal.
 
 ### Étape 6 : appeler et tester le fichier
 
@@ -149,7 +164,7 @@ Appeler soi-même, sur le fixe du labo, aux heures de bureau. Ne pas utiliser `r
 1. « Quel cabinet appelleriez-vous en premier ? » Noter le temps et ce qu'il regarde.
 2. « Que feriez-vous exactement pour ce cabinet ? »
 3. « Quelles colonnes ne vous servent pas, ou ne sont pas claires ? »
-4. « Que manque-t-il pour vous en servir lundi matin ? »
+4. « Que manque-t-il pour vous en servir lundi matin ? » S'il demande les noms, noter s'il s'en servirait vraiment ou s'il appellerait de toute façon le cabinet.
 5. « Vous préférez ce fichier, ou une courte liste dans un courriel comme les 5 lignes ? »
 
 S'il ne peut pas ouvrir le fichier pendant l'appel : poser les questions 3 à 5 par courriel, et compter le test de format comme non fait.
@@ -187,17 +202,18 @@ public montre notamment 8 nouveaux cabinets ouverts et 8 déménagements ou nouv
 de 40 km de Cagnes-sur-Mer (06800).
 
 NOUVEAU CABINET : un cabinet vient d'apparaître à cette adresse
-A. Cabinet des Oliviers, 10 rue des Oliviers à Antibes (6 km)
-B. Cabinet du Marché, 3 place du Marché à Grasse (17 km)
+A. Cabinet dentaire, 10 rue des Oliviers à Antibes (6 km)
+B. Cabinet dentaire, 3 place du Marché à Grasse (17 km)
 
 NOUVEAU TITULAIRE : un dentiste reprend le cabinet ou en devient titulaire
-C. SELARL du Port, 8 rue du Port à Cannes (12 km)
+C. Cabinet dentaire, 8 rue du Port à Cannes (12 km)
 
 DÉMÉNAGEMENT : le cabinet s'est installé à une nouvelle adresse
-D. Cabinet des Pins, 45 avenue des Pins à Nice (9 km)
-E. SELARL de la Gare, 20 rue de la Gare à Nice (9 km)
+D. Cabinet dentaire, 45 avenue des Pins à Nice (9 km)
+E. Cabinet dentaire, 20 rue de la Gare à Nice (9 km)
 
-Les distances partent de Cagnes-sur-Mer (06800).
+Les distances partent de Cagnes-sur-Mer (06800). Pendant ce test, je ne transmets pas le nom des cabinets
+ni des dentistes.
 
 Quatre réponses courtes me suffisent :
 
@@ -314,7 +330,7 @@ CYCLE n° __   Zone : ____________  CP ______  INSEE ______   Début : __/__
 J0   [ ] Historique mis à jour, zone contrôlée : __ signaux (8+), __ labos (20+)
      [ ] 10 labos ajoutés à Prospects, motif « Cycle __ »
      [ ] 8 candidats vérifiés : __ confirmés, __ douteux, __ faux ; 5 lignes retenues
-J1   [ ] 5 premiers messages envoyés (partie 1 des messages)
+J1   [ ] 5 premiers messages envoyés (étape « 1. Premier contact »)
 J3   [ ] 5 messages suivants
      [ ] À chaque « oui » : test envoyé le jour même, inscrit au journal
 J4   [ ] Appels aux 5 premiers sans réponse

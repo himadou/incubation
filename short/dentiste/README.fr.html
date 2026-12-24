@@ -1748,17 +1748,24 @@ les textes LinkedIn suivent le même seuil (un compte de 1 ou 2 n’a pas
 de ligne, « à moins de N km » à partir de 3 changements) et s’affichent
 et se copient depuis la carte. Depuis le 24/12/2026, « Voir les messages
 » donne tout ce qu’il faut envoyer pour une zone, prêt sauf le
-destinataire, pour le courriel et LinkedIn : <strong>1.</strong> le
-résumé de la zone (« oui » = envoyer 5 changements) ;
-<strong>2.</strong> le message de test (<code>message_test.py</code>,
-<code>GET /v1/message-test</code>) : 5 signaux livrables, les plus sûrs
-d’abord, chaque signal expliqué puis ses cabinets, quatre questions
-courtes ; la fiabilité de chaque ligne est montrée à l’opérateur
-seulement ; <strong>3.</strong> le classeur des signaux Terrain à
-joindre (bouton ; <code>prospection signaux --client</code> pour
-inscrire la livraison au journal). Les distances partent du centre de la
-commune choisie ; sous 8 changements, elle avertit « Accroche faible ».
-API :
+destinataire, pour le courriel et LinkedIn : on choisit l’étape, et les
+messages et le classeur s’adaptent. <strong>1. Premier contact</strong>
+et <strong>2. Autre zone</strong> : le résumé de la zone, sans fichier
+(« oui » = envoyer 5 changements). <strong>3. Test</strong>
+(<code>message_test.py</code>,
+<code>GET /v1/message-test?etape=test</code>) : 5 signaux livrables, les
+plus sûrs d’abord, quatre questions courtes, et le classeur Terrain
+<strong>sans aucun nom de cabinet ni de praticien</strong>
+(<code>sans_nom.py</code>,
+<code>GET /v1/signaux/export?sans_nom=true</code>,
+<code>prospection signaux --sans-nom</code>) ; le nom et la fiabilité de
+chaque ligne sont montrés à l’opérateur seulement. <strong>4. Fichier
+complet</strong> (<code>etape=complet</code>) : cabinets nommés, sans
+prix, avec le classeur Terrain complet. Chaque étape rappelle ce qu’il
+faut avoir fait avant l’envoi. Les boutons n’inscrivent rien au journal
+: <code>prospection signaux --client</code> le fait. Les distances
+partent du centre de la commune choisie ; sous 8 changements, elle
+avertit « Accroche faible ». API :
 <code>GET /v1/portrait?code_commune=…&amp;rayon_km=…&amp;code_postal=…</code>
 (<code>presentation.resume</code> + <code>portrait.calculer</code> ; le
 premier appel corrige les contacts de tout le périmètre, ≈ 30 s, puis ≈

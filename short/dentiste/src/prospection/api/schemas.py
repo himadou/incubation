@@ -439,7 +439,8 @@ class RequetePortrait(BaseModel):
 
 
 class RequeteMessageTest(RequetePortrait):
-    """Zone du message de test : mêmes paramètres que le portrait."""
+    """Zone du message : mêmes paramètres que le portrait, et l'étape."""
+    etape: Literal["test", "complet"] = Field("test", description="test : sans nom ; complet : cabinets nommés")
 
 
 class RequeteRapportZone(BaseModel):
@@ -543,19 +544,21 @@ class PortraitLabo(BaseModel):
 class LigneTest(BaseModel):
     lettre: str
     signal: str
-    cabinet: str
+    cabinet: str = Field(description="tel qu'écrit dans le message : sans nom à l'étape test")
+    nom: str = Field(description="pour l'auteur seul : le cabinet avec son nom, pour vérifier la ligne")
     fiabilite: str = Field(description="pour l'auteur seul : absente du message")
     id_signal: str
 
 
 class MessageTest(BaseModel):
-    """Message de test d'une zone : 5 changements à juger, à envoyer après un « oui » avec le classeur des signaux."""
+    """Message qui accompagne le classeur des signaux : test sans nom (étape 3) ou fichier complet (étape 4)."""
     courriel: Courriel | None = Field(description="None : moins de min_lignes changements à juger")
     linkedin: str | None
     lignes: list[LigneTest]
     nb_signaux: int = Field(description="signaux de la zone, ceux du classeur joint")
     complet: bool = Field(description="5 changements trouvés")
     min_lignes: int
+    page_publiee: bool = Field(description="page d'information en ligne (data/vendeur.toml, [bon_usage] url)")
 
 
 class SourceContact(BaseModel):

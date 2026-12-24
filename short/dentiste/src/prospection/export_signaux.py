@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import DATA_DIR, RAW_DIR, conformite, conservation, obligations, signaux
+from . import DATA_DIR, RAW_DIR, conformite, conservation, obligations, sans_nom, signaux
 
 RESULTATS = ("à contacter", "intéressé", "pas intéressé", "rappeler le", "opposition")
 NIVEAUX = {"commune": "commune", "epci": "intercommunalité", "departement": "département"}
@@ -104,6 +104,7 @@ class ConfigSignaux(BaseModel):
     profil: Literal[tuple(PROFILS)] = "Terrain"
     colonnes: list[str] | None = Field(None, description="colonnes à la place de celles du profil (codes de "
                                        "GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées")
+    sans_nom: bool = Field(False, description="phase de test : ni nom de cabinet ni nom de praticien (sans_nom.py)")
     client: str | None = Field(None, max_length=80, description="client destinataire (filigrane, journal de livraison)")
     commande: str | None = Field(None, max_length=40, description="identifiant de la commande")
 
@@ -133,7 +134,7 @@ class ConfigSignaux(BaseModel):
 
         nommer = obligations.individuels_livres()        # D18 : noms seulement une fois la page d'information publiée
         return [c for c in ordre if c in voulues and (self.zone or not PAR_CODE[c].zone)
-                and (nommer or c != "praticiens")]
+                and (nommer or c != "praticiens") and not (self.sans_nom and c in sans_nom.RETIRES)]
 
 
 def referentiel() -> list[dict]:
@@ -158,13 +159,17 @@ def mention_sources(extraction: str | None, ameli: str | None) -> str:
     return "Source : " + " ; ".join(parts) + " ; Sirene – Insee ; Licence Ouverte 2.0"
 
 
-def guide() -> list[tuple[str, str]]:
+AIDE_SANS_NOM = "Le nom du cabinet et ceux de ses praticiens ne sont pas transmis pendant le test."
+
+
+def guide(anonyme: bool = False) -> list[tuple[str, str]]:
     from . import obligations
 
     d18 = obligations.individuels_livres()
     return [
         ("Signaux", "Un signal décrit ce que montre le registre public des professionnels de santé au sujet d'une "
                     "structure, avec sa date et sa source. " + (
+                        f"{AIDE_SANS_NOM} Appelez le cabinet et demandez le titulaire." if anonyme else
                         "« Praticiens du cabinet » donne le nom d'exercice publié des praticiens (jamais pour un centre "
                         "de santé) ; aucun numéro RPPS, e-mail ni mobile." if d18 else
                         "Il ne nomme jamais un praticien : appelez le cabinet et demandez le titulaire.")),
@@ -185,8 +190,9 @@ def guide() -> list[tuple[str, str]]:
                                 "de groupe sans société retrouvée ne sont pas livrés un par un : ils sont comptés par "
                                 "commune et par mois. Sous 3, la commune est regroupée avec les autres de son "
                                 "intercommunalité, puis de son département ; « moins de 3 » sinon.") if not d18 else
-        ("Cabinets individuels", "Les cabinets individuels et de groupe sont livrés un par un, avec le nom d'exercice "
-                                 "de leurs praticiens, l'adresse et le téléphone fixe du cabinet tels que publiés."),
+        ("Cabinets individuels", "Les cabinets individuels et de groupe sont livrés un par un, avec "
+                                 + ("" if anonyme else "le nom d'exercice de leurs praticiens, ")
+                                 + "l'adresse et le téléphone fixe du cabinet tels que publiés."),
         ("Pas de signal", "Départs, changements de coordonnées, changements d'écriture et arrivées non confirmées ne "
                           "donnent aucun signal."),
     ]
@@ -215,7 +221,8 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
     cols = [PAR_CODE[c] for c in codes]
     nom_zone = f"{zone.code_commune}-{zone.rayon_km:g}km" if zone else (
         "-".join(config.departement) if config.departement else "france")
-    path = path or DATA_DIR / "out" / "signaux" / f"signaux-{nom_zone}-{le.isoformat()}.xlsx"
+    path = path or DATA_DIR / "out" / "signaux" / (
+        f"signaux-{nom_zone}-{'sans-nom-' if config.sans_nom else ''}{le.isoformat()}.xlsx")
     path.parent.mkdir(parents=True, exist_ok=True)
 
     wb = Workbook()
@@ -224,6 +231,8 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
     ws.append([c.libelle for c in cols])
     lignes = sorted(r.signaux, key=lambda s: (s["a_contacter_avant"] or "", s["distance_km"] if s["distance_km"]
                                               is not None else 9999))
+    if config.sans_nom:
+        lignes = [sans_nom.signal(s) for s in lignes]
     for s in lignes:
         ws.append([_valeur(c, s) for c in cols])
     for k, c in enumerate(cols, start=1):
@@ -260,7 +269,7 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
         wi.cell(1, k).font = Font(bold=True)
 
     wg = wb.create_sheet("Guide")
-    for titre, texte in guide():
+    for titre, texte in guide(config.sans_nom):
         wg.append([titre, texte])
         wg.cell(wg.max_row, 1).font = Font(bold=True)
     wg.column_dimensions["A"].width, wg.column_dimensions["B"].width = 44, 100
@@ -270,6 +279,7 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
     add_cover_sheet(wb, "Lisez-moi", [
         ("Signaux de structures dentaires", "Ce que montre le registre public des professionnels de santé au sujet des "
                                             "structures de votre zone. " + (
+                                                AIDE_SANS_NOM if config.sans_nom else
                                                 "Pour un cabinet, le nom d'exercice publié de ses praticiens ; aucun "
                                                 "numéro RPPS, e-mail ni mobile." if obligations.individuels_livres()
                                                 else "Aucun praticien n'est nommé.")),
@@ -285,7 +295,8 @@ def exporter(config: ConfigSignaux | None = None, *, path: Path | None = None, l
         ("Présentation", f"profil « {config.profil} »" if config.colonnes is None else "colonnes choisies"),
         ("Sources", sources),
         *obligations.lignes(),
-        *((c.libelle, c.aide) for c in cols if not c.masquee),
+        *((c.libelle, AIDE_SANS_NOM if config.sans_nom and c.code == "structure" else c.aide)
+          for c in cols if not c.masquee),
     ])
     wb.properties.title = "Signaux de structures dentaires"
     wb.properties.subject = sources

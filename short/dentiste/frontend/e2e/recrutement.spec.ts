@@ -134,9 +134,13 @@ test('recrutement : rayon, préréglage, fiche, exclusion des oppositions', asyn
   if (await voir.isVisible()) {
     await voir.click()
     await expect(page.getByText(/voici ce qui a bougé dans les cabinets dentaires/).first()).toBeVisible()
-    await expect(page.getByText(/^2\. Message de test/)).toBeVisible()
-    await expect(page.getByText(/Comme convenu, voici|Moins de 3 changements à juger/).first()).toBeVisible({ timeout: 60_000 })
     await expect(page.getByText(/^LinkedIn : note d'invitation \(\d+ caractères\)/)).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Fichier Excel/ })).toHaveCount(0)
+    for (const etape of ['3. Test', '4. Fichier complet']) {
+      await page.getByRole('button', { name: etape }).click()
+      await expect(page.getByText(/Comme convenu, voici|Moins de 3 changements à montrer/).first()).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByText(/^LinkedIn : note d'invitation/)).toHaveCount(0)
+    }
     await page.getByRole('button', { name: 'Masquer les messages' }).click()
   }
   const ouvrir = page.getByRole('button', { name: 'Export XLSX' })

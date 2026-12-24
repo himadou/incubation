@@ -384,7 +384,7 @@ def cmd_signaux(args: argparse.Namespace) -> int:
         cfg = export_signaux.ConfigSignaux(
             commune=args.commune, rayon_km=args.rayon, departement=args.depts.split(",") if args.depts else None,
             du=_date.fromisoformat(args.du) if args.du else None, au=_date.fromisoformat(args.au) if args.au else None,
-            profil=args.profil, client=args.client, commande=args.commande)
+            profil=args.profil, client=args.client, commande=args.commande, sans_nom=args.sans_nom)
         if cfg.client:          # R4.7 : livraison à un client inscrite au journal
             from . import store
 
@@ -857,6 +857,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--du", help="AAAA-MM-JJ")
     p.add_argument("--au", help="AAAA-MM-JJ")
     p.add_argument("--profil", choices=["Terrain", "Complet"], default="Terrain")
+    p.add_argument("--sans-nom", action="store_true", help="phase de test : ni nom de cabinet ni nom de praticien")
     p.add_argument("--client", help="destinataire (filigrane) : la livraison est inscrite au journal")
     p.add_argument("--commande", help="identifiant de commande")
     p.set_defaults(func=cmd_signaux)

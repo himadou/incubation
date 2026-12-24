@@ -1027,7 +1027,7 @@
           "historique"
         ],
         "summary": "Message Test ",
-        "description": "Message de test de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil\nTerrain) : 5 signaux livrables, les plus sûrs d'abord. Rien n'est envoyé ni inscrit au journal.",
+        "description": "Message de la zone (courriel et LinkedIn), prêt à envoyer avec ``GET /v1/signaux/export`` (profil Terrain).\n``etape=test`` : 5 signaux à juger, sans nom (classeur ``sans_nom=true``) ; ``etape=complet`` : cabinets nommés.\nRien n'est envoyé ni inscrit au journal.",
         "operationId": "message_test__v1_message_test_get",
         "parameters": [
           {
@@ -1074,6 +1074,22 @@
               "title": "Code Postal"
             },
             "description": "code postal du labo, cité dans le courriel ; vide : celui de la commune si elle n'en a qu'un"
+          },
+          {
+            "name": "etape",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "test",
+                "complet"
+              ],
+              "type": "string",
+              "description": "test : sans nom ; complet : cabinets nommés",
+              "default": "test",
+              "title": "Etape"
+            },
+            "description": "test : sans nom ; complet : cabinets nommés"
           }
         ],
         "responses": {
@@ -1391,6 +1407,18 @@
               "title": "Colonnes"
             },
             "description": "colonnes à la place de celles du profil (codes de GET /v1/referentiels : export_signaux) ; les obligatoires sont toujours livrées"
+          },
+          {
+            "name": "sans_nom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "phase de test : ni nom de cabinet ni nom de praticien (sans_nom.py)",
+              "default": false,
+              "title": "Sans Nom"
+            },
+            "description": "phase de test : ni nom de cabinet ni nom de praticien (sans_nom.py)"
           },
           {
             "name": "client",
@@ -9405,7 +9433,13 @@
           },
           "cabinet": {
             "type": "string",
-            "title": "Cabinet"
+            "title": "Cabinet",
+            "description": "tel qu'écrit dans le message : sans nom à l'étape test"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom",
+            "description": "pour l'auteur seul : le cabinet avec son nom, pour vérifier la ligne"
           },
           "fiabilite": {
             "type": "string",
@@ -9422,6 +9456,7 @@
           "lettre",
           "signal",
           "cabinet",
+          "nom",
           "fiabilite",
           "id_signal"
         ],
@@ -9609,6 +9644,11 @@
           "min_lignes": {
             "type": "integer",
             "title": "Min Lignes"
+          },
+          "page_publiee": {
+            "type": "boolean",
+            "title": "Page Publiee",
+            "description": "page d'information en ligne (data/vendeur.toml, [bon_usage] url)"
           }
         },
         "type": "object",
@@ -9618,10 +9658,11 @@
           "lignes",
           "nb_signaux",
           "complet",
-          "min_lignes"
+          "min_lignes",
+          "page_publiee"
         ],
         "title": "MessageTest",
-        "description": "Message de test d'une zone : 5 changements à juger, à envoyer après un « oui » avec le classeur des signaux."
+        "description": "Message qui accompagne le classeur des signaux : test sans nom (étape 3) ou fichier complet (étape 4)."
       },
       "MessagesProspect": {
         "properties": {

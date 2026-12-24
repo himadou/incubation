@@ -22,7 +22,7 @@ Du 19/11 au 17/12, voici ce qui a bougé dans les cabinets dentaires à moins de
 
 C'est souvent à ces moments-là qu'un dentiste choisit ou change de labo.
 
-Voulez-vous voir 5 de ces changements, avec le nom et l'adresse des cabinets ? Répondez simplement « oui » et je vous les envoie.
+Voulez-vous voir 5 de ces changements, avec l'adresse des cabinets ? Répondez simplement « oui » et je vous les envoie.
 
 Je prépare un service qui repère ces changements chaque mois pour les labos de prothèse. Avant de le lancer, je cherche 3 labos dans votre zone pour me donner leur avis franc, y compris sur le prix.
 
